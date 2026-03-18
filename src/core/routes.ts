@@ -2,6 +2,7 @@ export const Routes = {
   home: {
     path: "/",
   },
+
   login: {
     path: "/iniciar-sesion",
   },
@@ -14,6 +15,14 @@ export const Routes = {
   resetPassword: {
     path: "/restablecer-contrasena",
   },
+
+  selectWorkspace: {
+    path: "/seleccionar-empresa",
+  },
+  createCompany: {
+    path: "/crear-empresa",
+  },
+
   dashboard: {
     path: "/dashboard",
   },
