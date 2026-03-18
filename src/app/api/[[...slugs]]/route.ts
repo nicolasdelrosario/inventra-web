@@ -2,9 +2,10 @@ import { node } from "@elysiajs/node";
 import { Elysia } from "elysia";
 
 import { openapiPlugin } from "@/server/plugins/openapi";
-import { jwtPlugin } from "@/server/plugins/jwt";
+import { authPlugin } from "@/server/plugins/auth";
 
 import { authController } from "@/models/auth/mvc/controller";
+import { companiesController } from "@/models/companies/mvc/controller";
 
 const app = new Elysia({
   adapter: node(),
@@ -12,8 +13,9 @@ const app = new Elysia({
   prefix: "/api/v1",
 })
   .use(openapiPlugin)
-  .use(jwtPlugin)
-  .use(authController);
+  .use(authPlugin)
+  .use(authController)
+  .use(companiesController);
 
 export type App = typeof app;
 

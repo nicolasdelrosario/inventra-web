@@ -2,7 +2,10 @@
 
 import { ReactNode } from "react";
 import { useAuth } from "@/models/auth/queries";
-import { AuthContext, AuthContextType } from "@/models/auth/components/context";
+import {
+  AuthContext,
+  AuthContextType,
+} from "@/models/auth/components/auth-context";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const { data, isLoading, isError } = useAuth();
