@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 
 import { useLoginForm } from "@/models/auth/forms";
 import { useLogin } from "@/models/auth/queries";
@@ -19,13 +18,10 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 
-import { Routes } from "@/core/routes";
-
 export function LoginForm({
   className,
   ...props
 }: React.ComponentProps<"form">) {
-  const router = useRouter();
   const { mutateAsync, isPending } = useLogin();
 
   const form = useLoginForm({
@@ -34,7 +30,6 @@ export function LoginForm({
         onSuccess: () => {
           form.reset();
           toast.success("Inicio de sesión exitoso");
-          router.push(Routes.dashboard.path);
         },
         onError: (err) => {
           toast.error(err.message);
