@@ -1,12 +1,15 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "@/lib/eden";
 
 import { LoginSchema } from "./schemas";
+import { Routes } from "@/core/routes";
 
 export function useLogin() {
+  const router = useRouter();
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -19,10 +22,33 @@ export function useLogin() {
 
       return res.data;
     },
-    onSuccess: async () => {
+    onSuccess: async (data) => {
       await queryClient.invalidateQueries({
         queryKey: ["auth"],
       });
+
+      if (data.companiesCount === 0) {
+        router.push(Routes.createCompany.path);
+      } else if (data.companiesCount === 1) {
+        router.push(Routes.dashboard.path);
+      } else {
+        router.push(Routes.selectWorkspace.path);
+      }
+    },
+  });
+}
+
+export function useLogout() {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async () => {
+      await api.v1.auth["cerrar-sesion"].post();
+    },
+    onSuccess: () => {
+      queryClient.clear();
+      router.push(Routes.login.path);
     },
   });
 }
@@ -40,5 +66,25 @@ export function useAuth() {
       return res.data;
     },
     staleTime: 5 * 60 * 1000,
+    retry: false,
+  });
+}
+
+export function useSwitchCompany() {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (companyId: string) => {
+      const res = await api.v1.auth["cambiar-empresa"].post({ companyId });
+      if (res.error) {
+        throw new Error(res.error.value?.message ?? "Error al cambiar empresa");
+      }
+      return res.data;
+    },
+    onSuccess: () => {
+      queryClient.clear();
+      router.push(Routes.dashboard.path);
+    },
   });
 }

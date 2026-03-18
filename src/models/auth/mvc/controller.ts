@@ -1,30 +1,38 @@
 import { Elysia, t } from "elysia";
+
+import { authPlugin } from "@/server/plugins/auth";
+
+import { AuthService } from "@/models/auth/mvc/service";
 import {
   loginSchema,
   registerSchema,
   forgotPasswordSchema,
   resetPasswordSchema,
 } from "@/models/auth/schemas";
-import { AuthService } from "./service";
-import { jwtPlugin } from "@/server/plugins/jwt";
 
 import { env } from "@/env.mjs";
 
+const COOKIE_OPTIONS = {
+  httpOnly: true,
+  path: "/",
+  sameSite: "lax" as const,
+  secure: env.COOKIE_SECURE,
+  maxAge: 60 * 60 * 8,
+};
+
 export const authController = new Elysia({
   prefix: "/auth",
-  detail: {
-    tags: ["Auth"],
-    description: "Autenticación de usuarios.",
-  },
+  detail: { tags: ["Auth"], description: "Autenticación de usuarios." },
 })
-  .use(jwtPlugin)
+  .use(authPlugin)
+
   .post(
     "/crear-cuenta",
     async (ctx) => {
       const user = await AuthService.register(ctx.body);
 
       return ctx.status(201, {
-        id: user.id,
+        userId: user.userId,
         email: user.email,
         name: user.name,
       });
@@ -37,34 +45,32 @@ export const authController = new Elysia({
       },
     }
   )
+
   .post(
     "/iniciar-sesion",
     async (ctx) => {
-      const { email, password } = ctx.body;
-      const user = await AuthService.login(email, password);
+      const result = await AuthService.login(ctx.body);
 
       const token = await ctx.jwt.sign({
-        id: user.id,
-        email: user.email,
+        userId: result.userId,
+        email: result.email,
+        name: result.name,
+        companyId: result.companyId,
+        role: result.role,
       });
 
-      ctx.cookie.session.set({
-        value: token,
-        httpOnly: true,
-        path: "/",
-        sameSite: "lax",
-        secure: env.COOKIE_SECURE,
-        maxAge: 60 * 60 * 8,
-      });
+      ctx.cookie.session.set({ value: token, ...COOKIE_OPTIONS });
 
       return ctx.status(200, {
         user: {
-          id: user.id,
-          email: user.email,
-          name: user.name,
+          userId: result.userId,
+          email: result.email,
+          name: result.name,
         },
+        companiesCount: result.companiesCount,
       });
     },
+
     {
       body: loginSchema,
       detail: {
@@ -73,6 +79,60 @@ export const authController = new Elysia({
       },
     }
   )
+
+  .post(
+    "/cambiar-empresa",
+    async (ctx) => {
+      if (!ctx.session) return ctx.status(401, { message: "No autenticado" });
+
+      const result = await AuthService.switchCompany(
+        ctx.session.userId,
+        ctx.body.companyId
+      );
+
+      const newToken = await ctx.jwt.sign({
+        userId: result.userId,
+        email: result.email,
+        name: result.name,
+        companyId: result.companyId,
+        role: result.role,
+      });
+
+      ctx.cookie.session.set({ value: newToken, ...COOKIE_OPTIONS });
+
+      return ctx.status(200, {
+        companyId: result.companyId,
+        role: result.role,
+      });
+    },
+    {
+      requireAuth: true,
+      body: t.Object({ companyId: t.String({ format: "uuid" }) }),
+      detail: {
+        summary: "Cambiar empresa activa",
+        description: "Cambia la empresa activa del usuario autenticado.",
+      },
+    }
+  )
+
+  .get(
+    "/mis-empresas",
+    async (ctx) => {
+      if (!ctx.session) return ctx.status(401, { message: "No autenticado" });
+
+      const companies = await AuthService.getUserCompanies(ctx.session.userId);
+
+      return ctx.status(200, companies);
+    },
+    {
+      requireAuth: true,
+      detail: {
+        summary: "Listar mis empresas",
+        description: "Lista las empresas a las que el usuario tiene acceso.",
+      },
+    }
+  )
+
   .post(
     "/olvide-contrasena",
     async (ctx) => {
@@ -91,6 +151,7 @@ export const authController = new Elysia({
       },
     }
   )
+
   .post(
     "/restablecer-contrasena",
     async (ctx) => {
@@ -108,6 +169,7 @@ export const authController = new Elysia({
       },
     }
   )
+
   .post(
     "/cerrar-sesion",
     async (ctx) => {
@@ -116,43 +178,27 @@ export const authController = new Elysia({
       return ctx.status(204);
     },
     {
-      cookie: t.Cookie({ session: t.Optional(t.String()) }),
       detail: {
         summary: "Cerrar sesión",
         description: "Cierra la sesión del usuario.",
       },
     }
   )
+
   .get(
     "/me",
     async (ctx) => {
-      const token = ctx.cookie.session.value;
-
-      if (!token || typeof token !== "string") {
+      if (!ctx.session) {
         return ctx.status(401, { message: "No autenticado" });
       }
 
-      const payload = await ctx.jwt.verify(token);
-
-      if (!payload) {
-        return ctx.status(401, { message: "No autenticado" });
-      }
-
-      const user = await AuthService.getUserById(payload.id as string);
-
-      if (!user) {
-        return ctx.status(401, { message: "Usuario no encontrado" });
-      }
-
-      return user;
+      return ctx.status(200, ctx.session);
     },
     {
-      cookie: t.Cookie({
-        session: t.Optional(t.String()),
-      }),
+      requireAuth: true,
       detail: {
-        summary: "Obtener usuario",
-        description: "Devuelve la información del usuario autenticado.",
+        summary: "Obtener sesión actual",
+        description: "Obtiene la sesión actual del usuario.",
       },
     }
   );

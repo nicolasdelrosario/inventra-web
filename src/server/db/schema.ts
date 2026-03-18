@@ -1,12 +1,26 @@
-import { pgTable, uuid, text, boolean, timestamp } from "drizzle-orm/pg-core";
+import { UserRole, USER_ROLES } from "@/core/constants";
+import {
+  pgTable,
+  uuid,
+  text,
+  boolean,
+  timestamp,
+  varchar,
+  unique,
+  pgEnum,
+} from "drizzle-orm/pg-core";
 
 const timestamps = {
-  updatedAt: timestamp("updated_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
     .defaultNow()
     .notNull(),
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
 };
+
+export const roleEnum = pgEnum("role", USER_ROLES);
 
 export const usuarios = pgTable("usuarios", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -27,3 +41,40 @@ export const usuarios = pgTable("usuarios", {
 
   ...timestamps,
 });
+
+export const companies = pgTable("companies", {
+  id: uuid("id").primaryKey().defaultRandom(),
+
+  email: text("email").unique(),
+  name: text("name").notNull(),
+  logoUrl: text("logo_url"),
+
+  ruc: varchar("ruc", { length: 30 }).unique(),
+  country: text("country").notNull(),
+  industry: text("industry"),
+
+  isActive: boolean("is_active").default(true).notNull(),
+
+  ...timestamps,
+});
+
+export const memberships = pgTable(
+  "memberships",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => usuarios.id, { onDelete: "cascade" }),
+    companyId: uuid("company_id")
+      .notNull()
+      .references(() => companies.id, { onDelete: "cascade" }),
+
+    role: roleEnum("role").notNull().default(UserRole.VIEWER),
+
+    isActive: boolean("is_active").default(true).notNull(),
+
+    ...timestamps,
+  },
+  (table) => [unique("unique_user_company").on(table.userId, table.companyId)]
+);
