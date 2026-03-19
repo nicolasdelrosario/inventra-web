@@ -1,6 +1,8 @@
-import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { NextResponse } from "next/server";
+
 import { Routes } from "@/core/routes";
+import { decodeJwtPayload } from "@/lib/jwt";
 
 const PUBLIC_ROUTES = [
   Routes.home.path,
@@ -10,22 +12,42 @@ const PUBLIC_ROUTES = [
   Routes.resetPassword.path,
 ];
 
+const WORKSPACE_ROUTES = [
+  Routes.selectWorkspace.path,
+  Routes.createCompany.path,
+];
+
 export function proxy(request: NextRequest) {
   const token = request.cookies.get("session")?.value;
+  const { pathname } = request.nextUrl;
 
-  const pathname = request.nextUrl.pathname;
+  const isPublic = PUBLIC_ROUTES.some((path) =>
+    path === "/" ? pathname === "/" : pathname.startsWith(path)
+  );
+  const isWorkspaceRoute = WORKSPACE_ROUTES.some((path) =>
+    pathname.startsWith(path)
+  );
 
-  const isPublic = PUBLIC_ROUTES.some((path) => {
-    if (path === "/") return pathname === "/";
-    return pathname.startsWith(path);
-  });
-
-  if (!token && !isPublic) {
+  if (!token) {
+    if (isPublic || isWorkspaceRoute) return NextResponse.next();
     return NextResponse.redirect(new URL(Routes.login.path, request.url));
   }
 
-  if (token && isPublic) {
+  const payload = decodeJwtPayload(token);
+  const hasCompany = typeof payload?.companyId === "string";
+
+  if (isPublic) {
     return NextResponse.redirect(new URL(Routes.dashboard.path, request.url));
+  }
+
+  if (isWorkspaceRoute && hasCompany) {
+    return NextResponse.redirect(new URL(Routes.dashboard.path, request.url));
+  }
+
+  if (!isWorkspaceRoute && !hasCompany) {
+    return NextResponse.redirect(
+      new URL(Routes.selectWorkspace.path, request.url)
+    );
   }
 
   return NextResponse.next();

@@ -1,7 +1,6 @@
 import { type Treaty, treaty } from "@elysiajs/eden";
 
 import type { App } from "@/app/api/[[...slugs]]/route";
-
 import { env } from "@/env.mjs";
 
 // The URL should point to your Next.js server (e.g., http://localhost:3000)

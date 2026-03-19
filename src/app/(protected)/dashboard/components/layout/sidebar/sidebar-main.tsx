@@ -1,0 +1,125 @@
+"use client";
+
+import { ChevronRightIcon } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+import { Badge } from "@/components/ui/badge";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import { Separator } from "@/components/ui/separator";
+import {
+  SidebarGroup,
+  SidebarGroupLabel,
+  SidebarMenu,
+  SidebarMenuAction,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
+} from "@/components/ui/sidebar";
+import { UserRoleType } from "@/core/constants";
+import {
+  NAVIGATION_CONFIG,
+  NavigationItem,
+} from "@/lib/rbac/navigation/navigation-config";
+import { filterNavigationByRole } from "@/lib/rbac/navigation/navigation-utils";
+
+function isItemActive(item: NavigationItem, pathname: string): boolean {
+  if (pathname === item.href) return true;
+
+  if (item.href === "/dashboard") {
+    return pathname === "/dashboard";
+  }
+
+  if (item.children?.length) {
+    return item.children.some((c) => pathname.startsWith(c.href));
+  }
+
+  return pathname.startsWith(item.href);
+}
+
+export function SidebarMain({ role }: { role: UserRoleType }) {
+  const pathname = usePathname();
+  const items = filterNavigationByRole(NAVIGATION_CONFIG, role);
+
+  return (
+    <SidebarGroup>
+      <SidebarGroupLabel>Plataforma</SidebarGroupLabel>
+      <SidebarMenu>
+        {items.map((item) => {
+          const active = isItemActive(item, pathname);
+          return (
+            <div key={item.id}>
+              <Collapsible asChild defaultOpen={active}>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    asChild
+                    tooltip={item.label}
+                    isActive={active}
+                  >
+                    <Link href={item.href}>
+                      <item.icon />
+                      <span>{item.label}</span>
+                      {item.badge && (
+                        <Badge
+                          variant="secondary"
+                          className="ml-auto h-4 px-1.5 text-[10px]"
+                        >
+                          {item.badge}
+                        </Badge>
+                      )}
+                    </Link>
+                  </SidebarMenuButton>
+                  {item.children?.length ? (
+                    <>
+                      <CollapsibleTrigger asChild>
+                        <SidebarMenuAction className="data-[state=open]:rotate-90">
+                          <ChevronRightIcon />
+                          <span className="sr-only">Toggle</span>
+                        </SidebarMenuAction>
+                      </CollapsibleTrigger>
+                      <CollapsibleContent>
+                        <SidebarMenuSub>
+                          {item.children.map((subItem) => (
+                            <SidebarMenuSubItem key={subItem.id}>
+                              <SidebarMenuSubButton
+                                asChild
+                                isActive={pathname.startsWith(subItem.href)}
+                              >
+                                <Link
+                                  href={subItem.href}
+                                  className="flex w-full items-center"
+                                >
+                                  <span>{subItem.label}</span>
+
+                                  {subItem.badge && (
+                                    <Badge
+                                      variant="secondary"
+                                      className="ml-auto h-4 px-1.5 text-[10px]"
+                                    >
+                                      {subItem.badge}
+                                    </Badge>
+                                  )}
+                                </Link>
+                              </SidebarMenuSubButton>
+                            </SidebarMenuSubItem>
+                          ))}
+                        </SidebarMenuSub>
+                      </CollapsibleContent>
+                    </>
+                  ) : null}
+                </SidebarMenuItem>
+              </Collapsible>
+              {item.dividerAfter && <Separator className="my-1" />}
+            </div>
+          );
+        })}
+      </SidebarMenu>
+    </SidebarGroup>
+  );
+}

@@ -4,9 +4,7 @@ import z from "zod";
 import { loginSchema } from "@/models/auth/schemas";
 
 export const loginFormSchema = loginSchema;
-
 export type LoginForm = z.infer<typeof loginFormSchema>;
-export type LoginInput = z.infer<typeof loginSchema>;
 
 type Props = {
   defaultValues?: Partial<LoginForm>;

@@ -22,6 +22,9 @@
     "paths": {
       "@/*": ["./src/*"],
     },
+    "noUncheckedIndexedAccess": true,
+    "strictNullChecks": true,
+    "forceConsistentCasingInFileNames": true,
   },
   "include": [
     "next-env.d.ts",

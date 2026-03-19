@@ -2,7 +2,7 @@
 
 import { createContext, useContext } from "react";
 
-import type { BaseLoginUsuario } from "@/models/auth/schemas";
+import { Session } from "@/core/session";
 
 export type AuthContextType = {
   session:
@@ -11,7 +11,7 @@ export type AuthContextType = {
       }
     | {
         status: "authenticated";
-        data: BaseLoginUsuario;
+        data: Session;
       }
     | {
         status: "unauthenticated";

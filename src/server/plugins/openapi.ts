@@ -1,5 +1,5 @@
-import Elysia from "elysia";
 import openapi, { fromTypes } from "@elysiajs/openapi";
+import Elysia from "elysia";
 import z from "zod";
 
 export const openapiPlugin = new Elysia().use(
