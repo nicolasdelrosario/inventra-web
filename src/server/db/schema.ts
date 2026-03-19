@@ -1,14 +1,15 @@
-import { UserRole, USER_ROLES } from "@/core/constants";
 import {
-  pgTable,
-  uuid,
-  text,
   boolean,
-  timestamp,
-  varchar,
-  unique,
   pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uuid,
+  varchar,
 } from "drizzle-orm/pg-core";
+
+import { USER_ROLES,UserRole } from "@/core/constants";
 
 const timestamps = {
   createdAt: timestamp("created_at", { withTimezone: true })
@@ -26,8 +27,9 @@ export const usuarios = pgTable("usuarios", {
   id: uuid("id").primaryKey().defaultRandom(),
 
   name: text("name").notNull(),
-  firstLastName: text("first_last_name").notNull(),
-  secondLastName: text("second_last_name").notNull(),
+  paternalLastName: text("paternal_last_name").notNull(),
+  maternalLastName: text("maternal_last_name").notNull(),
+  avatar: text("avatar"),
 
   email: text("email").unique().notNull(),
   password: text("password").notNull(),
