@@ -1,10 +1,9 @@
-import { Elysia, type Context } from "elysia";
+import { type Context,Elysia } from "elysia";
 
-import { jwtPlugin } from "@/server/plugins/jwt";
 import { Session, sessionSchema } from "@/core/session";
-
 import { Permission } from "@/lib/rbac/permissions";
 import { hasPermission } from "@/lib/rbac/roles";
+import { jwtPlugin } from "@/server/plugins/jwt";
 
 type AuthContext = Context & {
   session: Session | null;
@@ -18,7 +17,7 @@ export const authPlugin = new Elysia({ name: "auth-plugin" })
       jwt,
       cookie: { session: sessionCookie },
     }): Promise<{ session: Session | null }> => {
-      const token = sessionCookie.value;
+      const token = sessionCookie?.value;
       if (typeof token !== "string") return { session: null };
 
       const payload = await jwt.verify(token);

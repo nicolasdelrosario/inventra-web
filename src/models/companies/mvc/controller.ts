@@ -1,16 +1,14 @@
 import { Elysia, t } from "elysia";
 
 import { Permission } from "@/lib/rbac/permissions";
-import { authPlugin } from "@/server/plugins/auth";
-
 import { CompanyService } from "@/models/companies/mvc/service";
-
 import {
-  createCompanySchema,
-  updateCompanySchema,
-  inviteMemberSchema,
   changeMemberRoleSchema,
+  createCompanySchema,
+  inviteMemberSchema,
+  updateCompanySchema,
 } from "@/models/companies/schemas";
+import { authPlugin } from "@/server/plugins/auth";
 
 export const companiesController = new Elysia({
   prefix: "/companies",

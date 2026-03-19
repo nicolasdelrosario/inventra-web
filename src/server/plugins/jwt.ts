@@ -1,8 +1,7 @@
-import { Elysia, t } from "elysia";
 import { jwt } from "@elysiajs/jwt";
+import { Elysia, t } from "elysia";
 
 import { UserRole } from "@/core/constants";
-
 import { env } from "@/env.mjs";
 
 export const jwtPlugin = new Elysia({ name: "jwt" }).use(

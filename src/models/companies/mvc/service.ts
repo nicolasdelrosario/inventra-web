@@ -1,19 +1,16 @@
-import { eq, and } from "drizzle-orm";
+import { and,eq } from "drizzle-orm";
 import { z } from "zod";
 
+import { UserRole } from "@/core/constants";
+import { ServiceError } from "@/core/errors";
+import {
+  changeMemberRoleSchema,
+  createCompanySchema,
+  inviteMemberSchema,
+  updateCompanySchema,
+} from "@/models/companies/schemas";
 import { db } from "@/server/db";
 import { companies, memberships, usuarios } from "@/server/db/schema";
-
-import { ServiceError } from "@/core/errors";
-
-import { UserRole } from "@/core/constants";
-
-import {
-  createCompanySchema,
-  updateCompanySchema,
-  inviteMemberSchema,
-  changeMemberRoleSchema,
-} from "@/models/companies/schemas";
 
 export abstract class CompanyService {
   static async createCompany(
@@ -36,6 +33,10 @@ export abstract class CompanyService {
       }
 
       const [company] = await tx.insert(companies).values(data).returning();
+
+      if (!company) {
+        throw new ServiceError("Error al crear la empresa");
+      }
 
       await tx.insert(memberships).values({
         userId,

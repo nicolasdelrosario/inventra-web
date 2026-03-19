@@ -1,12 +1,6 @@
 "use client";
 
 import Link from "next/link";
-
-import { useLoginForm } from "@/models/auth/forms";
-import { useLogin } from "@/models/auth/queries";
-
-import { cn } from "@/lib/utils";
-
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -17,6 +11,9 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
+import { useLoginForm } from "@/models/auth/forms";
+import { useLogin } from "@/models/auth/queries";
 
 export function LoginForm({
   className,

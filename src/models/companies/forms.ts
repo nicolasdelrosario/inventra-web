@@ -13,9 +13,9 @@ type Props = {
 const defaultValues: CreateCompanyForm = {
   name: "",
   country: "",
-  ruc: undefined,
-  industry: undefined,
-  email: undefined,
+  ruc: "",
+  industry: "",
+  email: "",
 };
 
 export function useCreateCompanyForm(props?: Props) {

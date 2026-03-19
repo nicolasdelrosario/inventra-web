@@ -1,19 +1,16 @@
 "use client";
 
+import { Building2, ChevronRight, Loader2 } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-
-import { Building2, ChevronRight, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { cn } from "@/lib/utils";
 
 import { Button } from "@/components/ui/button";
-
+import { Routes } from "@/core/routes";
+import { cn } from "@/lib/utils";
 import { useSwitchCompany } from "@/models/auth/queries";
 import { useMyCompanies } from "@/models/companies/queries";
-
-import { Routes } from "@/core/routes";
 
 export function SelectCompanyList() {
   const router = useRouter();

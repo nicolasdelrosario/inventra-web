@@ -1,11 +1,6 @@
 "use client";
 
-import { useCreateCompanyForm } from "@/models/companies/forms";
-import { useCreateCompany } from "@/models/companies/queries";
-
 import { toast } from "sonner";
-
-import { cn } from "@/lib/utils";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -15,6 +10,9 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
+import { useCreateCompanyForm } from "@/models/companies/forms";
+import { useCreateCompany } from "@/models/companies/queries";
 
 export function CreateCompanyForm({
   className,

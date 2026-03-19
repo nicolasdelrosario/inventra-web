@@ -1,6 +1,7 @@
-import { NavigationItem, NAVIGATION_CONFIG } from "./navigation-config";
-import { hasPermission } from "@/lib/rbac/roles";
 import { UserRole } from "@/core/constants";
+import { hasPermission } from "@/lib/rbac/roles";
+
+import { NAVIGATION_CONFIG,NavigationItem } from "./navigation-config";
 
 export function filterNavigationByRole(
   items: NavigationItem[],
@@ -55,4 +56,40 @@ export function canAccessRoute(role: UserRole, href: string): boolean {
   if (!item.permission) return true;
 
   return hasPermission(role, item.permission);
+}
+
+/** Find an item in the navigation tree by its href */
+export function findItemByHref(
+  items: NavigationItem[],
+  href: string
+): NavigationItem | null {
+  for (const item of items) {
+    if (item.href === href) return item;
+    if (item.children) {
+      const found = findItemByHref(item.children, href);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+/** Get the breadcrumb trail for a given pathname */
+export function getBreadcrumbs(
+  items: NavigationItem[],
+  pathname: string
+): NavigationItem[] {
+  const segments = pathname.split("/").filter(Boolean);
+  const breadcrumbs: NavigationItem[] = [];
+  let currentPath = "";
+
+  for (const segment of segments) {
+    currentPath += `/${segment}`;
+
+    const item = findItemByHref(items, currentPath);
+    if (item) {
+      breadcrumbs.push(item);
+    }
+  }
+
+  return breadcrumbs;
 }

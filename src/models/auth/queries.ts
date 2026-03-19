@@ -1,12 +1,11 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 
-import { api } from "@/lib/eden";
-
-import { LoginSchema } from "./schemas";
 import { Routes } from "@/core/routes";
+import { api } from "@/lib/eden";
+import { LoginSchema } from "@/models/auth/schemas";
 
 export function useLogin() {
   const router = useRouter();

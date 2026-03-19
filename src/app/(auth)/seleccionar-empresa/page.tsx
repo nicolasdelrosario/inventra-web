@@ -1,6 +1,5 @@
-import Image from "next/image";
-
 import { GalleryVerticalEnd } from "lucide-react";
+import Image from "next/image";
 
 import { SelectCompanyList } from "@/app/(auth)/seleccionar-empresa/components/select-company-list";
 

@@ -1,16 +1,14 @@
 import { Elysia, t } from "elysia";
 
-import { authPlugin } from "@/server/plugins/auth";
-
+import { env } from "@/env.mjs";
 import { AuthService } from "@/models/auth/mvc/service";
 import {
+  forgotPasswordSchema,
   loginSchema,
   registerSchema,
-  forgotPasswordSchema,
   resetPasswordSchema,
 } from "@/models/auth/schemas";
-
-import { env } from "@/env.mjs";
+import { authPlugin } from "@/server/plugins/auth";
 
 const COOKIE_OPTIONS = {
   httpOnly: true,
@@ -30,6 +28,8 @@ export const authController = new Elysia({
     "/crear-cuenta",
     async (ctx) => {
       const user = await AuthService.register(ctx.body);
+
+      if (!user) return ctx.status(400, { message: "Error al registrarse" });
 
       return ctx.status(201, {
         userId: user.userId,
@@ -73,6 +73,7 @@ export const authController = new Elysia({
 
     {
       body: loginSchema,
+      cookie: t.Cookie({ session: t.Optional(t.String()) }),
       detail: {
         summary: "Iniciar sesión",
         description: "Autentica al usuario.",
@@ -108,6 +109,7 @@ export const authController = new Elysia({
     {
       requireAuth: true,
       body: t.Object({ companyId: t.String({ format: "uuid" }) }),
+      cookie: t.Cookie({ session: t.Optional(t.String()) }),
       detail: {
         summary: "Cambiar empresa activa",
         description: "Cambia la empresa activa del usuario autenticado.",
@@ -178,6 +180,7 @@ export const authController = new Elysia({
       return ctx.status(204);
     },
     {
+      cookie: t.Cookie({ session: t.Optional(t.String()) }),
       detail: {
         summary: "Cerrar sesión",
         description: "Cierra la sesión del usuario.",

@@ -1,5 +1,6 @@
-import { Permission } from "./permissions";
 import { UserRole } from "@/core/constants";
+
+import { Permission } from "./permissions";
 
 export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
   // Super Admin: All permissions (manages all companies)

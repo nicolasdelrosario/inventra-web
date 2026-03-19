@@ -1,6 +1,7 @@
 "use client";
 
 import { ReactNode } from "react";
+
 import { Permission } from "@/lib/rbac/permissions";
 import { useRBACContext } from "@/models/auth/components/rbac-context";
 

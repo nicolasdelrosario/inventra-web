@@ -1,6 +1,5 @@
-import Image from "next/image";
-
 import { GalleryVerticalEnd } from "lucide-react";
+import Image from "next/image";
 
 import { CreateCompanyForm } from "@/app/(auth)/crear-empresa/components/create-company-form";
 

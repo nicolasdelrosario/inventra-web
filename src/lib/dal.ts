@@ -1,10 +1,10 @@
-import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { cache } from "react";
 
-import { verifyToken } from "@/lib/jwt";
 import { Routes } from "@/core/routes";
 import { Session, sessionSchema } from "@/core/session";
+import { verifyToken } from "@/lib/jwt";
 
 /**
  * Gets the session from the cookie. Returns `Session` or `null` — DOES NOT redirect.

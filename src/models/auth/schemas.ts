@@ -18,12 +18,12 @@ export const registerSchema = z.object({
     .min(2, { error: "Nombre muy corto" })
     .trim()
     .meta({ description: "Nombre del usuario" }),
-  firstLastName: z
+  paternalLastName: z
     .string()
     .min(2, { error: "Apellido paterno muy corto" })
     .trim()
     .meta({ description: "Apellido paterno del usuario" }),
-  secondLastName: z
+  maternalLastName: z
     .string()
     .min(2, { error: "Apellido materno muy corto" })
     .trim()

@@ -1,18 +1,16 @@
-import { eq, and, gt } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
+import { and, eq, gt } from "drizzle-orm";
 
 import { ServiceError } from "@/core/errors";
-import { db } from "@/server/db";
-import { companies, memberships, usuarios } from "@/server/db/schema";
-
+import { Session } from "@/core/session";
 import {
   LoginSchema,
   RegisterSchema,
   ResetPasswordSchema,
 } from "@/models/auth/schemas";
-
-import { Session } from "@/core/session";
+import { db } from "@/server/db";
+import { companies, memberships, usuarios } from "@/server/db/schema";
 
 export abstract class AuthService {
   static async register(data: RegisterSchema) {
@@ -120,6 +118,10 @@ export abstract class AuthService {
       .where(eq(usuarios.id, userId))
       .limit(1);
 
+      if (!user) {
+        throw new ServiceError("Usuario no encontrado");
+      }
+
     return {
       userId,
       email: user.email,
@@ -212,10 +214,21 @@ export abstract class AuthService {
 
   static async getUserById(id: string) {
     const [user] = await db
-      .select({ id: usuarios.id, name: usuarios.name, email: usuarios.email })
+      .select({
+        id: usuarios.id,
+        name: usuarios.name,
+        paternalLastName: usuarios.paternalLastName,
+        maternalLastName: usuarios.maternalLastName,
+        avatar: usuarios.avatar,
+        email: usuarios.email,
+      })
       .from(usuarios)
       .where(eq(usuarios.id, id))
       .limit(1);
+
+      if (!user) {
+        throw new ServiceError("Usuario no encontrado");
+      }
 
     return user;
   }

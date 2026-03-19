@@ -1,5 +1,3 @@
-import { Permission } from "@/lib/rbac/permissions";
-
 import {
   ArrowLeftRight,
   BarChart3,
@@ -12,6 +10,7 @@ import {
   FileBarChart,
   HomeIcon,
   Layers,
+  type LucideIcon,
   Package,
   Ruler,
   Settings,
@@ -21,8 +20,9 @@ import {
   Truck,
   Users,
   Warehouse,
-  type LucideIcon,
 } from "lucide-react";
+
+import { Permission } from "@/lib/rbac/permissions";
 
 export interface NavigationItem {
   id: string;
@@ -156,7 +156,7 @@ export const NAVIGATION_CONFIG: NavigationItem[] = [
     href: "/dashboard/reportes",
     icon: FileBarChart,
     permission: Permission.VIEW_REPORTS,
-    badge: "Manager+",
+    badge: "Encargado+",
     dividerAfter: true,
   },
 
@@ -176,7 +176,7 @@ export const NAVIGATION_CONFIG: NavigationItem[] = [
     href: "/dashboard/auditoria",
     icon: ClipboardCheck,
     permission: Permission.READ_AUDIT,
-    badge: "Manager+",
+    badge: "Encargado+",
   },
 
   // Configuration
@@ -193,15 +193,15 @@ export const NAVIGATION_CONFIG: NavigationItem[] = [
         href: "/dashboard/configuracion/empresa",
         icon: Building,
         permission: Permission.MANAGE_COMPANY_SETTINGS,
-        badge: "Admin",
+        badge: "Administrador",
       },
       {
         id: "custom-fields",
-        label: "Campos personalizados",
+        label: "Campos",
         href: "/dashboard/configuracion/campos",
         icon: SlidersHorizontal,
         permission: Permission.MANAGE_CUSTOM_FIELDS,
-        badge: "Manager+",
+        badge: "Encargado+",
       },
       {
         id: "users",
@@ -209,7 +209,7 @@ export const NAVIGATION_CONFIG: NavigationItem[] = [
         href: "/dashboard/configuracion/usuarios",
         icon: Users,
         permission: Permission.READ_USER,
-        badge: "Admin",
+        badge: "Administrador",
       },
     ],
   },

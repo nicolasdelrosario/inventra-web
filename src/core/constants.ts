@@ -15,3 +15,11 @@ export const USER_ROLES = [
 ] as const;
 
 export type UserRoleType = (typeof USER_ROLES)[number];
+
+export const USER_ROLE_LABEL: Record<UserRole, string> = {
+  [UserRole.SUPER_ADMIN]: "Super administrador",
+  [UserRole.ADMIN]: "Administrador",
+  [UserRole.MANAGER]: "Encargado",
+  [UserRole.CLERK]: "Empleado",
+  [UserRole.VIEWER]: "Solo lectura",
+};
