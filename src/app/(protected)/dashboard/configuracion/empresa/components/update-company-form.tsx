@@ -75,7 +75,7 @@ export function UpdateCompanyForm({ company }: Props) {
         <div className="flex items-center gap-6">
           <Avatar className="size-24 border">
             <AvatarImage src={company.logoUrl ?? ""} />
-            <AvatarFallback>
+            <AvatarFallback className="text-3xl">
               {company.name.slice(0, 2).toUpperCase()}
             </AvatarFallback>
           </Avatar>
