@@ -3,7 +3,7 @@
 import { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
-import { ActionContext,ActionPermission } from "@/lib/rbac/action-permissions";
+import { ActionContext, ActionPermission } from "@/lib/rbac/action-permissions";
 import { useRBACContext } from "@/models/auth/components/rbac-context";
 
 type ButtonProps = React.ComponentProps<typeof Button>;

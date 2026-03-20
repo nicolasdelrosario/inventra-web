@@ -1,4 +1,4 @@
-import { type Context,Elysia } from "elysia";
+import { type Context, Elysia } from "elysia";
 
 import { Session, sessionSchema } from "@/core/session";
 import { Permission } from "@/lib/rbac/permissions";

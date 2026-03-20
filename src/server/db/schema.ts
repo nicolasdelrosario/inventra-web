@@ -9,7 +9,7 @@ import {
   varchar,
 } from "drizzle-orm/pg-core";
 
-import { USER_ROLES,UserRole } from "@/core/constants";
+import { USER_ROLES, UserRole } from "@/core/constants";
 
 const timestamps = {
   createdAt: timestamp("created_at", { withTimezone: true })
@@ -49,6 +49,7 @@ export const companies = pgTable("companies", {
 
   email: text("email").unique(),
   name: text("name").notNull(),
+  description: text("description"),
   logoUrl: text("logo_url"),
 
   ruc: varchar("ruc", { length: 30 }).unique(),

@@ -1,4 +1,4 @@
-import { and,eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { UserRole } from "@/core/constants";
@@ -54,6 +54,7 @@ export abstract class CompanyService {
       .select({
         id: companies.id,
         name: companies.name,
+        description: companies.description,
         logoUrl: companies.logoUrl,
         ruc: companies.ruc,
         country: companies.country,

@@ -118,9 +118,9 @@ export abstract class AuthService {
       .where(eq(usuarios.id, userId))
       .limit(1);
 
-      if (!user) {
-        throw new ServiceError("Usuario no encontrado");
-      }
+    if (!user) {
+      throw new ServiceError("Usuario no encontrado");
+    }
 
     return {
       userId,
@@ -226,9 +226,9 @@ export abstract class AuthService {
       .where(eq(usuarios.id, id))
       .limit(1);
 
-      if (!user) {
-        throw new ServiceError("Usuario no encontrado");
-      }
+    if (!user) {
+      throw new ServiceError("Usuario no encontrado");
+    }
 
     return user;
   }
