@@ -1,29 +1,53 @@
 import { useForm } from "@tanstack/react-form-nextjs";
-import { z } from "zod";
 
-import { createCompanySchema } from "@/models/companies/schemas";
+import {
+  CreateCompanySchema,
+  createCompanySchema,
+  UpdateCompanySchema,
+  updateCompanySchema,
+} from "@/models/companies/schemas";
 
 export const createCompanyFormSchema = createCompanySchema;
-export type CreateCompanyForm = z.infer<typeof createCompanyFormSchema>;
+export type CreateCompanyForm = CreateCompanySchema;
 
-type Props = {
-  onSubmit?: (values: CreateCompanyForm) => Promise<void> | void;
+export const updateCompanyFormSchema = updateCompanySchema;
+export type UpdateCompanyForm = UpdateCompanySchema;
+
+type Props<T> = {
+  defaultValues?: T;
+  onSubmit?: (values: T) => Promise<void> | void;
 };
 
-const defaultValues: CreateCompanyForm = {
+const createDefaultValues: CreateCompanyForm = {
   name: "",
+  description: null,
+  logoUrl: null,
   country: "",
-  ruc: "",
-  industry: "",
-  email: "",
+  ruc: null,
+  industry: null,
+  email: null,
 };
 
-export function useCreateCompanyForm(props?: Props) {
+export function useCreateCompanyForm(props?: Props<CreateCompanyForm>) {
   return useForm({
-    defaultValues,
+    defaultValues: props?.defaultValues ?? createDefaultValues,
 
     validators: {
       onSubmit: createCompanyFormSchema,
+    },
+
+    onSubmit: async ({ value }) => {
+      await props?.onSubmit?.(value);
+    },
+  });
+}
+
+export function useUpdateCompanyForm(props?: Props<UpdateCompanyForm>) {
+  return useForm({
+    defaultValues: props?.defaultValues,
+
+    validators: {
+      onSubmit: updateCompanyFormSchema,
     },
 
     onSubmit: async ({ value }) => {

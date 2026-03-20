@@ -10,6 +10,7 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { useCreateCompanyForm } from "@/models/companies/forms";
 import { useCreateCompany } from "@/models/companies/queries";
@@ -115,7 +116,7 @@ export function CreateCompanyForm({
                 <Input
                   id="company-ruc"
                   name={field.name}
-                  value={field.state.value}
+                  value={field.state.value ?? ""}
                   onChange={(e) => field.handleChange(e.target.value)}
                   onBlur={field.handleBlur}
                   disabled={isPending}
@@ -142,7 +143,7 @@ export function CreateCompanyForm({
                 <Input
                   id="company-industry"
                   name={field.name}
-                  value={field.state.value}
+                  value={field.state.value ?? ""}
                   onChange={(e) => field.handleChange(e.target.value)}
                   onBlur={field.handleBlur}
                   disabled={isPending}
@@ -169,12 +170,39 @@ export function CreateCompanyForm({
                   id="company-email"
                   type="email"
                   name={field.name}
-                  value={field.state.value}
+                  value={field.state.value ?? ""}
                   onChange={(e) => field.handleChange(e.target.value)}
                   onBlur={field.handleBlur}
                   disabled={isPending}
                   aria-invalid={isInvalid}
                   placeholder="contacto@miempresa.com"
+                />
+                {isInvalid && <FieldError errors={field.state.meta.errors} />}
+              </Field>
+            );
+          }}
+        </form.Field>
+
+        <form.Field name="description">
+          {(field) => {
+            const isInvalid =
+              field.state.meta.isTouched && !field.state.meta.isValid;
+
+            return (
+              <Field data-invalid={isInvalid} className="col-span-2">
+                <FieldLabel htmlFor="company-description">
+                  Descripción de la empresa
+                </FieldLabel>
+                <Textarea
+                  id="company-description"
+                  name={field.name}
+                  value={field.state.value ?? ""}
+                  onChange={(e) => field.handleChange(e.target.value)}
+                  onBlur={field.handleBlur}
+                  disabled={isPending}
+                  aria-invalid={isInvalid}
+                  placeholder="Describe brevemente tu empresa..."
+                  rows={4}
                 />
                 {isInvalid && <FieldError errors={field.state.meta.errors} />}
               </Field>

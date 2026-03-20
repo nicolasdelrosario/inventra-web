@@ -1,4 +1,4 @@
-import { JWTPayload, jwtVerify,SignJWT } from "jose";
+import { JWTPayload, jwtVerify, SignJWT } from "jose";
 
 import { env } from "@/env.mjs";
 

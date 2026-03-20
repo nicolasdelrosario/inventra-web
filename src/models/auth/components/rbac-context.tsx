@@ -3,7 +3,7 @@
 import { createContext, useContext } from "react";
 
 import { Session } from "@/core/session";
-import { ActionContext,ActionPermission } from "@/lib/rbac/action-permissions";
+import { ActionContext, ActionPermission } from "@/lib/rbac/action-permissions";
 import { NavigationItem } from "@/lib/rbac/navigation/navigation-config";
 import { Permission } from "@/lib/rbac/permissions";
 

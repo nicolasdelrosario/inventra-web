@@ -9,21 +9,29 @@ export const CompanySchema = z.object({
     .min(2, { error: "Nombre muy corto" })
     .trim()
     .meta({ description: "Nombre de la empresa" }),
+  description: z
+    .string()
+    .nullable()
+    .meta({ description: "Descripción de la empresa" }),
+  logoUrl: z
+    .url()
+    .nullable()
+    .meta({ description: "URL del logo de la empresa" }),
   ruc: z
     .string()
     .length(11, { error: "El RUC debe tener 11 dígitos" })
     .regex(/^\d+$/, { error: "El RUC solo debe contener números" })
-    .optional()
+    .nullable()
     .meta({ description: "RUC de la empresa (Perú: 11 dígitos)" }),
 
   country: z
     .string()
     .min(2, { error: "País es requerido" })
     .meta({ description: "País de la empresa" }),
-  industry: z.string().optional().meta({ description: "Sector / industria" }),
+  industry: z.string().nullable().meta({ description: "Sector / industria" }),
   email: z
     .email({ error: "Email inválido" })
-    .optional()
+    .nullable()
     .meta({ description: "Email de contacto de la empresa" }),
 });
 

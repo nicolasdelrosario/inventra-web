@@ -1,7 +1,7 @@
 import { UserRole } from "@/core/constants";
 import { hasPermission } from "@/lib/rbac/roles";
 
-import { NAVIGATION_CONFIG,NavigationItem } from "./navigation-config";
+import { NAVIGATION_CONFIG, NavigationItem } from "./navigation-config";
 
 export function filterNavigationByRole(
   items: NavigationItem[],

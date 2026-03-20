@@ -5,7 +5,10 @@ import { useRouter } from "next/navigation";
 
 import { Routes } from "@/core/routes";
 import { api } from "@/lib/eden";
-import { CreateCompanySchema } from "@/models/companies/schemas";
+import {
+  CreateCompanySchema,
+  UpdateCompanySchema,
+} from "@/models/companies/schemas";
 
 export function useMyCompanies() {
   return useQuery({
@@ -46,6 +49,27 @@ export function useCreateCompany() {
 
       queryClient.clear();
       router.push(Routes.dashboard.path);
+    },
+  });
+}
+
+export function useUpdateCompany() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (data: UpdateCompanySchema) => {
+      const res = await api.v1.companies["mi-empresa"].patch(data);
+
+      if (res.error) {
+        throw new Error(
+          res.error.value?.message ?? "Error al actualizar empresa"
+        );
+      }
+
+      return res.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["companies"] });
     },
   });
 }
