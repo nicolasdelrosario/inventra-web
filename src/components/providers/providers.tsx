@@ -1,3 +1,5 @@
+import { NuqsAdapter } from "nuqs/adapters/next/app";
+
 import { AuthProvider } from "@/components/providers/auth-provider";
 import { QueryProvider } from "@/components/providers/query-provider";
 import { ThemeProvider } from "@/components/providers/theme-provider";
@@ -16,9 +18,11 @@ export function Providers({ children }: Props) {
       <ThemeProvider>
         <AuthProvider>
           <TooltipProvider>
-            <TanstackDevtoolsProvider />
-            <Toaster />
-            {children}
+            <NuqsAdapter>
+              <TanstackDevtoolsProvider />
+              <Toaster />
+              {children}
+            </NuqsAdapter>
           </TooltipProvider>
         </AuthProvider>
       </ThemeProvider>
