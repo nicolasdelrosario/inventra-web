@@ -55,8 +55,8 @@ export const dataTableConfig = {
   ],
 
   sortOrders: [
-    { label: "Ascendente", value: "asc" as const },
-    { label: "Descendente", value: "desc" as const },
+    { label: "Asc", value: "asc" as const },
+    { label: "Desc", value: "desc" as const },
   ],
 
   filterVariants: [
