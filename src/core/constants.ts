@@ -23,3 +23,5 @@ export const USER_ROLE_LABEL: Record<UserRole, string> = {
   [UserRole.CLERK]: "Empleado",
   [UserRole.VIEWER]: "Solo lectura",
 };
+
+export const DATABASE_PREFIX = "table";
