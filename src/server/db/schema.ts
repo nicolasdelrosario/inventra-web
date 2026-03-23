@@ -23,7 +23,7 @@ const timestamps = {
 
 export const roleEnum = pgEnum("role", USER_ROLES);
 
-export const usuarios = pgTable("usuarios", {
+export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
 
   name: text("name").notNull(),
@@ -43,6 +43,9 @@ export const usuarios = pgTable("usuarios", {
 
   ...timestamps,
 });
+
+export type User = typeof users.$inferSelect;
+export type NewUser = typeof users.$inferInsert;
 
 export const companies = pgTable("companies", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -68,7 +71,7 @@ export const memberships = pgTable(
 
     userId: uuid("user_id")
       .notNull()
-      .references(() => usuarios.id, { onDelete: "cascade" }),
+      .references(() => users.id, { onDelete: "cascade" }),
     companyId: uuid("company_id")
       .notNull()
       .references(() => companies.id, { onDelete: "cascade" }),
