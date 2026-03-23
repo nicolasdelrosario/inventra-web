@@ -10,14 +10,14 @@ import {
   ResetPasswordSchema,
 } from "@/models/auth/schemas";
 import { db } from "@/server/db";
-import { companies, memberships, usuarios } from "@/server/db/schema";
+import { companies, memberships, users } from "@/server/db/schema";
 
 export abstract class AuthService {
   static async register(data: RegisterSchema) {
     const [existing] = await db
-      .select({ id: usuarios.id })
-      .from(usuarios)
-      .where(eq(usuarios.email, data.email))
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.email, data.email))
       .limit(1);
 
     if (existing) {
@@ -29,12 +29,12 @@ export abstract class AuthService {
     const hashedPassword = await bcrypt.hash(data.password, 10);
 
     const [user] = await db
-      .insert(usuarios)
+      .insert(users)
       .values({ ...data, password: hashedPassword })
       .returning({
-        userId: usuarios.id,
-        email: usuarios.email,
-        name: usuarios.name,
+        userId: users.id,
+        email: users.email,
+        name: users.name,
       });
 
     return user;
@@ -45,8 +45,8 @@ export abstract class AuthService {
   ): Promise<Session & { companiesCount: number }> {
     const [user] = await db
       .select()
-      .from(usuarios)
-      .where(eq(usuarios.email, data.email))
+      .from(users)
+      .where(eq(users.email, data.email))
       .limit(1);
 
     if (!user) {
@@ -113,9 +113,9 @@ export abstract class AuthService {
     }
 
     const [user] = await db
-      .select({ name: usuarios.name, email: usuarios.email })
-      .from(usuarios)
-      .where(eq(usuarios.id, userId))
+      .select({ name: users.name, email: users.email })
+      .from(users)
+      .where(eq(users.id, userId))
       .limit(1);
 
     if (!user) {
@@ -153,8 +153,8 @@ export abstract class AuthService {
   static async forgotPassword(email: string) {
     const [user] = await db
       .select()
-      .from(usuarios)
-      .where(eq(usuarios.email, email))
+      .from(users)
+      .where(eq(users.email, email))
       .limit(1);
 
     if (!user) {
@@ -167,12 +167,12 @@ export abstract class AuthService {
     const expires = new Date(Date.now() + 3600000);
 
     await db
-      .update(usuarios)
+      .update(users)
       .set({
         resetPasswordToken: tokenHash,
         resetPasswordExpires: expires,
       })
-      .where(eq(usuarios.id, user.id));
+      .where(eq(users.id, user.id));
 
     // Here we would send an email with the token
     // For now, we'll just return it so it can be used during testing
@@ -186,12 +186,12 @@ export abstract class AuthService {
       .digest("hex");
 
     const [user] = await db
-      .select({ id: usuarios.id })
-      .from(usuarios)
+      .select({ id: users.id })
+      .from(users)
       .where(
         and(
-          eq(usuarios.resetPasswordToken, tokenHash),
-          gt(usuarios.resetPasswordExpires, new Date())
+          eq(users.resetPasswordToken, tokenHash),
+          gt(users.resetPasswordExpires, new Date())
         )
       )
       .limit(1);
@@ -203,27 +203,27 @@ export abstract class AuthService {
     const hashedPassword = await bcrypt.hash(data.password, 10);
 
     await db
-      .update(usuarios)
+      .update(users)
       .set({
         password: hashedPassword,
         resetPasswordToken: null,
         resetPasswordExpires: null,
       })
-      .where(eq(usuarios.id, user.id));
+      .where(eq(users.id, user.id));
   }
 
   static async getUserById(id: string) {
     const [user] = await db
       .select({
-        id: usuarios.id,
-        name: usuarios.name,
-        paternalLastName: usuarios.paternalLastName,
-        maternalLastName: usuarios.maternalLastName,
-        avatar: usuarios.avatar,
-        email: usuarios.email,
+        id: users.id,
+        name: users.name,
+        paternalLastName: users.paternalLastName,
+        maternalLastName: users.maternalLastName,
+        avatar: users.avatar,
+        email: users.email,
       })
-      .from(usuarios)
-      .where(eq(usuarios.id, id))
+      .from(users)
+      .where(eq(users.id, id))
       .limit(1);
 
     if (!user) {

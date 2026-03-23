@@ -1,16 +1,18 @@
-import { and, eq } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, lte } from "drizzle-orm";
 import { z } from "zod";
 
 import { UserRole } from "@/core/constants";
 import { ServiceError } from "@/core/errors";
+import { filterColumns } from "@/lib/filter-columns";
 import {
   changeMemberRoleSchema,
   createCompanySchema,
   inviteMemberSchema,
   updateCompanySchema,
 } from "@/models/companies/schemas";
+import { GetUsersSchema } from "@/models/users/schemas";
 import { db } from "@/server/db";
-import { companies, memberships, usuarios } from "@/server/db/schema";
+import { companies, memberships, users } from "@/server/db/schema";
 
 export abstract class CompanyService {
   static async createCompany(
@@ -95,68 +97,91 @@ export abstract class CompanyService {
     return updated;
   }
 
-  static async getMembers(companyId: string) {
-    return db
-      .select({
-        userId: usuarios.id,
-        name: usuarios.name,
-        email: usuarios.email,
-        role: memberships.role,
-        isActive: memberships.isActive,
-        joinedAt: memberships.createdAt,
-      })
-      .from(memberships)
-      .innerJoin(usuarios, eq(usuarios.id, memberships.userId))
-      .where(eq(memberships.companyId, companyId));
-  }
+  static async getMembers(companyId: string, input: GetUsersSchema) {
+    const offset = (input.page - 1) * input.perPage;
+    const advancedTable =
+      input.filterFlag === "advancedFilters" ||
+      input.filterFlag === "commandFilters";
 
-  static async inviteMember(
-    companyId: string,
-    data: z.infer<typeof inviteMemberSchema>
-  ) {
-    const [user] = await db
-      .select({ id: usuarios.id })
-      .from(usuarios)
-      .where(eq(usuarios.email, data.email))
-      .limit(1);
+    const advancedWhere = filterColumns({
+      table: users,
+      filters: input.filters,
+      joinOperator: input.joinOperator,
+    });
 
-    if (!user) {
-      throw new ServiceError("No existe un usuario con ese email", {
-        cause: { email: data.email },
-      });
-    }
+    const baseWhere = and(
+      eq(memberships.companyId, companyId),
+      input.title ? ilike(users.name, `%${input.title}%`) : undefined,
+      input.createdAt.length > 0
+        ? and(
+            input.createdAt[0]
+              ? gte(
+                  users.createdAt,
+                  (() => {
+                    const date = new Date(input.createdAt[0]);
+                    date.setHours(0, 0, 0, 0);
+                    return date;
+                  })()
+                )
+              : undefined,
+            input.createdAt[1]
+              ? lte(
+                  users.createdAt,
+                  (() => {
+                    const date = new Date(input.createdAt[1]);
+                    date.setHours(23, 59, 59, 999);
+                    return date;
+                  })()
+                )
+              : undefined
+          )
+        : undefined
+    );
 
-    const [existing] = await db
-      .select({ id: memberships.id, isActive: memberships.isActive })
-      .from(memberships)
-      .where(
-        and(
-          eq(memberships.userId, user.id),
-          eq(memberships.companyId, companyId)
-        )
-      )
-      .limit(1);
+    const where = advancedTable
+      ? and(eq(memberships.companyId, companyId), advancedWhere)
+      : baseWhere;
 
-    if (existing?.isActive) {
-      throw new ServiceError("El usuario ya es miembro de esta empresa");
-    }
+    const orderBy =
+      input.sort.length > 0
+        ? input.sort.map((item) =>
+            item.desc ? desc(users[item.id]) : asc(users[item.id])
+          )
+        : [desc(users.createdAt)];
 
-    if (existing) {
-      const [updated] = await db
-        .update(memberships)
-        .set({ role: data.role, isActive: true })
-        .where(eq(memberships.id, existing.id))
-        .returning();
+    return db.transaction(async (tx) => {
+      const data = await tx
+        .select({
+          id: users.id,
+          name: users.name,
+          paternalLastName: users.paternalLastName,
+          maternalLastName: users.maternalLastName,
+          email: users.email,
+          avatar: users.avatar,
+          isActive: memberships.isActive,
+          role: memberships.role,
+          joinedAt: memberships.createdAt,
+          createdAt: users.createdAt,
+        })
+        .from(memberships)
+        .innerJoin(users, eq(users.id, memberships.userId))
+        .where(where)
+        .limit(input.perPage)
+        .offset(offset)
+        .orderBy(...orderBy);
 
-      return updated;
-    }
+      const total = await tx
+        .select({ count: count() })
+        .from(memberships)
+        .innerJoin(users, eq(users.id, memberships.userId))
+        .where(where)
+        .then((res) => res[0]?.count ?? 0);
 
-    const [membership] = await db
-      .insert(memberships)
-      .values({ userId: user.id, companyId, role: data.role })
-      .returning();
-
-    return membership;
+      return {
+        data,
+        pageCount: Math.ceil(total / input.perPage),
+      };
+    });
   }
 
   static async changeMemberRole(
@@ -180,14 +205,14 @@ export abstract class CompanyService {
     return updated;
   }
 
-  static async deactivateMember(companyId: string, targetUserId: string) {
+  static async deactivateMember(companyId: string, userId: string) {
     const [updated] = await db
       .update(memberships)
       .set({ isActive: false })
       .where(
         and(
           eq(memberships.companyId, companyId),
-          eq(memberships.userId, targetUserId)
+          eq(memberships.userId, userId)
         )
       )
       .returning();

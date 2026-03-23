@@ -69,21 +69,6 @@ export const companiesController = new Elysia({
     }
   )
 
-  .get(
-    "/mi-empresa/miembros",
-    async (ctx) => {
-      if (!ctx.session?.companyId)
-        return ctx.status(400, { message: "No tienes una empresa activa" });
-
-      const members = await CompanyService.getMembers(ctx.session.companyId);
-      return ctx.status(200, members);
-    },
-    {
-      requirePermission: Permission.READ_USER,
-      detail: { summary: "Listar miembros" },
-    }
-  )
-
   .post(
     "/mi-empresa/miembros",
     async (ctx) => {
@@ -146,7 +131,7 @@ export const companiesController = new Elysia({
         ctx.session.companyId,
         ctx.params.userId
       );
-      return ctx.status(200, membership);
+      return ctx.status(204, membership);
     },
     {
       params: t.Object({ userId: t.String({ format: "uuid" }) }),
