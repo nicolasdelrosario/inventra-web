@@ -1,3 +1,4 @@
+import { AppHeader } from "@/app/(protected)/dashboard/components/layout/app-header";
 import { SidebarApp } from "@/app/(protected)/dashboard/components/layout/sidebar/sidebar-app";
 import { RBACProvider } from "@/components/providers/rbac-provider";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
@@ -24,7 +25,12 @@ export default async function DashboardLayout({ children }: Props) {
     <RBACProvider session={session}>
       <SidebarProvider>
         <SidebarApp company={company} user={user} role={role} />
-        <SidebarInset>{children}</SidebarInset>
+        <SidebarInset>
+          <div className="relative flex min-h-screen flex-col">
+            <AppHeader />
+            <main className="flex-1">{children}</main>
+          </div>
+        </SidebarInset>
       </SidebarProvider>
     </RBACProvider>
   );
