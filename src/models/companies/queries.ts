@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 
+import { UserRole } from "@/core/constants";
 import { Routes } from "@/core/routes";
 import { api } from "@/lib/eden";
 import {
@@ -70,6 +71,58 @@ export function useUpdateCompany() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["companies"] });
+    },
+  });
+}
+
+export function useChangeMemberRole() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      userId,
+      role,
+    }: {
+      userId: string;
+      role: UserRole;
+    }) => {
+      const res = await api.v1.companies["mi-empresa"]
+        .miembros({ userId })
+        .rol.patch({ role });
+      if (res.error) {
+        throw new Error(res.error.value?.message ?? "Error al cambiar rol");
+      }
+      return res.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["members"] });
+    },
+  });
+}
+
+export function useDeactivateMembers() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (ids: string[]) => {
+      await Promise.all(
+        ids.map(async (userId) => {
+          const res = await api.v1.companies["mi-empresa"]
+            .miembros({ userId })
+            .desactivar.patch();
+
+          if (res.error) {
+            throw new Error(
+              res.error.value?.message ?? "Error al desactivar miembro"
+            );
+          }
+
+          return res.data;
+        })
+      );
+    },
+
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["members"] });
     },
   });
 }
