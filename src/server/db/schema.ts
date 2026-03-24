@@ -1,5 +1,7 @@
 import {
+  AnyPgColumn,
   boolean,
+  index,
   pgEnum,
   pgTable,
   text,
@@ -84,3 +86,32 @@ export const memberships = pgTable(
   },
   (table) => [unique("unique_user_company").on(table.userId, table.companyId)]
 );
+
+export const categories = pgTable(
+  "categories",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+
+    name: text("name").notNull(),
+    description: text("description"),
+
+    parentId: uuid("parent_id").references((): AnyPgColumn => categories.id, {
+      onDelete: "set null",
+    }),
+
+    companyId: uuid("company_id")
+      .notNull()
+      .references(() => companies.id, { onDelete: "cascade" }),
+
+    isActive: boolean("is_active").default(true).notNull(),
+
+    ...timestamps,
+  },
+  (t) => [
+    index("categories_parent_idx").on(t.parentId),
+    index("categories_company_idx").on(t.companyId),
+  ]
+);
+
+export type Category = typeof categories.$inferSelect;
+export type NewCategory = typeof categories.$inferInsert;
