@@ -105,7 +105,19 @@ export function getCategoriesTableColumns({
         variant: "text",
         icon: Text,
       },
-      cell: ({ row }) => row.original.description ?? "-",
+      cell: ({ row }) => row.original.description ?? "—",
+    },
+
+    {
+      id: "parentName",
+      accessorKey: "parentName",
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} label="Categoría padre" />
+      ),
+      cell: ({ row }) => row.original.parentName ?? "—",
+      meta: {
+        label: "Categoría padre",
+      },
     },
 
     {

@@ -1,4 +1,15 @@
-import { and, asc, count, desc, eq, gte, ilike, lte } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  getTableColumns,
+  gte,
+  ilike,
+  lte,
+} from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 
 import { ServiceError } from "@/core/errors";
 import { filterColumns } from "@/lib/filter-columns";
@@ -22,6 +33,7 @@ export abstract class CategoriesService {
   }
 
   static async getAll(input: GetCategoriesSchema, companyId: string) {
+    const parentCategory = alias(categories, "parentCategory");
     const offset = (input.page - 1) * input.perPage;
 
     const advancedTable =
@@ -83,8 +95,12 @@ export abstract class CategoriesService {
 
     return db.transaction(async (tx) => {
       const data = await tx
-        .select()
+        .select({
+          ...getTableColumns(categories),
+          parentName: parentCategory.name,
+        })
         .from(categories)
+        .leftJoin(parentCategory, eq(categories.parentId, parentCategory.id))
         .limit(input.perPage)
         .offset(offset)
         .where(where)
