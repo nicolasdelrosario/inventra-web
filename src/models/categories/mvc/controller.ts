@@ -1,6 +1,7 @@
 import Elysia from "elysia";
-import z from "zod";
+import { ReasonPhrases, StatusCodes } from "http-status-codes";
 
+import { idParamsSchema } from "@/lib/schemas";
 import { CategoriesService } from "@/models/categories/mvc/service";
 import {
   createCategorySchema,
@@ -14,31 +15,41 @@ export const categoriesController = new Elysia({
 })
   .use(authPlugin)
 
-  .get("/", async (ctx) => {
-    if (!ctx.session || !ctx.session.companyId)
-      return ctx.status(401, { message: "No autenticado" });
+  .get(
+    "/",
+    async (ctx) => {
+      if (!ctx.session || !ctx.session.companyId)
+        return ctx.status(StatusCodes.UNAUTHORIZED, {
+          message: ReasonPhrases.UNAUTHORIZED,
+        });
 
-    const categories = await CategoriesService.get(ctx.session.companyId);
+      const categories = await CategoriesService.get(ctx.session.companyId);
 
-    return ctx.status(200, categories);
-  })
+      return ctx.status(StatusCodes.OK, categories);
+    },
+    {
+      detail: { summary: "Obtener categorías" },
+    }
+  )
 
   .post(
     "/",
     async (ctx) => {
       if (!ctx.session || !ctx.session.companyId)
-        return ctx.status(401, { message: "No autenticado" });
+        return ctx.status(StatusCodes.UNAUTHORIZED, {
+          message: ReasonPhrases.UNAUTHORIZED,
+        });
 
       const category = await CategoriesService.create(
         ctx.body,
         ctx.session.companyId
       );
 
-      return ctx.status(201, category);
+      return ctx.status(StatusCodes.CREATED, category);
     },
     {
       body: createCategorySchema,
-      detail: { summary: "Crear empresa" },
+      detail: { summary: "Crear categoría" },
     }
   )
 
@@ -46,7 +57,9 @@ export const categoriesController = new Elysia({
     "/:id",
     async (ctx) => {
       if (!ctx.session || !ctx.session.companyId)
-        return ctx.status(401, { message: "No autenticado" });
+        return ctx.status(StatusCodes.UNAUTHORIZED, {
+          message: ReasonPhrases.UNAUTHORIZED,
+        });
 
       const category = await CategoriesService.update(
         ctx.params.id,
@@ -54,12 +67,12 @@ export const categoriesController = new Elysia({
         ctx.session.companyId
       );
 
-      return ctx.status(200, category);
+      return ctx.status(StatusCodes.OK, category);
     },
     {
-      params: z.object({ id: z.uuid() }),
+      params: idParamsSchema,
       body: updateCategorySchema,
-      detail: { summary: "Actualizar empresa" },
+      detail: { summary: "Actualizar categoría" },
     }
   )
 
@@ -67,14 +80,16 @@ export const categoriesController = new Elysia({
     "/:id",
     async (ctx) => {
       if (!ctx.session || !ctx.session.companyId)
-        return ctx.status(401, { message: "No autenticado" });
+        return ctx.status(StatusCodes.UNAUTHORIZED, {
+          message: ReasonPhrases.UNAUTHORIZED,
+        });
 
       await CategoriesService.delete(ctx.params.id, ctx.session.companyId);
 
-      return ctx.status(204);
+      return ctx.status(StatusCodes.NO_CONTENT);
     },
     {
-      params: z.object({ id: z.uuid() }),
-      detail: { summary: "Eliminar empresa" },
+      params: idParamsSchema,
+      detail: { summary: "Eliminar categoría" },
     }
   );
