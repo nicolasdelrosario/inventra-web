@@ -1,19 +1,58 @@
-import { AppHeader } from "@/app/(protected)/dashboard/components/layout/app-header";
+import { redirect } from "next/navigation";
+import { Suspense } from "react";
 
-export default function Page() {
+import { FeatureFlagsProvider } from "@/app/(protected)/dashboard/components/providers/feature-flags-provider";
+import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
+import { Shell } from "@/components/shell";
+import { getSession } from "@/lib/dal";
+import { getValidFilters } from "@/lib/data-table";
+import { CategoriesService } from "@/models/categories/mvc/service";
+import { categoriesSearchParamsCache } from "@/models/categories/schemas";
+import { SearchParams } from "@/types";
+
+import { CategoriesTable } from "./components/categories-table";
+
+type Props = {
+  searchParams: Promise<SearchParams>;
+};
+
+export default function Page(props: Props) {
   return (
-    <>
-      <AppHeader />
-
-      <div className="px-4 py-6">
-        <div className="mb-6">
-          <h2 className="text-2xl font-semibold"> Configuración de Usuarios</h2>
-
-          <p className="text-sm text-muted-foreground">
-            Administra la información de tus usuarios
-          </p>
-        </div>
-      </div>
-    </>
+    <Shell>
+      <Suspense
+        fallback={
+          <DataTableSkeleton
+            columnCount={6}
+            filterCount={2}
+            cellWidths={["10rem", "15rem", "15rem", "10rem", "6rem", "6rem"]}
+            shrinkZero
+          />
+        }
+      >
+        <FeatureFlagsProvider>
+          <CategoriesTableWrapper {...props} />
+        </FeatureFlagsProvider>
+      </Suspense>
+    </Shell>
   );
+}
+
+async function CategoriesTableWrapper({ searchParams }: Props) {
+  const search = categoriesSearchParamsCache.parse(await searchParams);
+  const validFilters = getValidFilters(search.filters);
+  const session = await getSession();
+
+  if (!session || !session?.companyId) redirect("/seleccionar-empresa");
+
+  const promises = Promise.all([
+    CategoriesService.getAll(
+      {
+        ...search,
+        filters: validFilters,
+      },
+      session.companyId
+    ),
+  ]);
+
+  return <CategoriesTable promises={promises} />;
 }

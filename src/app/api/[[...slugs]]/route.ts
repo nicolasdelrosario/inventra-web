@@ -2,6 +2,7 @@ import { node } from "@elysiajs/node";
 import { Elysia } from "elysia";
 
 import { authController } from "@/models/auth/mvc/controller";
+import { categoriesController } from "@/models/categories/mvc/controller";
 import { companiesController } from "@/models/companies/mvc/controller";
 import { usersController } from "@/models/users/mvc/controller";
 import { authPlugin } from "@/server/plugins/auth";
@@ -16,7 +17,8 @@ const app = new Elysia({
   .use(authPlugin)
   .use(authController)
   .use(companiesController)
-  .use(usersController);
+  .use(usersController)
+  .use(categoriesController);
 
 export type App = typeof app;
 
