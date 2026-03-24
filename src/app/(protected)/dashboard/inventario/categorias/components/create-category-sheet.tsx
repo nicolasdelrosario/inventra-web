@@ -1,0 +1,87 @@
+"use client";
+
+import { Loader, Plus } from "lucide-react";
+import { useRouter } from "next/navigation";
+import * as React from "react";
+import { toast } from "sonner";
+
+import { CategoryForm } from "@/app/(protected)/dashboard/inventario/categorias/components/category-form";
+import { Button } from "@/components/ui/button";
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+import { useCreateCategoryForm } from "@/models/categories/forms";
+import { useCreateCategory } from "@/models/categories/queries";
+import type { CreateCategorySchema } from "@/models/categories/schemas";
+
+export function CreateCategorySheet() {
+  const [open, setOpen] = React.useState(false);
+  const { mutateAsync, isPending } = useCreateCategory();
+  const router = useRouter();
+
+  const form = useCreateCategoryForm({
+    defaultValues: {
+      name: "",
+      description: "",
+      parentId: null,
+      isActive: true,
+    },
+    onSubmit: async (values: CreateCategorySchema) => {
+      await mutateAsync(values, {
+        onSuccess: () => {
+          form.reset();
+          setOpen(false);
+          router.refresh();
+          toast.success("Categoría creada");
+        },
+        onError: (err) => {
+          toast.error(err.message);
+        },
+      });
+    },
+  });
+
+  return (
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger asChild>
+        <Button variant="outline" size="sm">
+          <Plus />
+          New category
+        </Button>
+      </SheetTrigger>
+      <SheetContent className="flex flex-col gap-6 sm:max-w-md">
+        <SheetHeader className="text-left">
+          <SheetTitle>Create category</SheetTitle>
+          <SheetDescription>
+            Fill in the details below to create a new category
+          </SheetDescription>
+        </SheetHeader>
+        <CategoryForm form={form}>
+          <SheetFooter className="gap-2 pt-2 sm:space-x-0">
+            <SheetClose asChild>
+              <Button type="button" variant="outline">
+                Cancel
+              </Button>
+            </SheetClose>
+            <Button type="submit" disabled={isPending}>
+              {isPending && (
+                <Loader
+                  className="mr-2 size-4 animate-spin"
+                  aria-hidden="true"
+                />
+              )}
+              Crear
+            </Button>
+          </SheetFooter>
+        </CategoryForm>
+      </SheetContent>
+    </Sheet>
+  );
+}
