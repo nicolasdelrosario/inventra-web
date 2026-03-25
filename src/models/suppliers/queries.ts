@@ -14,7 +14,9 @@ export function useCreateSupplier() {
       const res = await api.v1.suppliers.post(data);
 
       if (res.error) {
-        throw new Error(res.error.value?.message ?? "Error al crear proveedor");
+        throw new Error(
+          res.error.value?.message ?? "Error al crear el proveedor"
+        );
       }
 
       return res.data;

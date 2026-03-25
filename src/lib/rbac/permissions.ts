@@ -58,6 +58,9 @@ export enum Permission {
   APPROVE_ORDER = "approve_order",
   RECEIVE_ORDER = "receive_order",
 
+  // Kardex
+  READ_KARDEX = "read_kardex",
+
   // Alerts
   READ_ALERT = "read_alert",
   MANAGE_ALERT = "manage_alert",
@@ -88,4 +91,9 @@ export enum Permission {
   // Company Settings
   MANAGE_COMPANY_SETTINGS = "manage_company_settings",
   READ_COMPANY_SETTINGS = "read_company_settings",
+  READ_NOTIFICATIONS = "read_notifications",
+
+  // Tags
+  MANAGE_TAGS = "manage_tags",
+  READ_TAGS = "read_tags",
 }

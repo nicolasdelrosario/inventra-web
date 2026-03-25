@@ -12,7 +12,7 @@ import {
   varchar,
 } from "drizzle-orm/pg-core";
 
-import { USER_ROLES, UserRole } from "@/core/constants";
+import { TAG_ENTITY_TYPES, USER_ROLES, UserRole } from "@/core/constants";
 
 const timestamps = {
   createdAt: timestamp("created_at", { withTimezone: true })
@@ -174,3 +174,70 @@ export const suppliers = pgTable("suppliers", {
 
 export type Supplier = typeof suppliers.$inferSelect;
 export type NewSupplier = typeof suppliers.$inferInsert;
+
+export const tags = pgTable(
+  "tags",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+
+    name: text("name").notNull(),
+    color: text("color").notNull(),
+
+    companyId: uuid("company_id")
+      .notNull()
+      .references(() => companies.id, {
+        onDelete: "cascade",
+      }),
+
+    isActive: boolean("is_active").default(true).notNull(),
+
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("tags_name_company_unique").on(t.name, t.companyId),
+    index("tags_company_idx").on(t.companyId),
+  ]
+);
+
+export type Tag = typeof tags.$inferSelect;
+export type NewTag = typeof tags.$inferInsert;
+
+export const tagEntityEnum = pgEnum("tag_entity_type", TAG_ENTITY_TYPES);
+
+export const taggings = pgTable(
+  "taggins",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+
+    entityType: tagEntityEnum("entity_type").notNull(),
+    entityId: uuid("entity_id").notNull(),
+
+    companyId: uuid("company_id")
+      .notNull()
+      .references(() => companies.id, {
+        onDelete: "cascade",
+      }),
+
+    tagId: uuid("tag_id")
+      .notNull()
+      .references(() => tags.id, {
+        onDelete: "cascade",
+      }),
+
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("taggings_unique").on(
+      t.tagId,
+      t.entityType,
+      t.entityId,
+      t.companyId
+    ),
+    index("taggings_entity_idx").on(t.entityType, t.entityId),
+    index("taggings_tag_idx").on(t.tagId),
+    index("taggings_company_idx").on(t.companyId),
+  ]
+);
+
+export type Tagging = typeof taggings.$inferSelect;
+export type NewTagging = typeof taggings.$inferInsert;
