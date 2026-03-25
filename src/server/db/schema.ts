@@ -145,3 +145,32 @@ export const unitsOfMeasure = pgTable(
 
 export type UnitOfMeasure = typeof unitsOfMeasure.$inferSelect;
 export type NewUnitOfMeasure = typeof unitsOfMeasure.$inferInsert;
+
+export const suppliers = pgTable("suppliers", {
+  id: uuid("id").primaryKey().defaultRandom(),
+
+  name: text("name").notNull(),
+  contact: text("contact"),
+
+  email: text("email"),
+  phone: text("phone"),
+
+  ruc: varchar("ruc", { length: 30 }),
+
+  address: text("address"),
+
+  notes: text("notes"),
+
+  companyId: uuid("company_id")
+    .notNull()
+    .references(() => companies.id, {
+      onDelete: "cascade",
+    }),
+
+  isActive: boolean("is_active").default(true).notNull(),
+
+  ...timestamps,
+});
+
+export type Supplier = typeof suppliers.$inferSelect;
+export type NewSupplier = typeof suppliers.$inferInsert;
