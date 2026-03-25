@@ -24,4 +24,30 @@ export const USER_ROLE_LABEL: Record<UserRole, string> = {
   [UserRole.VIEWER]: "Solo lectura",
 };
 
+export enum TagEntityType {
+  PRODUCT = "product",
+  SUPPLIER = "supplier",
+  CATEGORY = "category",
+  USER = "user",
+  COMPANY = "company",
+}
+
+export const TAG_ENTITY_TYPES = [
+  TagEntityType.PRODUCT,
+  TagEntityType.SUPPLIER,
+  TagEntityType.CATEGORY,
+  TagEntityType.USER,
+  TagEntityType.COMPANY,
+] as const;
+
+export type TagEntityTypeType = (typeof TAG_ENTITY_TYPES)[number];
+
+export const TAG_ENTITY_TYPE_LABEL: Record<TagEntityType, string> = {
+  [TagEntityType.PRODUCT]: "Producto",
+  [TagEntityType.SUPPLIER]: "Proveedor",
+  [TagEntityType.CATEGORY]: "Categoría",
+  [TagEntityType.USER]: "Usuario",
+  [TagEntityType.COMPANY]: "Empresa",
+};
+
 export const DATABASE_PREFIX = "table";

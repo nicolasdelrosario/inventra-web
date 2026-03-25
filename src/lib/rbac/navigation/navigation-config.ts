@@ -15,7 +15,6 @@ import {
   Ruler,
   Settings,
   ShoppingBag,
-  SlidersHorizontal,
   Tag,
   Truck,
   Users,
@@ -137,6 +136,13 @@ export const NAVIGATION_CONFIG: NavigationItem[] = [
         icon: ClipboardList,
         permission: Permission.READ_ORDER,
       },
+      {
+        id: "kardex",
+        label: "Kardex",
+        href: "/dashboard/operaciones/kardex",
+        icon: BarChart3,
+        permission: Permission.READ_KARDEX,
+      },
     ],
   },
 
@@ -195,14 +201,7 @@ export const NAVIGATION_CONFIG: NavigationItem[] = [
         permission: Permission.MANAGE_COMPANY_SETTINGS,
         badge: "Administrador",
       },
-      {
-        id: "custom-fields",
-        label: "Campos",
-        href: "/dashboard/configuracion/campos",
-        icon: SlidersHorizontal,
-        permission: Permission.MANAGE_CUSTOM_FIELDS,
-        badge: "Encargado+",
-      },
+
       {
         id: "users",
         label: "Usuarios",
@@ -210,6 +209,30 @@ export const NAVIGATION_CONFIG: NavigationItem[] = [
         icon: Users,
         permission: Permission.READ_USER,
         badge: "Administrador",
+      },
+
+      {
+        id: "inventory-settings",
+        label: "Inventario",
+        href: "/dashboard/configuracion/inventario",
+        icon: Boxes,
+        permission: Permission.MANAGE_COMPANY_SETTINGS,
+      },
+
+      {
+        id: "tags",
+        label: "Etiquetas",
+        href: "/dashboard/configuracion/etiquetas",
+        icon: Tag,
+        permission: Permission.MANAGE_TAGS,
+      },
+
+      {
+        id: "notifications",
+        label: "Notificaciones",
+        href: "/dashboard/configuracion/notificaciones",
+        icon: Bell,
+        permission: Permission.READ_NOTIFICATIONS,
       },
     ],
   },

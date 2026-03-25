@@ -1,0 +1,77 @@
+import Elysia from "elysia";
+import { ReasonPhrases, StatusCodes } from "http-status-codes";
+
+import { errorHandler } from "@/app/api/[[...slugs]]/error-handler";
+import { idParamsSchema } from "@/lib/schemas";
+import { TagsService } from "@/models/tags/mvc/service";
+import { createTagSchema, updateTagSchema } from "@/models/tags/schemas";
+import { authPlugin } from "@/server/plugins/auth";
+
+export const tagsController = new Elysia({
+  prefix: "/tags",
+  detail: {
+    tags: ["Tags"],
+    description: "Gestión de las etiquetas",
+  },
+})
+  .onError(errorHandler)
+  .use(authPlugin)
+
+  .post(
+    "/",
+    async (ctx) => {
+      if (!ctx.session || !ctx.session.companyId)
+        return ctx.status(StatusCodes.UNAUTHORIZED, {
+          message: ReasonPhrases.UNAUTHORIZED,
+        });
+
+      const tag = await TagsService.create(ctx.body, ctx.session.companyId);
+
+      return ctx.status(StatusCodes.CREATED, tag);
+    },
+    {
+      body: createTagSchema,
+      detail: { summary: "Crear etiqueta" },
+    }
+  )
+
+  .patch(
+    "/:id",
+    async (ctx) => {
+      if (!ctx.session || !ctx.session.companyId)
+        return ctx.status(StatusCodes.UNAUTHORIZED, {
+          message: ReasonPhrases.UNAUTHORIZED,
+        });
+
+      const tag = await TagsService.update(
+        ctx.params.id,
+        ctx.body,
+        ctx.session.companyId
+      );
+
+      return ctx.status(StatusCodes.OK, tag);
+    },
+    {
+      params: idParamsSchema,
+      body: updateTagSchema,
+      detail: { summary: "Actualizar etiqueta" },
+    }
+  )
+
+  .delete(
+    "/:id",
+    async (ctx) => {
+      if (!ctx.session || !ctx.session.companyId)
+        return ctx.status(StatusCodes.UNAUTHORIZED, {
+          message: ReasonPhrases.UNAUTHORIZED,
+        });
+
+      await TagsService.delete(ctx.params.id, ctx.session.companyId);
+
+      return ctx.status(StatusCodes.OK);
+    },
+    {
+      params: idParamsSchema,
+      detail: { summary: "Eliminar etiqueta" },
+    }
+  );
