@@ -19,7 +19,13 @@ type UseUpdateCategoryFormProps = {
 
 export function useCreateCategoryForm(props?: UseCreateCategoryFormProps) {
   return useForm({
-    defaultValues: props?.defaultValues,
+    defaultValues: props?.defaultValues ?? {
+      name: "",
+      description: null,
+      parentId: null,
+      tagIds: [],
+      isActive: true,
+    },
 
     validators: { onSubmit: createCategorySchema },
 
@@ -29,7 +35,13 @@ export function useCreateCategoryForm(props?: UseCreateCategoryFormProps) {
 
 export function useUpdateCategoryForm(props?: UseUpdateCategoryFormProps) {
   return useForm({
-    defaultValues: props?.defaultValues,
+    defaultValues: props?.defaultValues ?? {
+      name: "",
+      description: null,
+      parentId: null,
+      tagIds: [],
+      isActive: true,
+    },
 
     validators: { onSubmit: updateCategorySchema },
 

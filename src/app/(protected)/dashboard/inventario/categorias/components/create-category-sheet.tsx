@@ -29,9 +29,10 @@ export function CreateCategorySheet() {
   const form = useCreateCategoryForm({
     defaultValues: {
       name: "",
-      description: "",
+      description: null,
       parentId: null,
       isActive: true,
+      tagIds: [],
     },
     onSubmit: async (values: CreateCategorySchema) => {
       await mutateAsync(values, {

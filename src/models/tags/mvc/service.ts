@@ -22,6 +22,14 @@ import { db } from "@/server/db";
 import { tags } from "@/server/db/schema";
 
 export abstract class TagsService {
+  static async get(companyId: string) {
+    return db
+      .select()
+      .from(tags)
+      .where(and(eq(tags.companyId, companyId), eq(tags.isActive, true)))
+      .orderBy(asc(tags.name));
+  }
+
   static async getAll(input: GetTagsSchema, companyId: string) {
     const offset = (input.page - 1) * input.perPage;
 

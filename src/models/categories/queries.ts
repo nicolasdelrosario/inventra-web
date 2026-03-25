@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { createQuery } from "react-query-kit";
 
 import { api } from "@/lib/eden";
 import {
@@ -6,21 +7,20 @@ import {
   UpdateCategorySchema,
 } from "@/models/categories/schemas";
 
-export function useCategories() {
-  return useQuery({
-    queryKey: ["categories", "all"],
-    queryFn: async () => {
-      const res = await api.v1.categories.get();
+export const useCategories = createQuery({
+  queryKey: ["categories"],
+  fetcher: async () => {
+    const res = await api.v1.categories.get();
 
-      if (res.error) {
-        throw new Error(
-          res.error.value?.message ?? "Error al obtener categorías"
-        );
-      }
-      return res.data;
-    },
-  });
-}
+    if (res.error) {
+      throw new Error(
+        res.error.value?.message ?? "Error al obtener categorías"
+      );
+    }
+
+    return res.data;
+  },
+});
 
 export function useCreateCategory() {
   const queryClient = useQueryClient();

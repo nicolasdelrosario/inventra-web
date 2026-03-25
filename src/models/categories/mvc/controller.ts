@@ -27,7 +27,7 @@ export const categoriesController = new Elysia({
 
       const categories = await CategoriesService.get(ctx.session.companyId);
 
-      return ctx.status(StatusCodes.OK, categories);
+      return ctx.status(StatusCodes.OK as 200, categories);
     },
     {
       detail: { summary: "Obtener categorías" },

@@ -21,6 +21,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { colorOptions } from "@/lib/colors";
 import { formatDate } from "@/lib/format";
 import { CategoriesService } from "@/models/categories/mvc/service";
 import type { DataTableRowAction } from "@/types/data-table";
@@ -99,13 +100,13 @@ export function getCategoriesTableColumns({
       header: ({ column }) => (
         <DataTableColumnHeader column={column} label="Descripción" />
       ),
+      cell: ({ row }) => row.original.description ?? "—",
       meta: {
         label: "Descripción",
         placeholder: "Buscar por descripción...",
         variant: "text",
         icon: Text,
       },
-      cell: ({ row }) => row.original.description ?? "—",
     },
 
     {
@@ -118,6 +119,39 @@ export function getCategoriesTableColumns({
       meta: {
         label: "Categoría padre",
       },
+    },
+
+    {
+      id: "tags",
+      accessorKey: "tags",
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} label="Tags" />
+      ),
+      cell: ({ row }) => {
+        const tags = row.original.tags ?? [];
+
+        if (tags.length === 0)
+          return <span className="text-muted-foreground">—</span>;
+
+        return (
+          <div className="flex flex-wrap gap-1">
+            {tags.map((tag) => {
+              const option = colorOptions.find((o) => o.value === tag.color);
+
+              return (
+                <Badge key={tag.id} variant="outline">
+                  <span
+                    className={`mr-1 size-2 rounded-full ${option?.class ?? "bg-tag-gray"}`}
+                  />
+                  {tag.name}
+                </Badge>
+              );
+            })}
+          </div>
+        );
+      },
+      meta: { label: "Tags" },
+      enableSorting: false,
     },
 
     {

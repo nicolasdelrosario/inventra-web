@@ -35,9 +35,10 @@ export function UpdateCategorySheet({ category, ...props }: Props) {
   const form = useUpdateCategoryForm({
     defaultValues: {
       name: category?.name ?? "",
-      description: category?.description ?? "",
+      description: category?.description ?? null,
       parentId: category?.parentId ?? null,
       isActive: category?.isActive ?? true,
+      tagIds: category?.tags.map((tag) => tag.id) ?? [],
     },
     onSubmit: async (data: UpdateCategorySchema) => {
       if (!category) return;
