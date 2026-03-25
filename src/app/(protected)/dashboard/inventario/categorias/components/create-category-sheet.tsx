@@ -53,21 +53,21 @@ export function CreateCategorySheet() {
       <SheetTrigger asChild>
         <Button variant="outline" size="sm">
           <Plus />
-          New category
+          Nueva categoría
         </Button>
       </SheetTrigger>
       <SheetContent className="flex flex-col gap-6 sm:max-w-md">
         <SheetHeader className="text-left">
-          <SheetTitle>Create category</SheetTitle>
+          <SheetTitle>Crear categoría</SheetTitle>
           <SheetDescription>
-            Fill in the details below to create a new category
+            Completa los datos para crear una nueva categoría
           </SheetDescription>
         </SheetHeader>
         <CategoryForm form={form}>
           <SheetFooter className="gap-2 pt-2 sm:space-x-0">
             <SheetClose asChild>
               <Button type="button" variant="outline">
-                Cancel
+                Cancelar
               </Button>
             </SheetClose>
             <Button type="submit" disabled={isPending}>

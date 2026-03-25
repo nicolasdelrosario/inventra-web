@@ -1,0 +1,26 @@
+import type { ErrorHandler } from "elysia";
+
+import { ServiceError } from "@/core/errors";
+
+export const errorHandler = (ctx: Parameters<ErrorHandler>[0]) => {
+  console.error(ctx.error);
+
+  if (ctx.error instanceof ServiceError) {
+    return ctx.status(400, {
+      message: ctx.error.message,
+    });
+  }
+
+  if (ctx.code === "INTERNAL_SERVER_ERROR" || ctx.code === "UNKNOWN") {
+    return ctx.status(500, {
+      message: "Ha ocurrido un error interno del servidor",
+    });
+  }
+
+  if (ctx.code === "VALIDATION") {
+    return ctx.status(422, {
+      message: "Ha ocurrido un error de validación",
+      errors: ctx.error.valueError?.errors,
+    });
+  }
+};

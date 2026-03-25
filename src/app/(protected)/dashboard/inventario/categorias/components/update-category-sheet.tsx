@@ -24,16 +24,11 @@ import type { UpdateCategorySchema } from "@/models/categories/schemas";
 type Categories = Awaited<ReturnType<typeof CategoriesService.getAll>>;
 type Category = Categories["data"][number];
 
-interface UpdateCategorySheetProps extends React.ComponentPropsWithRef<
-  typeof Sheet
-> {
+type Props = React.ComponentPropsWithRef<typeof Sheet> & {
   category: Category | null;
-}
+};
 
-export function UpdateCategorySheet({
-  category,
-  ...props
-}: UpdateCategorySheetProps) {
+export function UpdateCategorySheet({ category, ...props }: Props) {
   const { mutateAsync, isPending } = useUpdateCategory();
   const router = useRouter();
 
@@ -66,9 +61,9 @@ export function UpdateCategorySheet({
     <Sheet {...props}>
       <SheetContent className="flex flex-col gap-6 sm:max-w-md">
         <SheetHeader className="text-left">
-          <SheetTitle>Update category</SheetTitle>
+          <SheetTitle>Editar categoría</SheetTitle>
           <SheetDescription>
-            Update the category details and save the changes
+            Actualiza la categoría y guarda los cambios
           </SheetDescription>
         </SheetHeader>
         <CategoryForm form={form} excludeId={category?.id}>

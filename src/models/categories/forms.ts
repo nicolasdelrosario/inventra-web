@@ -7,17 +7,17 @@ import {
   updateCategorySchema,
 } from "@/models/categories/schemas";
 
-type UseCreateUserFormProps = {
+type UseCreateCategoryFormProps = {
   defaultValues: CreateCategorySchema;
   onSubmit: (values: CreateCategorySchema) => Promise<void>;
 };
 
-type UseUpdateUserFormProps = {
+type UseUpdateCategoryFormProps = {
   defaultValues: UpdateCategorySchema;
   onSubmit: (values: UpdateCategorySchema) => Promise<void>;
 };
 
-export function useCreateCategoryForm(props?: UseCreateUserFormProps) {
+export function useCreateCategoryForm(props?: UseCreateCategoryFormProps) {
   return useForm({
     defaultValues: props?.defaultValues,
 
@@ -27,7 +27,7 @@ export function useCreateCategoryForm(props?: UseCreateUserFormProps) {
   });
 }
 
-export function useUpdateCategoryForm(props?: UseUpdateUserFormProps) {
+export function useUpdateCategoryForm(props?: UseUpdateCategoryFormProps) {
   return useForm({
     defaultValues: props?.defaultValues,
 

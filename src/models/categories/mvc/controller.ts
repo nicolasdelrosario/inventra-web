@@ -1,6 +1,7 @@
 import Elysia from "elysia";
 import { ReasonPhrases, StatusCodes } from "http-status-codes";
 
+import { errorHandler } from "@/app/api/[[...slugs]]/error-handler";
 import { idParamsSchema } from "@/lib/schemas";
 import { CategoriesService } from "@/models/categories/mvc/service";
 import {
@@ -13,6 +14,7 @@ export const categoriesController = new Elysia({
   prefix: "/categories",
   detail: { tags: ["Categories"], description: "Gestión de categorías." },
 })
+  .onError(errorHandler)
   .use(authPlugin)
 
   .get(
