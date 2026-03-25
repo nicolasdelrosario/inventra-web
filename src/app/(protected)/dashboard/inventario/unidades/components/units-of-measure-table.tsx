@@ -4,9 +4,9 @@ import { use, useMemo, useState } from "react";
 
 import { useFeatureFlags } from "@/app/(protected)/dashboard/components/providers/feature-flags-provider";
 import { DeleteUnitsOfMeasureDialog } from "@/app/(protected)/dashboard/inventario/unidades/components/delete-units-of-measure-dialog";
-import { UnitsOfMeasureTableActionBar } from "@/app/(protected)/dashboard/inventario/unidades/components/units-of-measure-action-bar";
-import { getUnitsOfMeasureTableColumns } from "@/app/(protected)/dashboard/inventario/unidades/components/units-of-measure-columns";
-import { UnitsOfMeasureTableToolbarActions } from "@/app/(protected)/dashboard/inventario/unidades/components/units-of-measure-toolbar-actions";
+import { UnitsOfMeasureTableActionBar } from "@/app/(protected)/dashboard/inventario/unidades/components/units-of-measure-table-action-bar";
+import { getUnitsOfMeasureTableColumns } from "@/app/(protected)/dashboard/inventario/unidades/components/units-of-measure-table-columns";
+import { UnitsOfMeasureTableToolbarActions } from "@/app/(protected)/dashboard/inventario/unidades/components/units-of-measure-table-toolbar-actions";
 import { UpdateUnitOfMeasureSheet } from "@/app/(protected)/dashboard/inventario/unidades/components/update-unit-of-measure-sheet";
 import { DataTable } from "@/components/data-table/data-table";
 import { DataTableAdvancedToolbar } from "@/components/data-table/data-table-advanced-toolbar";

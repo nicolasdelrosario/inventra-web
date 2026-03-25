@@ -5,6 +5,7 @@ import { FeatureFlagsProvider } from "@/app/(protected)/dashboard/components/pro
 import { UnitsOfMeasureTable } from "@/app/(protected)/dashboard/inventario/unidades/components/units-of-measure-table";
 import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 import { Shell } from "@/components/shell";
+import { Routes } from "@/core/routes";
 import { getSession } from "@/lib/dal";
 import { getValidFilters } from "@/lib/data-table";
 import { UnitsOfMeasureService } from "@/models/units-of-measure/mvc/service";
@@ -29,19 +30,19 @@ export default function Page(props: Props) {
         }
       >
         <FeatureFlagsProvider>
-          <CategoriesTableWrapper {...props} />
+          <UnitsOfMeasureTableWrapper {...props} />
         </FeatureFlagsProvider>
       </Suspense>
     </Shell>
   );
 }
 
-async function CategoriesTableWrapper({ searchParams }: Props) {
+async function UnitsOfMeasureTableWrapper({ searchParams }: Props) {
   const search = unitsOfMeasureSearchParamsCache.parse(await searchParams);
   const validFilters = getValidFilters(search.filters);
   const session = await getSession();
 
-  if (!session || !session?.companyId) redirect("/seleccionar-empresa");
+  if (!session || !session?.companyId) redirect(Routes.home.path);
 
   const promises = Promise.all([
     UnitsOfMeasureService.getAll(

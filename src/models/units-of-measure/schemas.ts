@@ -65,6 +65,10 @@ export const updateUnitOfMeasureSchema = z.object({
   }),
 });
 
+export type GetUnitsOfMeasureSchema = Awaited<
+  ReturnType<typeof unitsOfMeasureSearchParamsCache.parse>
+>;
+
 export type CreateUnitOfMeasureSchema = z.infer<
   typeof createUnitOfMeasureSchema
 >;
