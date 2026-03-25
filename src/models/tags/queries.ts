@@ -1,7 +1,21 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { createQuery } from "react-query-kit";
 
 import { api } from "@/lib/eden";
 import { CreateTagSchema, UpdateTagSchema } from "@/models/tags/schemas";
+
+export const useTags = createQuery({
+  queryKey: ["tags"],
+  fetcher: async () => {
+    const res = await api.v1.tags.get();
+
+    if (res.error) {
+      throw new Error(res.error.value?.message ?? "Error al obtener etiquetas");
+    }
+
+    return res.data;
+  },
+});
 
 export function useCreateTag() {
   const queryClient = useQueryClient();

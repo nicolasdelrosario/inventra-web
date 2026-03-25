@@ -7,10 +7,12 @@ import {
   getTableColumns,
   gte,
   ilike,
+  inArray,
   lte,
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
+import { TagEntityType } from "@/core/constants";
 import { ServiceError } from "@/core/errors";
 import { filterColumns } from "@/lib/filter-columns";
 import {
@@ -18,8 +20,9 @@ import {
   GetCategoriesSchema,
   UpdateCategorySchema,
 } from "@/models/categories/schemas";
+import { TaggingsService } from "@/models/taggings/mvc/service";
 import { db } from "@/server/db";
-import { categories } from "@/server/db/schema";
+import { categories, taggings, tags } from "@/server/db/schema";
 
 export abstract class CategoriesService {
   static async get(companyId: string) {
@@ -112,46 +115,102 @@ export abstract class CategoriesService {
         .where(where)
         .then((res) => res[0]?.count ?? 0);
 
+      const categoryIds = data.map((c) => c.id);
+
+      const tagsData = categoryIds.length
+        ? await tx
+            .select({
+              entityId: taggings.entityId,
+              id: tags.id,
+              name: tags.name,
+              color: tags.color,
+            })
+            .from(taggings)
+            .innerJoin(tags, eq(taggings.tagId, tags.id))
+            .where(
+              and(
+                eq(taggings.companyId, companyId),
+                eq(taggings.entityType, TagEntityType.CATEGORY),
+                inArray(taggings.entityId, categoryIds)
+              )
+            )
+        : [];
+
+      const tagsByCategory = tagsData.reduce<Record<string, typeof tagsData>>(
+        (acc, tag) => {
+          acc[tag.entityId] = [...(acc[tag.entityId] ?? []), tag];
+          return acc;
+        },
+        {}
+      );
+
       return {
-        data,
+        data: data.map((c) => ({ ...c, tags: tagsByCategory[c.id] ?? [] })),
         pageCount: Math.ceil(total / input.perPage),
       };
     });
   }
 
   static async create(data: CreateCategorySchema, companyId: string) {
-    const [created] = await db
-      .insert(categories)
-      .values({ ...data, companyId })
-      .returning();
+    const { tagIds, ...values } = data;
+
+    const created = await db.transaction(async (tx) => {
+      const [category] = await tx
+        .insert(categories)
+        .values({
+          ...values,
+          companyId,
+        })
+        .returning();
+
+      if (!category) throw new ServiceError("Error al crear categoría");
+
+      await TaggingsService.replaceTags({
+        companyId,
+        entityId: category.id,
+        entityType: TagEntityType.CATEGORY,
+        tagIds,
+      });
+
+      return category;
+    });
 
     return created;
   }
 
   static async update(
-    categoryId: string,
+    id: string,
     data: UpdateCategorySchema,
     companyId: string
   ) {
-    const [updated] = await db
-      .update(categories)
-      .set(data)
-      .where(
-        and(eq(categories.id, categoryId), eq(categories.companyId, companyId))
-      )
-      .returning();
+    const { tagIds, ...values } = data;
 
-    if (!updated) throw new ServiceError("Categoria no encontrada");
+    const updated = await db.transaction(async (tx) => {
+      const [category] = await tx
+        .update(categories)
+        .set(values)
+        .where(and(eq(categories.id, id), eq(categories.companyId, companyId)))
+        .returning();
+
+      if (!category) throw new ServiceError("Categoria no encontrada");
+
+      await TaggingsService.replaceTags({
+        companyId,
+        entityId: id,
+        entityType: TagEntityType.CATEGORY,
+        tagIds,
+      });
+
+      return category;
+    });
 
     return updated;
   }
 
-  static async delete(categoryId: string, companyId: string) {
+  static async delete(id: string, companyId: string) {
     const [deleted] = await db
       .delete(categories)
-      .where(
-        and(eq(categories.id, categoryId), eq(categories.companyId, companyId))
-      )
+      .where(and(eq(categories.id, id), eq(categories.companyId, companyId)))
       .returning();
 
     if (!deleted) throw new ServiceError("Categoria no encontrada");
