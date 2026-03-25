@@ -1,0 +1,76 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+
+import { api } from "@/lib/eden";
+import {
+  CreateSupplierSchema,
+  UpdateSupplierSchema,
+} from "@/models/suppliers/schemas";
+
+export function useCreateSupplier() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (data: CreateSupplierSchema) => {
+      const res = await api.v1.suppliers.post(data);
+
+      if (res.error) {
+        throw new Error(res.error.value?.message ?? "Error al crear proveedor");
+      }
+
+      return res.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["suppliers"] });
+    },
+  });
+}
+
+export function useUpdateSupplier() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      id,
+      data,
+    }: {
+      id: string;
+      data: UpdateSupplierSchema;
+    }) => {
+      const res = await api.v1.suppliers({ id }).patch(data);
+
+      if (res.error) {
+        throw new Error(
+          res.error.value?.message ?? "Error al actualizar el proveedor"
+        );
+      }
+
+      return res.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["suppliers"] });
+    },
+  });
+}
+
+export function useDeleteSuppliers() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (ids: string[]) => {
+      await Promise.all(
+        ids.map(async (id) => {
+          const res = await api.v1.suppliers({ id }).delete();
+
+          if (res.error) {
+            throw new Error(
+              res.error.value?.message ?? "Error al eliminar el proveedor"
+            );
+          }
+        })
+      );
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["suppliers"] });
+    },
+  });
+}

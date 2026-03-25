@@ -1,0 +1,112 @@
+"use client";
+
+import { use, useMemo, useState } from "react";
+
+import { useFeatureFlags } from "@/app/(protected)/dashboard/components/providers/feature-flags-provider";
+import { DeleteSuppliersDialog } from "@/app/(protected)/dashboard/proveedores/components/delete-suppliers-dialog";
+import { SuppliersTableActionBar } from "@/app/(protected)/dashboard/proveedores/components/suppliers-table-action-bar";
+import { getSuppliersTableColumns } from "@/app/(protected)/dashboard/proveedores/components/suppliers-table-columns";
+import { SuppliersTableToolbarActions } from "@/app/(protected)/dashboard/proveedores/components/suppliers-table-toolbar-actions";
+import { UpdateSupplierSheet } from "@/app/(protected)/dashboard/proveedores/components/update-supplier-sheet";
+import { DataTable } from "@/components/data-table/data-table";
+import { DataTableAdvancedToolbar } from "@/components/data-table/data-table-advanced-toolbar";
+import { DataTableFilterList } from "@/components/data-table/data-table-filter-list";
+import { DataTableFilterMenu } from "@/components/data-table/data-table-filter-menu";
+import { DataTableSortList } from "@/components/data-table/data-table-sort-list";
+import { DataTableToolbar } from "@/components/data-table/data-table-toolbar";
+import { useDataTable } from "@/hooks/use-data-table";
+import { SuppliersService } from "@/models/suppliers/mvc/service";
+import { DataTableRowAction, QueryKeys } from "@/types/data-table";
+
+type Suppliers = Awaited<ReturnType<typeof SuppliersService.getAll>>;
+type Supplier = Suppliers["data"][number];
+
+type Props = {
+  promises: Promise<[Suppliers]>;
+  queryKeys?: Partial<QueryKeys>;
+};
+
+export function SuppliersTable({ promises, queryKeys }: Props) {
+  const { enableAdvancedFilter, filterFlag } = useFeatureFlags();
+
+  const [{ data, pageCount }] = use(promises);
+
+  const [rowAction, setRowAction] =
+    useState<DataTableRowAction<Supplier> | null>(null);
+
+  const columns = useMemo(
+    () =>
+      getSuppliersTableColumns({
+        setRowAction,
+      }),
+    []
+  );
+
+  const { table, shallow, debounceMs, throttleMs } = useDataTable({
+    data,
+    columns,
+    pageCount,
+    enableAdvancedFilter,
+    initialState: {
+      sorting: [{ id: "createdAt", desc: true }],
+      columnPinning: { right: ["actions"] },
+    },
+    queryKeys,
+    getRowId: (originalRow) => originalRow.id,
+    shallow: false,
+    clearOnDefault: false,
+  });
+
+  return (
+    <>
+      <DataTable
+        table={table}
+        actionBar={<SuppliersTableActionBar table={table} />}
+      >
+        {enableAdvancedFilter ? (
+          <DataTableAdvancedToolbar table={table}>
+            <SuppliersTableToolbarActions table={table} />
+
+            <DataTableSortList table={table} align="start" />
+
+            {filterFlag === "advancedFilters" ? (
+              <DataTableFilterList
+                table={table}
+                shallow={shallow}
+                debounceMs={debounceMs}
+                throttleMs={throttleMs}
+                align="start"
+              />
+            ) : (
+              <DataTableFilterMenu
+                table={table}
+                shallow={shallow}
+                debounceMs={debounceMs}
+                throttleMs={throttleMs}
+              />
+            )}
+          </DataTableAdvancedToolbar>
+        ) : (
+          <DataTableToolbar table={table}>
+            <SuppliersTableToolbarActions table={table} />
+            <DataTableSortList table={table} align="end" />
+          </DataTableToolbar>
+        )}
+      </DataTable>
+
+      <UpdateSupplierSheet
+        open={rowAction?.variant === "update"}
+        onOpenChange={() => setRowAction(null)}
+        supplier={rowAction?.row.original ?? null}
+      />
+
+      <DeleteSuppliersDialog
+        open={rowAction?.variant === "delete"}
+        onOpenChange={() => setRowAction(null)}
+        suppliers={rowAction?.row.original ? [rowAction.row.original] : []}
+        showTrigger={false}
+        onSuccess={() => rowAction?.row.toggleSelected(false)}
+      />
+    </>
+  );
+}
