@@ -19,7 +19,7 @@ export const tagsSearchParamsCache = createSearchParamsCache({
     { id: "createdAt", desc: true },
   ]),
   name: parseAsString.withDefault(""),
-  color: parseAsString.withDefault(""),
+  color: parseAsArrayOf(parseAsString).withDefault([]),
   isActive: parseAsStringEnum(["true", "false"]).withDefault("true"),
   createdAt: parseAsArrayOf(parseAsInteger).withDefault([]),
   // advanced filter

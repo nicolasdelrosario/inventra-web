@@ -22,6 +22,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { colorOptions } from "@/lib/colors";
 import { formatDate } from "@/lib/format";
 import { TagsService } from "@/models/tags/mvc/service";
 import type { DataTableRowAction } from "@/types/data-table";
@@ -108,23 +109,28 @@ export function getTagsTableColumns({ setRowAction }: Props): ColumnDef<Tag>[] {
       ),
 
       cell: ({ row }) => {
-        const color = row.original.color ?? "gray";
+        const value = row.original.color ?? "gray";
+
+        const option = colorOptions.find((o) => o.value === value);
 
         return (
-          <div className="flex items-center gap-2">
-            <span className={`size-3 rounded-full bg-${color}-500`} />
-            <span className="capitalize">{row.original.color}</span>
-          </div>
+          <Badge variant="outline">
+            <span
+              className={`mr-1 size-2 rounded-full ${option?.class ?? "bg-tag-gray"}`}
+            />
+            {option?.label ?? value}
+          </Badge>
         );
       },
 
       meta: {
         label: "Color",
-        variant: "text",
+        variant: "multiSelect",
         icon: Palette,
+        options: colorOptions,
       },
 
-      enableColumnFilter: false,
+      enableColumnFilter: true,
     },
 
     {

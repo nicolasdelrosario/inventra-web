@@ -7,6 +7,7 @@ import {
   getTableColumns,
   gte,
   ilike,
+  inArray,
   lte,
 } from "drizzle-orm";
 
@@ -41,7 +42,9 @@ export abstract class TagsService {
 
           input.name ? ilike(tags.name, `%${input.name}%`) : undefined,
 
-          input.color ? ilike(tags.color, `%${input.color}%`) : undefined,
+          input.color && input.color.length > 0
+            ? inArray(tags.color, input.color)
+            : undefined,
 
           input.isActive
             ? eq(tags.isActive, input.isActive === "true")
