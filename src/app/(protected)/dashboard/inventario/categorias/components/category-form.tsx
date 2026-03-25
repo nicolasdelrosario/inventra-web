@@ -2,6 +2,7 @@
 
 import * as React from "react";
 
+import { TagsSelector } from "@/app/(protected)/dashboard/components/tags-selector";
 import {
   Field,
   FieldError,
@@ -101,6 +102,25 @@ export function CategoryForm({ form, children, excludeId }: Props) {
                     ))}
                   </SelectContent>
                 </Select>
+                {hasError && <FieldError errors={field.state.meta.errors} />}
+              </Field>
+            );
+          }}
+        </form.Field>
+
+        <form.Field name="tagIds">
+          {(field) => {
+            const hasError = field.state.meta.errors.length > 0;
+
+            return (
+              <Field data-invalid={hasError}>
+                <FieldLabel>Tags</FieldLabel>
+
+                <TagsSelector
+                  value={field.state.value}
+                  onChange={field.handleChange}
+                />
+
                 {hasError && <FieldError errors={field.state.meta.errors} />}
               </Field>
             );
