@@ -7,6 +7,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
@@ -110,8 +111,37 @@ export const categories = pgTable(
   (t) => [
     index("categories_parent_idx").on(t.parentId),
     index("categories_company_idx").on(t.companyId),
+    uniqueIndex("categories_name_company_unique").on(t.name, t.companyId),
   ]
 );
 
 export type Category = typeof categories.$inferSelect;
 export type NewCategory = typeof categories.$inferInsert;
+
+export const unitsOfMeasure = pgTable(
+  "units_of_measure",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+
+    name: text("name").notNull(),
+    symbol: text("symbol").notNull(),
+
+    companyId: uuid("company_id")
+      .notNull()
+      .references(() => companies.id, {
+        onDelete: "cascade",
+      }),
+
+    isActive: boolean("is_active").default(true).notNull(),
+
+    ...timestamps,
+  },
+  (t) => [
+    index("units_company_idx").on(t.companyId),
+    uniqueIndex("units_name_company_unique").on(t.name, t.companyId),
+    uniqueIndex("units_symbol_company_unique").on(t.symbol, t.companyId),
+  ]
+);
+
+export type UnitOfMeasure = typeof unitsOfMeasure.$inferSelect;
+export type NewUnitOfMeasure = typeof unitsOfMeasure.$inferInsert;
