@@ -8,6 +8,7 @@ import { getSession } from "@/lib/dal";
 import { getValidFilters } from "@/lib/data-table";
 import { CategoriesService } from "@/models/categories/mvc/service";
 import { categoriesSearchParamsCache } from "@/models/categories/schemas";
+import { TagsService } from "@/models/tags/mvc/service";
 import { SearchParams } from "@/types";
 
 import { CategoriesTable } from "./components/categories-table";
@@ -52,6 +53,7 @@ async function CategoriesTableWrapper({ searchParams }: Props) {
       },
       session.companyId
     ),
+    TagsService.get(session.companyId),
   ]);
 
   return <CategoriesTable promises={promises} />;

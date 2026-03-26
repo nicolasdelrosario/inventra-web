@@ -2,10 +2,13 @@
 
 import type { ColumnDef } from "@tanstack/react-table";
 import {
+  Activity,
   CalendarIcon,
   Check,
   CircleDashed,
   Ellipsis,
+  Folder,
+  Palette,
   Text,
 } from "lucide-react";
 import * as React from "react";
@@ -24,12 +27,15 @@ import {
 import { colorOptions } from "@/lib/colors";
 import { formatDate } from "@/lib/format";
 import { CategoriesService } from "@/models/categories/mvc/service";
+import { TagsService } from "@/models/tags/mvc/service";
 import type { DataTableRowAction } from "@/types/data-table";
 
 type Categories = Awaited<ReturnType<typeof CategoriesService.getAll>>;
+type Tags = Awaited<ReturnType<typeof TagsService.get>>;
 type Category = Categories["data"][number];
 
 interface Props {
+  tags: Tags;
   setRowAction: React.Dispatch<
     React.SetStateAction<DataTableRowAction<Category> | null>
   >;
@@ -49,6 +55,7 @@ const statusOptions = [
 ];
 
 export function getCategoriesTableColumns({
+  tags,
   setRowAction,
 }: Props): ColumnDef<Category>[] {
   return [
@@ -107,6 +114,7 @@ export function getCategoriesTableColumns({
         variant: "text",
         icon: Text,
       },
+      enableColumnFilter: true,
     },
 
     {
@@ -118,12 +126,16 @@ export function getCategoriesTableColumns({
       cell: ({ row }) => row.original.parentName ?? "—",
       meta: {
         label: "Categoría padre",
+        placeholder: "Buscar por categoría padre...",
+        variant: "text",
+        icon: Folder,
       },
+      enableColumnFilter: true,
     },
 
     {
-      id: "tags",
-      accessorKey: "tags",
+      id: "tagsIds",
+      accessorKey: "tagsIds",
       header: ({ column }) => (
         <DataTableColumnHeader column={column} label="Tags" />
       ),
@@ -150,8 +162,34 @@ export function getCategoriesTableColumns({
           </div>
         );
       },
-      meta: { label: "Tags" },
+      meta: {
+        label: "Tags",
+        variant: "multiSelect",
+        options: tags.map((t) => {
+          const colorOption = colorOptions.find((c) => c.value === t.color);
+          return {
+            label: t.name,
+            value: t.id,
+            icon: colorOption
+              ? () => (
+                  <span
+                    className={`size-2 rounded-full ${colorOption.class}`}
+                  />
+                )
+              : undefined,
+          };
+        }),
+        icon: Palette,
+      },
       enableSorting: false,
+      enableColumnFilter: true,
+      filterFn: (row, id, filterValue: string[]) => {
+        const rowTags = row.getValue<{ name: string; id: string }[]>(id) ?? [];
+        return (
+          filterValue.length === 0 ||
+          rowTags.some((t) => filterValue.includes(t.id))
+        );
+      },
     },
 
     {
@@ -183,6 +221,7 @@ export function getCategoriesTableColumns({
         label: "Estado",
         variant: "select",
         options: statusOptions,
+        icon: Activity,
       },
 
       enableColumnFilter: true,

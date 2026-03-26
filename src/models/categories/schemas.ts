@@ -21,10 +21,13 @@ export const categoriesSearchParamsCache = createSearchParamsCache({
     { id: "createdAt", desc: true },
   ]),
   name: parseAsString.withDefault(""),
+  description: parseAsString.withDefault(""),
+  parentName: parseAsString.withDefault(""),
   createdAt: parseAsArrayOf(parseAsInteger).withDefault([]),
   isActive: parseAsStringEnum(["true", "false"]).withDefault("true"),
   parentId: parseAsString.withDefault(""),
   // advanced filter
+  tagIds: parseAsArrayOf(parseAsString).withDefault([]),
   filters: getFiltersStateParser().withDefault([]),
   joinOperator: parseAsStringEnum(["and", "or"]).withDefault("and"),
 });

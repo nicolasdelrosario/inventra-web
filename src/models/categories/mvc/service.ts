@@ -55,12 +55,35 @@ export abstract class CategoriesService {
           eq(categories.companyId, companyId),
 
           input.name ? ilike(categories.name, `%${input.name}%`) : undefined,
+          input.description
+            ? ilike(categories.description, `%${input.description}%`)
+            : undefined,
 
           input.isActive
             ? eq(categories.isActive, input.isActive === "true")
             : undefined,
 
           input.parentId ? eq(categories.parentId, input.parentId) : undefined,
+
+          input.parentName
+            ? ilike(parentCategory.name, `%${input.parentName}%`)
+            : undefined,
+
+          input.tagIds.length > 0
+            ? inArray(
+                categories.id,
+                db
+                  .select({ id: taggings.entityId })
+                  .from(taggings)
+                  .where(
+                    and(
+                      eq(taggings.companyId, companyId),
+                      eq(taggings.entityType, TagEntityType.CATEGORY),
+                      inArray(taggings.tagId, input.tagIds)
+                    )
+                  )
+              )
+            : undefined,
 
           input.createdAt.length > 0
             ? and(
@@ -74,7 +97,6 @@ export abstract class CategoriesService {
                       })()
                     )
                   : undefined,
-
                 input.createdAt[1]
                   ? lte(
                       categories.createdAt,
@@ -91,9 +113,16 @@ export abstract class CategoriesService {
 
     const orderBy =
       input.sort.length > 0
-        ? input.sort.map((item) =>
-            item.desc ? desc(categories[item.id]) : asc(categories[item.id])
-          )
+        ? input.sort.map((item) => {
+            if ((item.id as string) === "parentName") {
+              return item.desc
+                ? desc(parentCategory.name)
+                : asc(parentCategory.name);
+            }
+            return item.desc
+              ? desc(categories[item.id])
+              : asc(categories[item.id]);
+          })
         : [desc(categories.createdAt)];
 
     return db.transaction(async (tx) => {

@@ -45,7 +45,7 @@ export function TagsSelector({ value, onChange }: Props) {
     <div className="space-y-2">
       <div className="flex min-h-10 flex-wrap items-center gap-2 rounded-md border px-3 py-2">
         {selectedTags.length === 0 && (
-          <span className="text-sm text-muted-foreground">Sin tags</span>
+          <span className="text-sm text-muted-foreground">Sin etiquetas</span>
         )}
 
         {selectedTags.map((tag) => {
@@ -92,7 +92,7 @@ export function TagsSelector({ value, onChange }: Props) {
             <Command>
               <CommandList>
                 <CommandEmpty>
-                  {isLoading ? "Cargando..." : "Sin tags"}
+                  {isLoading ? "Cargando..." : "Sin etiquetas"}
                 </CommandEmpty>
 
                 <CommandGroup>

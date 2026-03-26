@@ -16,20 +16,22 @@ import { DataTableSortList } from "@/components/data-table/data-table-sort-list"
 import { DataTableToolbar } from "@/components/data-table/data-table-toolbar";
 import { useDataTable } from "@/hooks/use-data-table";
 import { CategoriesService } from "@/models/categories/mvc/service";
+import { TagsService } from "@/models/tags/mvc/service";
 import { DataTableRowAction, QueryKeys } from "@/types/data-table";
 
 type Categories = Awaited<ReturnType<typeof CategoriesService.getAll>>;
+type Tags = Awaited<ReturnType<typeof TagsService.get>>;
 type Category = Categories["data"][number];
 
 type Props = {
-  promises: Promise<[Categories]>;
+  promises: Promise<[Categories, Tags]>;
   queryKeys?: Partial<QueryKeys>;
 };
 
 export function CategoriesTable({ promises, queryKeys }: Props) {
   const { enableAdvancedFilter, filterFlag } = useFeatureFlags();
 
-  const [{ data, pageCount }] = use(promises);
+  const [{ data, pageCount }, tags] = use(promises);
 
   const [rowAction, setRowAction] =
     useState<DataTableRowAction<Category> | null>(null);
@@ -37,9 +39,10 @@ export function CategoriesTable({ promises, queryKeys }: Props) {
   const columns = useMemo(
     () =>
       getCategoriesTableColumns({
+        tags,
         setRowAction,
       }),
-    []
+    [tags]
   );
 
   const { table, shallow, debounceMs, throttleMs } = useDataTable({
