@@ -1,10 +1,26 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { createQuery } from "react-query-kit";
 
 import { api } from "@/lib/eden";
 import {
   CreateUnitOfMeasureSchema,
   UpdateUnitOfMeasureSchema,
 } from "@/models/units-of-measure/schemas";
+
+export const useUnitsOfMeasure = createQuery({
+  queryKey: ["units-of-measure"],
+  fetcher: async () => {
+    const res = await api.v1["units-of-measure"].get();
+
+    if (res.error) {
+      throw new Error(
+        res.error.value?.message ?? "Error al obtener unidades de medida"
+      );
+    }
+
+    return res.data;
+  },
+});
 
 export function useCreateUnitOfMeasure() {
   const queryClient = useQueryClient();

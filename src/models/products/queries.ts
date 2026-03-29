@@ -1,0 +1,71 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+
+import { api } from "@/lib/eden";
+import {
+  CreateProductSchema,
+  UpdateProductSchema,
+} from "@/models/products/schemas";
+
+export function useCreateProduct() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (data: CreateProductSchema) => {
+      const res = await api.v1.products.post(data);
+
+      if (res.error) {
+        throw new Error(res.error.value?.message ?? "Error al crear producto");
+      }
+
+      return res.data;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["products"] }),
+  });
+}
+
+export function useUpdateProduct() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      id,
+      data,
+    }: {
+      id: string;
+      data: UpdateProductSchema;
+    }) => {
+      const res = await api.v1.products({ id }).patch(data);
+
+      if (res.error) {
+        throw new Error(
+          res.error.value?.message ?? "Error al actualizar producto"
+        );
+      }
+
+      return res.data;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["products"] }),
+  });
+}
+
+export function useDeleteProducts() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (ids: string[]) => {
+      await Promise.all(
+        ids.map(async (id) => {
+          const res = await api.v1.products({ id }).delete();
+          if (res.error) {
+            throw new Error(
+              res.error.value?.message ?? "Error al eliminar producto"
+            );
+          }
+        })
+      );
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["products"] });
+    },
+  });
+}

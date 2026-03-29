@@ -2,6 +2,7 @@ import {
   AnyPgColumn,
   boolean,
   index,
+  integer,
   pgEnum,
   pgTable,
   text,
@@ -128,9 +129,7 @@ export const unitsOfMeasure = pgTable(
 
     companyId: uuid("company_id")
       .notNull()
-      .references(() => companies.id, {
-        onDelete: "cascade",
-      }),
+      .references(() => companies.id, { onDelete: "cascade" }),
 
     isActive: boolean("is_active").default(true).notNull(),
 
@@ -146,31 +145,32 @@ export const unitsOfMeasure = pgTable(
 export type UnitOfMeasure = typeof unitsOfMeasure.$inferSelect;
 export type NewUnitOfMeasure = typeof unitsOfMeasure.$inferInsert;
 
-export const suppliers = pgTable("suppliers", {
-  id: uuid("id").primaryKey().defaultRandom(),
+export const suppliers = pgTable(
+  "suppliers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
 
-  name: text("name").notNull(),
-  contact: text("contact"),
+    name: text("name").notNull(),
+    contact: text("contact"),
 
-  email: text("email"),
-  phone: text("phone"),
+    email: text("email"),
+    phone: text("phone"),
 
-  ruc: varchar("ruc", { length: 30 }),
+    ruc: varchar("ruc", { length: 30 }),
 
-  address: text("address"),
+    address: text("address"),
+    notes: text("notes"),
 
-  notes: text("notes"),
+    companyId: uuid("company_id")
+      .notNull()
+      .references(() => companies.id, { onDelete: "cascade" }),
 
-  companyId: uuid("company_id")
-    .notNull()
-    .references(() => companies.id, {
-      onDelete: "cascade",
-    }),
+    isActive: boolean("is_active").default(true).notNull(),
 
-  isActive: boolean("is_active").default(true).notNull(),
-
-  ...timestamps,
-});
+    ...timestamps,
+  },
+  (t) => [index("suppliers_company_idx").on(t.companyId)]
+);
 
 export type Supplier = typeof suppliers.$inferSelect;
 export type NewSupplier = typeof suppliers.$inferInsert;
@@ -185,9 +185,7 @@ export const tags = pgTable(
 
     companyId: uuid("company_id")
       .notNull()
-      .references(() => companies.id, {
-        onDelete: "cascade",
-      }),
+      .references(() => companies.id, { onDelete: "cascade" }),
 
     isActive: boolean("is_active").default(true).notNull(),
 
@@ -214,15 +212,11 @@ export const taggings = pgTable(
 
     companyId: uuid("company_id")
       .notNull()
-      .references(() => companies.id, {
-        onDelete: "cascade",
-      }),
+      .references(() => companies.id, { onDelete: "cascade" }),
 
     tagId: uuid("tag_id")
       .notNull()
-      .references(() => tags.id, {
-        onDelete: "cascade",
-      }),
+      .references(() => tags.id, { onDelete: "cascade" }),
 
     ...timestamps,
   },
@@ -241,3 +235,208 @@ export const taggings = pgTable(
 
 export type Tagging = typeof taggings.$inferSelect;
 export type NewTagging = typeof taggings.$inferInsert;
+
+export const products = pgTable(
+  "products",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+
+    companyId: uuid("company_id")
+      .notNull()
+      .references(() => companies.id, { onDelete: "cascade" }),
+
+    sku: text("sku").notNull(),
+    barcode: text("barcode"),
+
+    name: text("name").notNull(),
+    description: text("description"),
+
+    categoryId: uuid("category_id").references(() => categories.id, {
+      onDelete: "set null",
+    }),
+
+    unitOfMeasureId: uuid("unit_of_measure_id").references(
+      () => unitsOfMeasure.id,
+      {
+        onDelete: "set null",
+      }
+    ),
+
+    hasVariants: boolean("has_variants").notNull().default(false),
+    hasLots: boolean("has_lots").notNull().default(false),
+
+    minStock: integer("min_stock").notNull().default(0),
+    maxStock: integer("max_stock").notNull().default(0),
+
+    costPrice: integer("cost_price").notNull().default(0),
+    salePrice: integer("sale_price").notNull().default(0),
+
+    imageUrl: text("image_url"),
+    isActive: boolean("is_active").notNull().default(true),
+
+    ...timestamps,
+  },
+  (t) => [
+    index("products_company_idx").on(t.companyId),
+    index("products_category_idx").on(t.categoryId),
+    index("products_unit_of_measure_idx").on(t.unitOfMeasureId),
+    uniqueIndex("products_sku_company_unique_idx").on(t.sku, t.companyId),
+    uniqueIndex("products_barcode_company_unique_idx").on(
+      t.barcode,
+      t.companyId
+    ),
+  ]
+);
+
+export type Product = typeof products.$inferSelect;
+export type NewProduct = typeof products.$inferInsert;
+
+export const productOptions = pgTable(
+  "product_options",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+
+    companyId: uuid("company_id")
+      .notNull()
+      .references(() => companies.id, { onDelete: "cascade" }),
+
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+
+    name: text("name").notNull(),
+
+    ...timestamps,
+  },
+  (t) => [
+    index("product_options_product_idx").on(t.productId),
+    uniqueIndex("product_options_name_product_unique_idx").on(
+      t.name,
+      t.productId
+    ),
+  ]
+);
+
+export type ProductOption = typeof productOptions.$inferSelect;
+export type NewProductOption = typeof productOptions.$inferInsert;
+
+export const productOptionValues = pgTable(
+  "product_option_values",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+
+    companyId: uuid("company_id")
+      .notNull()
+      .references(() => companies.id, { onDelete: "cascade" }),
+
+    optionId: uuid("option_id")
+      .notNull()
+      .references(() => productOptions.id, { onDelete: "cascade" }),
+
+    value: text("value").notNull(),
+
+    ...timestamps,
+  },
+  (t) => [
+    index("product_option_values_option_idx").on(t.optionId),
+    uniqueIndex("product_option_values_unique_idx").on(t.value, t.optionId),
+  ]
+);
+
+export type ProductOptionValue = typeof productOptionValues.$inferSelect;
+export type NewProductOptionValue = typeof productOptionValues.$inferInsert;
+
+export const productVariants = pgTable(
+  "product_variants",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+
+    companyId: uuid("company_id")
+      .notNull()
+      .references(() => companies.id, { onDelete: "cascade" }),
+
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+
+    sku: text("sku").notNull(),
+    name: text("name").notNull(),
+
+    costPrice: integer("cost_price").notNull().default(0),
+    salePrice: integer("sale_price").notNull().default(0),
+
+    imageUrl: text("image_url"),
+    isActive: boolean("is_active").notNull().default(true),
+
+    ...timestamps,
+  },
+  (t) => [
+    index("product_variants_product_idx").on(t.productId),
+    uniqueIndex("product_variants_sku_company_unique_idx").on(
+      t.sku,
+      t.companyId
+    ),
+  ]
+);
+
+export type ProductVariant = typeof productVariants.$inferSelect;
+export type NewProductVariant = typeof productVariants.$inferInsert;
+
+export const variantValues = pgTable(
+  "variant_values",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+
+    companyId: uuid("company_id")
+      .notNull()
+      .references(() => companies.id, { onDelete: "cascade" }),
+
+    variantId: uuid("variant_id")
+      .notNull()
+      .references(() => productVariants.id, { onDelete: "cascade" }),
+
+    optionValueId: uuid("option_value_id")
+      .notNull()
+      .references(() => productOptionValues.id, { onDelete: "cascade" }),
+  },
+  (t) => [
+    index("variant_values_variant_idx").on(t.variantId),
+    uniqueIndex("variant_values_unique_idx").on(t.variantId, t.optionValueId),
+  ]
+);
+
+export type VariantValue = typeof variantValues.$inferSelect;
+export type NewVariantValue = typeof variantValues.$inferInsert;
+
+export const productSuppliers = pgTable(
+  "product_suppliers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+
+    companyId: uuid("company_id")
+      .notNull()
+      .references(() => companies.id, { onDelete: "cascade" }),
+
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+
+    supplierId: uuid("supplier_id")
+      .notNull()
+      .references(() => suppliers.id, { onDelete: "cascade" }),
+
+    supplierSku: text("supplier_sku"),
+    leadTimeDays: integer("lead_time_days"),
+    lastPrice: integer("last_price"),
+
+    ...timestamps,
+  },
+  (t) => [
+    index("product_suppliers_product_idx").on(t.productId),
+    index("product_suppliers_supplier_idx").on(t.supplierId),
+    uniqueIndex("product_suppliers_unique_idx").on(t.productId, t.supplierId),
+  ]
+);
+
+export type ProductSupplier = typeof productSuppliers.$inferSelect;
+export type NewProductSupplier = typeof productSuppliers.$inferInsert;

@@ -1,0 +1,80 @@
+import Elysia from "elysia";
+import { ReasonPhrases, StatusCodes } from "http-status-codes";
+
+import { errorHandler } from "@/app/api/[[...slugs]]/error-handler";
+import { idParamsSchema } from "@/lib/schemas";
+import { ProductsService } from "@/models/products/mvc/service";
+import {
+  createProductSchema,
+  updateProductSchema,
+} from "@/models/products/schemas";
+import { authPlugin } from "@/server/plugins/auth";
+
+export const productsController = new Elysia({
+  prefix: "/products",
+  detail: { tags: ["Products"], description: "Gestión de productos." },
+})
+  .onError(errorHandler)
+  .use(authPlugin)
+
+  .post(
+    "/",
+    async (ctx) => {
+      if (!ctx.session || !ctx.session.companyId)
+        return ctx.status(StatusCodes.UNAUTHORIZED, {
+          message: ReasonPhrases.UNAUTHORIZED,
+        });
+
+      const product = await ProductsService.create(
+        ctx.body,
+        ctx.session.companyId
+      );
+
+      return ctx.status(StatusCodes.CREATED, product);
+    },
+    {
+      body: createProductSchema,
+      detail: { summary: "Crear producto" },
+    }
+  )
+
+  .patch(
+    "/:id",
+    async (ctx) => {
+      if (!ctx.session || !ctx.session.companyId)
+        return ctx.status(StatusCodes.UNAUTHORIZED, {
+          message: ReasonPhrases.UNAUTHORIZED,
+        });
+
+      const product = await ProductsService.update(
+        ctx.params.id,
+        ctx.body,
+        ctx.session.companyId
+      );
+
+      return ctx.status(StatusCodes.OK, product);
+    },
+    {
+      params: idParamsSchema,
+      body: updateProductSchema,
+      detail: { summary: "Actualizar producto" },
+    }
+  )
+
+  .delete(
+    "/:id",
+    async (ctx) => {
+      if (!ctx.session || !ctx.session.companyId)
+        return ctx.status(StatusCodes.UNAUTHORIZED, {
+          message: ReasonPhrases.UNAUTHORIZED,
+        });
+
+      await ProductsService.delete(ctx.params.id, ctx.session.companyId);
+
+      return ctx.status(StatusCodes.NO_CONTENT);
+    },
+    {
+      params: idParamsSchema,
+      detail: { summary: "Eliminar producto" },
+    }
+  );

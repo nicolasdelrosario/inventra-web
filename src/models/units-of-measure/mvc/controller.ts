@@ -20,6 +20,25 @@ export const unitsOfMeasureController = new Elysia({
   .onError(errorHandler)
   .use(authPlugin)
 
+  .get(
+    "/",
+    async (ctx) => {
+      if (!ctx.session || !ctx.session.companyId)
+        return ctx.status(StatusCodes.UNAUTHORIZED, {
+          message: ReasonPhrases.UNAUTHORIZED,
+        });
+
+      const unitsOfMeasure = await UnitsOfMeasureService.get(
+        ctx.session.companyId
+      );
+
+      return ctx.status(StatusCodes.OK as 200, unitsOfMeasure);
+    },
+    {
+      detail: { summary: "Obtener unidades de medida" },
+    }
+  )
+
   .post(
     "/",
     async (ctx) => {
