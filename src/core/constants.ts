@@ -1,3 +1,9 @@
+export const DEFAULT_LOCALE = "es-PE";
+
+export const PEN_LOCALE = "es-PE";
+export const PEN_CURRENCY = "PEN";
+export const CENTS_PER_SOL = 100;
+
 export enum UserRole {
   SUPER_ADMIN = "super_admin",
   ADMIN = "admin",
