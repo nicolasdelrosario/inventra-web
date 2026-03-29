@@ -117,7 +117,7 @@ export function CategoryForm({ form, children, excludeId }: Props) {
                 <FieldLabel>Tags</FieldLabel>
 
                 <TagsSelector
-                  value={field.state.value}
+                  value={field.state.value ?? []}
                   onChange={field.handleChange}
                 />
 

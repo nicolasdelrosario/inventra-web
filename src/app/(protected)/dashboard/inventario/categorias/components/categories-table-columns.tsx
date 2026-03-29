@@ -34,12 +34,12 @@ type Categories = Awaited<ReturnType<typeof CategoriesService.getAll>>;
 type Tags = Awaited<ReturnType<typeof TagsService.get>>;
 type Category = Categories["data"][number];
 
-interface Props {
+type Props = {
   tags: Tags;
   setRowAction: React.Dispatch<
     React.SetStateAction<DataTableRowAction<Category> | null>
   >;
-}
+};
 
 const statusOptions = [
   {
@@ -114,7 +114,7 @@ export function getCategoriesTableColumns({
         variant: "text",
         icon: Text,
       },
-      enableColumnFilter: true,
+      enableColumnFilter: false,
     },
 
     {
@@ -130,7 +130,7 @@ export function getCategoriesTableColumns({
         variant: "text",
         icon: Folder,
       },
-      enableColumnFilter: true,
+      enableColumnFilter: false,
     },
 
     {
