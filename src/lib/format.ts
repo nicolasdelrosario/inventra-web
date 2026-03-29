@@ -1,17 +1,58 @@
+import { DEFAULT_LOCALE } from "@/core/constants";
+
+function isValidDate(value: unknown): value is Date {
+  return value instanceof Date && !Number.isNaN(value.getTime());
+}
+
+function parseDate(value: Date | string | number): Date | null {
+  const parsed = value instanceof Date ? value : new Date(value);
+  return isValidDate(parsed) ? parsed : null;
+}
+
 export function formatDate(
-  date: Date | string | number | undefined,
-  opts: Intl.DateTimeFormatOptions = {}
-) {
+  date: Date | string | number | null | undefined,
+  opts?: Intl.DateTimeFormatOptions
+): string {
   if (!date) return "";
 
-  try {
-    return new Intl.DateTimeFormat("en-PE", {
-      month: opts.month ?? "long",
-      day: opts.day ?? "numeric",
-      year: opts.year ?? "numeric",
-      ...opts,
-    }).format(new Date(date));
-  } catch {
-    return "";
-  }
+  const parsed = parseDate(date);
+  if (!parsed) return "";
+
+  return new Intl.DateTimeFormat(DEFAULT_LOCALE, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    ...opts,
+  }).format(parsed);
+}
+
+export function formatDateShort(
+  date: Date | string | number | null | undefined
+): string {
+  return formatDate(date, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+}
+
+export function formatDateTime(
+  date: Date | string | number | null | undefined
+): string {
+  return formatDate(date, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+export function formatTime(
+  date: Date | string | number | null | undefined
+): string {
+  return formatDate(date, {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }

@@ -198,7 +198,7 @@ export abstract class CategoriesService {
         companyId,
         entityId: category.id,
         entityType: TagEntityType.CATEGORY,
-        tagIds,
+        tagIds: tagIds ?? [],
       });
 
       return category;
@@ -227,7 +227,7 @@ export abstract class CategoriesService {
         companyId,
         entityId: id,
         entityType: TagEntityType.CATEGORY,
-        tagIds,
+        tagIds: tagIds ?? [],
       });
 
       return category;

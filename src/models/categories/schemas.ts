@@ -53,6 +53,8 @@ export const createCategorySchema = z.object({
 
   tagIds: z
     .array(z.uuid())
+    .nullable()
+    .optional()
     .meta({ description: "IDs de las etiquetas asociadas" }),
 
   isActive: z.boolean().meta({ description: "Estado de la categoría" }),
@@ -79,6 +81,8 @@ export const updateCategorySchema = z.object({
 
   tagIds: z
     .array(z.uuid())
+    .nullable()
+    .optional()
     .meta({ description: "IDs de las etiquetas asociadas" }),
 
   isActive: z.boolean().meta({ description: "Estado de la categoría" }),

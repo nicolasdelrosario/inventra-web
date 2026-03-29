@@ -21,6 +21,19 @@ import { db } from "@/server/db";
 import { unitsOfMeasure } from "@/server/db/schema";
 
 export abstract class UnitsOfMeasureService {
+  static async get(companyId: string) {
+    return db
+      .select()
+      .from(unitsOfMeasure)
+      .where(
+        and(
+          eq(unitsOfMeasure.companyId, companyId),
+          eq(unitsOfMeasure.isActive, true)
+        )
+      )
+      .orderBy(asc(unitsOfMeasure.name));
+  }
+
   static async getAll(input: GetUnitsOfMeasureSchema, companyId: string) {
     const offset = (input.page - 1) * input.perPage;
 
