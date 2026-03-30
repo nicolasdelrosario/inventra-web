@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
+import { createQuery } from "react-query-kit";
 
 import { UserRole } from "@/core/constants";
 import { Routes } from "@/core/routes";
@@ -10,6 +11,21 @@ import {
   CreateCompanySchema,
   UpdateCompanySchema,
 } from "@/models/companies/schemas";
+
+export const useMembers = createQuery({
+  queryKey: ["members"],
+  fetcher: async () => {
+    const res = await api.v1.companies.get();
+
+    if (res.error) {
+      throw new Error(
+        res.error.value?.message ?? "Error al obtener categorías"
+      );
+    }
+
+    return res.data;
+  },
+});
 
 export function useMyCompanies() {
   return useQuery({

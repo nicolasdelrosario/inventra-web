@@ -1,0 +1,78 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+
+import { api } from "@/lib/eden";
+import {
+  CreateWarehouseSchema,
+  UpdateWarehouseSchema,
+} from "@/models/warehouses/schemas";
+
+export function useCreateWarehouse() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (data: CreateWarehouseSchema) => {
+      const res = await api.v1.warehouses.post(data);
+
+      if (res.error) {
+        throw new Error(
+          res.error.value?.message ?? "Error al crear el proveedor"
+        );
+      }
+
+      return res.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["warehouses"] });
+    },
+  });
+}
+
+export function useUpdateWarehouse() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      id,
+      data,
+    }: {
+      id: string;
+      data: UpdateWarehouseSchema;
+    }) => {
+      const res = await api.v1.warehouses({ id }).patch(data);
+
+      if (res.error) {
+        throw new Error(
+          res.error.value?.message ?? "Error al actualizar el proveedor"
+        );
+      }
+
+      return res.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["warehouses"] });
+    },
+  });
+}
+
+export function useDeleteWarehouses() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (ids: string[]) => {
+      await Promise.all(
+        ids.map(async (id) => {
+          const res = await api.v1.warehouses({ id }).delete();
+
+          if (res.error) {
+            throw new Error(
+              res.error.value?.message ?? "Error al eliminar el proveedor"
+            );
+          }
+        })
+      );
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["warehouses"] });
+    },
+  });
+}
