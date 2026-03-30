@@ -35,6 +35,7 @@ export function UnitsOfMeasureTableActionBar({ table }: Props) {
 
   const onExport = useCallback(() => {
     exportTableToCSV(table, {
+      filename: "unidades-de-medida",
       excludeColumns: ["select", "actions"],
       onlySelected: true,
     });

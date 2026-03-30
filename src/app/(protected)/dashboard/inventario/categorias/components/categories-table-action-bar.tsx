@@ -35,6 +35,7 @@ export function CategoriesTableActionBar({ table }: Props) {
 
   const onExport = useCallback(() => {
     exportTableToCSV(table, {
+      filename: "categorias",
       excludeColumns: ["select", "actions"],
       onlySelected: true,
     });

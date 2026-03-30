@@ -35,6 +35,7 @@ export function TagsTableActionBar({ table }: Props) {
 
   const onExport = useCallback(() => {
     exportTableToCSV(table, {
+      filename: "etiquetas",
       excludeColumns: ["select", "actions"],
       onlySelected: true,
     });

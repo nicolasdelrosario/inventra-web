@@ -35,13 +35,13 @@ export function CategoriesTableToolbarActions({ table }: Props) {
         size="sm"
         onClick={() =>
           exportTableToCSV(table, {
-            filename: "categories",
+            filename: "categorias",
             excludeColumns: ["select", "actions"],
           })
         }
       >
         <Download className="size-4" />
-        Export
+        Exportar
       </Button>
     </div>
   );

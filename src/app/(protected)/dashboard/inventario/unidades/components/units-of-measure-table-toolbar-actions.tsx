@@ -35,13 +35,13 @@ export function UnitsOfMeasureTableToolbarActions({ table }: Props) {
         size="sm"
         onClick={() =>
           exportTableToCSV(table, {
-            filename: "units-of-measure",
+            filename: "unidades-de-medida",
             excludeColumns: ["select", "actions"],
           })
         }
       >
         <Download className="size-4" />
-        Export
+        Exportar
       </Button>
     </div>
   );

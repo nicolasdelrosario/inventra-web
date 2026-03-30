@@ -35,7 +35,7 @@ export function ProductsTableToolbarActions({ table }: Props) {
         size="sm"
         onClick={() =>
           exportTableToCSV(table, {
-            filename: "categories",
+            filename: "productos",
             excludeColumns: ["select", "actions"],
           })
         }

@@ -79,7 +79,7 @@ export function DeleteUnitsOfMeasureDialog({
           <AlertDialogTrigger asChild>
             <Button variant="outline" size="sm">
               <Trash className="mr-2 size-4" />
-              Delete ({unitsOfMeasure.length})
+              Eliminar ({unitsOfMeasure.length})
             </Button>
           </AlertDialogTrigger>
         )}
@@ -121,7 +121,7 @@ export function DeleteUnitsOfMeasureDialog({
         <DrawerTrigger asChild>
           <Button variant="outline" size="sm">
             <Trash className="mr-2 size-4" />
-            Delete ({unitsOfMeasure.length})
+            Eliminar ({unitsOfMeasure.length})
           </Button>
         </DrawerTrigger>
       )}

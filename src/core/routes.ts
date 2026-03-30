@@ -1,4 +1,5 @@
 export const Routes = {
+  // Public
   home: {
     path: "/",
   },
@@ -16,6 +17,7 @@ export const Routes = {
     path: "/restablecer-contrasena",
   },
 
+  // Workspace
   selectWorkspace: {
     path: "/seleccionar-empresa",
   },
@@ -23,7 +25,95 @@ export const Routes = {
     path: "/crear-empresa",
   },
 
+  // Dashboard
   dashboard: {
     path: "/dashboard",
   },
+
+  // Inventory
+  inventory: {
+    path: "/dashboard/inventario",
+  },
+  products: {
+    path: "/dashboard/inventario/productos",
+  },
+  variants: {
+    path: "/dashboard/inventario/variantes",
+  },
+  categories: {
+    path: "/dashboard/inventario/categorias",
+  },
+  units: {
+    path: "/dashboard/inventario/unidades",
+  },
+
+  // Warehouses
+  warehouses: {
+    path: "/dashboard/almacenes",
+  },
+  myWarehouses: {
+    path: "/dashboard/almacenes/mis-almacenes",
+  },
+  stock: {
+    path: "/dashboard/almacenes/stock",
+  },
+  batches: {
+    path: "/dashboard/almacenes/lotes",
+  },
+
+  // Operations
+  operations: {
+    path: "/dashboard/operaciones",
+  },
+  movements: {
+    path: "/dashboard/operaciones/movimientos",
+  },
+  purchaseOrders: {
+    path: "/dashboard/operaciones/ordenes",
+  },
+  kardex: {
+    path: "/dashboard/operaciones/kardex",
+  },
+
+  // Suppliers
+  suppliers: {
+    path: "/dashboard/proveedores",
+  },
+
+  // Reports
+  reports: {
+    path: "/dashboard/reportes",
+  },
+
+  // Alerts
+  alerts: {
+    path: "/dashboard/alertas",
+  },
+
+  // Audit
+  audit: {
+    path: "/dashboard/auditoria",
+  },
+
+  // Settings
+  settings: {
+    path: "/dashboard/configuracion",
+  },
+  companySettings: {
+    path: "/dashboard/configuracion/empresa",
+  },
+  users: {
+    path: "/dashboard/configuracion/usuarios",
+  },
+  inventorySettings: {
+    path: "/dashboard/configuracion/inventario",
+  },
+  tags: {
+    path: "/dashboard/configuracion/etiquetas",
+  },
+  notifications: {
+    path: "/dashboard/configuracion/notificaciones",
+  },
 } as const;
+
+export type AppRoute = (typeof Routes)[keyof typeof Routes]["path"];
