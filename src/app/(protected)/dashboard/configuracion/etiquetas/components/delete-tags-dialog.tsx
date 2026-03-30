@@ -76,7 +76,7 @@ export function DeleteTagsDialog({
           <AlertDialogTrigger asChild>
             <Button variant="outline" size="sm">
               <Trash className="mr-2 size-4" />
-              Delete ({tags.length})
+              Eliminar ({tags.length})
             </Button>
           </AlertDialogTrigger>
         )}
@@ -115,7 +115,7 @@ export function DeleteTagsDialog({
         <DrawerTrigger asChild>
           <Button variant="outline" size="sm">
             <Trash className="mr-2 size-4" />
-            Delete ({tags.length})
+            Eliminar ({tags.length})
           </Button>
         </DrawerTrigger>
       )}

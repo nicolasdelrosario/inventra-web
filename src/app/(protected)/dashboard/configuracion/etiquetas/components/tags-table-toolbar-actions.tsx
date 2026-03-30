@@ -35,13 +35,13 @@ export function TagsTableToolbarActions({ table }: Props) {
         size="sm"
         onClick={() =>
           exportTableToCSV(table, {
-            filename: "tags",
+            filename: "etiquetas",
             excludeColumns: ["select", "actions"],
           })
         }
       >
         <Download className="size-4" />
-        Export
+        Exportar
       </Button>
     </div>
   );

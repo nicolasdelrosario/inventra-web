@@ -23,6 +23,7 @@ import {
   SidebarMenuSubItem,
 } from "@/components/ui/sidebar";
 import { UserRoleType } from "@/core/constants";
+import { Routes } from "@/core/routes";
 import {
   NAVIGATION_CONFIG,
   NavigationItem,
@@ -32,8 +33,8 @@ import { filterNavigationByRole } from "@/lib/rbac/navigation/navigation-utils";
 function isItemActive(item: NavigationItem, pathname: string): boolean {
   if (pathname === item.href) return true;
 
-  if (item.href === "/dashboard") {
-    return pathname === "/dashboard";
+  if (item.href === Routes.dashboard.path) {
+    return pathname === Routes.dashboard.path;
   }
 
   if (item.children?.length) {

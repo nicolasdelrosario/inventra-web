@@ -79,7 +79,7 @@ export function DeleteCategoriesDialog({
           <AlertDialogTrigger asChild>
             <Button variant="outline" size="sm">
               <Trash className="mr-2 size-4" />
-              Delete ({categories.length})
+              Eliminar ({categories.length})
             </Button>
           </AlertDialogTrigger>
         )}
@@ -118,7 +118,7 @@ export function DeleteCategoriesDialog({
         <DrawerTrigger asChild>
           <Button variant="outline" size="sm">
             <Trash className="mr-2 size-4" />
-            Delete ({categories.length})
+            Eliminar ({categories.length})
           </Button>
         </DrawerTrigger>
       )}

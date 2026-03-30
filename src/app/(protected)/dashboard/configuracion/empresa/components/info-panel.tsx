@@ -8,6 +8,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Routes } from "@/core/routes";
 
 export function InfoPanel() {
   return (
@@ -15,7 +16,10 @@ export function InfoPanel() {
       <Card>
         <CardHeader>
           <div className="flex justify-center gap-2 md:justify-start">
-            <Link href="#" className="flex items-center gap-2 font-medium">
+            <Link
+              href={Routes.home.path}
+              className="flex items-center gap-2 font-medium"
+            >
               <div className="flex size-6 items-center justify-center rounded-md bg-primary text-primary-foreground">
                 <GalleryVerticalEnd className="size-4" />
               </div>

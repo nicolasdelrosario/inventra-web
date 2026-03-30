@@ -6,6 +6,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
+import { Routes } from "@/core/routes";
 import { CompanyService } from "@/models/companies/mvc/service";
 
 type Company = Awaited<ReturnType<typeof CompanyService.getCompanyById>>;
@@ -20,7 +21,7 @@ export function SidebarHeader({ company }: Props) {
       <SidebarMenu>
         <SidebarMenuItem>
           <SidebarMenuButton size="lg" asChild>
-            <a href="#">
+            <a href={Routes.dashboard.path}>
               <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
                 <GalleryVerticalEnd className="size-4" />
               </div>

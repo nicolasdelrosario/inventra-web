@@ -440,3 +440,37 @@ export const productSuppliers = pgTable(
 
 export type ProductSupplier = typeof productSuppliers.$inferSelect;
 export type NewProductSupplier = typeof productSuppliers.$inferInsert;
+
+export const warehouses = pgTable(
+  "warehouses",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+
+    companyId: uuid("company_id")
+      .notNull()
+      .references(() => companies.id, { onDelete: "cascade" }),
+
+    name: text("name").notNull(),
+
+    address: text("address"),
+    district: text("district"),
+    province: text("province"),
+    department: text("department"),
+    country: text("country").default("PE"),
+
+    responsibleUserId: uuid("responsible_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+
+    isActive: boolean("is_active").default(true).notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    index("warehouses_company_idx").on(t.companyId),
+    index("warehouses_responsible_user_idx").on(t.responsibleUserId),
+    uniqueIndex("warehouses_name_company_unique").on(t.name, t.companyId),
+  ]
+);
+
+export type Warehouse = typeof warehouses.$inferSelect;
+export type NewWarehouse = typeof warehouses.$inferInsert;

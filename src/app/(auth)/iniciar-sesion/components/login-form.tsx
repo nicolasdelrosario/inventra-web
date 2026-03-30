@@ -11,6 +11,7 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Routes } from "@/core/routes";
 import { cn } from "@/lib/utils";
 import { useLoginForm } from "@/models/auth/forms";
 import { useLogin } from "@/models/auth/queries";
@@ -88,7 +89,7 @@ export function LoginForm({
                 <div className="flex items-center">
                   <FieldLabel htmlFor="login-password">Contraseña</FieldLabel>
                   <Link
-                    href="#"
+                    href={Routes.forgotPassword.path}
                     className="ml-auto inline-block text-sm underline-offset-4 hover:underline"
                   >
                     ¿Olvidaste tu contraseña?

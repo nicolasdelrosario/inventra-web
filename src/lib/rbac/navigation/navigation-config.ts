@@ -21,12 +21,13 @@ import {
   Warehouse,
 } from "lucide-react";
 
+import { AppRoute, Routes } from "@/core/routes";
 import { Permission } from "@/lib/rbac/permissions";
 
 export interface NavigationItem {
   id: string;
   label: string;
-  href: string;
+  href: AppRoute;
   icon: LucideIcon;
   permission?: Permission;
   children?: NavigationItem[];
@@ -39,7 +40,7 @@ export const NAVIGATION_CONFIG: NavigationItem[] = [
   {
     id: "dashboard",
     label: "Dashboard",
-    href: "/dashboard",
+    href: Routes.dashboard.path,
     icon: HomeIcon,
   },
 
@@ -47,35 +48,35 @@ export const NAVIGATION_CONFIG: NavigationItem[] = [
   {
     id: "inventory",
     label: "Inventario",
-    href: "/dashboard/inventario",
+    href: Routes.inventory.path,
     icon: Package,
     permission: Permission.READ_PRODUCT,
     children: [
       {
         id: "products",
         label: "Productos",
-        href: "/dashboard/inventario/productos",
+        href: Routes.products.path,
         icon: ShoppingBag,
         permission: Permission.READ_PRODUCT,
       },
       {
         id: "variants",
         label: "Variantes",
-        href: "/dashboard/inventario/variantes",
+        href: Routes.variants.path,
         icon: Layers,
         permission: Permission.READ_VARIANT,
       },
       {
         id: "categories",
         label: "Categorías",
-        href: "/dashboard/inventario/categorias",
+        href: Routes.categories.path,
         icon: Tag,
         permission: Permission.READ_CATEGORY,
       },
       {
         id: "units",
         label: "Unidades de medida",
-        href: "/dashboard/inventario/unidades",
+        href: Routes.units.path,
         icon: Ruler,
         permission: Permission.READ_UNIT,
       },
@@ -86,28 +87,28 @@ export const NAVIGATION_CONFIG: NavigationItem[] = [
   {
     id: "warehouses",
     label: "Almacenes",
-    href: "/dashboard/almacenes",
+    href: Routes.warehouses.path,
     icon: Warehouse,
     permission: Permission.READ_WAREHOUSE,
     children: [
       {
-        id: "warehouses-list",
+        id: "my-warehouses",
         label: "Mis almacenes",
-        href: "/dashboard/almacenes/lista",
+        href: Routes.myWarehouses.path,
         icon: Building2,
         permission: Permission.READ_WAREHOUSE,
       },
       {
         id: "stock",
         label: "Control de stock",
-        href: "/dashboard/almacenes/stock",
+        href: Routes.stock.path,
         icon: BarChart3,
         permission: Permission.READ_STOCK,
       },
       {
         id: "batches",
         label: "Lotes",
-        href: "/dashboard/almacenes/lotes",
+        href: Routes.batches.path,
         icon: Boxes,
         permission: Permission.READ_BATCH,
       },
@@ -118,28 +119,28 @@ export const NAVIGATION_CONFIG: NavigationItem[] = [
   {
     id: "operations",
     label: "Operaciones",
-    href: "/dashboard/operaciones",
+    href: Routes.operations.path,
     icon: ArrowLeftRight,
     permission: Permission.READ_MOVEMENT,
     children: [
       {
         id: "movements",
         label: "Movimientos",
-        href: "/dashboard/operaciones/movimientos",
+        href: Routes.movements.path,
         icon: ArrowLeftRight,
         permission: Permission.READ_MOVEMENT,
       },
       {
         id: "purchase-orders",
         label: "Órdenes de compra",
-        href: "/dashboard/operaciones/ordenes",
+        href: Routes.purchaseOrders.path,
         icon: ClipboardList,
         permission: Permission.READ_ORDER,
       },
       {
         id: "kardex",
         label: "Kardex",
-        href: "/dashboard/operaciones/kardex",
+        href: Routes.kardex.path,
         icon: BarChart3,
         permission: Permission.READ_KARDEX,
       },
@@ -150,7 +151,7 @@ export const NAVIGATION_CONFIG: NavigationItem[] = [
   {
     id: "suppliers",
     label: "Proveedores",
-    href: "/dashboard/proveedores",
+    href: Routes.suppliers.path,
     icon: Truck,
     permission: Permission.READ_SUPPLIER,
   },
@@ -159,7 +160,7 @@ export const NAVIGATION_CONFIG: NavigationItem[] = [
   {
     id: "reports",
     label: "Reportes",
-    href: "/dashboard/reportes",
+    href: Routes.reports.path,
     icon: FileBarChart,
     permission: Permission.VIEW_REPORTS,
     badge: "Encargado+",
@@ -170,7 +171,7 @@ export const NAVIGATION_CONFIG: NavigationItem[] = [
   {
     id: "alerts",
     label: "Alertas",
-    href: "/dashboard/alertas",
+    href: Routes.alerts.path,
     icon: Bell,
     permission: Permission.READ_ALERT,
   },
@@ -179,7 +180,7 @@ export const NAVIGATION_CONFIG: NavigationItem[] = [
   {
     id: "audit",
     label: "Auditoría",
-    href: "/dashboard/auditoria",
+    href: Routes.audit.path,
     icon: ClipboardCheck,
     permission: Permission.READ_AUDIT,
     badge: "Encargado+",
@@ -189,14 +190,14 @@ export const NAVIGATION_CONFIG: NavigationItem[] = [
   {
     id: "settings",
     label: "Configuración",
-    href: "/dashboard/configuracion",
+    href: Routes.settings.path,
     icon: Settings,
     permission: Permission.READ_COMPANY_SETTINGS,
     children: [
       {
         id: "company-settings",
         label: "Empresa",
-        href: "/dashboard/configuracion/empresa",
+        href: Routes.companySettings.path,
         icon: Building,
         permission: Permission.MANAGE_COMPANY_SETTINGS,
         badge: "Administrador",
@@ -205,7 +206,7 @@ export const NAVIGATION_CONFIG: NavigationItem[] = [
       {
         id: "users",
         label: "Usuarios",
-        href: "/dashboard/configuracion/usuarios",
+        href: Routes.users.path,
         icon: Users,
         permission: Permission.READ_USER,
         badge: "Administrador",
@@ -214,7 +215,7 @@ export const NAVIGATION_CONFIG: NavigationItem[] = [
       {
         id: "inventory-settings",
         label: "Inventario",
-        href: "/dashboard/configuracion/inventario",
+        href: Routes.inventorySettings.path,
         icon: Boxes,
         permission: Permission.MANAGE_COMPANY_SETTINGS,
       },
@@ -222,7 +223,7 @@ export const NAVIGATION_CONFIG: NavigationItem[] = [
       {
         id: "tags",
         label: "Etiquetas",
-        href: "/dashboard/configuracion/etiquetas",
+        href: Routes.tags.path,
         icon: Tag,
         permission: Permission.MANAGE_TAGS,
       },
@@ -230,7 +231,7 @@ export const NAVIGATION_CONFIG: NavigationItem[] = [
       {
         id: "notifications",
         label: "Notificaciones",
-        href: "/dashboard/configuracion/notificaciones",
+        href: Routes.notifications.path,
         icon: Bell,
         permission: Permission.READ_NOTIFICATIONS,
       },

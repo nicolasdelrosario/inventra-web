@@ -1,4 +1,5 @@
 import { Elysia, t } from "elysia";
+import { ReasonPhrases, StatusCodes } from "http-status-codes";
 
 import { Permission } from "@/lib/rbac/permissions";
 import { CompanyService } from "@/models/companies/mvc/service";
@@ -15,6 +16,24 @@ export const companiesController = new Elysia({
   detail: { tags: ["Companies"], description: "Gestión de empresas." },
 })
   .use(authPlugin)
+
+  .get(
+    "/",
+    async (ctx) => {
+      if (!ctx.session || !ctx.session.companyId)
+        return ctx.status(StatusCodes.UNAUTHORIZED, {
+          message: ReasonPhrases.UNAUTHORIZED,
+        });
+
+      const categories = await CompanyService.get(ctx.session.companyId);
+
+      return ctx.status(StatusCodes.OK as 200, categories);
+    },
+    {
+      detail: { summary: "Obtener categorías" },
+    }
+  )
+
   .post(
     "/",
     async (ctx) => {

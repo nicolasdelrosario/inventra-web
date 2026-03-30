@@ -78,7 +78,7 @@ export function DeleteSuppliersDialog({
           <AlertDialogTrigger asChild>
             <Button variant="outline" size="sm">
               <Trash className="mr-2 size-4" />
-              Delete ({suppliers.length})
+              Eliminar ({suppliers.length})
             </Button>
           </AlertDialogTrigger>
         )}
@@ -117,7 +117,7 @@ export function DeleteSuppliersDialog({
         <DrawerTrigger asChild>
           <Button variant="outline" size="sm">
             <Trash className="mr-2 size-4" />
-            Delete ({suppliers.length})
+            Eliminar ({suppliers.length})
           </Button>
         </DrawerTrigger>
       )}

@@ -7,7 +7,6 @@ import { filterColumns } from "@/lib/filter-columns";
 import {
   changeMemberRoleSchema,
   createCompanySchema,
-  inviteMemberSchema,
   updateCompanySchema,
 } from "@/models/companies/schemas";
 import { GetUsersSchema } from "@/models/users/schemas";
@@ -95,6 +94,29 @@ export abstract class CompanyService {
     if (!updated) throw new ServiceError("Empresa no encontrada");
 
     return updated;
+  }
+
+  static async get(companyId: string) {
+    return db
+      .select({
+        id: users.id,
+        name: users.name,
+        paternalLastName: users.paternalLastName,
+        maternalLastName: users.maternalLastName,
+        email: users.email,
+        avatar: users.avatar,
+        role: memberships.role,
+      })
+      .from(memberships)
+      .innerJoin(users, eq(users.id, memberships.userId))
+      .where(
+        and(
+          eq(memberships.companyId, companyId),
+          eq(memberships.isActive, true),
+          eq(users.isActive, true)
+        )
+      )
+      .orderBy(asc(users.name));
   }
 
   static async getMembers(companyId: string, input: GetUsersSchema) {
