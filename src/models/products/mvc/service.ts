@@ -185,6 +185,40 @@ export abstract class ProductsService {
     });
   }
 
+  static async getById(id: string, companyId: string) {
+    const [product] = await db
+      .select({
+        ...getTableColumns(products),
+        categoryName: categories.name,
+        unitOfMeasureName: unitsOfMeasure.name,
+      })
+      .from(products)
+      .leftJoin(categories, eq(products.categoryId, categories.id))
+      .leftJoin(unitsOfMeasure, eq(products.unitOfMeasureId, unitsOfMeasure.id))
+      .where(and(eq(products.id, id), eq(products.companyId, companyId)));
+
+    if (!product) throw new ServiceError("Producto no encontrado");
+
+    const tagsData = await db
+      .select({
+        id: tags.id,
+        entityId: taggings.entityId,
+        name: tags.name,
+        color: tags.color,
+      })
+      .from(taggings)
+      .innerJoin(tags, eq(taggings.tagId, tags.id))
+      .where(
+        and(
+          eq(taggings.companyId, companyId),
+          eq(taggings.entityType, TagEntityType.PRODUCT),
+          eq(taggings.entityId, id)
+        )
+      );
+
+    return { ...product, tags: tagsData };
+  }
+
   static async create(data: CreateProductSchema, companyId: string) {
     const { tagIds, ...values } = data;
 
