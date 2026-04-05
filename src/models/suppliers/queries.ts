@@ -1,10 +1,26 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { createQuery } from "react-query-kit";
 
 import { api } from "@/lib/eden";
 import {
   CreateSupplierSchema,
   UpdateSupplierSchema,
 } from "@/models/suppliers/schemas";
+
+export const useSuppliers = createQuery({
+  queryKey: ["suppliers"],
+  fetcher: async () => {
+    const res = await api.v1.suppliers.get();
+
+    if (res.error) {
+      throw new Error(
+        res.error.value?.message ?? "Error al obtener categorías"
+      );
+    }
+
+    return res.data;
+  },
+});
 
 export function useCreateSupplier() {
   const queryClient = useQueryClient();

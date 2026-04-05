@@ -20,6 +20,23 @@ export const suppliersController = new Elysia({
   .onError(errorHandler)
   .use(authPlugin)
 
+  .get(
+    "/",
+    async (ctx) => {
+      if (!ctx.session || !ctx.session.companyId)
+        return ctx.status(StatusCodes.UNAUTHORIZED, {
+          message: ReasonPhrases.UNAUTHORIZED,
+        });
+
+      const suppliers = await SuppliersService.get(ctx.session.companyId);
+
+      return ctx.status(StatusCodes.OK as 200, suppliers);
+    },
+    {
+      detail: { summary: "Obtener unidades de medida" },
+    }
+  )
+
   .post(
     "/",
     async (ctx) => {

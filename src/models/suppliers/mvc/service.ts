@@ -21,6 +21,16 @@ import { db } from "@/server/db";
 import { suppliers } from "@/server/db/schema";
 
 export abstract class SuppliersService {
+  static async get(companyId: string) {
+    return db
+      .select()
+      .from(suppliers)
+      .where(
+        and(eq(suppliers.companyId, companyId), eq(suppliers.isActive, true))
+      )
+      .orderBy(asc(suppliers.name));
+  }
+
   static async getAll(input: GetSuppliersSchema, companyId: string) {
     const offset = (input.page - 1) * input.perPage;
 
