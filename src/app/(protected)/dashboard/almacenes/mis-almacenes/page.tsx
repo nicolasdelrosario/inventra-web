@@ -1,13 +1,13 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { WarehousesTable } from "@/app/(protected)/dashboard/almacenes/mis-almacenes/components/warehouses-table";
 import { FeatureFlagsProvider } from "@/app/(protected)/dashboard/components/providers/feature-flags-provider";
 import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 import { Shell } from "@/components/shell";
 import { getSession } from "@/lib/dal";
 import { getValidFilters } from "@/lib/data-table";
-import { CompanyService } from "@/models/companies/mvc/service";
+import { MembershipsService } from "@/models/memberships/mvc/service";
+import { WarehousesTable } from "@/models/warehouses/components/warehouses-table";
 import { WarehousesService } from "@/models/warehouses/mvc/service";
 import { warehousesSearchParamsCache } from "@/models/warehouses/schemas";
 import { SearchParams } from "@/types";
@@ -52,7 +52,7 @@ async function WarehousesTableWrapper({ searchParams }: Props) {
       },
       session.companyId
     ),
-    CompanyService.get(session.companyId),
+    MembershipsService.get(session.companyId),
   ]);
 
   return <WarehousesTable promises={promises} />;

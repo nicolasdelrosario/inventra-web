@@ -3,7 +3,12 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 
 import { Routes } from "@/core/routes";
-import { Session, sessionSchema } from "@/core/session";
+import {
+  AuthSession,
+  authSessionSchema,
+  Session,
+  sessionSchema,
+} from "@/core/session";
 import { verifyToken } from "@/lib/jwt";
 
 /**
@@ -26,10 +31,12 @@ export const getSession = cache(async (): Promise<Session | null> => {
  * Gets the session and redirects to login if it does not exist or is invalid.
  * Use this in protected layouts and pages.
  */
-export const verifySession = cache(async (): Promise<Session> => {
+export const verifySession = cache(async (): Promise<AuthSession> => {
   const session = await getSession();
 
-  if (!session) redirect(Routes.login.path);
+  const result = authSessionSchema.safeParse(session);
 
-  return session;
+  if (!result.success) redirect(Routes.login.path);
+
+  return result.data;
 });

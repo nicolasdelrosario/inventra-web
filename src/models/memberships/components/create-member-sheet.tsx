@@ -1,0 +1,82 @@
+"use client";
+
+import { Loader, Plus } from "lucide-react";
+import { useRouter } from "next/navigation";
+import * as React from "react";
+import { toast } from "sonner";
+
+import { Button } from "@/components/ui/button";
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+import { UserRole } from "@/core/constants";
+import { useCreateMemberForm } from "@/models/memberships/forms";
+import { useCreateMember } from "@/models/memberships/queries";
+
+import { MemberForm } from "./member-form";
+
+export function CreateMemberSheet() {
+  const [open, setOpen] = React.useState(false);
+  const { mutateAsync, isPending } = useCreateMember();
+
+  const router = useRouter();
+
+  const form = useCreateMemberForm({
+    defaultValues: {
+      name: "",
+      paternalLastName: "",
+      maternalLastName: "",
+      avatar: null,
+      email: "",
+      password: "",
+      isActive: true,
+      role: UserRole.VIEWER,
+    },
+    onSubmit: async (values) => {
+      await mutateAsync(values, {
+        onSuccess: () => {
+          form.reset();
+          setOpen(false);
+          router.refresh();
+          toast.success("Miembro creado");
+        },
+        onError: (err) => toast.error(err.message),
+      });
+    },
+  });
+
+  return (
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger asChild>
+        <Button size="sm" variant="outline">
+          <Plus /> Nuevo miembro
+        </Button>
+      </SheetTrigger>
+
+      <SheetContent className="flex flex-col gap-6 sm:max-w-md">
+        <SheetHeader>
+          <SheetTitle>Crear miembro</SheetTitle>
+        </SheetHeader>
+
+        <MemberForm form={form}>
+          <SheetFooter>
+            <SheetClose asChild>
+              <Button variant="outline">Cancelar</Button>
+            </SheetClose>
+
+            <Button type="submit" disabled={isPending}>
+              {isPending && <Loader className="mr-2 size-4 animate-spin" />}
+              Crear
+            </Button>
+          </SheetFooter>
+        </MemberForm>
+      </SheetContent>
+    </Sheet>
+  );
+}

@@ -10,4 +10,10 @@ export const sessionSchema = z.object({
   role: z.enum(UserRole).optional(),
 });
 
+export const authSessionSchema = sessionSchema.extend({
+  companyId: z.string(),
+  role: z.enum(UserRole),
+});
+
 export type Session = z.infer<typeof sessionSchema>;
+export type AuthSession = z.infer<typeof authSessionSchema>;

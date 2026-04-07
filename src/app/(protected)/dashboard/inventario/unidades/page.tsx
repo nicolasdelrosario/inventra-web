@@ -2,12 +2,12 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { FeatureFlagsProvider } from "@/app/(protected)/dashboard/components/providers/feature-flags-provider";
-import { UnitsOfMeasureTable } from "@/app/(protected)/dashboard/inventario/unidades/components/units-of-measure-table";
 import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 import { Shell } from "@/components/shell";
 import { Routes } from "@/core/routes";
 import { getSession } from "@/lib/dal";
 import { getValidFilters } from "@/lib/data-table";
+import { UnitsOfMeasureTable } from "@/models/units-of-measure/components/units-of-measure-table";
 import { UnitsOfMeasureService } from "@/models/units-of-measure/mvc/service";
 import { unitsOfMeasureSearchParamsCache } from "@/models/units-of-measure/schemas";
 import { SearchParams } from "@/types";

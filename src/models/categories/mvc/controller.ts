@@ -12,7 +12,7 @@ import { authPlugin } from "@/server/plugins/auth";
 
 export const categoriesController = new Elysia({
   prefix: "/categories",
-  detail: { tags: ["Categories"], description: "Gestión de categorías." },
+  detail: { tags: ["Categorías"], description: "Gestión de categorías." },
 })
   .onError(errorHandler)
   .use(authPlugin)
@@ -21,16 +21,19 @@ export const categoriesController = new Elysia({
     "/",
     async (ctx) => {
       if (!ctx.session || !ctx.session.companyId)
-        return ctx.status(StatusCodes.UNAUTHORIZED, {
+        return ctx.status(401, {
           message: ReasonPhrases.UNAUTHORIZED,
         });
 
       const categories = await CategoriesService.get(ctx.session.companyId);
 
-      return ctx.status(StatusCodes.OK as 200, categories);
+      return ctx.status(200, categories);
     },
     {
-      detail: { summary: "Obtener categorías" },
+      detail: {
+        summary: "Obtener categorías",
+        description: "Obtiene todas las categorías de la empresa actual.",
+      },
     }
   )
 
@@ -51,7 +54,10 @@ export const categoriesController = new Elysia({
     },
     {
       body: createCategorySchema,
-      detail: { summary: "Crear categoría" },
+      detail: {
+        summary: "Crear categoría",
+        description: "Crea una nueva categoría en la empresa actual.",
+      },
     }
   )
 
@@ -74,7 +80,10 @@ export const categoriesController = new Elysia({
     {
       params: idParamsSchema,
       body: updateCategorySchema,
-      detail: { summary: "Actualizar categoría" },
+      detail: {
+        summary: "Actualizar categoría",
+        description: "Actualiza una categoría existente en la empresa actual.",
+      },
     }
   )
 
@@ -92,6 +101,9 @@ export const categoriesController = new Elysia({
     },
     {
       params: idParamsSchema,
-      detail: { summary: "Eliminar categoría" },
+      detail: {
+        summary: "Eliminar categoría",
+        description: "Elimina una categoría existente en la empresa actual.",
+      },
     }
   );

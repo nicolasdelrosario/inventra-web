@@ -27,7 +27,7 @@ import { categories, taggings, tags } from "@/server/db/schema";
 export abstract class CategoriesService {
   static async get(companyId: string) {
     return db
-      .select({ id: categories.id, name: categories.name })
+      .select()
       .from(categories)
       .where(
         and(eq(categories.companyId, companyId), eq(categories.isActive, true))

@@ -1,5 +1,7 @@
 import { Elysia, t } from "elysia";
+import { ReasonPhrases, StatusCodes } from "http-status-codes";
 
+import { errorHandler } from "@/app/api/[[...slugs]]/error-handler";
 import { env } from "@/env.mjs";
 import { AuthService } from "@/models/auth/mvc/service";
 import {
@@ -22,16 +24,20 @@ export const authController = new Elysia({
   prefix: "/auth",
   detail: { tags: ["Auth"], description: "Autenticación de usuarios." },
 })
+  .onError(errorHandler)
   .use(authPlugin)
 
   .post(
-    "/crear-cuenta",
+    "/create-account",
     async (ctx) => {
       const user = await AuthService.register(ctx.body);
 
-      if (!user) return ctx.status(400, { message: "Error al registrarse" });
+      if (!user)
+        return ctx.status(StatusCodes.BAD_REQUEST, {
+          message: ReasonPhrases.BAD_REQUEST,
+        });
 
-      return ctx.status(201, {
+      return ctx.status(StatusCodes.CREATED, {
         userId: user.userId,
         email: user.email,
         name: user.name,
@@ -47,7 +53,7 @@ export const authController = new Elysia({
   )
 
   .post(
-    "/iniciar-sesion",
+    "/login",
     async (ctx) => {
       const result = await AuthService.login(ctx.body);
 
@@ -82,9 +88,13 @@ export const authController = new Elysia({
   )
 
   .post(
-    "/cambiar-empresa",
+    "/switch-company",
     async (ctx) => {
-      if (!ctx.session) return ctx.status(401, { message: "No autenticado" });
+      if (!ctx.session) {
+        return ctx.status(StatusCodes.UNAUTHORIZED, {
+          message: ReasonPhrases.UNAUTHORIZED,
+        });
+      }
 
       const result = await AuthService.switchCompany(
         ctx.session.userId,
@@ -101,13 +111,12 @@ export const authController = new Elysia({
 
       ctx.cookie.session.set({ value: newToken, ...COOKIE_OPTIONS });
 
-      return ctx.status(200, {
+      return ctx.status(StatusCodes.OK, {
         companyId: result.companyId,
         role: result.role,
       });
     },
     {
-      requireAuth: true,
       body: t.Object({ companyId: t.String({ format: "uuid" }) }),
       cookie: t.Cookie({ session: t.Optional(t.String()) }),
       detail: {
@@ -118,16 +127,19 @@ export const authController = new Elysia({
   )
 
   .get(
-    "/mis-empresas",
+    "/my-companies",
     async (ctx) => {
-      if (!ctx.session) return ctx.status(401, { message: "No autenticado" });
+      if (!ctx.session) {
+        return ctx.status(StatusCodes.UNAUTHORIZED, {
+          message: ReasonPhrases.UNAUTHORIZED,
+        });
+      }
 
-      const companies = await AuthService.getUserCompanies(ctx.session.userId);
+      const companies = await AuthService.getMyCompanies(ctx.session.userId);
 
-      return ctx.status(200, companies);
+      return ctx.status(StatusCodes.OK as 200, companies);
     },
     {
-      requireAuth: true,
       detail: {
         summary: "Listar mis empresas",
         description: "Lista las empresas a las que el usuario tiene acceso.",
@@ -136,11 +148,11 @@ export const authController = new Elysia({
   )
 
   .post(
-    "/olvide-contrasena",
+    "/forgot-password",
     async (ctx) => {
       await AuthService.forgotPassword(ctx.body.email);
 
-      return ctx.status(200, {
+      return ctx.status(StatusCodes.OK, {
         message: "Si el correo existe, se ha enviado un enlace de recuperación",
       });
     },
@@ -155,11 +167,11 @@ export const authController = new Elysia({
   )
 
   .post(
-    "/restablecer-contrasena",
+    "/reset-password",
     async (ctx) => {
       await AuthService.resetPassword(ctx.body);
 
-      return ctx.status(200, {
+      return ctx.status(StatusCodes.OK, {
         message: "Contraseña actualizada exitosamente",
       });
     },
@@ -173,11 +185,11 @@ export const authController = new Elysia({
   )
 
   .post(
-    "/cerrar-sesion",
+    "/logout",
     async (ctx) => {
       ctx.cookie.session.remove();
 
-      return ctx.status(204);
+      return ctx.status(StatusCodes.NO_CONTENT);
     },
     {
       cookie: t.Cookie({ session: t.Optional(t.String()) }),
@@ -192,13 +204,14 @@ export const authController = new Elysia({
     "/me",
     async (ctx) => {
       if (!ctx.session) {
-        return ctx.status(401, { message: "No autenticado" });
+        return ctx.status(StatusCodes.UNAUTHORIZED, {
+          message: ReasonPhrases.UNAUTHORIZED,
+        });
       }
 
-      return ctx.status(200, ctx.session);
+      return ctx.status(StatusCodes.OK, ctx.session);
     },
     {
-      requireAuth: true,
       detail: {
         summary: "Obtener sesión actual",
         description: "Obtiene la sesión actual del usuario.",

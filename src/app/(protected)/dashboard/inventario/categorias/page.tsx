@@ -6,12 +6,11 @@ import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 import { Shell } from "@/components/shell";
 import { getSession } from "@/lib/dal";
 import { getValidFilters } from "@/lib/data-table";
+import { CategoriesTable } from "@/models/categories/components/categories-table";
 import { CategoriesService } from "@/models/categories/mvc/service";
 import { categoriesSearchParamsCache } from "@/models/categories/schemas";
 import { TagsService } from "@/models/tags/mvc/service";
 import { SearchParams } from "@/types";
-
-import { CategoriesTable } from "./components/categories-table";
 
 type Props = {
   searchParams: Promise<SearchParams>;

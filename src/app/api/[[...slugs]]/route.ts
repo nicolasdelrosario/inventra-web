@@ -4,11 +4,12 @@ import { Elysia } from "elysia";
 import { authController } from "@/models/auth/mvc/controller";
 import { categoriesController } from "@/models/categories/mvc/controller";
 import { companiesController } from "@/models/companies/mvc/controller";
+import { membershipsController } from "@/models/memberships/mvc/controller";
+import { productSuppliersController } from "@/models/product-suppliers/mvc/controller";
 import { productsController } from "@/models/products/mvc/controller";
 import { suppliersController } from "@/models/suppliers/mvc/controller";
 import { tagsController } from "@/models/tags/mvc/controller";
 import { unitsOfMeasureController } from "@/models/units-of-measure/mvc/controller";
-import { usersController } from "@/models/users/mvc/controller";
 import { warehousesController } from "@/models/warehouses/mvc/controller";
 import { authPlugin } from "@/server/plugins/auth";
 import { openapiPlugin } from "@/server/plugins/openapi";
@@ -22,13 +23,14 @@ const app = new Elysia({
   .use(authPlugin)
   .use(authController)
   .use(companiesController)
-  .use(usersController)
+  .use(membershipsController)
   .use(categoriesController)
   .use(unitsOfMeasureController)
   .use(suppliersController)
   .use(tagsController)
   .use(productsController)
-  .use(warehousesController);
+  .use(warehousesController)
+  .use(productSuppliersController);
 
 export type App = typeof app;
 

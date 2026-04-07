@@ -2,12 +2,12 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { FeatureFlagsProvider } from "@/app/(protected)/dashboard/components/providers/feature-flags-provider";
-import { TagsTable } from "@/app/(protected)/dashboard/configuracion/etiquetas/components/tags-table";
 import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 import { Shell } from "@/components/shell";
 import { Routes } from "@/core/routes";
 import { getSession } from "@/lib/dal";
 import { getValidFilters } from "@/lib/data-table";
+import { TagsTable } from "@/models/tags/components/tags-table";
 import { TagsService } from "@/models/tags/mvc/service";
 import { tagsSearchParamsCache } from "@/models/tags/schemas";
 import { SearchParams } from "@/types";

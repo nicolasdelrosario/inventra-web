@@ -12,7 +12,7 @@ import { authPlugin } from "@/server/plugins/auth";
 
 export const warehousesController = new Elysia({
   prefix: "/warehouses",
-  detail: { tags: ["Warehouses"], description: "Gestión de almacenes." },
+  detail: { tags: ["Almacenes"], description: "Gestión de almacenes." },
 })
   .onError(errorHandler)
   .use(authPlugin)
@@ -34,7 +34,10 @@ export const warehousesController = new Elysia({
     },
     {
       body: createWarehouseSchema,
-      detail: { summary: "Crear almacén" },
+      detail: {
+        summary: "Crear almacén",
+        description: "Crea un nuevo almacén en la empresa actual.",
+      },
     }
   )
 
@@ -57,7 +60,10 @@ export const warehousesController = new Elysia({
     {
       params: idParamsSchema,
       body: updateWarehouseSchema,
-      detail: { summary: "Actualizar almacén" },
+      detail: {
+        summary: "Actualizar almacén",
+        description: "Actualiza un almacén existente en la empresa actual.",
+      },
     }
   )
 
@@ -75,6 +81,9 @@ export const warehousesController = new Elysia({
     },
     {
       params: idParamsSchema,
-      detail: { summary: "Eliminar almacén" },
+      detail: {
+        summary: "Eliminar almacén",
+        description: "Elimina un almacén existente en la empresa actual.",
+      },
     }
   );

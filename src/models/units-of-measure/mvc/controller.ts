@@ -13,7 +13,7 @@ import { authPlugin } from "@/server/plugins/auth";
 export const unitsOfMeasureController = new Elysia({
   prefix: "/units-of-measure",
   detail: {
-    tags: ["Units of Measure"],
+    tags: ["Unidades de medida"],
     description: "Gestión de las unidades de medida",
   },
 })
@@ -35,7 +35,11 @@ export const unitsOfMeasureController = new Elysia({
       return ctx.status(StatusCodes.OK as 200, unitsOfMeasure);
     },
     {
-      detail: { summary: "Obtener unidades de medida" },
+      detail: {
+        summary: "Obtener unidades de medida",
+        description:
+          "Obtiene todas las unidades de medida de la empresa actual.",
+      },
     }
   )
 
@@ -56,7 +60,10 @@ export const unitsOfMeasureController = new Elysia({
     },
     {
       body: createUnitOfMeasureSchema,
-      detail: { summary: "Crear unidad de medida" },
+      detail: {
+        summary: "Crear unidad de medida",
+        description: "Crea una nueva unidad de medida para la empresa actual.",
+      },
     }
   )
 
@@ -79,7 +86,11 @@ export const unitsOfMeasureController = new Elysia({
     {
       params: idParamsSchema,
       body: updateUnitOfMeasureSchema,
-      detail: { summary: "Actualizar unidad de medida" },
+      detail: {
+        summary: "Actualizar unidad de medida",
+        description:
+          "Actualiza una unidad de medida existente en la empresa actual.",
+      },
     }
   )
 
@@ -97,6 +108,10 @@ export const unitsOfMeasureController = new Elysia({
     },
     {
       params: idParamsSchema,
-      detail: { summary: "Eliminar unidad de medida" },
+      detail: {
+        summary: "Eliminar unidad de medida",
+        description:
+          "Elimina una unidad de medida existente en la empresa actual.",
+      },
     }
   );
