@@ -1,11 +1,26 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
+import { createQuery } from "react-query-kit";
 
 import { Routes } from "@/core/routes";
 import { api } from "@/lib/eden";
 import { LoginSchema } from "@/models/auth/schemas";
+
+export const useAuth = createQuery({
+  queryKey: ["auth"],
+  fetcher: async () => {
+    const res = await api.v1.auth.me.get();
+
+    if (res.error)
+      throw new Error(res.error.value?.message ?? "No autenticado");
+
+    return res.data;
+  },
+  staleTime: 5 * 60 * 1000,
+  retry: false,
+});
 
 export function useLogin() {
   const router = useRouter();
@@ -13,11 +28,10 @@ export function useLogin() {
 
   return useMutation({
     mutationFn: async (data: LoginSchema) => {
-      const res = await api.v1.auth["iniciar-sesion"].post(data);
+      const res = await api.v1.auth.login.post(data);
 
-      if (res.error) {
+      if (res.error)
         throw new Error(res.error.value?.message ?? "Credenciales inválidas");
-      }
 
       return res.data;
     },
@@ -43,29 +57,12 @@ export function useLogout() {
 
   return useMutation({
     mutationFn: async () => {
-      await api.v1.auth["cerrar-sesion"].post();
+      await api.v1.auth.logout.post();
     },
     onSuccess: () => {
       queryClient.clear();
       router.push(Routes.login.path);
     },
-  });
-}
-
-export function useAuth() {
-  return useQuery({
-    queryKey: ["auth"],
-    queryFn: async () => {
-      const res = await api.v1.auth.me.get();
-
-      if (res.error) {
-        throw new Error("No autenticado");
-      }
-
-      return res.data;
-    },
-    staleTime: 5 * 60 * 1000,
-    retry: false,
   });
 }
 
@@ -75,10 +72,11 @@ export function useSwitchCompany() {
 
   return useMutation({
     mutationFn: async (companyId: string) => {
-      const res = await api.v1.auth["cambiar-empresa"].post({ companyId });
-      if (res.error) {
+      const res = await api.v1.auth["switch-company"].post({ companyId });
+
+      if (res.error)
         throw new Error(res.error.value?.message ?? "Error al cambiar empresa");
-      }
+
       return res.data;
     },
     onSuccess: () => {

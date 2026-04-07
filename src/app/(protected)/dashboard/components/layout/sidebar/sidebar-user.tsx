@@ -4,6 +4,7 @@ import {
   BadgeCheckIcon,
   BellIcon,
   ChevronsUpDownIcon,
+  Loader,
   LogOutIcon,
   SparklesIcon,
 } from "lucide-react";
@@ -24,18 +25,19 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { USER_ROLE_LABEL, UserRoleType } from "@/core/constants";
-import { AuthService } from "@/models/auth/mvc/service";
+import { USER_ROLE_LABEL } from "@/core/constants";
+import { useLogout } from "@/models/auth/queries";
+import { MembershipsService } from "@/models/memberships/mvc/service";
 
-type User = Awaited<ReturnType<typeof AuthService.getUserById>>;
+type Member = Awaited<ReturnType<typeof MembershipsService.getById>>;
 
 type Props = {
-  user: User;
-  role: UserRoleType;
+  member: Member;
 };
 
-export function SidebarUser({ user, role }: Props) {
+export function SidebarUser({ member }: Props) {
   const { isMobile } = useSidebar();
+  const { mutate: logout, isPending } = useLogout();
 
   return (
     <SidebarMenu>
@@ -47,17 +49,20 @@ export function SidebarUser({ user, role }: Props) {
               className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
             >
               <Avatar className="h-8 w-8 rounded-lg">
-                <AvatarImage src={user.avatar ?? undefined} alt={user.name} />
+                <AvatarImage
+                  src={member.avatar ?? undefined}
+                  alt={member.name}
+                />
                 <AvatarFallback className="rounded-lg">
-                  {user.name?.[0]}
-                  {user.paternalLastName?.[0]}
+                  {member.name?.[0]}
+                  {member.paternalLastName?.[0]}
                 </AvatarFallback>
               </Avatar>
               <div className="grid flex-1 text-left text-sm leading-tight">
                 <span className="truncate font-medium">
-                  {user.name} {user.paternalLastName}
+                  {member.name} {member.paternalLastName}
                 </span>
-                <span className="truncate text-xs">{user.email}</span>
+                <span className="truncate text-xs">{member.email}</span>
               </div>
               <ChevronsUpDownIcon className="ml-auto size-4" />
             </SidebarMenuButton>
@@ -72,26 +77,26 @@ export function SidebarUser({ user, role }: Props) {
               <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
                 <Avatar className="h-8 w-8 rounded-lg">
                   <AvatarImage
-                    src={user.avatar ?? undefined}
-                    alt={`${user.name} ${user.paternalLastName}`}
+                    src={member.avatar ?? undefined}
+                    alt={`${member.name} ${member.paternalLastName}`}
                   />
                   <AvatarFallback className="rounded-lg">
-                    {user.name?.[0]}
-                    {user.paternalLastName?.[0]}
+                    {member.name?.[0]}
+                    {member.paternalLastName?.[0]}
                   </AvatarFallback>
                 </Avatar>
                 <div className="grid flex-1 text-left text-sm leading-tight">
                   <span className="truncate font-medium">
-                    {user.name} {user.paternalLastName}
+                    {member.name} {member.paternalLastName}
                   </span>
-                  <span className="truncate text-xs">{user.email}</span>
+                  <span className="truncate text-xs">{member.email}</span>
                 </div>
               </div>
             </DropdownMenuLabel>
             <DropdownMenuGroup>
               <DropdownMenuItem>
                 <SparklesIcon />
-                {USER_ROLE_LABEL[role]}
+                {USER_ROLE_LABEL[member.role]}
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
@@ -106,8 +111,16 @@ export function SidebarUser({ user, role }: Props) {
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuItem>
-              <LogOutIcon />
+            <DropdownMenuItem
+              onClick={() => logout()}
+              disabled={isPending}
+              className="cursor-pointer"
+            >
+              {isPending ? (
+                <Loader className="mr-2 size-4 animate-spin" />
+              ) : (
+                <LogOutIcon />
+              )}
               Cerrar sesión
             </DropdownMenuItem>
           </DropdownMenuContent>

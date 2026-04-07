@@ -12,7 +12,7 @@ import { authPlugin } from "@/server/plugins/auth";
 
 export const productsController = new Elysia({
   prefix: "/products",
-  detail: { tags: ["Products"], description: "Gestión de productos." },
+  detail: { tags: ["Productos"], description: "Gestión de productos." },
 })
   .onError(errorHandler)
   .use(authPlugin)
@@ -34,7 +34,10 @@ export const productsController = new Elysia({
     },
     {
       body: createProductSchema,
-      detail: { summary: "Crear producto" },
+      detail: {
+        summary: "Crear producto",
+        description: "Crea un nuevo producto en la empresa actual.",
+      },
     }
   )
 
@@ -57,7 +60,10 @@ export const productsController = new Elysia({
     {
       params: idParamsSchema,
       body: updateProductSchema,
-      detail: { summary: "Actualizar producto" },
+      detail: {
+        summary: "Actualizar producto",
+        description: "Actualiza un producto existente en la empresa actual.",
+      },
     }
   )
 
@@ -75,6 +81,9 @@ export const productsController = new Elysia({
     },
     {
       params: idParamsSchema,
-      detail: { summary: "Eliminar producto" },
+      detail: {
+        summary: "Eliminar producto",
+        description: "Elimina un producto existente en la empresa actual.",
+      },
     }
   );

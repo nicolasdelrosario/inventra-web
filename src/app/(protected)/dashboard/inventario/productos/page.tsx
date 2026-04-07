@@ -8,13 +8,12 @@ import { Routes } from "@/core/routes";
 import { getSession } from "@/lib/dal";
 import { getValidFilters } from "@/lib/data-table";
 import { CategoriesService } from "@/models/categories/mvc/service";
+import { ProductsTable } from "@/models/products/components/products-table";
 import { ProductsService } from "@/models/products/mvc/service";
 import { productsSearchParamsCache } from "@/models/products/schemas";
 import { TagsService } from "@/models/tags/mvc/service";
 import { UnitsOfMeasureService } from "@/models/units-of-measure/mvc/service";
 import { SearchParams } from "@/types";
-
-import { ProductsTable } from "./components/products-table";
 
 type Props = {
   searchParams: Promise<SearchParams>;

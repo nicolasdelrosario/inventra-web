@@ -12,7 +12,7 @@ import { authPlugin } from "@/server/plugins/auth";
 
 export const productSuppliersController = new Elysia({
   prefix: "/product-suppliers",
-  detail: { tags: ["Product Suppliers"] },
+  detail: { tags: ["Proveedores de productos"] },
 })
   .onError(errorHandler)
   .use(authPlugin)
@@ -36,7 +36,10 @@ export const productSuppliersController = new Elysia({
     {
       params: idParamsSchema,
       body: createProductSupplierSchema,
-      detail: { summary: "Agregar proveedor al producto" },
+      detail: {
+        summary: "Agregar proveedor al producto",
+        description: "Agrega un nuevo proveedor al producto especificado.",
+      },
     }
   )
 
@@ -59,7 +62,10 @@ export const productSuppliersController = new Elysia({
     {
       params: idParamsSchema,
       body: updateProductSupplierSchema,
-      detail: { summary: "Actualizar proveedor del producto" },
+      detail: {
+        summary: "Actualizar proveedor del producto",
+        description: "Actualiza un proveedor del producto especificado.",
+      },
     }
   )
 
@@ -80,6 +86,9 @@ export const productSuppliersController = new Elysia({
     },
     {
       params: idParamsSchema,
-      detail: { summary: "Eliminar proveedor del producto" },
+      detail: {
+        summary: "Eliminar proveedor del producto",
+        description: "Elimina un proveedor del producto especificado.",
+      },
     }
   );

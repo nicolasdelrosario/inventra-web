@@ -7,33 +7,30 @@ import {
   updateCompanySchema,
 } from "@/models/companies/schemas";
 
-export const createCompanyFormSchema = createCompanySchema;
-export type CreateCompanyForm = CreateCompanySchema;
-
-export const updateCompanyFormSchema = updateCompanySchema;
-export type UpdateCompanyForm = UpdateCompanySchema;
-
-type Props<T> = {
-  defaultValues?: T;
-  onSubmit?: (values: T) => Promise<void> | void;
+type UseCreateCompanyFormProps = {
+  defaultValues: CreateCompanySchema;
+  onSubmit: (values: CreateCompanySchema) => Promise<void>;
 };
 
-const createDefaultValues: CreateCompanyForm = {
-  name: "",
-  description: null,
-  logoUrl: null,
-  country: "",
-  ruc: null,
-  industry: null,
-  email: null,
+type UseUpdateCompanyFormProps = {
+  defaultValues: UpdateCompanySchema;
+  onSubmit: (values: UpdateCompanySchema) => Promise<void>;
 };
 
-export function useCreateCompanyForm(props?: Props<CreateCompanyForm>) {
+export function useCreateCompanyForm(props?: UseCreateCompanyFormProps) {
   return useForm({
-    defaultValues: props?.defaultValues ?? createDefaultValues,
+    defaultValues: props?.defaultValues ?? {
+      name: "",
+      description: null,
+      logoUrl: null,
+      country: "",
+      ruc: null,
+      industry: null,
+      email: null,
+    },
 
     validators: {
-      onSubmit: createCompanyFormSchema,
+      onSubmit: createCompanySchema,
     },
 
     onSubmit: async ({ value }) => {
@@ -42,12 +39,20 @@ export function useCreateCompanyForm(props?: Props<CreateCompanyForm>) {
   });
 }
 
-export function useUpdateCompanyForm(props?: Props<UpdateCompanyForm>) {
+export function useUpdateCompanyForm(props?: UseUpdateCompanyFormProps) {
   return useForm({
-    defaultValues: props?.defaultValues,
+    defaultValues: props?.defaultValues ?? {
+      name: "",
+      description: null,
+      logoUrl: null,
+      country: "",
+      ruc: null,
+      industry: null,
+      email: null,
+    },
 
     validators: {
-      onSubmit: updateCompanyFormSchema,
+      onSubmit: updateCompanySchema,
     },
 
     onSubmit: async ({ value }) => {
@@ -55,3 +60,7 @@ export function useUpdateCompanyForm(props?: Props<UpdateCompanyForm>) {
     },
   });
 }
+
+export type CreateCompanyForm = ReturnType<typeof useCreateCompanyForm>;
+export type UpdateCompanyForm = ReturnType<typeof useUpdateCompanyForm>;
+export type CompanyForm = CreateCompanyForm | UpdateCompanyForm;

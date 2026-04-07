@@ -5,30 +5,25 @@ import {
   SidebarContent,
   SidebarFooter,
 } from "@/components/ui/sidebar";
-import { UserRoleType } from "@/core/constants";
-import { AuthService } from "@/models/auth/mvc/service";
-import { CompanyService } from "@/models/companies/mvc/service";
+import { MembershipsService } from "@/models/memberships/mvc/service";
 
 import { SidebarUser } from "./sidebar-user";
 
-type Company = Awaited<ReturnType<typeof CompanyService.getCompanyById>>;
-type User = Awaited<ReturnType<typeof AuthService.getUserById>>;
+type Member = Awaited<ReturnType<typeof MembershipsService.getById>>;
 
 type SidebarAppProps = React.ComponentProps<typeof Sidebar> & {
-  company: Company;
-  user: User;
-  role: UserRoleType;
+  member: Member;
 };
 
-export function SidebarApp({ company, user, role, ...props }: SidebarAppProps) {
+export function SidebarApp({ member, ...props }: SidebarAppProps) {
   return (
     <Sidebar variant="inset" {...props}>
-      <SidebarHeader company={company} />
+      <SidebarHeader member={member} />
       <SidebarContent>
-        <SidebarMain role={role} />
+        <SidebarMain member={member} />
       </SidebarContent>
       <SidebarFooter>
-        <SidebarUser user={user} role={role} />
+        <SidebarUser member={member} />
       </SidebarFooter>
     </Sidebar>
   );

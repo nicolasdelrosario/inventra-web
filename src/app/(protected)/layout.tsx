@@ -3,8 +3,7 @@ import { SidebarApp } from "@/app/(protected)/dashboard/components/layout/sideba
 import { RBACProvider } from "@/components/providers/rbac-provider";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { verifySession } from "@/lib/dal";
-import { AuthService } from "@/models/auth/mvc/service";
-import { CompanyService } from "@/models/companies/mvc/service";
+import { MembershipsService } from "@/models/memberships/mvc/service";
 
 type Props = {
   children: React.ReactNode;
@@ -12,19 +11,16 @@ type Props = {
 
 export default async function DashboardLayout({ children }: Props) {
   const session = await verifySession();
-  const { companyId, userId, role } = session;
 
-  if (!companyId || !userId || !role) {
-    return null;
-  }
-
-  const company = await CompanyService.getCompanyById(companyId, userId);
-  const user = await AuthService.getUserById(userId);
+  const member = await MembershipsService.getById(
+    session.companyId,
+    session.userId
+  );
 
   return (
     <RBACProvider session={session}>
       <SidebarProvider>
-        <SidebarApp company={company} user={user} role={role} />
+        <SidebarApp member={member} />
         <SidebarInset>
           <div className="relative flex min-h-screen flex-col">
             <AppHeader />

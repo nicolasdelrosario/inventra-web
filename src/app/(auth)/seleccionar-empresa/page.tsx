@@ -1,8 +1,8 @@
 import { GalleryVerticalEnd } from "lucide-react";
 import Image from "next/image";
 
-import { SelectCompanyList } from "@/app/(auth)/seleccionar-empresa/components/select-company-list";
 import { Routes } from "@/core/routes";
+import { SelectCompanyList } from "@/models/companies/components/select-company-list";
 
 export default function Page() {
   return (

@@ -1,16 +1,15 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
+import { FeatureFlagsProvider } from "@/app/(protected)/dashboard/components/providers/feature-flags-provider";
 import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 import { Shell } from "@/components/shell";
 import { getSession } from "@/lib/dal";
 import { getValidFilters } from "@/lib/data-table";
-import { CompanyService } from "@/models/companies/mvc/service";
-import { searchParamsCache } from "@/models/users/schemas";
+import { MembersTable } from "@/models/memberships/components/members-table";
+import { MembershipsService } from "@/models/memberships/mvc/service";
+import { membersSearchParamsCache } from "@/models/memberships/schemas";
 import type { SearchParams } from "@/types";
-
-import { FeatureFlagsProvider } from "../../components/providers/feature-flags-provider";
-import { UsersTable } from "./components/users-table";
 
 type Props = {
   searchParams: Promise<SearchParams>;
@@ -38,18 +37,18 @@ export default function Page(props: Props) {
 }
 
 async function UsersTableWrapper({ searchParams }: Props) {
-  const search = searchParamsCache.parse(await searchParams);
+  const search = membersSearchParamsCache.parse(await searchParams);
   const validFilters = getValidFilters(search.filters);
   const session = await getSession();
 
   if (!session?.companyId) redirect("/seleccionar-empresa");
 
   const promises = Promise.all([
-    CompanyService.getMembers(session.companyId, {
+    MembershipsService.getAll(session.companyId, {
       ...search,
       filters: validFilters,
     }),
   ]);
 
-  return <UsersTable promises={promises} />;
+  return <MembersTable promises={promises} />;
 }

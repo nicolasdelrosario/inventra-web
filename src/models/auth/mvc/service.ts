@@ -54,9 +54,8 @@ export abstract class AuthService {
     }
 
     const ok = await bcrypt.compare(data.password, user.password);
-    if (!ok) {
-      throw new ServiceError("Credenciales inválidas");
-    }
+
+    if (!ok) throw new ServiceError("Credenciales inválidas");
 
     const userCompanies = await db
       .select({
@@ -90,11 +89,14 @@ export abstract class AuthService {
     userId: string,
     companyId: string
   ): Promise<Session> {
-    const [membership] = await db
+    const [result] = await db
       .select({
         role: memberships.role,
+        name: users.name,
+        email: users.email,
       })
       .from(memberships)
+      .innerJoin(users, eq(users.id, memberships.userId))
       .innerJoin(companies, eq(companies.id, memberships.companyId))
       .where(
         and(
@@ -106,32 +108,21 @@ export abstract class AuthService {
       )
       .limit(1);
 
-    if (!membership) {
+    if (!result)
       throw new ServiceError("No tienes acceso a esta empresa", {
         cause: { userId, companyId },
       });
-    }
-
-    const [user] = await db
-      .select({ name: users.name, email: users.email })
-      .from(users)
-      .where(eq(users.id, userId))
-      .limit(1);
-
-    if (!user) {
-      throw new ServiceError("Usuario no encontrado");
-    }
 
     return {
       userId,
-      email: user.email,
-      name: user.name,
+      email: result.email,
+      name: result.name,
       companyId,
-      role: membership.role,
+      role: result.role,
     };
   }
 
-  static async getUserCompanies(userId: string) {
+  static async getMyCompanies(userId: string) {
     return db
       .select({
         companyId: companies.id,
@@ -196,9 +187,7 @@ export abstract class AuthService {
       )
       .limit(1);
 
-    if (!user) {
-      throw new ServiceError("Token inválido o expirado");
-    }
+    if (!user) throw new ServiceError("Token inválido o expirado");
 
     const hashedPassword = await bcrypt.hash(data.password, 10);
 
@@ -210,26 +199,5 @@ export abstract class AuthService {
         resetPasswordExpires: null,
       })
       .where(eq(users.id, user.id));
-  }
-
-  static async getUserById(id: string) {
-    const [user] = await db
-      .select({
-        id: users.id,
-        name: users.name,
-        paternalLastName: users.paternalLastName,
-        maternalLastName: users.maternalLastName,
-        avatar: users.avatar,
-        email: users.email,
-      })
-      .from(users)
-      .where(eq(users.id, id))
-      .limit(1);
-
-    if (!user) {
-      throw new ServiceError("Usuario no encontrado");
-    }
-
-    return user;
   }
 }

@@ -22,13 +22,13 @@ import {
   SidebarMenuSubButton,
   SidebarMenuSubItem,
 } from "@/components/ui/sidebar";
-import { UserRoleType } from "@/core/constants";
 import { Routes } from "@/core/routes";
 import {
   NAVIGATION_CONFIG,
   NavigationItem,
 } from "@/lib/rbac/navigation/navigation-config";
 import { filterNavigationByRole } from "@/lib/rbac/navigation/navigation-utils";
+import { MembershipsService } from "@/models/memberships/mvc/service";
 
 function isItemActive(item: NavigationItem, pathname: string): boolean {
   if (pathname === item.href) return true;
@@ -44,9 +44,15 @@ function isItemActive(item: NavigationItem, pathname: string): boolean {
   return pathname.startsWith(item.href);
 }
 
-export function SidebarMain({ role }: { role: UserRoleType }) {
+type Member = Awaited<ReturnType<typeof MembershipsService.getById>>;
+
+type Props = {
+  member: Member;
+};
+
+export function SidebarMain({ member }: Props) {
   const pathname = usePathname();
-  const items = filterNavigationByRole(NAVIGATION_CONFIG, role);
+  const items = filterNavigationByRole(NAVIGATION_CONFIG, member.role);
 
   return (
     <SidebarGroup>

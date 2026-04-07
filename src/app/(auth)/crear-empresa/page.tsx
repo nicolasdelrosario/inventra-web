@@ -1,8 +1,8 @@
 import { GalleryVerticalEnd } from "lucide-react";
 import Image from "next/image";
 
-import { CreateCompanyForm } from "@/app/(auth)/crear-empresa/components/create-company-form";
 import { Routes } from "@/core/routes";
+import { CreateCompanyForm } from "@/models/companies/components/create-company-form";
 
 export default function Page() {
   return (

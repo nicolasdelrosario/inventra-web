@@ -10,7 +10,7 @@ import { authPlugin } from "@/server/plugins/auth";
 export const tagsController = new Elysia({
   prefix: "/tags",
   detail: {
-    tags: ["Tags"],
+    tags: ["Etiquetas"],
     description: "Gestión de las etiquetas",
   },
 })
@@ -30,7 +30,10 @@ export const tagsController = new Elysia({
       return ctx.status(StatusCodes.OK as 200, tags);
     },
     {
-      detail: { summary: "Obtener tags" },
+      detail: {
+        summary: "Obtener tags",
+        description: "Obtiene todas las etiquetas de la empresa actual.",
+      },
     }
   )
 
@@ -48,7 +51,10 @@ export const tagsController = new Elysia({
     },
     {
       body: createTagSchema,
-      detail: { summary: "Crear etiqueta" },
+      detail: {
+        summary: "Crear etiqueta",
+        description: "Crea una nueva etiqueta para la empresa actual.",
+      },
     }
   )
 
@@ -71,7 +77,10 @@ export const tagsController = new Elysia({
     {
       params: idParamsSchema,
       body: updateTagSchema,
-      detail: { summary: "Actualizar etiqueta" },
+      detail: {
+        summary: "Actualizar etiqueta",
+        description: "Actualiza una etiqueta existente en la empresa actual.",
+      },
     }
   )
 
@@ -89,6 +98,9 @@ export const tagsController = new Elysia({
     },
     {
       params: idParamsSchema,
-      detail: { summary: "Eliminar etiqueta" },
+      detail: {
+        summary: "Eliminar etiqueta",
+        description: "Elimina una etiqueta existente en la empresa actual.",
+      },
     }
   );

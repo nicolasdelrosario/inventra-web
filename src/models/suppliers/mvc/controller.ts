@@ -13,7 +13,7 @@ import { authPlugin } from "@/server/plugins/auth";
 export const suppliersController = new Elysia({
   prefix: "/suppliers",
   detail: {
-    tags: ["Suppliers"],
+    tags: ["Proveedores"],
     description: "Gestión de los proveedores",
   },
 })
@@ -33,7 +33,10 @@ export const suppliersController = new Elysia({
       return ctx.status(StatusCodes.OK as 200, suppliers);
     },
     {
-      detail: { summary: "Obtener unidades de medida" },
+      detail: {
+        summary: "Obtener proveedores",
+        description: "Obtiene todos los proveedores de la empresa actual.",
+      },
     }
   )
 
@@ -54,7 +57,10 @@ export const suppliersController = new Elysia({
     },
     {
       body: createSupplierSchema,
-      detail: { summary: "Crear proveedor" },
+      detail: {
+        summary: "Crear proveedor",
+        description: "Crea un nuevo proveedor en la empresa actual.",
+      },
     }
   )
 
@@ -77,7 +83,10 @@ export const suppliersController = new Elysia({
     {
       params: idParamsSchema,
       body: updateSupplierSchema,
-      detail: { summary: "Actualizar proveedor" },
+      detail: {
+        summary: "Actualizar proveedor",
+        description: "Actualiza un proveedor existente en la empresa actual.",
+      },
     }
   )
 
@@ -95,6 +104,9 @@ export const suppliersController = new Elysia({
     },
     {
       params: idParamsSchema,
-      detail: { summary: "Eliminar proveedor" },
+      detail: {
+        summary: "Eliminar proveedor",
+        description: "Elimina un proveedor existente en la empresa actual.",
+      },
     }
   );

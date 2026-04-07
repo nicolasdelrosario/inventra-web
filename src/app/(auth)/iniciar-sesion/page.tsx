@@ -2,8 +2,8 @@ import { GalleryVerticalEnd } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 
-import { LoginForm } from "@/app/(auth)/iniciar-sesion/components/login-form";
 import { Routes } from "@/core/routes";
+import { LoginForm } from "@/models/auth/components/login-form";
 
 export default function Page() {
   return (

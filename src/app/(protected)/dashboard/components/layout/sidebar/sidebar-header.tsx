@@ -7,15 +7,15 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import { Routes } from "@/core/routes";
-import { CompanyService } from "@/models/companies/mvc/service";
+import { MembershipsService } from "@/models/memberships/mvc/service";
 
-type Company = Awaited<ReturnType<typeof CompanyService.getCompanyById>>;
+type Member = Awaited<ReturnType<typeof MembershipsService.getById>>;
 
 type Props = {
-  company: Company;
+  member: Member;
 };
 
-export function SidebarHeader({ company }: Props) {
+export function SidebarHeader({ member }: Props) {
   return (
     <SidebarHeaderBase>
       <SidebarMenu>
@@ -26,7 +26,9 @@ export function SidebarHeader({ company }: Props) {
                 <GalleryVerticalEnd className="size-4" />
               </div>
               <div className="grid flex-1 text-left text-sm leading-tight">
-                <span className="truncate font-medium">{company.name}</span>
+                <span className="truncate font-medium">
+                  {member.companyName}
+                </span>
               </div>
             </a>
           </SidebarMenuButton>
