@@ -79,16 +79,24 @@ export const createProductSchema = z.object({
     description: "Indica si el producto tiene lote",
   }),
 
-  minStock: z.number().meta({
-    description: "Stock mínimo del producto",
-  }),
+  minStock: z
+    .number()
+    .nonnegative({ error: "Stock mínimo debe ser mayor o igual a 0" })
+    .meta({
+      description: "Stock mínimo del producto",
+    }),
 
-  maxStock: z.number().meta({
-    description: "Stock máximo del producto",
-  }),
+  maxStock: z
+    .number()
+    .nonnegative({ error: "Stock máximo debe ser mayor o igual a 0" })
+    .positive({ error: "Stock máximo debe ser mayor a 0" })
+    .meta({
+      description: "Stock máximo del producto",
+    }),
 
   costPrice: z
     .number()
+    .nonnegative({ error: "Precio de costo debe ser mayor a 0" })
     .positive({ error: "Precio de costo debe ser mayor a 0" })
     .meta({
       description: "Precio de costo del producto",
@@ -96,6 +104,7 @@ export const createProductSchema = z.object({
 
   salePrice: z
     .number()
+    .nonnegative({ error: "Precio de venta debe ser mayor a 0" })
     .positive({ error: "Precio de venta debe ser mayor a 0" })
     .meta({
       description: "Precio de venta del producto",
