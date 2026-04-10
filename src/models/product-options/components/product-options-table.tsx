@@ -63,38 +63,8 @@ export function ProductOptionsTable({ promises, productId, queryKeys }: Props) {
   return (
     <>
       <div className="flex items-center border-b px-4 py-3">
-        <h2 className="font-medium">Opciones de producto</h2>
+        <h2 className="font-medium">Opciones</h2>
       </div>
-
-      {/* <div className="flex items-center border-b px-4 py-3">
-        <h2 className="font-medium">Opciones de producto</h2>
-      </div>
-
-      <DataTable
-        table={table}
-        actionBar={<ProductOptionsTableActionBar table={table} />}
-      >
-        <DataTableToolbar table={table}>
-          <ProductOptionsTableToolbarActions productId={productId} />
-        </DataTableToolbar>
-      </DataTable>
-
-      <UpdateProductOptionSheet
-        open={rowAction?.variant === "update"}
-        onOpenChange={() => setRowAction(null)}
-        productOption={rowAction?.row.original ?? null}
-      />
-
-      <DeleteProductOptionsDialog
-        open={rowAction?.variant === "delete"}
-        onOpenChange={() => setRowAction(null)}
-        productOptions={
-          rowAction?.row.original ? [rowAction.row.original] : []
-        }
-        showTrigger={false}
-        onSuccess={() => rowAction?.row.toggleSelected(false)}
-      />
-    </> */}
 
       <DataTable
         table={table}

@@ -1,0 +1,121 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { createQuery } from "react-query-kit";
+
+import { api } from "@/lib/eden";
+import {
+  BulkCreateProductVariantsSchema,
+  CreateProductVariantSchema,
+  UpdateProductVariantSchema,
+} from "@/models/product-variants/schemas";
+
+export const useProductVariants = createQuery({
+  queryKey: ["product-variants"],
+  fetcher: async ({ id }: { id: string }) => {
+    const res = await api.v1["product-variants"]({ id }).get();
+
+    if (res.error)
+      throw new Error(
+        res.error.value?.message ?? "Error al obtener variantes de producto"
+      );
+
+    return res.data;
+  },
+});
+
+export function useCreateProductVariant() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      id,
+      data,
+    }: {
+      id: string;
+      data: CreateProductVariantSchema;
+    }) => {
+      const res = await api.v1["product-variants"]({ id }).post(data);
+
+      if (res.error)
+        throw new Error(
+          res.error.value?.message ?? "Error al crear variante de producto"
+        );
+
+      return res.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["product-variants"] });
+    },
+  });
+}
+
+export function useBulkCreateProductVariants() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      id,
+      data,
+    }: {
+      id: string;
+      data: BulkCreateProductVariantsSchema;
+    }) => {
+      const res = await api.v1["product-variants"]({ id }).generate.post(data);
+
+      if (res.error)
+        throw new Error(
+          res.error.value?.message ?? "Error al generar variantes de producto"
+        );
+
+      return res.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["product-variants"] });
+    },
+  });
+}
+
+export function useUpdateProductVariant() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      id,
+      data,
+    }: {
+      id: string;
+      data: UpdateProductVariantSchema;
+    }) => {
+      const res = await api.v1["product-variants"]({ id }).patch(data);
+
+      if (res.error)
+        throw new Error(
+          res.error.value?.message ?? "Error al actualizar variante de producto"
+        );
+
+      return res.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["product-variants"] });
+    },
+  });
+}
+
+export function useDeleteProductVariant() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ id }: { id: string }) => {
+      const res = await api.v1["product-variants"]({ id }).delete();
+
+      if (res.error)
+        throw new Error(
+          res.error.value?.message ?? "Error al eliminar variante de producto"
+        );
+
+      return res.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["product-variants"] });
+    },
+  });
+}
