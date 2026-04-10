@@ -111,18 +111,22 @@ export abstract class CategoriesService {
             : undefined
         );
 
+    const columns = getTableColumns(categories);
+
     const orderBy =
       input.sort.length > 0
-        ? input.sort.map((item) => {
-            if ((item.id as string) === "parentName") {
-              return item.desc
-                ? desc(parentCategory.name)
-                : asc(parentCategory.name);
-            }
-            return item.desc
-              ? desc(categories[item.id])
-              : asc(categories[item.id]);
-          })
+        ? input.sort
+            .map((item) => {
+              const column =
+                (item.id as string) === "parentName"
+                  ? parentCategory.name
+                  : columns[item.id as keyof typeof columns];
+
+              if (!column) return null;
+
+              return item.desc ? desc(column) : asc(column);
+            })
+            .filter((v) => v !== null)
         : [desc(categories.createdAt)];
 
     return db.transaction(async (tx) => {

@@ -96,11 +96,18 @@ export abstract class SuppliersService {
             : undefined
         );
 
+    const columns = getTableColumns(suppliers);
+
     const orderBy =
       input.sort.length > 0
-        ? input.sort.map((item) =>
-            item.desc ? desc(suppliers[item.id]) : asc(suppliers[item.id])
-          )
+        ? input.sort
+            .map((item) => {
+              const column = columns[item.id as keyof typeof columns];
+              if (!column) return null;
+
+              return item.desc ? desc(column) : asc(column);
+            })
+            .filter((v) => v !== null)
         : [desc(suppliers.createdAt)];
 
     return db.transaction(async (tx) => {

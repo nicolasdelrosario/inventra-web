@@ -141,11 +141,24 @@ export abstract class ProductsService {
             : undefined
         );
 
+    const columns = getTableColumns(products);
+
     const orderBy =
       input.sort.length > 0
-        ? input.sort.map((item) =>
-            item.desc ? desc(products[item.id]) : asc(products[item.id])
-          )
+        ? input.sort
+            .map((item) => {
+              const column =
+                (item.id as string) === "categoryName"
+                  ? categories.name
+                  : (item.id as string) === "unitOfMeasureName"
+                    ? unitsOfMeasure.name
+                    : columns[item.id as keyof typeof columns];
+
+              if (!column) return null;
+
+              return item.desc ? desc(column) : asc(column);
+            })
+            .filter((v) => v !== null)
         : [desc(products.createdAt)];
 
     return db.transaction(async (tx) => {

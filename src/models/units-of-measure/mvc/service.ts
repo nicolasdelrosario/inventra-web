@@ -91,13 +91,18 @@ export abstract class UnitsOfMeasureService {
             : undefined
         );
 
+    const columns = getTableColumns(unitsOfMeasure);
+
     const orderBy =
       input.sort.length > 0
-        ? input.sort.map((item) =>
-            item.desc
-              ? desc(unitsOfMeasure[item.id])
-              : asc(unitsOfMeasure[item.id])
-          )
+        ? input.sort
+            .map((item) => {
+              const column = columns[item.id as keyof typeof columns];
+              if (!column) return null;
+
+              return item.desc ? desc(column) : asc(column);
+            })
+            .filter((v) => v !== null)
         : [desc(unitsOfMeasure.createdAt)];
 
     return db.transaction(async (tx) => {

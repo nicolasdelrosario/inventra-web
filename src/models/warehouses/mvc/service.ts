@@ -81,11 +81,22 @@ export abstract class WarehousesService {
             : undefined
         );
 
+    const columns = getTableColumns(warehouses);
+
     const orderBy =
       input.sort.length > 0
-        ? input.sort.map((item) =>
-            item.desc ? desc(warehouses[item.id]) : asc(warehouses[item.id])
-          )
+        ? input.sort
+            .map((item) => {
+              const column =
+                (item.id as string) === "responsibleUserName"
+                  ? users.name
+                  : columns[item.id as keyof typeof columns];
+
+              if (!column) return null;
+
+              return item.desc ? desc(column) : asc(column);
+            })
+            .filter((v) => v !== null)
         : [desc(warehouses.createdAt)];
 
     return db.transaction(async (tx) => {

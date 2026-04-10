@@ -91,13 +91,22 @@ export abstract class ProductSuppliersService {
             : undefined
         );
 
+    const columns = getTableColumns(productSuppliers);
+
     const orderBy =
       input.sort.length > 0
-        ? input.sort.map((item) =>
-            item.desc
-              ? desc(productSuppliers[item.id])
-              : asc(productSuppliers[item.id])
-          )
+        ? input.sort
+            .map((item) => {
+              const column =
+                (item.id as string) === "supplierName"
+                  ? suppliers.name
+                  : columns[item.id as keyof typeof columns];
+
+              if (!column) return null;
+
+              return item.desc ? desc(column) : asc(column);
+            })
+            .filter((v) => v !== null)
         : [desc(productSuppliers.createdAt)];
 
     return db.transaction(async (tx) => {

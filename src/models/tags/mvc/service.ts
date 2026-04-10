@@ -85,11 +85,18 @@ export abstract class TagsService {
             : undefined
         );
 
+    const columns = getTableColumns(tags);
+
     const orderBy =
       input.sort.length > 0
-        ? input.sort.map((item) =>
-            item.desc ? desc(tags[item.id]) : asc(tags[item.id])
-          )
+        ? input.sort
+            .map((item) => {
+              const column = columns[item.id as keyof typeof columns];
+              if (!column) return null;
+
+              return item.desc ? desc(column) : asc(column);
+            })
+            .filter((v) => v !== null)
         : [desc(tags.createdAt)];
 
     return db.transaction(async (tx) => {

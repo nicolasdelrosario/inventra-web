@@ -1,5 +1,15 @@
 import bcrypt from "bcryptjs";
-import { and, asc, count, desc, eq, gte, ilike, lte } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  getTableColumns,
+  gte,
+  ilike,
+  lte,
+} from "drizzle-orm";
 
 import { ServiceError } from "@/core/errors";
 import { filterColumns } from "@/lib/filter-columns";
@@ -83,11 +93,23 @@ export abstract class MembershipsService {
             : undefined
         );
 
+    const userColumns = getTableColumns(users);
+    const membershipColumns = getTableColumns(memberships);
+
     const orderBy =
       input.sort.length > 0
-        ? input.sort.map((item) =>
-            item.desc ? desc(users[item.id]) : asc(users[item.id])
-          )
+        ? input.sort
+            .map((item) => {
+              const column =
+                 userColumns[item.id as keyof typeof userColumns] ||
+                 membershipColumns[item.id as keyof typeof membershipColumns] ||
+                 ((item.id as string) === "joinedAt" ? memberships.createdAt : null);
+
+              if (!column) return null;
+
+              return item.desc ? desc(column) : asc(column);
+            })
+            .filter((v) => v !== null)
         : [desc(users.createdAt)];
 
     return db.transaction(async (tx) => {
