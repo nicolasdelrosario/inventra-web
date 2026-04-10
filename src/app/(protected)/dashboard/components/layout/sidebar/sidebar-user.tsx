@@ -4,7 +4,6 @@ import {
   BadgeCheckIcon,
   BellIcon,
   ChevronsUpDownIcon,
-  Loader,
   LogOutIcon,
   SparklesIcon,
 } from "lucide-react";
@@ -25,6 +24,7 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { Spinner } from "@/components/ui/spinner";
 import { USER_ROLE_LABEL } from "@/core/constants";
 import { useLogout } from "@/models/auth/queries";
 import { MembershipsService } from "@/models/memberships/mvc/service";
@@ -117,11 +117,16 @@ export function SidebarUser({ member }: Props) {
               className="cursor-pointer"
             >
               {isPending ? (
-                <Loader className="mr-2 size-4 animate-spin" />
+                <span className="flex items-center gap-2">
+                  <Spinner />
+                  Cerrando sesión...
+                </span>
               ) : (
-                <LogOutIcon />
+                <span className="flex items-center gap-2">
+                  <LogOutIcon />
+                  Cerrar sesión
+                </span>
               )}
-              Cerrar sesión
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

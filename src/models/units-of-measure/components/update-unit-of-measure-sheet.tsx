@@ -1,6 +1,5 @@
 "use client";
 
-import { Loader } from "lucide-react";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { toast } from "sonner";
@@ -15,6 +14,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { Spinner } from "@/components/ui/spinner";
 import { UnitOfMeasureForm } from "@/models/units-of-measure/components/unit-of-measure-form";
 import { useUpdateUnitOfMeasureForm } from "@/models/units-of-measure/forms";
 import type { UnitsOfMeasureService } from "@/models/units-of-measure/mvc/service";
@@ -83,8 +83,14 @@ export function UpdateUnitOfMeasureSheet({ unitOfMeasure, ...props }: Props) {
             </SheetClose>
 
             <Button type="submit" disabled={isPending}>
-              {isPending && <Loader className="mr-2 size-4 animate-spin" />}
-              Guardar
+              {isPending ? (
+                <span className="flex items-center gap-2">
+                  <Spinner />
+                  Guardando...
+                </span>
+              ) : (
+                <span>Guardar</span>
+              )}
             </Button>
           </SheetFooter>
         </UnitOfMeasureForm>

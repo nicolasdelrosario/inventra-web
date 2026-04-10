@@ -1,7 +1,7 @@
 "use client";
 
 import type { Row } from "@tanstack/react-table";
-import { Loader, Trash } from "lucide-react";
+import { Trash } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
@@ -26,6 +26,7 @@ import {
   DrawerTitle,
   DrawerTrigger,
 } from "@/components/ui/drawer";
+import { Spinner } from "@/components/ui/spinner";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { MembershipsService } from "@/models/memberships/mvc/service";
 import { useDeleteMembers } from "@/models/memberships/queries";
@@ -99,8 +100,14 @@ export function DeleteMembersDialog({
               onClick={onDelete}
               disabled={isPending}
             >
-              {isPending && <Loader className="mr-2 size-4 animate-spin" />}
-              Eliminar
+              {isPending ? (
+                <span className="flex items-center gap-2">
+                  <Spinner />
+                  Eliminando...
+                </span>
+              ) : (
+                <span>Eliminar</span>
+              )}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -136,8 +143,14 @@ export function DeleteMembersDialog({
           </DrawerClose>
 
           <Button variant="destructive" onClick={onDelete} disabled={isPending}>
-            {isPending && <Loader className="mr-2 size-4 animate-spin" />}
-            Eliminar
+            {isPending ? (
+              <span className="flex items-center gap-2">
+                <Spinner />
+                Eliminando...
+              </span>
+            ) : (
+              <span>Eliminar</span>
+            )}
           </Button>
         </DrawerFooter>
       </DrawerContent>

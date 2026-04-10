@@ -15,6 +15,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { Spinner } from "@/components/ui/spinner";
 import { ProductVariantForm } from "@/models/product-variants/components/product-variant-form";
 import { useCreateProductVariantForm } from "@/models/product-variants/forms";
 import { useCreateProductVariant } from "@/models/product-variants/queries";
@@ -80,7 +81,14 @@ export function CreateProductVariantSheet({ productId }: Props) {
             >
               {([canSubmit, isSubmitting]) => (
                 <Button type="submit" disabled={!canSubmit || isSubmitting}>
-                  {isPending ? "Creando..." : "Crear variante"}
+                  {isPending ? (
+                    <span className="flex items-center gap-2">
+                      <Spinner />
+                      Creando...
+                    </span>
+                  ) : (
+                    <span>Crear</span>
+                  )}
                 </Button>
               )}
             </form.Subscribe>

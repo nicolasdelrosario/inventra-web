@@ -368,7 +368,10 @@ export function getProductsTableColumns({
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem>
-              <Link href={`${Routes.products.path}/${row.original.id}`}>
+              <Link
+                className="w-full"
+                href={`${Routes.products.path}/${row.original.id}`}
+              >
                 Ver detalles
               </Link>
             </DropdownMenuItem>

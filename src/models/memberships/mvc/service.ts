@@ -101,9 +101,11 @@ export abstract class MembershipsService {
         ? input.sort
             .map((item) => {
               const column =
-                 userColumns[item.id as keyof typeof userColumns] ||
-                 membershipColumns[item.id as keyof typeof membershipColumns] ||
-                 ((item.id as string) === "joinedAt" ? memberships.createdAt : null);
+                userColumns[item.id as keyof typeof userColumns] ||
+                membershipColumns[item.id as keyof typeof membershipColumns] ||
+                ((item.id as string) === "joinedAt"
+                  ? memberships.createdAt
+                  : null);
 
               if (!column) return null;
 

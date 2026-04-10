@@ -10,6 +10,7 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { useCreateCompanyForm } from "@/models/companies/forms";
@@ -219,7 +220,14 @@ export function CreateCompanyForm({
             className="w-full"
             size="lg"
           >
-            {isPending ? "Creando…" : "Crear empresa"}
+            {isPending ? (
+              <span className="flex items-center gap-2">
+                <Spinner />
+                Creando...
+              </span>
+            ) : (
+              <span>Crear</span>
+            )}
           </Button>
         </Field>
       </FieldGroup>

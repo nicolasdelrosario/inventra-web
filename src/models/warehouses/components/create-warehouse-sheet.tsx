@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { toast } from "sonner";
@@ -16,6 +16,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { Spinner } from "@/components/ui/spinner";
 import { WarehouseForm } from "@/models/warehouses/components/warehouse-form";
 import { useCreateWarehouseForm } from "@/models/warehouses/forms";
 import { useCreateWarehouse } from "@/models/warehouses/queries";
@@ -75,13 +76,14 @@ export function CreateWarehouseSheet() {
               </Button>
             </SheetClose>
             <Button type="submit" disabled={isPending}>
-              {isPending && (
-                <Loader
-                  className="mr-2 size-4 animate-spin"
-                  aria-hidden="true"
-                />
+              {isPending ? (
+                <span className="flex items-center gap-2">
+                  <Spinner />
+                  Creando...
+                </span>
+              ) : (
+                <span>Crear</span>
               )}
-              Crear
             </Button>
           </SheetFooter>
         </WarehouseForm>

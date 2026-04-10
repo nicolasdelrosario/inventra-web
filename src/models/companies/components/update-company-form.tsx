@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
+import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { useUpdateCompanyForm } from "@/models/companies/forms";
 import { CompaniesService } from "@/models/companies/mvc/service";
@@ -291,7 +292,14 @@ export function UpdateCompanyForm({ company }: Props) {
           <CardFooter className="px-0">
             <div className="flex w-full justify-end gap-2">
               <Button type="submit" disabled={isPending || !isFormDirty}>
-                Guardar cambios
+                {isPending ? (
+                  <span className="flex items-center gap-2">
+                    <Spinner />
+                    Guardando...
+                  </span>
+                ) : (
+                  <span>Guardar</span>
+                )}
               </Button>
             </div>
           </CardFooter>

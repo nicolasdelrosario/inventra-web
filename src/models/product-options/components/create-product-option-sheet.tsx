@@ -15,6 +15,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { Spinner } from "@/components/ui/spinner";
 import { ProductOptionForm } from "@/models/product-options/components/product-option-form";
 import { useCreateProductOptionForm } from "@/models/product-options/forms";
 import { useCreateProductOption } from "@/models/product-options/queries";
@@ -80,7 +81,14 @@ export function CreateProductOptionSheet({ productId }: Props) {
             >
               {([canSubmit, isSubmitting]) => (
                 <Button type="submit" disabled={!canSubmit || isSubmitting}>
-                  {isPending ? "Creando..." : "Crear opción"}
+                  {isPending ? (
+                    <span className="flex items-center gap-2">
+                      <Spinner />
+                      Creando...
+                    </span>
+                  ) : (
+                    <span>Crear</span>
+                  )}
                 </Button>
               )}
             </form.Subscribe>

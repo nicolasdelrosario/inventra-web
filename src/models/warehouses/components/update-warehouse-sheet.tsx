@@ -1,6 +1,5 @@
 "use client";
 
-import { Loader } from "lucide-react";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { toast } from "sonner";
@@ -15,6 +14,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { Spinner } from "@/components/ui/spinner";
 import { WarehouseForm } from "@/models/warehouses/components/warehouse-form";
 import { useUpdateWarehouseForm } from "@/models/warehouses/forms";
 import type { WarehousesService } from "@/models/warehouses/mvc/service";
@@ -78,13 +78,14 @@ export function UpdateWarehouseSheet({ warehouse, ...props }: Props) {
               </Button>
             </SheetClose>
             <Button type="submit" disabled={isPending}>
-              {isPending && (
-                <Loader
-                  className="mr-2 size-4 animate-spin"
-                  aria-hidden="true"
-                />
+              {isPending ? (
+                <span className="flex items-center gap-2">
+                  <Spinner />
+                  Guardando...
+                </span>
+              ) : (
+                <span>Guardar</span>
               )}
-              Guardar
             </Button>
           </SheetFooter>
         </WarehouseForm>

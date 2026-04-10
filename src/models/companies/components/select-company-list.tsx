@@ -1,11 +1,12 @@
 "use client";
 
-import { Building2, ChevronRight, Loader2 } from "lucide-react";
+import { Building2, ChevronRight } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { Routes } from "@/core/routes";
 import { cn } from "@/lib/utils";
 import { useSwitchCompany } from "@/models/auth/queries";
@@ -18,9 +19,10 @@ export function SelectCompanyList() {
 
   if (isLoading) {
     return (
-      <div className="flex justify-center py-8">
-        <Loader2 className="size-5 animate-spin text-muted-foreground" />
-      </div>
+      <span className="flex items-center gap-2 py-4 text-center">
+        <Spinner />
+        Cargando...
+      </span>
     );
   }
 

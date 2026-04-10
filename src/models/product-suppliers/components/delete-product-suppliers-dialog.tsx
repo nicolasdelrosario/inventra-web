@@ -1,7 +1,7 @@
 "use client";
 
 import type { Row } from "@tanstack/react-table";
-import { Loader, Trash } from "lucide-react";
+import { Trash } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
@@ -26,6 +26,7 @@ import {
   DrawerTitle,
   DrawerTrigger,
 } from "@/components/ui/drawer";
+import { Spinner } from "@/components/ui/spinner";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { ProductSuppliersService } from "@/models/product-suppliers/mvc/service";
 import { useDeleteProductSuppliers } from "@/models/product-suppliers/queries";
@@ -107,8 +108,14 @@ export function DeleteProductSuppliersDialog({
               onClick={onDelete}
               disabled={isPending}
             >
-              {isPending && <Loader className="mr-2 size-4 animate-spin" />}
-              Eliminar
+              {isPending ? (
+                <span className="flex items-center gap-2">
+                  <Spinner />
+                  Eliminando...
+                </span>
+              ) : (
+                <span>Eliminar</span>
+              )}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -147,8 +154,14 @@ export function DeleteProductSuppliersDialog({
           </DrawerClose>
 
           <Button variant="destructive" onClick={onDelete} disabled={isPending}>
-            {isPending && <Loader className="mr-2 size-4 animate-spin" />}
-            Eliminar
+            {isPending ? (
+              <span className="flex items-center gap-2">
+                <Spinner />
+                Eliminando...
+              </span>
+            ) : (
+              <span>Eliminar</span>
+            )}
           </Button>
         </DrawerFooter>
       </DrawerContent>

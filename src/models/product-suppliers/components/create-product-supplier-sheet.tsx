@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { toast } from "sonner";
@@ -16,6 +16,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { Spinner } from "@/components/ui/spinner";
 import { solesToCents } from "@/lib/money";
 import { ProductSupplierForm } from "@/models/product-suppliers/components/product-supplier-form";
 import { useCreateProductSupplierForm } from "@/models/product-suppliers/forms";
@@ -87,8 +88,14 @@ export function CreateProductSupplierSheet({ productId }: Props) {
               </Button>
             </SheetClose>
             <Button type="submit" disabled={isPending}>
-              {isPending && <Loader className="mr-2 size-4 animate-spin" />}
-              Agregar
+              {isPending ? (
+                <span className="flex items-center gap-2">
+                  <Spinner />
+                  Creando...
+                </span>
+              ) : (
+                <span>Crear</span>
+              )}
             </Button>
           </SheetFooter>
         </ProductSupplierForm>

@@ -1,6 +1,5 @@
 "use client";
 
-import { Loader } from "lucide-react";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { toast } from "sonner";
@@ -15,6 +14,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { Spinner } from "@/components/ui/spinner";
 import { centsToSoles, solesToCents } from "@/lib/money";
 import { ProductForm } from "@/models/products/components/product-form";
 import { useUpdateProductForm } from "@/models/products/forms";
@@ -93,13 +93,14 @@ export function UpdateProductSheet({ product, ...props }: Props) {
               </Button>
             </SheetClose>
             <Button type="submit" disabled={isPending}>
-              {isPending && (
-                <Loader
-                  className="mr-2 size-4 animate-spin"
-                  aria-hidden="true"
-                />
+              {isPending ? (
+                <span className="flex items-center gap-2">
+                  <Spinner />
+                  Guardando...
+                </span>
+              ) : (
+                <span>Guardar</span>
               )}
-              Guardar
             </Button>
           </SheetFooter>
         </ProductForm>
