@@ -63,6 +63,7 @@ export function UpdateProductSheet({ product, ...props }: Props) {
         { id: product.id, data: payload },
         {
           onSuccess: () => {
+            form.reset();
             props.onOpenChange?.(false);
             router.refresh();
             toast.success("Producto actualizado");

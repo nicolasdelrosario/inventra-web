@@ -18,6 +18,7 @@ import {
   type Table,
 } from "drizzle-orm";
 
+import { solesToCents } from "@/lib/money";
 import { isEmpty } from "@/server/db/utils";
 import type { ExtendedColumnFilter, JoinOperator } from "@/types/data-table";
 
@@ -85,60 +86,92 @@ export function filterColumns<T extends Table>({
         return undefined;
 
       case "lt":
-        return filter.variant === "number" || filter.variant === "range"
-          ? lt(column, filter.value)
-          : filter.variant === "date" && typeof filter.value === "string"
-            ? lt(
-                column,
-                (() => {
-                  const date = new Date(Number(filter.value));
-                  date.setHours(23, 59, 59, 999);
-                  return date;
-                })()
-              )
-            : undefined;
+        if (
+          (filter.variant === "number" || filter.variant === "range") &&
+          typeof filter.value === "string"
+        ) {
+          const isPriceColumn = filter.id.toLowerCase().includes("price");
+          return lt(
+            column,
+            isPriceColumn ? solesToCents(filter.value) : Number(filter.value)
+          );
+        }
+        return filter.variant === "date" && typeof filter.value === "string"
+          ? lt(
+              column,
+              (() => {
+                const date = new Date(Number(filter.value));
+                date.setHours(23, 59, 59, 999);
+                return date;
+              })()
+            )
+          : undefined;
 
       case "lte":
-        return filter.variant === "number" || filter.variant === "range"
-          ? lte(column, filter.value)
-          : filter.variant === "date" && typeof filter.value === "string"
-            ? lte(
-                column,
-                (() => {
-                  const date = new Date(Number(filter.value));
-                  date.setHours(23, 59, 59, 999);
-                  return date;
-                })()
-              )
-            : undefined;
+        if (
+          (filter.variant === "number" || filter.variant === "range") &&
+          typeof filter.value === "string"
+        ) {
+          const isPriceColumn = filter.id.toLowerCase().includes("price");
+          return lte(
+            column,
+            isPriceColumn ? solesToCents(filter.value) : Number(filter.value)
+          );
+        }
+        return filter.variant === "date" && typeof filter.value === "string"
+          ? lte(
+              column,
+              (() => {
+                const date = new Date(Number(filter.value));
+                date.setHours(23, 59, 59, 999);
+                return date;
+              })()
+            )
+          : undefined;
 
       case "gt":
-        return filter.variant === "number" || filter.variant === "range"
-          ? gt(column, filter.value)
-          : filter.variant === "date" && typeof filter.value === "string"
-            ? gt(
-                column,
-                (() => {
-                  const date = new Date(Number(filter.value));
-                  date.setHours(0, 0, 0, 0);
-                  return date;
-                })()
-              )
-            : undefined;
+        if (
+          (filter.variant === "number" || filter.variant === "range") &&
+          typeof filter.value === "string"
+        ) {
+          const isPriceColumn = filter.id.toLowerCase().includes("price");
+          return gt(
+            column,
+            isPriceColumn ? solesToCents(filter.value) : Number(filter.value)
+          );
+        }
+        return filter.variant === "date" && typeof filter.value === "string"
+          ? gt(
+              column,
+              (() => {
+                const date = new Date(Number(filter.value));
+                date.setHours(0, 0, 0, 0);
+                return date;
+              })()
+            )
+          : undefined;
 
       case "gte":
-        return filter.variant === "number" || filter.variant === "range"
-          ? gte(column, filter.value)
-          : filter.variant === "date" && typeof filter.value === "string"
-            ? gte(
-                column,
-                (() => {
-                  const date = new Date(Number(filter.value));
-                  date.setHours(0, 0, 0, 0);
-                  return date;
-                })()
-              )
-            : undefined;
+        if (
+          (filter.variant === "number" || filter.variant === "range") &&
+          typeof filter.value === "string"
+        ) {
+          const isPriceColumn = filter.id.toLowerCase().includes("price");
+          return gte(
+            column,
+            isPriceColumn ? solesToCents(filter.value) : Number(filter.value)
+          );
+        }
+        return filter.variant === "date" && typeof filter.value === "string"
+          ? gte(
+              column,
+              (() => {
+                const date = new Date(Number(filter.value));
+                date.setHours(0, 0, 0, 0);
+                return date;
+              })()
+            )
+          : undefined;
 
       case "isBetween":
         if (
@@ -175,13 +208,19 @@ export function filterColumns<T extends Table>({
           Array.isArray(filter.value) &&
           filter.value.length === 2
         ) {
+          const isPriceColumn = filter.id.toLowerCase().includes("price");
+
           const firstValue =
             filter.value[0] && filter.value[0].trim() !== ""
-              ? Number(filter.value[0])
+              ? isPriceColumn
+                ? solesToCents(filter.value[0])
+                : Number(filter.value[0])
               : null;
           const secondValue =
             filter.value[1] && filter.value[1].trim() !== ""
-              ? Number(filter.value[1])
+              ? isPriceColumn
+                ? solesToCents(filter.value[1])
+                : Number(filter.value[1])
               : null;
 
           if (firstValue === null && secondValue === null) {

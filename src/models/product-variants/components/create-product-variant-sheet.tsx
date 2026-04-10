@@ -1,0 +1,92 @@
+"use client";
+
+import { Plus } from "lucide-react";
+import { useRouter } from "next/navigation";
+import * as React from "react";
+import { toast } from "sonner";
+
+import { Button } from "@/components/ui/button";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+import { ProductVariantForm } from "@/models/product-variants/components/product-variant-form";
+import { useCreateProductVariantForm } from "@/models/product-variants/forms";
+import { useCreateProductVariant } from "@/models/product-variants/queries";
+
+type Props = { productId: string };
+
+export function CreateProductVariantSheet({ productId }: Props) {
+  const [open, setOpen] = React.useState(false);
+  const { mutateAsync, isPending } = useCreateProductVariant();
+  const router = useRouter();
+
+  const form = useCreateProductVariantForm({
+    defaultValues: {
+      name: "",
+      sku: "",
+      costPrice: 0,
+      salePrice: 0,
+      isActive: true,
+      optionValueIds: [],
+    },
+    onSubmit: async (values) => {
+      await mutateAsync(
+        { id: productId, data: values },
+        {
+          onSuccess: () => {
+            form.reset();
+            setOpen(false);
+            router.refresh();
+            toast.success("Variante creada");
+          },
+          onError: (err) => toast.error(err.message),
+        }
+      );
+    },
+  });
+
+  return (
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger asChild>
+        <Button variant="outline" size="sm">
+          <Plus />
+          Agregar variante
+        </Button>
+      </SheetTrigger>
+      <SheetContent className="flex flex-col gap-6 sm:max-w-md">
+        <SheetHeader className="text-left">
+          <SheetTitle>Nueva variante</SheetTitle>
+          <SheetDescription>
+            Agrega una nueva variante a este producto.
+          </SheetDescription>
+        </SheetHeader>
+        <ProductVariantForm form={form} productId={productId}>
+          <SheetFooter className="mt-auto">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setOpen(false)}
+            >
+              Cancelar
+            </Button>
+            <form.Subscribe
+              selector={(state) => [state.canSubmit, state.isSubmitting]}
+            >
+              {([canSubmit, isSubmitting]) => (
+                <Button type="submit" disabled={!canSubmit || isSubmitting}>
+                  {isPending ? "Creando..." : "Crear variante"}
+                </Button>
+              )}
+            </form.Subscribe>
+          </SheetFooter>
+        </ProductVariantForm>
+      </SheetContent>
+    </Sheet>
+  );
+}

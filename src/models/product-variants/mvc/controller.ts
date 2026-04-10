@@ -1,0 +1,147 @@
+import Elysia from "elysia";
+import { ReasonPhrases, StatusCodes } from "http-status-codes";
+
+import { errorHandler } from "@/app/api/[[...slugs]]/error-handler";
+import { idParamsSchema } from "@/lib/schemas";
+import { ProductVariantsService } from "@/models/product-variants/mvc/service";
+import {
+  bulkCreateProductVariantsSchema,
+  createProductVariantSchema,
+  updateProductVariantSchema,
+} from "@/models/product-variants/schemas";
+import { authPlugin } from "@/server/plugins/auth";
+
+export const productVariantsController = new Elysia({
+  prefix: "/product-variants",
+  detail: { tags: ["Variantes de productos"] },
+})
+  .onError(errorHandler)
+  .use(authPlugin)
+
+  .get(
+    "/:id",
+    async (ctx) => {
+      if (!ctx.session?.companyId)
+        return ctx.status(StatusCodes.UNAUTHORIZED, {
+          message: ReasonPhrases.UNAUTHORIZED,
+        });
+
+      const data = await ProductVariantsService.getByProduct(
+        ctx.params.id,
+        ctx.session.companyId
+      );
+
+      return ctx.status(StatusCodes.OK as 200, data);
+    },
+    {
+      params: idParamsSchema,
+      detail: {
+        summary: "Listar variantes del producto",
+        description:
+          "Listar todas las variantes de producto para un producto específico",
+      },
+    }
+  )
+
+  .post(
+    "/:id",
+    async (ctx) => {
+      if (!ctx.session?.companyId)
+        return ctx.status(StatusCodes.UNAUTHORIZED, {
+          message: ReasonPhrases.UNAUTHORIZED,
+        });
+
+      const created = await ProductVariantsService.create(
+        ctx.params.id,
+        ctx.body,
+        ctx.session.companyId
+      );
+
+      return ctx.status(StatusCodes.CREATED, created);
+    },
+    {
+      params: idParamsSchema,
+      body: createProductVariantSchema,
+      detail: {
+        summary: "Crear variante del producto",
+        description:
+          "Crear una nueva variante de producto para un producto específico",
+      },
+    }
+  )
+
+  .post(
+    "/:id/generate",
+    async (ctx) => {
+      if (!ctx.session?.companyId)
+        return ctx.status(StatusCodes.UNAUTHORIZED, {
+          message: ReasonPhrases.UNAUTHORIZED,
+        });
+
+      const created = await ProductVariantsService.bulkCreate(
+        ctx.params.id,
+        ctx.body,
+        ctx.session.companyId
+      );
+
+      return ctx.status(StatusCodes.CREATED, created);
+    },
+    {
+      params: idParamsSchema,
+      body: bulkCreateProductVariantsSchema,
+      detail: {
+        summary: "Generar variantes en bulk",
+        description:
+          "Generar varias variantes de producto para un producto específico",
+      },
+    }
+  )
+
+  .patch(
+    "/:id",
+    async (ctx) => {
+      if (!ctx.session?.companyId)
+        return ctx.status(StatusCodes.UNAUTHORIZED, {
+          message: ReasonPhrases.UNAUTHORIZED,
+        });
+
+      const updated = await ProductVariantsService.update(
+        ctx.params.id,
+        ctx.body,
+        ctx.session.companyId
+      );
+
+      return ctx.status(StatusCodes.OK, updated);
+    },
+    {
+      params: idParamsSchema,
+      body: updateProductVariantSchema,
+      detail: {
+        summary: "Actualizar variante del producto",
+        description:
+          "Actualizar una variante de producto existente para un producto específico",
+      },
+    }
+  )
+
+  .delete(
+    "/:id",
+    async (ctx) => {
+      if (!ctx.session?.companyId)
+        return ctx.status(StatusCodes.UNAUTHORIZED, {
+          message: ReasonPhrases.UNAUTHORIZED,
+        });
+
+      await ProductVariantsService.delete(ctx.params.id, ctx.session.companyId);
+
+      return ctx.status(StatusCodes.NO_CONTENT);
+    },
+    {
+      params: idParamsSchema,
+      detail: {
+        summary: "Eliminar variante del producto",
+        description:
+          "Eliminar una variante de producto existente para un producto específico",
+      },
+    }
+  );

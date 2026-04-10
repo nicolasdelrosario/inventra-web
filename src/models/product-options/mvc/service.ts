@@ -22,6 +22,44 @@ import { db } from "@/server/db";
 import { productOptions, productOptionValues } from "@/server/db/schema";
 
 export abstract class ProductOptionsService {
+  static async getAllByProduct(productId: string, companyId: string) {
+    const data = await db
+      .select(getTableColumns(productOptions))
+      .from(productOptions)
+      .where(
+        and(
+          eq(productOptions.companyId, companyId),
+          eq(productOptions.productId, productId)
+        )
+      )
+      .orderBy(asc(productOptions.createdAt));
+
+    const optionIds = data.map((o) => o.id);
+
+    const valuesData = optionIds.length
+      ? await db
+          .select(getTableColumns(productOptionValues))
+          .from(productOptionValues)
+          .where(
+            and(
+              eq(productOptionValues.companyId, companyId),
+              inArray(productOptionValues.optionId, optionIds)
+            )
+          )
+          .orderBy(asc(productOptionValues.createdAt))
+      : [];
+
+    const valuesByOption = valuesData.reduce(
+      (acc, v) => {
+        acc[v.optionId] = [...(acc[v.optionId] ?? []), v];
+        return acc;
+      },
+      {} as Record<string, typeof valuesData>
+    );
+
+    return data.map((o) => ({ ...o, values: valuesByOption[o.id] ?? [] }));
+  }
+
   static async getByProduct(
     productId: string,
     input: GetProductOptionsSchema,

@@ -1,10 +1,25 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { createQuery } from "react-query-kit";
 
 import { api } from "@/lib/eden";
 import {
   CreateProductOptionSchema,
   UpdateProductOptionSchema,
 } from "@/models/product-options/schemas";
+
+export const useProductOptions = createQuery({
+  queryKey: ["product-options"],
+  fetcher: async ({ id }: { id: string }) => {
+    const res = await api.v1["product-options"]({ id }).get();
+
+    if (res.error)
+      throw new Error(
+        res.error.value?.message ?? "Error al obtener opciones del producto"
+      );
+
+    return res.data;
+  },
+});
 
 export function useCreateProductOption() {
   const queryClient = useQueryClient();

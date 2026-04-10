@@ -18,6 +18,29 @@ export const productOptionsController = new Elysia({
   .onError(errorHandler)
   .use(authPlugin)
 
+  .get(
+    "/:id",
+    async (ctx) => {
+      if (!ctx.session?.companyId)
+        return ctx.status(StatusCodes.UNAUTHORIZED, {
+          message: ReasonPhrases.UNAUTHORIZED,
+        });
+      const data = await ProductOptionsService.getAllByProduct(
+        ctx.params.id,
+        ctx.session.companyId
+      );
+      return ctx.status(StatusCodes.OK as 200, data);
+    },
+    {
+      params: idParamsSchema,
+      detail: {
+        summary: "Listar opciones del producto",
+        description:
+          "Obtener todas las opciones con sus valores para un producto",
+      },
+    }
+  )
+
   .post(
     "/:id",
     async (ctx) => {
