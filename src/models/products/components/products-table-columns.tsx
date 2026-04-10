@@ -15,6 +15,7 @@ import {
   Palette,
   Text,
 } from "lucide-react";
+import Link from "next/link";
 import * as React from "react";
 
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
@@ -28,9 +29,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Routes } from "@/core/routes";
 import { colorOptions } from "@/lib/colors";
 import { formatDate } from "@/lib/format";
-import { formatSolesFromCents } from "@/lib/money";
+import { centsToSoles, formatSolesFromCents } from "@/lib/money";
 import type { CategoriesService } from "@/models/categories/mvc/service";
 import { ProductsService } from "@/models/products/mvc/service";
 import { TagsService } from "@/models/tags/mvc/service";
@@ -107,22 +109,6 @@ export function getProductsTableColumns({
     },
 
     {
-      id: "description",
-      accessorKey: "description",
-      header: ({ column }) => (
-        <DataTableColumnHeader column={column} label="Descripción" />
-      ),
-      cell: ({ row }) => row.original.description ?? "—",
-      meta: {
-        label: "Descripción",
-        placeholder: "Buscar por descripción...",
-        variant: "text",
-        icon: Text,
-      },
-      enableColumnFilter: false,
-    },
-
-    {
       id: "sku",
       accessorKey: "sku",
       header: ({ column }) => (
@@ -180,32 +166,36 @@ export function getProductsTableColumns({
 
     {
       id: "costPrice",
-      accessorKey: "costPrice",
+      accessorFn: (row) => centsToSoles(row.costPrice),
       header: ({ column }) => (
         <DataTableColumnHeader column={column} label="Costo" />
       ),
       cell: ({ row }) => formatSolesFromCents(row.original.costPrice),
       meta: {
         label: "Costo",
-        variant: "text",
+        variant: "range",
         icon: DollarSign,
+        unit: "S/",
       },
-      enableColumnFilter: false,
+      enableColumnFilter: true,
+      filterFn: "inNumberRange",
     },
 
     {
       id: "salePrice",
-      accessorKey: "salePrice",
+      accessorFn: (row) => centsToSoles(row.salePrice),
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} label="Precio Venta" />
+        <DataTableColumnHeader column={column} label="Venta" />
       ),
       cell: ({ row }) => formatSolesFromCents(row.original.salePrice),
       meta: {
-        label: "Precio de venta",
-        variant: "text",
+        label: "Venta",
+        variant: "range",
         icon: DollarSign,
+        unit: "S/",
       },
-      enableColumnFilter: false,
+      enableColumnFilter: true,
+      filterFn: "inNumberRange",
     },
 
     {
@@ -377,6 +367,12 @@ export function getProductsTableColumns({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
+            <DropdownMenuItem>
+              <Link href={`${Routes.products.path}/${row.original.id}`}>
+                Ver detalles
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
             <DropdownMenuItem
               onSelect={() => setRowAction({ row, variant: "update" })}
             >

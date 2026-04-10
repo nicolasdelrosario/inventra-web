@@ -14,6 +14,7 @@ import {
 import { TagEntityType } from "@/core/constants";
 import { ServiceError } from "@/core/errors";
 import { filterColumns } from "@/lib/filter-columns";
+import { solesToCents } from "@/lib/money";
 import {
   CreateProductSchema,
   GetProductsSchema,
@@ -66,6 +67,28 @@ export abstract class ProductsService {
 
           input.isActive
             ? eq(products.isActive, input.isActive === "true")
+            : undefined,
+
+          input.costPrice.length > 0
+            ? and(
+                input.costPrice[0]
+                  ? gte(products.costPrice, solesToCents(input.costPrice[0]))
+                  : undefined,
+                input.costPrice[1]
+                  ? lte(products.costPrice, solesToCents(input.costPrice[1]))
+                  : undefined
+              )
+            : undefined,
+
+          input.salePrice.length > 0
+            ? and(
+                input.salePrice[0]
+                  ? gte(products.salePrice, solesToCents(input.salePrice[0]))
+                  : undefined,
+                input.salePrice[1]
+                  ? lte(products.salePrice, solesToCents(input.salePrice[1]))
+                  : undefined
+              )
             : undefined,
 
           input.categoryId.length > 0
