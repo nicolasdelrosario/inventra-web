@@ -54,9 +54,7 @@ export function LoginForm({
     >
       <FieldGroup>
         <div className="flex flex-col items-center gap-1 text-center">
-          <TypographyH1>
-            Iniciar sesión
-          </TypographyH1>
+          <TypographyH1>Iniciar sesión</TypographyH1>
           <TypographyMuted>
             Inicia sesión para acceder a tu cuenta
           </TypographyMuted>

@@ -24,9 +24,7 @@ export default function Page() {
           <div className="w-full max-w-xs">
             <div className="flex flex-col gap-6">
               <div className="flex flex-col items-center gap-1 text-center">
-                <TypographyH1>
-                  Selecciona tu empresa
-                </TypographyH1>
+                <TypographyH1>Selecciona tu empresa</TypographyH1>
                 <TypographyMuted>
                   Elige el espacio de trabajo al que quieres acceder
                 </TypographyMuted>

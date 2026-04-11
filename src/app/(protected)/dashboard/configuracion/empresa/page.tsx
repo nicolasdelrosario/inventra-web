@@ -10,7 +10,7 @@ export default async function Page() {
   const company = await CompaniesService.getById(session.companyId);
 
   return (
-    <Shell> 
+    <Shell>
       <div className="col-span-1 space-y-2">
         <TypographyH2 className="border-none pb-0">
           Configuración de Empresa

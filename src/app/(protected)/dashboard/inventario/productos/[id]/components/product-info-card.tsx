@@ -14,10 +14,7 @@ export function ProductInfoCard({ product }: Props) {
       <Card title="Información general">
         <InfoRow label="Descripción" value={product.description} />
         <InfoRow label="Categoría" value={product.categoryName} />
-        <InfoRow
-          label="Unidad de medida"
-          value={product.unitOfMeasureName}
-        />
+        <InfoRow label="Unidad de medida" value={product.unitOfMeasureName} />
         <InfoRow label="Código de barras" value={product.barcode} />
       </Card>
 
@@ -64,9 +61,7 @@ function InfoRow({
   return (
     <div className="flex items-center justify-between gap-4 text-sm">
       <span className="text-muted-foreground">{label}</span>
-      <span className="text-right font-medium">
-        {value ?? "—"}
-      </span>
+      <span className="text-right font-medium">{value ?? "—"}</span>
     </div>
   );
 }

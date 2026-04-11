@@ -60,9 +60,7 @@ export function CreateCompanyForm({
     >
       <FieldGroup className="grid gap-4 md:grid-cols-2">
         <div className="col-span-2 flex flex-col items-center gap-1 text-center">
-          <TypographyH1>
-            Crea tu empresa
-          </TypographyH1>
+          <TypographyH1>Crea tu empresa</TypographyH1>
           <TypographyMuted>
             Configura tu espacio de trabajo en Inventra
           </TypographyMuted>

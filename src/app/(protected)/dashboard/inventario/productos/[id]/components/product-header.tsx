@@ -34,9 +34,7 @@ export function ProductHeader({ product }: Props) {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <TypographyInlineCode>
-              {product.sku}
-            </TypographyInlineCode>
+            <TypographyInlineCode>{product.sku}</TypographyInlineCode>
 
             <Badge variant={product.isActive ? "default" : "secondary"}>
               {product.isActive ? (
