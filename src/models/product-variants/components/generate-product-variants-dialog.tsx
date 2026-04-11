@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import * as React from "react";
 import { toast } from "sonner";
 
+import { TypographyMuted, TypographySmall } from "@/components/typography";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -150,7 +151,9 @@ export function GenerateProductVariantsDialog({
           <TableBody>
             {variants.map((v, i) => (
               <TableRow key={i}>
-                <TableCell className="text-sm">{v.name}</TableCell>
+                <TableCell>
+                  <TypographySmall>{v.name}</TypographySmall>
+                </TableCell>
                 <TableCell>
                   <Input
                     value={v.sku}
@@ -164,9 +167,9 @@ export function GenerateProductVariantsDialog({
         </Table>
       </div>
 
-      <div className="text-sm text-muted-foreground">
+      <TypographyMuted className="text-sm">
         Se generarán {variants.length} variantes
-      </div>
+      </TypographyMuted>
     </>
   );
 

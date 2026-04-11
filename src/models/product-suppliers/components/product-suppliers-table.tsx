@@ -9,6 +9,7 @@ import { DataTableFilterList } from "@/components/data-table/data-table-filter-l
 import { DataTableFilterMenu } from "@/components/data-table/data-table-filter-menu";
 import { DataTableSortList } from "@/components/data-table/data-table-sort-list";
 import { DataTableToolbar } from "@/components/data-table/data-table-toolbar";
+import { TypographySmall } from "@/components/typography";
 import { useDataTable } from "@/hooks/use-data-table";
 import { DeleteProductSuppliersDialog } from "@/models/product-suppliers/components/delete-product-suppliers-dialog";
 import { ProductSuppliersTableActionBar } from "@/models/product-suppliers/components/product-suppliers-table-actiton-bar";
@@ -67,7 +68,7 @@ export function ProductSuppliersTable({
   return (
     <>
       <div className="flex items-center border-b px-4 py-3">
-        <h2 className="font-medium">Proveedores</h2>
+        <TypographySmall>Proveedores</TypographySmall>
       </div>
 
       <DataTable

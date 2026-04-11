@@ -5,6 +5,10 @@ import { UploadCloud } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
+import {
+  TypographyMuted,
+  TypographySmall,
+} from "@/components/typography";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -93,13 +97,13 @@ export function UpdateCompanyForm({ company }: Props) {
           >
             <UploadCloud className="mb-2 size-6" />
 
-            <span className="font-medium">
+            <TypographySmall>
               Haz clic para subir un logo o arrástralo aquí
-            </span>
+            </TypographySmall>
 
-            <span className="text-xs">
-              PNG, JPG o WEBP • máximo 2MB • recomendado 512×512
-            </span>
+            <TypographyMuted className="text-xs">
+              SVG, PNG, JPG o GIF (max. 800x400px)
+            </TypographyMuted>
 
             <input id="logo" type="file" className="hidden" />
           </label>

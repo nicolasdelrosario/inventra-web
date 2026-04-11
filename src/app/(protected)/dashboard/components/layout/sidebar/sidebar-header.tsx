@@ -1,5 +1,6 @@
 import { GalleryVerticalEnd } from "lucide-react";
 
+import { TypographySmall } from "@/components/typography";
 import {
   SidebarHeader as SidebarHeaderBase,
   SidebarMenu,
@@ -26,9 +27,9 @@ export function SidebarHeader({ member }: Props) {
                 <GalleryVerticalEnd className="size-4" />
               </div>
               <div className="grid flex-1 text-left text-sm leading-tight">
-                <span className="truncate font-medium">
+                <TypographySmall className="truncate">
                   {member.companyName}
-                </span>
+                </TypographySmall>
               </div>
             </a>
           </SidebarMenuButton>

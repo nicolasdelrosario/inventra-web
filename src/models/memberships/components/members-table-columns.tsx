@@ -12,6 +12,7 @@ import {
 import * as React from "react";
 
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
+import { TypographyMuted, TypographySmall } from "@/components/typography";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -86,8 +87,10 @@ export function getMembersTableColumns({
               <AvatarFallback className="text-xs">{initials}</AvatarFallback>
             </Avatar>
             <div className="flex flex-col">
-              <span className="leading-none font-medium">{fullName}</span>
-              <span className="text-xs text-muted-foreground">{email}</span>
+              <TypographySmall className="leading-none">
+                {fullName}
+              </TypographySmall>
+              <TypographyMuted className="text-xs">{email}</TypographyMuted>
             </div>
           </div>
         );

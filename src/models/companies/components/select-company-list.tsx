@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
+import { TypographyMuted, TypographySmall } from "@/components/typography";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { Routes } from "@/core/routes";
@@ -19,18 +20,18 @@ export function SelectCompanyList() {
 
   if (isLoading) {
     return (
-      <span className="flex items-center gap-2 py-4 text-center">
+      <TypographyMuted className="flex items-center gap-2 py-4 text-center">
         <Spinner />
         Cargando...
-      </span>
+      </TypographyMuted>
     );
   }
 
   if (isError) {
     return (
-      <p className="py-4 text-center text-sm">
+      <TypographyMuted className="py-4 text-center">
         Error al cargar tus empresas. Intenta de nuevo.
-      </p>
+      </TypographyMuted>
     );
   }
 
@@ -70,12 +71,12 @@ export function SelectCompanyList() {
           </div>
 
           <div className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate text-sm font-medium">
+            <TypographySmall className="truncate">
               {company.companyName}
-            </span>
-            <span className="text-xs text-muted-foreground capitalize">
+            </TypographySmall>
+            <TypographyMuted className="text-xs capitalize">
               {company.role.replace("_", " ")}
-            </span>
+            </TypographyMuted>
           </div>
 
           <ChevronRight className="ml-auto size-4 shrink-0 text-muted-foreground" />

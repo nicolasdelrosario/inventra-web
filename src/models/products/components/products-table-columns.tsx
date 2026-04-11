@@ -19,6 +19,7 @@ import Link from "next/link";
 import * as React from "react";
 
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
+import { TypographySmall } from "@/components/typography";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -97,7 +98,7 @@ export function getProductsTableColumns({
         <DataTableColumnHeader column={column} label="Nombre" />
       ),
       cell: ({ row }) => (
-        <span className="font-medium">{row.getValue("name")}</span>
+        <TypographySmall>{row.getValue("name")}</TypographySmall>
       ),
       meta: {
         label: "Nombre",
@@ -153,7 +154,7 @@ export function getProductsTableColumns({
       ),
       cell: ({ row }) => row.original.unitOfMeasureName ?? "—",
       meta: {
-        label: "Unidad de medida",
+        label: "Unidades",
         variant: "multiSelect",
         options: unitsOfMeasure.map((u) => ({
           label: u.name,

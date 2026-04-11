@@ -1,6 +1,7 @@
 import { GalleryVerticalEnd } from "lucide-react";
 import Image from "next/image";
 
+import { TypographyH1, TypographyMuted } from "@/components/typography";
 import { Routes } from "@/core/routes";
 import { SelectCompanyList } from "@/models/companies/components/select-company-list";
 
@@ -23,10 +24,12 @@ export default function Page() {
           <div className="w-full max-w-xs">
             <div className="flex flex-col gap-6">
               <div className="flex flex-col items-center gap-1 text-center">
-                <h1 className="text-2xl font-bold">Selecciona tu empresa</h1>
-                <p className="text-sm text-balance text-muted-foreground">
+                <TypographyH1>
+                  Selecciona tu empresa
+                </TypographyH1>
+                <TypographyMuted>
                   Elige el espacio de trabajo al que quieres acceder
-                </p>
+                </TypographyMuted>
               </div>
               <SelectCompanyList />
             </div>

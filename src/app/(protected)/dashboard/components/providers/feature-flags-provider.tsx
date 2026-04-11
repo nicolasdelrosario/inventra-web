@@ -3,6 +3,7 @@
 import { useQueryState } from "nuqs";
 import * as React from "react";
 
+import { TypographyMuted } from "@/components/typography";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   Tooltip,
@@ -100,9 +101,9 @@ export function FeatureFlagsProvider({ children }: FeatureFlagsProviderProps) {
                 className="flex flex-col gap-1.5 border bg-background py-2 font-semibold text-foreground [&>span]:hidden"
               >
                 <div>{flag.tooltipTitle}</div>
-                <p className="text-xs text-balance text-muted-foreground">
+                <TypographyMuted className="text-xs text-balance">
                   {flag.tooltipDescription}
-                </p>
+                </TypographyMuted>
               </TooltipContent>
             </Tooltip>
           ))}

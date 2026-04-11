@@ -9,6 +9,7 @@ import { DataTableFilterList } from "@/components/data-table/data-table-filter-l
 import { DataTableFilterMenu } from "@/components/data-table/data-table-filter-menu";
 import { DataTableSortList } from "@/components/data-table/data-table-sort-list";
 import { DataTableToolbar } from "@/components/data-table/data-table-toolbar";
+import { TypographySmall } from "@/components/typography";
 import { useDataTable } from "@/hooks/use-data-table";
 import { ProductOptionsService } from "@/models/product-options/mvc/service";
 import { DeleteProductVariantsDialog } from "@/models/product-variants/components/delete-product-variants-dialog";
@@ -72,7 +73,7 @@ export function ProductVariantsTable({
   return (
     <>
       <div className="flex items-center border-b px-4 py-3">
-        <h2 className="font-medium">Variantes</h2>
+        <TypographySmall>Variantes</TypographySmall>
       </div>
 
       <DataTable

@@ -2,6 +2,7 @@
 
 import { Check, Plus, X } from "lucide-react";
 
+import { TypographyMuted } from "@/components/typography";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -45,7 +46,7 @@ export function TagsSelector({ value, onChange }: Props) {
     <div className="space-y-2">
       <div className="flex min-h-10 flex-wrap items-center gap-2 rounded-md border px-3 py-2">
         {selectedTags.length === 0 && (
-          <span className="text-sm text-muted-foreground">Sin etiquetas</span>
+          <TypographyMuted className="text-sm">Sin etiquetas</TypographyMuted>
         )}
 
         {selectedTags.map((tag) => {

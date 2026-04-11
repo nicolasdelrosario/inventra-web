@@ -2,6 +2,7 @@
 
 import { toast } from "sonner";
 
+import { TypographyH1, TypographyMuted } from "@/components/typography";
 import { Button } from "@/components/ui/button";
 import {
   Field,
@@ -59,10 +60,12 @@ export function CreateCompanyForm({
     >
       <FieldGroup className="grid gap-4 md:grid-cols-2">
         <div className="col-span-2 flex flex-col items-center gap-1 text-center">
-          <h1 className="text-2xl font-bold">Crea tu empresa</h1>
-          <p className="text-sm text-balance text-muted-foreground">
+          <TypographyH1>
+            Crea tu empresa
+          </TypographyH1>
+          <TypographyMuted>
             Configura tu espacio de trabajo en Inventra
-          </p>
+          </TypographyMuted>
         </div>
 
         <form.Field name="name">

@@ -8,6 +8,7 @@ import {
   SparklesIcon,
 } from "lucide-react";
 
+import { TypographyMuted, TypographySmall } from "@/components/typography";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -59,10 +60,12 @@ export function SidebarUser({ member }: Props) {
                 </AvatarFallback>
               </Avatar>
               <div className="grid flex-1 text-left text-sm leading-tight">
-                <span className="truncate font-medium">
+                <TypographySmall className="truncate">
                   {member.name} {member.paternalLastName}
-                </span>
-                <span className="truncate text-xs">{member.email}</span>
+                </TypographySmall>
+                <TypographyMuted className="truncate text-xs">
+                  {member.email}
+                </TypographyMuted>
               </div>
               <ChevronsUpDownIcon className="ml-auto size-4" />
             </SidebarMenuButton>
@@ -86,10 +89,12 @@ export function SidebarUser({ member }: Props) {
                   </AvatarFallback>
                 </Avatar>
                 <div className="grid flex-1 text-left text-sm leading-tight">
-                  <span className="truncate font-medium">
+                  <TypographySmall className="truncate">
                     {member.name} {member.paternalLastName}
-                  </span>
-                  <span className="truncate text-xs">{member.email}</span>
+                  </TypographySmall>
+                  <TypographyMuted className="truncate text-xs">
+                    {member.email}
+                  </TypographyMuted>
                 </div>
               </div>
             </DropdownMenuLabel>

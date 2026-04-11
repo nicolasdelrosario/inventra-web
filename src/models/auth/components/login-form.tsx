@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { toast } from "sonner";
 
+import { TypographyH1, TypographyMuted } from "@/components/typography";
 import { Button } from "@/components/ui/button";
 import {
   Field,
@@ -53,10 +54,12 @@ export function LoginForm({
     >
       <FieldGroup>
         <div className="flex flex-col items-center gap-1 text-center">
-          <h1 className="text-2xl font-bold">Iniciar sesión</h1>
-          <p className="text-sm text-balance text-muted-foreground">
+          <TypographyH1>
+            Iniciar sesión
+          </TypographyH1>
+          <TypographyMuted>
             Inicia sesión para acceder a tu cuenta
-          </p>
+          </TypographyMuted>
         </div>
 
         <form.Field name="email">

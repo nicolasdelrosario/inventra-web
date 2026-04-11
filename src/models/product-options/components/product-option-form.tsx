@@ -3,6 +3,7 @@
 import { Plus, X } from "lucide-react";
 import * as React from "react";
 
+import { TypographySmall } from "@/components/typography";
 import { Button } from "@/components/ui/button";
 import {
   Field,
@@ -75,7 +76,7 @@ export function ProductOptionForm({ form, children }: Props) {
                 <div className="flex flex-col gap-2">
                   <div className="flex flex-wrap gap-1.5">
                     {values.map((v) => (
-                      <span
+                      <TypographySmall
                         key={v}
                         className="flex items-center gap-1 rounded-full border bg-muted px-2 py-0.5 text-xs"
                       >
@@ -87,7 +88,7 @@ export function ProductOptionForm({ form, children }: Props) {
                         >
                           <X className="size-3" />
                         </button>
-                      </span>
+                      </TypographySmall>
                     ))}
                   </div>
                   <div className="flex items-center gap-2">

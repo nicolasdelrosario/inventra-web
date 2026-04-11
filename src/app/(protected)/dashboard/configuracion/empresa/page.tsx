@@ -1,5 +1,6 @@
 import { InfoPanel } from "@/app/(protected)/dashboard/components/info-panel";
 import { Shell } from "@/components/shell";
+import { TypographyH2, TypographyMuted } from "@/components/typography";
 import { verifySession } from "@/lib/dal";
 import { UpdateCompanyForm } from "@/models/companies/components/update-company-form";
 import { CompaniesService } from "@/models/companies/mvc/service";
@@ -9,12 +10,14 @@ export default async function Page() {
   const company = await CompaniesService.getById(session.companyId);
 
   return (
-    <Shell>
+    <Shell> 
       <div className="col-span-1 space-y-2">
-        <h2 className="text-2xl font-semibold">Configuración de Empresa</h2>
-        <p className="text-sm text-muted-foreground">
+        <TypographyH2 className="border-none pb-0">
+          Configuración de Empresa
+        </TypographyH2>
+        <TypographyMuted>
           Administra la información general de tu empresa
-        </p>
+        </TypographyMuted>
       </div>
 
       <div className="col-span-1 grid gap-6 lg:grid-cols-3">

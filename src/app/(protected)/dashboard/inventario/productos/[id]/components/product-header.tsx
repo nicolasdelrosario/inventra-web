@@ -4,6 +4,7 @@ import { ArrowLeft, Check, CircleDashed, Layers, Package } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
 
+import { TypographyH1, TypographyInlineCode } from "@/components/typography";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { colorOptions } from "@/lib/colors";
@@ -29,13 +30,13 @@ export function ProductHeader({ product }: Props) {
                 <ArrowLeft className="size-4" />
               </Link>
             </Button>
-            <h1 className="text-2xl font-semibold">{product.name}</h1>
+            <TypographyH1>{product.name}</TypographyH1>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-sm text-muted-foreground">
+            <TypographyInlineCode>
               {product.sku}
-            </span>
+            </TypographyInlineCode>
 
             <Badge variant={product.isActive ? "default" : "secondary"}>
               {product.isActive ? (

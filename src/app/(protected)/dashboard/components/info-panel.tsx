@@ -1,6 +1,7 @@
 import { GalleryVerticalEnd } from "lucide-react";
 import Link from "next/link";
 
+import { TypographyList, TypographyP } from "@/components/typography";
 import {
   Card,
   CardContent,
@@ -35,23 +36,23 @@ export function InfoPanel() {
         </CardHeader>
 
         <CardContent className="space-y-3 text-sm text-muted-foreground">
-          <p>
+          <TypographyP>
             Inventra es una plataforma de gestión de inventarios diseñada para
             administrar empresas, productos, almacenes y movimientos desde un
             entorno seguro, centralizado y escalable.
-          </p>
+          </TypographyP>
 
-          <p>
+          <TypographyP>
             Desde este panel puedes actualizar la información corporativa de tu
             empresa, incluyendo logo, datos legales y descripción, los cuales
             serán utilizados dentro del sistema.
-          </p>
+          </TypographyP>
 
-          <p>
+          <TypographyP>
             El sistema está preparado para funcionalidades como control de
             stock, gestión de almacenes, órdenes de compra, reportes y
             configuraciones avanzadas por empresa.
-          </p>
+          </TypographyP>
         </CardContent>
       </Card>
 
@@ -61,13 +62,13 @@ export function InfoPanel() {
         </CardHeader>
 
         <CardContent className="text-sm text-muted-foreground">
-          <ul className="list-disc space-y-1 pl-4">
+          <TypographyList>
             <li>Usa un logo cuadrado para mejores resultados</li>
             <li>Mantén la descripción clara y breve</li>
             <li>Utiliza un correo corporativo válido</li>
             <li>Verifica el RUC antes de guardar los cambios</li>
             <li>Asegúrate de que el nombre de la empresa sea correcto</li>
-          </ul>
+          </TypographyList>
         </CardContent>
       </Card>
     </div>
