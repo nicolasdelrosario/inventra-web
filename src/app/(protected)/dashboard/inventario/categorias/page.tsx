@@ -1,10 +1,9 @@
-import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { FeatureFlagsProvider } from "@/app/(protected)/dashboard/components/providers/feature-flags-provider";
 import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 import { Shell } from "@/components/shell";
-import { getSession } from "@/lib/dal";
+import { verifySession } from "@/lib/dal";
 import { getValidFilters } from "@/lib/data-table";
 import { CategoriesTable } from "@/models/categories/components/categories-table";
 import { CategoriesService } from "@/models/categories/mvc/service";
@@ -40,9 +39,7 @@ export default function Page(props: Props) {
 async function CategoriesTableWrapper({ searchParams }: Props) {
   const search = categoriesSearchParamsCache.parse(await searchParams);
   const validFilters = getValidFilters(search.filters);
-  const session = await getSession();
-
-  if (!session || !session?.companyId) redirect("/seleccionar-empresa");
+  const session = await verifySession();
 
   const promises = Promise.all([
     CategoriesService.getAll(

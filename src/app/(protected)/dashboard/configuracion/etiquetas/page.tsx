@@ -1,11 +1,9 @@
-import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { FeatureFlagsProvider } from "@/app/(protected)/dashboard/components/providers/feature-flags-provider";
 import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 import { Shell } from "@/components/shell";
-import { Routes } from "@/core/routes";
-import { getSession } from "@/lib/dal";
+import { verifySession } from "@/lib/dal";
 import { getValidFilters } from "@/lib/data-table";
 import { TagsTable } from "@/models/tags/components/tags-table";
 import { TagsService } from "@/models/tags/mvc/service";
@@ -40,9 +38,7 @@ export default function Page(props: Props) {
 async function TagsTableWrapper({ searchParams }: Props) {
   const search = tagsSearchParamsCache.parse(await searchParams);
   const validFilters = getValidFilters(search.filters);
-  const session = await getSession();
-
-  if (!session || !session?.companyId) redirect(Routes.home.path);
+  const session = await verifySession();
 
   const promises = Promise.all([
     TagsService.getAll(

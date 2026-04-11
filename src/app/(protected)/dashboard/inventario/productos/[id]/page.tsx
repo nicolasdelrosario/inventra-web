@@ -1,4 +1,3 @@
-import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { FeatureFlagsProvider } from "@/app/(protected)/dashboard/components/providers/feature-flags-provider";
@@ -8,8 +7,7 @@ import { ProductInfoCard } from "@/app/(protected)/dashboard/inventario/producto
 import { ProductInfoCardSkeleton } from "@/app/(protected)/dashboard/inventario/productos/[id]/components/product-info-card-skeleton";
 import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 import { Shell } from "@/components/shell";
-import { Routes } from "@/core/routes";
-import { getSession } from "@/lib/dal";
+import { verifySession } from "@/lib/dal";
 import { getValidFilters } from "@/lib/data-table";
 import { ProductOptionsTable } from "@/models/product-options/components/product-options-table";
 import { ProductOptionsService } from "@/models/product-options/mvc/service";
@@ -98,8 +96,7 @@ export default function Page(props: Props) {
 
 async function ProductHeaderWrapper({ params }: Pick<Props, "params">) {
   const { id: productId } = await params;
-  const session = await getSession();
-  if (!session || !session.companyId) redirect(Routes.home.path);
+  const session = await verifySession();
 
   const product = await ProductsService.getById(productId, session.companyId);
 
@@ -108,8 +105,7 @@ async function ProductHeaderWrapper({ params }: Pick<Props, "params">) {
 
 async function ProductInfoCardWrapper({ params }: Pick<Props, "params">) {
   const { id: productId } = await params;
-  const session = await getSession();
-  if (!session || !session.companyId) redirect(Routes.home.path);
+  const session = await verifySession();
 
   const product = await ProductsService.getById(productId, session.companyId);
 
@@ -120,8 +116,7 @@ async function ProductSuppliersTableWrapper({ params, searchParams }: Props) {
   const { id: productId } = await params;
   const search = productSuppliersSearchParamsCache.parse(await searchParams);
   const validFilters = getValidFilters(search.filters);
-  const session = await getSession();
-  if (!session || !session.companyId) redirect(Routes.home.path);
+  const session = await verifySession();
 
   const promises = Promise.all([
     ProductSuppliersService.getByProduct(
@@ -138,8 +133,7 @@ async function ProductOptionsTableWrapper({ params, searchParams }: Props) {
   const { id: productId } = await params;
   const search = productOptionsSearchParamsCache.parse(await searchParams);
   const validFilters = getValidFilters(search.filters);
-  const session = await getSession();
-  if (!session || !session.companyId) redirect(Routes.home.path);
+  const session = await verifySession();
 
   const promise = Promise.all([
     ProductOptionsService.getByProduct(
@@ -156,8 +150,7 @@ async function ProductVariantsTableWrapper({ params, searchParams }: Props) {
   const { id: productId } = await params;
   const search = productVariantsSearchParamsCache.parse(await searchParams);
   const validFilters = getValidFilters(search.filters);
-  const session = await getSession();
-  if (!session || !session.companyId) redirect(Routes.home.path);
+  const session = await verifySession();
 
   const promises = Promise.all([
     ProductVariantsService.getByProduct(

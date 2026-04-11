@@ -1,11 +1,9 @@
-import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { FeatureFlagsProvider } from "@/app/(protected)/dashboard/components/providers/feature-flags-provider";
 import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 import { Shell } from "@/components/shell";
-import { Routes } from "@/core/routes";
-import { getSession } from "@/lib/dal";
+import { verifySession } from "@/lib/dal";
 import { getValidFilters } from "@/lib/data-table";
 import { CategoriesService } from "@/models/categories/mvc/service";
 import { ProductsTable } from "@/models/products/components/products-table";
@@ -43,9 +41,7 @@ export default function Page(props: Props) {
 async function ProductsTableToggle({ searchParams }: Props) {
   const search = productsSearchParamsCache.parse(await searchParams);
   const validFilters = getValidFilters(search.filters);
-  const session = await getSession();
-
-  if (!session || !session?.companyId) redirect(Routes.home.path);
+  const session = await verifySession();
 
   const promises = Promise.all([
     ProductsService.getAll(
