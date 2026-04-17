@@ -31,6 +31,15 @@ import {
 } from "@/server/db/schema";
 
 export abstract class ProductsService {
+  static async get(companyId: string) {
+    return db
+      .select()
+      .from(products)
+      .where(
+        and(eq(products.companyId, companyId), eq(products.isActive, true))
+      );
+  }
+
   static async getAll(input: GetProductsSchema, companyId: string) {
     const offset = (input.page - 1) * input.perPage;
 

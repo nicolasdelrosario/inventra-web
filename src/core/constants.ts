@@ -1,3 +1,4 @@
+export const NO_VARIANT_ID = "00000000-0000-0000-0000-000000000000";
 export const DEFAULT_LOCALE = "es-PE";
 
 export const PEN_LOCALE = "es-PE";

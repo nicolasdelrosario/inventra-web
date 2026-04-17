@@ -17,6 +17,26 @@ export const warehousesController = new Elysia({
   .onError(errorHandler)
   .use(authPlugin)
 
+  .get(
+    "/",
+    async (ctx) => {
+      if (!ctx.session || !ctx.session.companyId)
+        return ctx.status(StatusCodes.UNAUTHORIZED, {
+          message: ReasonPhrases.UNAUTHORIZED,
+        });
+
+      const warehouses = await WarehousesService.get(ctx.session.companyId);
+
+      return ctx.status(StatusCodes.OK as 200, warehouses);
+    },
+    {
+      detail: {
+        summary: "Obtener almacenes",
+        description: "Obtiene todos los almacenes de la empresa actual.",
+      },
+    }
+  )
+
   .post(
     "/",
     async (ctx) => {

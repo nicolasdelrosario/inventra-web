@@ -5,10 +5,11 @@ import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 import { Shell } from "@/components/shell";
 import { verifySession } from "@/lib/dal";
 import { getValidFilters } from "@/lib/data-table";
-import { MembershipsService } from "@/models/memberships/mvc/service";
-import { WarehousesTable } from "@/models/warehouses/components/warehouses-table";
+import { ProductsService } from "@/models/products/mvc/service";
+import { StockTable } from "@/models/stocks/components/stock-table";
+import { StocksService } from "@/models/stocks/mvc/service";
+import { stockSearchParamsCache } from "@/models/stocks/schemas";
 import { WarehousesService } from "@/models/warehouses/mvc/service";
-import { warehousesSearchParamsCache } from "@/models/warehouses/schemas";
 import { SearchParams } from "@/types";
 
 type Props = {
@@ -21,9 +22,9 @@ export default function Page(props: Props) {
       <Suspense
         fallback={
           <DataTableSkeleton
-            columnCount={6}
-            filterCount={2}
-            cellWidths={["10rem", "15rem", "10rem", "10rem", "10rem", "6rem"]}
+            columnCount={7}
+            filterCount={4}
+            cellWidths={["10rem", "15rem", "15rem", "10rem", "6rem", "6rem"]}
             shrinkZero
           />
         }
@@ -37,21 +38,21 @@ export default function Page(props: Props) {
 }
 
 async function StocksTableWrapper({ searchParams }: Props) {
-  const search = warehousesSearchParamsCache.parse(await searchParams);
+  const search = stockSearchParamsCache.parse(await searchParams);
   const validFilters = getValidFilters(search.filters);
-
   const session = await verifySession();
 
   const promises = Promise.all([
-    WarehousesService.getAll(
+    StocksService.getAll(
       {
         ...search,
         filters: validFilters,
       },
       session.companyId
     ),
-    MembershipsService.get(session.companyId),
+    ProductsService.get(session.companyId),
+    WarehousesService.get(session.companyId),
   ]);
 
-  return <WarehousesTable promises={promises} />;
+  return <StockTable promises={promises} />;
 }

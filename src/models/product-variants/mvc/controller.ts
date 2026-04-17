@@ -26,7 +26,7 @@ export const productVariantsController = new Elysia({
           message: ReasonPhrases.UNAUTHORIZED,
         });
 
-      const data = await ProductVariantsService.getByProduct(
+      const data = await ProductVariantsService.getOptionsByProduct(
         ctx.params.id,
         ctx.session.companyId
       );

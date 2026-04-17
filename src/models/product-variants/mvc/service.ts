@@ -28,6 +28,20 @@ import {
 } from "@/server/db/schema";
 
 export abstract class ProductVariantsService {
+  static async getOptionsByProduct(productId: string, companyId: string) {
+    return db
+      .select()
+      .from(productVariants)
+      .where(
+        and(
+          eq(productVariants.productId, productId),
+          eq(productVariants.companyId, companyId),
+          eq(productVariants.isActive, true)
+        )
+      )
+      .orderBy(asc(productVariants.name));
+  }
+
   static async getByProduct(
     productId: string,
     input: GetProductVariantsSchema,
