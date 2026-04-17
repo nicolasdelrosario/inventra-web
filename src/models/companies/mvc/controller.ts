@@ -40,7 +40,7 @@ export const companiesController = new Elysia({
   .post(
     "/",
     async (ctx) => {
-      if (!ctx.session || !ctx.session.companyId) {
+      if (!ctx.session) {
         return ctx.status(StatusCodes.UNAUTHORIZED, {
           message: ReasonPhrases.UNAUTHORIZED,
         });

@@ -1,10 +1,26 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { createQuery } from "react-query-kit";
 
 import { api } from "@/lib/eden";
 import {
   CreateWarehouseSchema,
   UpdateWarehouseSchema,
 } from "@/models/warehouses/schemas";
+
+export const useWarehouses = createQuery({
+  queryKey: ["warehouses"],
+  fetcher: async () => {
+    const res = await api.v1.warehouses.get();
+
+    if (res.error) {
+      throw new Error(
+        res.error.value?.message ?? "Error al obtener proveedores"
+      );
+    }
+
+    return res.data;
+  },
+});
 
 export function useCreateWarehouse() {
   const queryClient = useQueryClient();

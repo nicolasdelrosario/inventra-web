@@ -474,3 +474,47 @@ export const warehouses = pgTable(
 
 export type Warehouse = typeof warehouses.$inferSelect;
 export type NewWarehouse = typeof warehouses.$inferInsert;
+
+export const stock = pgTable(
+  "stock",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+
+    companyId: uuid("company_id")
+      .notNull()
+      .references(() => companies.id, { onDelete: "cascade" }),
+
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+
+    variantId: uuid("variant_id")
+      .notNull()
+      .references(() => productVariants.id, {
+        onDelete: "cascade",
+      }),
+
+    warehouseId: uuid("warehouse_id")
+      .notNull()
+      .references(() => warehouses.id, { onDelete: "cascade" }),
+
+    quantity: integer("quantity").notNull().default(0),
+    reservedQuantity: integer("reserved_quantity").notNull().default(0),
+
+    ...timestamps,
+  },
+  (t) => [
+    index("stock_company_idx").on(t.companyId),
+    index("stock_product_idx").on(t.productId),
+    index("stock_warehouse_idx").on(t.warehouseId),
+    uniqueIndex("stock_unique").on(
+      t.companyId,
+      t.productId,
+      t.variantId,
+      t.warehouseId
+    ),
+  ]
+);
+
+export type Stock = typeof stock.$inferSelect;
+export type NewStock = typeof stock.$inferInsert;

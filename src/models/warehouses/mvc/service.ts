@@ -22,6 +22,13 @@ import { db } from "@/server/db";
 import { users, warehouses } from "@/server/db/schema";
 
 export abstract class WarehousesService {
+  static async get(companyId: string) {
+    return db
+      .select()
+      .from(warehouses)
+      .where(eq(warehouses.companyId, companyId));
+  }
+
   static async getAll(input: GetWarehousesSchema, companyId: string) {
     const offset = (input.page - 1) * input.perPage;
 

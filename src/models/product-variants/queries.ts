@@ -8,10 +8,10 @@ import {
   UpdateProductVariantSchema,
 } from "@/models/product-variants/schemas";
 
-export const useProductVariants = createQuery({
+export const useProductVariantsOptions = createQuery({
   queryKey: ["product-variants"],
-  fetcher: async ({ id }: { id: string }) => {
-    const res = await api.v1["product-variants"]({ id }).get();
+  fetcher: async (variables: { id: string }) => {
+    const res = await api.v1["product-variants"](variables).get();
 
     if (res.error)
       throw new Error(

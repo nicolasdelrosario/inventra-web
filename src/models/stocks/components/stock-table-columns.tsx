@@ -1,0 +1,249 @@
+"use client";
+
+import type { ColumnDef, Row } from "@tanstack/react-table";
+import {
+  ArrowRightLeft,
+  Box,
+  Ellipsis,
+  Hash,
+  Package,
+  SlidersHorizontal,
+  Warehouse,
+} from "lucide-react";
+import * as React from "react";
+
+import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
+import { TypographySmall } from "@/components/typography";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { formatDate } from "@/lib/format";
+import type { ProductsService } from "@/models/products/mvc/service";
+import type { StocksService } from "@/models/stocks/mvc/service";
+import type { WarehousesService } from "@/models/warehouses/mvc/service";
+
+type Stocks = Awaited<ReturnType<typeof StocksService.getAll>>;
+type Products = Awaited<ReturnType<typeof ProductsService.get>>;
+type Warehouses = Awaited<ReturnType<typeof WarehousesService.get>>;
+type Stock = Stocks["data"][number];
+
+export type StockRowAction = {
+  row: Row<Stock>;
+  variant: "adjust" | "transfer";
+};
+
+type Props = {
+  products: Products;
+  warehouses: Warehouses;
+  setRowAction: React.Dispatch<React.SetStateAction<StockRowAction | null>>;
+};
+
+export function getStockTableColumns({
+  products = [],
+  warehouses = [],
+  setRowAction,
+}: Props): ColumnDef<Stock>[] {
+  return [
+    {
+      id: "select",
+      header: ({ table }) => (
+        <Checkbox
+          aria-label="Select all"
+          checked={
+            table.getIsAllPageRowsSelected() ||
+            (table.getIsSomePageRowsSelected() && "indeterminate")
+          }
+          onCheckedChange={(v) => table.toggleAllPageRowsSelected(!!v)}
+        />
+      ),
+      cell: ({ row }) => (
+        <Checkbox
+          aria-label="Select row"
+          checked={row.getIsSelected()}
+          onCheckedChange={(v) => row.toggleSelected(!!v)}
+        />
+      ),
+      enableSorting: false,
+      enableHiding: false,
+      size: 40,
+    },
+
+    {
+      id: "productId",
+      accessorKey: "productName",
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} label="Producto" />
+      ),
+      cell: ({ row }) => (
+        <TypographySmall>{row.original.productName ?? "—"}</TypographySmall>
+      ),
+      meta: {
+        label: "Producto",
+        variant: "multiSelect",
+        options: products.map((p) => ({
+          label: p.name,
+          value: p.id,
+        })),
+        icon: Package,
+      },
+      enableColumnFilter: true,
+    },
+
+    {
+      id: "productSku",
+      accessorKey: "productSku",
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} label="SKU" />
+      ),
+      cell: ({ row }) => (
+        <span className="font-mono text-sm">
+          {row.original.productSku ?? "—"}
+        </span>
+      ),
+      meta: {
+        label: "SKU",
+        icon: Hash,
+      },
+      enableColumnFilter: false,
+    },
+
+    {
+      id: "variantName",
+      accessorKey: "variantName",
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} label="Variante" />
+      ),
+      cell: ({ row }) =>
+        row.original.variantName ?? (
+          <span className="text-muted-foreground">—</span>
+        ),
+      meta: {
+        label: "Variante",
+        icon: Box,
+      },
+      enableColumnFilter: false,
+    },
+
+    {
+      id: "warehouseId",
+      accessorKey: "warehouseName",
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} label="Almacén" />
+      ),
+      cell: ({ row }) => row.original.warehouseName ?? "—",
+      meta: {
+        label: "Almacén",
+        variant: "multiSelect",
+        options: warehouses.map((w) => ({
+          label: w.name,
+          value: w.id,
+        })),
+        icon: Warehouse,
+      },
+      enableColumnFilter: true,
+    },
+
+    {
+      id: "quantity",
+      accessorKey: "quantity",
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} label="Cantidad" />
+      ),
+      cell: ({ row }) => (
+        <Badge variant="secondary">{row.getValue<number>("quantity")}</Badge>
+      ),
+      meta: {
+        label: "Cantidad",
+        variant: "range",
+        icon: Hash,
+      },
+      enableColumnFilter: true,
+      filterFn: "inNumberRange",
+    },
+
+    {
+      id: "reservedQuantity",
+      accessorKey: "reservedQuantity",
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} label="Reservado" />
+      ),
+      cell: ({ row }) => (
+        <Badge variant="outline">
+          {row.getValue<number>("reservedQuantity")}
+        </Badge>
+      ),
+      meta: {
+        label: "Reservado",
+        variant: "range",
+        icon: Hash,
+      },
+      enableColumnFilter: true,
+      filterFn: "inNumberRange",
+    },
+
+    {
+      id: "available",
+      accessorFn: (row) => row.quantity - row.reservedQuantity,
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} label="Disponible" />
+      ),
+      cell: ({ cell }) => {
+        const value = cell.getValue<number>();
+        return (
+          <Badge variant={value > 0 ? "default" : "destructive"}>{value}</Badge>
+        );
+      },
+      enableColumnFilter: false,
+    },
+
+    {
+      id: "updatedAt",
+      accessorKey: "updatedAt",
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} label="Actualizado" />
+      ),
+      cell: ({ cell }) => formatDate(cell.getValue<Date>()),
+      meta: {
+        label: "Actualizado",
+        variant: "dateRange",
+      },
+      enableColumnFilter: false,
+    },
+
+    {
+      id: "actions",
+      cell: ({ row }) => (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button size="icon" variant="ghost">
+              <Ellipsis className="size-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem
+              onSelect={() => setRowAction({ row, variant: "adjust" })}
+            >
+              <SlidersHorizontal className="mr-2 size-4" />
+              Ajustar
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onSelect={() => setRowAction({ row, variant: "transfer" })}
+            >
+              <ArrowRightLeft className="mr-2 size-4" />
+              Transferir
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ),
+      size: 40,
+    },
+  ];
+}
