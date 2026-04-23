@@ -1,0 +1,223 @@
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  getTableColumns,
+  gte,
+  ilike,
+  inArray,
+  lte,
+} from "drizzle-orm";
+
+import { ServiceError } from "@/core/errors";
+import { filterColumns } from "@/lib/filter-columns";
+import {
+  CreateLotSchema,
+  GetLotsSchema,
+  UpdateLotSchema,
+} from "@/models/lots/schemas";
+import { db } from "@/server/db";
+import {
+  lots,
+  products,
+  productVariants,
+  warehouses,
+} from "@/server/db/schema";
+
+export abstract class LotsService {
+  static async get(companyId: string) {
+    return db.select().from(lots).where(eq(lots.companyId, companyId));
+  }
+
+  static async getAll(input: GetLotsSchema, companyId: string) {
+    const offset = (input.page - 1) * input.perPage;
+
+    const advancedTable =
+      input.filterFlag === "advancedFilters" ||
+      input.filterFlag === "commandFilters";
+
+    const advancedWhere = filterColumns({
+      table: lots,
+      filters: input.filters,
+      joinOperator: input.joinOperator,
+    });
+
+    const where = advancedTable
+      ? and(eq(lots.companyId, companyId), advancedWhere)
+      : and(
+          eq(lots.companyId, companyId),
+
+          input.lotNumber
+            ? ilike(lots.lotNumber, `%${input.lotNumber}%`)
+            : undefined,
+
+          input.manufactureDate.length > 0
+            ? and(
+                input.manufactureDate[0]
+                  ? gte(
+                      lots.manufactureDate,
+                      new Date(input.manufactureDate[0])
+                    )
+                  : undefined,
+                input.manufactureDate[1]
+                  ? lte(
+                      lots.manufactureDate,
+                      new Date(input.manufactureDate[1])
+                    )
+                  : undefined
+              )
+            : undefined,
+
+          input.expirationDate.length > 0
+            ? and(
+                input.expirationDate[0]
+                  ? gte(lots.expirationDate, new Date(input.expirationDate[0]))
+                  : undefined,
+                input.expirationDate[1]
+                  ? lte(lots.expirationDate, new Date(input.expirationDate[1]))
+                  : undefined
+              )
+            : undefined,
+
+          input.initialQuantity.length > 0
+            ? and(
+                input.initialQuantity[0]
+                  ? gte(lots.initialQuantity, input.initialQuantity[0])
+                  : undefined,
+                input.initialQuantity[1]
+                  ? lte(lots.initialQuantity, input.initialQuantity[1])
+                  : undefined
+              )
+            : undefined,
+
+          input.currentQuantity.length > 0
+            ? and(
+                input.currentQuantity[0]
+                  ? gte(lots.currentQuantity, input.currentQuantity[0])
+                  : undefined,
+                input.currentQuantity[1]
+                  ? lte(lots.currentQuantity, input.currentQuantity[1])
+                  : undefined
+              )
+            : undefined,
+
+          input.productId.length > 0
+            ? inArray(lots.productId, input.productId)
+            : undefined,
+
+          input.variantId.length > 0
+            ? inArray(lots.variantId, input.variantId)
+            : undefined,
+
+          input.warehouseId.length > 0
+            ? inArray(lots.warehouseId, input.warehouseId)
+            : undefined
+        );
+
+    const columns = getTableColumns(lots);
+
+    const orderBy =
+      input.sort.length > 0
+        ? input.sort
+            .map((item) => {
+              const column =
+                (item.id as string) === "productName"
+                  ? products.name
+                  : (item.id as string) === "warehouseName"
+                    ? warehouses.name
+                    : columns[item.id as keyof typeof columns];
+
+              if (!column) return null;
+
+              return item.desc ? desc(column) : asc(column);
+            })
+            .filter((v) => v !== null)
+        : [desc(lots.createdAt)];
+
+    const data = await db
+      .select({
+        ...getTableColumns(lots),
+        productName: products.name,
+        variantName: productVariants.name,
+        warehouseName: warehouses.name,
+      })
+      .from(lots)
+      .innerJoin(products, eq(lots.productId, products.id))
+      .innerJoin(productVariants, eq(lots.variantId, productVariants.id))
+      .innerJoin(warehouses, eq(lots.warehouseId, warehouses.id))
+      .limit(input.perPage)
+      .offset(offset)
+      .where(where)
+      .orderBy(...orderBy);
+
+    const total = await db
+      .select({ count: count() })
+      .from(lots)
+      .where(where)
+      .then((res) => res[0]?.count ?? 0);
+
+    return {
+      data,
+      pageCount: Math.ceil(total / input.perPage),
+    };
+  }
+
+  static async getById(id: string, companyId: string) {
+    const [lot] = await db
+      .select({
+        ...getTableColumns(lots),
+        productName: products.name,
+        variantName: productVariants.name,
+        warehouseName: warehouses.name,
+      })
+      .from(lots)
+      .innerJoin(products, eq(lots.productId, products.id))
+      .innerJoin(productVariants, eq(lots.variantId, productVariants.id))
+      .innerJoin(warehouses, eq(lots.warehouseId, warehouses.id))
+      .where(and(eq(lots.id, id), eq(lots.companyId, companyId)));
+
+    if (!lot) throw new ServiceError("Lote no encontrado");
+
+    return lot;
+  }
+
+  static async create(data: CreateLotSchema, companyId: string) {
+    const [lot] = await db
+      .insert(lots)
+      .values({
+        ...data,
+        companyId,
+      })
+      .returning();
+
+    if (!lot) throw new ServiceError("Error al crear lote");
+
+    return lot;
+  }
+
+  static async update(id: string, data: UpdateLotSchema, companyId: string) {
+    const [lot] = await db
+      .update(lots)
+      .set(data)
+      .where(and(eq(lots.id, id), eq(lots.companyId, companyId)))
+      .returning();
+
+    if (!lot)
+      throw new ServiceError("Lote no encontrado o error al actualizar");
+
+    return lot;
+  }
+
+  static async delete(id: string, companyId: string) {
+    const [lot] = await db
+      .delete(lots)
+      .where(and(eq(lots.id, id), eq(lots.companyId, companyId)))
+      .returning();
+
+    if (!lot) throw new ServiceError("Lote no encontrado o error al eliminar");
+
+    return lot;
+  }
+}

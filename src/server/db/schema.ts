@@ -13,7 +13,12 @@ import {
   varchar,
 } from "drizzle-orm/pg-core";
 
-import { TAG_ENTITY_TYPES, USER_ROLES, UserRole } from "@/core/constants";
+import {
+  MOVEMENT_TYPES,
+  TAG_ENTITY_TYPES,
+  USER_ROLES,
+  UserRole,
+} from "@/core/constants";
 
 const timestamps = {
   createdAt: timestamp("created_at", { withTimezone: true })
@@ -518,3 +523,144 @@ export const stock = pgTable(
 
 export type Stock = typeof stock.$inferSelect;
 export type NewStock = typeof stock.$inferInsert;
+
+export const lots = pgTable(
+  "lots",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+
+    companyId: uuid("company_id")
+      .notNull()
+      .references(() => companies.id, { onDelete: "cascade" }),
+
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+
+    variantId: uuid("variant_id")
+      .notNull()
+      .references(() => productVariants.id, {
+        onDelete: "cascade",
+      }),
+
+    warehouseId: uuid("warehouse_id")
+      .notNull()
+      .references(() => warehouses.id, { onDelete: "cascade" }),
+
+    lotNumber: text("lot_number").notNull(),
+
+    manufactureDate: timestamp("manufacture_date", {
+      withTimezone: true,
+    }),
+
+    expirationDate: timestamp("expiration_date", {
+      withTimezone: true,
+    }),
+
+    initialQuantity: integer("initial_quantity").notNull(),
+    currentQuantity: integer("current_quantity").notNull(),
+
+    ...timestamps,
+  },
+  (t) => [
+    index("lots_company_idx").on(t.companyId),
+    index("lots_product_idx").on(t.productId),
+    index("lots_variant_idx").on(t.variantId),
+    index("lots_warehouse_idx").on(t.warehouseId),
+
+    uniqueIndex("lots_unique").on(
+      t.companyId,
+      t.productId,
+      t.variantId,
+      t.warehouseId,
+      t.lotNumber
+    ),
+  ]
+);
+
+export type Lot = typeof lots.$inferSelect;
+export type NewLot = typeof lots.$inferInsert;
+
+export const movementTypeEnum = pgEnum("movement_type", MOVEMENT_TYPES);
+
+export const movements = pgTable(
+  "movements",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+
+    companyId: uuid("company_id")
+      .notNull()
+      .references(() => companies.id, { onDelete: "cascade" }),
+
+    type: movementTypeEnum("type").notNull(),
+
+    referenceNumber: text("reference_number"),
+    notes: text("notes"),
+
+    warehouseOriginId: uuid("warehouse_origin_id").references(
+      () => warehouses.id,
+      { onDelete: "set null" }
+    ),
+
+    warehouseDestinationId: uuid("warehouse_destination_id").references(
+      () => warehouses.id,
+      { onDelete: "set null" }
+    ),
+
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "set null" }),
+
+    ...timestamps,
+  },
+  (t) => [
+    index("movements_company_idx").on(t.companyId),
+    index("movements_type_idx").on(t.type),
+    index("movements_created_at_idx").on(t.createdAt),
+  ]
+);
+
+export type Movement = typeof movements.$inferSelect;
+export type NewMovement = typeof movements.$inferInsert;
+
+export const movementItems = pgTable(
+  "movement_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+
+    companyId: uuid("company_id")
+      .notNull()
+      .references(() => companies.id, { onDelete: "cascade" }),
+
+    movementId: uuid("movement_id")
+      .notNull()
+      .references(() => movements.id, { onDelete: "cascade" }),
+
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+
+    variantId: uuid("variant_id")
+      .notNull()
+      .references(() => productVariants.id, { onDelete: "cascade" }),
+
+    lotId: uuid("lot_id").references(() => lots.id, {
+      onDelete: "set null",
+    }),
+
+    quantity: integer("quantity").notNull(),
+
+    unitCost: integer("unit_cost"),
+
+    ...timestamps,
+  },
+  (t) => [
+    index("movement_items_movement_idx").on(t.movementId),
+    index("movement_items_product_idx").on(t.productId),
+    index("movement_items_variant_idx").on(t.variantId),
+    index("movement_items_lot_idx").on(t.lotId),
+  ]
+);
+
+export type MovementItem = typeof movementItems.$inferSelect;
+export type NewMovementItem = typeof movementItems.$inferInsert;
