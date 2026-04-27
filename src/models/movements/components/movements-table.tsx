@@ -1,0 +1,94 @@
+"use client";
+
+import { use, useMemo, useState } from "react";
+
+import { useFeatureFlags } from "@/app/(protected)/dashboard/components/providers/feature-flags-provider";
+import { DataTable } from "@/components/data-table/data-table";
+import { DataTableAdvancedToolbar } from "@/components/data-table/data-table-advanced-toolbar";
+import { DataTableFilterList } from "@/components/data-table/data-table-filter-list";
+import { DataTableFilterMenu } from "@/components/data-table/data-table-filter-menu";
+import { DataTableSortList } from "@/components/data-table/data-table-sort-list";
+import { DataTableToolbar } from "@/components/data-table/data-table-toolbar";
+import { useDataTable } from "@/hooks/use-data-table";
+import { MovementsTableActionBar } from "@/models/movements/components/movements-table-action-bar";
+import { getMovementsTableColumns } from "@/models/movements/components/movements-table-columns";
+import { MovementsTableToolbarActions } from "@/models/movements/components/movements-table-toolbar-actions";
+import { MovementsService } from "@/models/movements/mvc/service";
+import { WarehousesService } from "@/models/warehouses/mvc/service";
+import { DataTableRowAction, QueryKeys } from "@/types/data-table";
+
+type Movements = Awaited<ReturnType<typeof MovementsService.getAll>>;
+type Warehouses = Awaited<ReturnType<typeof WarehousesService.get>>;
+type Movement = Movements["data"][number];
+
+type Props = {
+  promises: Promise<[Movements, Warehouses]>;
+  queryKeys?: Partial<QueryKeys>;
+};
+
+export function MovementsTable({ promises, queryKeys }: Props) {
+  const { enableAdvancedFilter, filterFlag } = useFeatureFlags();
+
+  const [{ data, pageCount }, warehouses] = use(promises);
+
+  const [, setRowAction] = useState<DataTableRowAction<Movement> | null>(null);
+
+  const columns = useMemo(
+    () =>
+      getMovementsTableColumns({
+        warehouses: warehouses ?? [],
+        setRowAction,
+      }),
+    [warehouses]
+  );
+
+  const { table, shallow, debounceMs, throttleMs } = useDataTable({
+    data,
+    columns,
+    pageCount,
+    enableAdvancedFilter,
+    initialState: {
+      sorting: [{ id: "createdAt", desc: true }],
+      columnPinning: { right: ["actions"] },
+    },
+    queryKeys,
+    getRowId: (originalRow) => originalRow.id,
+    shallow: false,
+    clearOnDefault: false,
+  });
+
+  return (
+    <DataTable
+      table={table}
+      actionBar={<MovementsTableActionBar table={table} />}
+    >
+      {enableAdvancedFilter ? (
+        <DataTableAdvancedToolbar table={table}>
+          <MovementsTableToolbarActions table={table} />
+          <DataTableSortList table={table} align="start" />
+          {filterFlag === "advancedFilters" ? (
+            <DataTableFilterList
+              table={table}
+              shallow={shallow}
+              debounceMs={debounceMs}
+              throttleMs={throttleMs}
+              align="start"
+            />
+          ) : (
+            <DataTableFilterMenu
+              table={table}
+              shallow={shallow}
+              debounceMs={debounceMs}
+              throttleMs={throttleMs}
+            />
+          )}
+        </DataTableAdvancedToolbar>
+      ) : (
+        <DataTableToolbar table={table}>
+          <MovementsTableToolbarActions table={table} />
+          <DataTableSortList table={table} align="end" />
+        </DataTableToolbar>
+      )}
+    </DataTable>
+  );
+}

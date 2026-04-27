@@ -1,9 +1,10 @@
-export const NO_VARIANT_ID = "00000000-0000-0000-0000-000000000000";
 export const DEFAULT_LOCALE = "es-PE";
 
 export const PEN_LOCALE = "es-PE";
 export const PEN_CURRENCY = "PEN";
 export const CENTS_PER_SOL = 100;
+
+export const DATABASE_PREFIX = "table";
 
 export enum UserRole {
   SUPER_ADMIN = "super_admin",
@@ -20,8 +21,6 @@ export const USER_ROLES = [
   UserRole.CLERK,
   UserRole.VIEWER,
 ] as const;
-
-export type UserRoleType = (typeof USER_ROLES)[number];
 
 export const USER_ROLE_LABEL: Record<UserRole, string> = {
   [UserRole.SUPER_ADMIN]: "Super administrador",
@@ -47,8 +46,6 @@ export const TAG_ENTITY_TYPES = [
   TagEntityType.COMPANY,
 ] as const;
 
-export type TagEntityTypeType = (typeof TAG_ENTITY_TYPES)[number];
-
 export const TAG_ENTITY_TYPE_LABEL: Record<TagEntityType, string> = {
   [TagEntityType.PRODUCT]: "Producto",
   [TagEntityType.SUPPLIER]: "Proveedor",
@@ -57,4 +54,77 @@ export const TAG_ENTITY_TYPE_LABEL: Record<TagEntityType, string> = {
   [TagEntityType.COMPANY]: "Empresa",
 };
 
-export const DATABASE_PREFIX = "table";
+export enum MovementType {
+  ENTRY = "entry",
+  EXIT = "exit",
+  TRANSFER = "transfer",
+}
+
+export const MOVEMENT_TYPES = [
+  MovementType.ENTRY,
+  MovementType.EXIT,
+  MovementType.TRANSFER,
+] as const;
+
+export const MOVEMENT_TYPE_LABEL: Record<MovementType, string> = {
+  [MovementType.ENTRY]: "Entrada",
+  [MovementType.EXIT]: "Salida",
+  [MovementType.TRANSFER]: "Transferencia",
+};
+
+export enum MovementReason {
+  PURCHASE = "purchase",
+  SALE = "sale",
+  RETURN = "return",
+  DAMAGE = "damage",
+  LOSS = "loss",
+  ADJUSTMENT = "adjustment",
+  MANUAL = "manual",
+}
+
+export const MOVEMENT_REASONS = [
+  MovementReason.PURCHASE,
+  MovementReason.SALE,
+  MovementReason.RETURN,
+  MovementReason.DAMAGE,
+  MovementReason.LOSS,
+  MovementReason.ADJUSTMENT,
+  MovementReason.MANUAL,
+] as const;
+
+export const MOVEMENT_REASON_LABEL: Record<MovementReason, string> = {
+  [MovementReason.PURCHASE]: "Compra",
+  [MovementReason.SALE]: "Venta",
+  [MovementReason.RETURN]: "Devolución",
+  [MovementReason.DAMAGE]: "Daño",
+  [MovementReason.LOSS]: "Pérdida",
+  [MovementReason.ADJUSTMENT]: "Ajuste",
+  [MovementReason.MANUAL]: "Manual",
+};
+
+export const MOVEMENT_TYPE_REASONS: Record<
+  MovementType,
+  readonly MovementReason[]
+> = {
+  [MovementType.ENTRY]: [
+    MovementReason.PURCHASE,
+    MovementReason.RETURN,
+    MovementReason.ADJUSTMENT,
+  ],
+  [MovementType.EXIT]: [
+    MovementReason.SALE,
+    MovementReason.DAMAGE,
+    MovementReason.LOSS,
+    MovementReason.ADJUSTMENT,
+  ],
+  [MovementType.TRANSFER]: [MovementReason.MANUAL],
+};
+
+export const MOVEMENT_TYPE_DEFAULT_REASON: Record<
+  MovementType,
+  MovementReason
+> = {
+  [MovementType.ENTRY]: MovementReason.PURCHASE,
+  [MovementType.EXIT]: MovementReason.SALE,
+  [MovementType.TRANSFER]: MovementReason.MANUAL,
+};

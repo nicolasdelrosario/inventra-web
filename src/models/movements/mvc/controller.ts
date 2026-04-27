@@ -1,0 +1,87 @@
+import Elysia from "elysia";
+import { ReasonPhrases, StatusCodes } from "http-status-codes";
+
+import { errorHandler } from "@/app/api/[[...slugs]]/error-handler";
+import { idParamsSchema } from "@/lib/schemas";
+import { MovementsService } from "@/models/movements/mvc/service";
+import { createMovementSchema } from "@/models/movements/schemas";
+import { authPlugin } from "@/server/plugins/auth";
+
+export const movementsController = new Elysia({
+  prefix: "/movements",
+  detail: {
+    tags: ["Movimientos"],
+    description: "Gestión de movimientos de inventario.",
+  },
+})
+  .onError(errorHandler)
+  .use(authPlugin)
+
+  .get(
+    "/",
+    async (ctx) => {
+      if (!ctx.session || !ctx.session.companyId)
+        return ctx.status(StatusCodes.UNAUTHORIZED, {
+          message: ReasonPhrases.UNAUTHORIZED,
+        });
+
+      const movements = await MovementsService.get(ctx.session.companyId);
+
+      return ctx.status(StatusCodes.OK as 200, movements);
+    },
+    {
+      detail: {
+        summary: "Obtener movimientos",
+        description: "Obtiene todos los movimientos de la empresa actual.",
+      },
+    }
+  )
+
+  .get(
+    "/:id",
+    async (ctx) => {
+      if (!ctx.session || !ctx.session.companyId)
+        return ctx.status(StatusCodes.UNAUTHORIZED, {
+          message: ReasonPhrases.UNAUTHORIZED,
+        });
+
+      const movement = await MovementsService.getById(
+        ctx.params.id,
+        ctx.session.companyId
+      );
+
+      return ctx.status(StatusCodes.OK as 200, movement);
+    },
+    {
+      params: idParamsSchema,
+      detail: {
+        summary: "Obtener movimiento por ID",
+        description: "Obtiene un movimiento específico con sus items.",
+      },
+    }
+  )
+
+  .post(
+    "/",
+    async (ctx) => {
+      if (!ctx.session || !ctx.session.companyId || !ctx.session.userId)
+        return ctx.status(StatusCodes.UNAUTHORIZED, {
+          message: ReasonPhrases.UNAUTHORIZED,
+        });
+
+      const movement = await MovementsService.create(
+        ctx.body,
+        ctx.session.companyId,
+        ctx.session.userId
+      );
+
+      return ctx.status(StatusCodes.CREATED, movement);
+    },
+    {
+      body: createMovementSchema,
+      detail: {
+        summary: "Crear movimiento",
+        description: "Crea un nuevo movimiento de inventario.",
+      },
+    }
+  );

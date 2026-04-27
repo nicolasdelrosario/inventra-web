@@ -14,6 +14,7 @@ import {
 } from "drizzle-orm/pg-core";
 
 import {
+  MOVEMENT_REASONS,
   MOVEMENT_TYPES,
   TAG_ENTITY_TYPES,
   USER_ROLES,
@@ -582,6 +583,7 @@ export type Lot = typeof lots.$inferSelect;
 export type NewLot = typeof lots.$inferInsert;
 
 export const movementTypeEnum = pgEnum("movement_type", MOVEMENT_TYPES);
+export const movementReasonEnum = pgEnum("movement_reason", MOVEMENT_REASONS);
 
 export const movements = pgTable(
   "movements",
@@ -593,6 +595,7 @@ export const movements = pgTable(
       .references(() => companies.id, { onDelete: "cascade" }),
 
     type: movementTypeEnum("type").notNull(),
+    reason: movementReasonEnum("reason").notNull(),
 
     referenceNumber: text("reference_number"),
     notes: text("notes"),
@@ -616,6 +619,7 @@ export const movements = pgTable(
   (t) => [
     index("movements_company_idx").on(t.companyId),
     index("movements_type_idx").on(t.type),
+    index("movements_reason_idx").on(t.reason),
     index("movements_created_at_idx").on(t.createdAt),
   ]
 );

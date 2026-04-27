@@ -1,0 +1,58 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { createQuery } from "react-query-kit";
+
+import { api } from "@/lib/eden";
+import { CreateMovementSchema } from "@/models/movements/schemas";
+
+export const useMovements = createQuery({
+  queryKey: ["movements"],
+  fetcher: async () => {
+    const res = await api.v1.movements.get();
+
+    if (res.error) {
+      throw new Error(
+        res.error.value?.message ?? "Error al obtener movimientos"
+      );
+    }
+
+    return res.data;
+  },
+});
+
+export const useMovement = createQuery({
+  queryKey: ["movement"],
+  fetcher: async (id: string) => {
+    const res = await api.v1.movements({ id }).get();
+
+    if (res.error) {
+      throw new Error(
+        res.error.value?.message ?? "Error al obtener movimiento"
+      );
+    }
+
+    return res.data;
+  },
+});
+
+export function useCreateMovement() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (data: CreateMovementSchema) => {
+      const res = await api.v1.movements.post(data);
+
+      if (res.error) {
+        throw new Error(
+          res.error.value?.message ?? "Error al crear movimiento"
+        );
+      }
+
+      return res.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["movements"] });
+      queryClient.invalidateQueries({ queryKey: ["stock"] });
+      queryClient.invalidateQueries({ queryKey: ["lots"] });
+    },
+  });
+}
