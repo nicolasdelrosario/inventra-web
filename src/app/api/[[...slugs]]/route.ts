@@ -4,7 +4,9 @@ import { Elysia } from "elysia";
 import { authController } from "@/models/auth/mvc/controller";
 import { categoriesController } from "@/models/categories/mvc/controller";
 import { companiesController } from "@/models/companies/mvc/controller";
+import { lotsController } from "@/models/lots/mvc/controller";
 import { membershipsController } from "@/models/memberships/mvc/controller";
+import { movementsController } from "@/models/movements/mvc/controller";
 import { productOptionsController } from "@/models/product-options/mvc/controller";
 import { productSuppliersController } from "@/models/product-suppliers/mvc/controller";
 import { productVariantsController } from "@/models/product-variants/mvc/controller";
@@ -36,7 +38,9 @@ const app = new Elysia({
   .use(productSuppliersController)
   .use(productOptionsController)
   .use(productVariantsController)
-  .use(stocksController);
+  .use(stocksController)
+  .use(lotsController)
+  .use(movementsController);
 
 export type App = typeof app;
 

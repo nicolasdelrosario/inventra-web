@@ -9,7 +9,6 @@ import {
   ClipboardList,
   FileBarChart,
   HomeIcon,
-  Layers,
   type LucideIcon,
   Package,
   Ruler,
@@ -58,13 +57,6 @@ export const NAVIGATION_CONFIG: NavigationItem[] = [
         href: Routes.products.path,
         icon: ShoppingBag,
         permission: Permission.READ_PRODUCT,
-      },
-      {
-        id: "variants",
-        label: "Variantes",
-        href: Routes.variants.path,
-        icon: Layers,
-        permission: Permission.READ_VARIANT,
       },
       {
         id: "categories",

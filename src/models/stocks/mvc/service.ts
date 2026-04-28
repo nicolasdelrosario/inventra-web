@@ -11,7 +11,6 @@ import {
   sql,
 } from "drizzle-orm";
 
-import { NO_VARIANT_ID } from "@/core/constants";
 import { ServiceError } from "@/core/errors";
 import { filterColumns } from "@/lib/filter-columns";
 import {
@@ -181,14 +180,11 @@ export abstract class StocksService {
   // }
 
   static async adjust(data: AdjustStockSchema, companyId: string) {
-    const variantId = data.variantId ?? NO_VARIANT_ID;
-
     const [row] = await db
       .insert(stock)
       .values({
         ...data,
         companyId,
-        variantId,
       })
       .onConflictDoUpdate({
         target: [
@@ -268,17 +264,8 @@ export abstract class StocksService {
   // }
   //
   static async transfer(data: TransferStockSchema, companyId: string) {
-    console.log(data);
-
-    const {
-      productId,
-      variantId: rawVariantId,
-      fromWarehouseId,
-      toWarehouseId,
-      quantity,
-    } = data;
-
-    const variantId = rawVariantId ?? NO_VARIANT_ID;
+    const { productId, variantId, fromWarehouseId, toWarehouseId, quantity } =
+      data;
 
     return db.transaction(async (tx) => {
       const [origin] = await tx
