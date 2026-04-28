@@ -45,8 +45,12 @@ export function UpdateProductSheet({ product, ...props }: Props) {
       hasLots: product?.hasLots ?? false,
       minStock: product?.minStock ?? 0,
       maxStock: product?.maxStock ?? 0,
-      costPrice: product?.costPrice ? centsToSoles(product.costPrice) : 0,
-      salePrice: product?.salePrice ? centsToSoles(product.salePrice) : 0,
+      costPriceCents: product?.costPriceCents
+        ? centsToSoles(product.costPriceCents)
+        : 0,
+      salePriceCents: product?.salePriceCents
+        ? centsToSoles(product.salePriceCents)
+        : 0,
       isActive: product?.isActive ?? true,
       tagIds: product?.tags.map((tag) => tag.id) ?? [],
     },
@@ -55,8 +59,8 @@ export function UpdateProductSheet({ product, ...props }: Props) {
 
       const payload: UpdateProductSchema = {
         ...data,
-        costPrice: solesToCents(data.costPrice),
-        salePrice: solesToCents(data.salePrice),
+        costPriceCents: solesToCents(data.costPriceCents),
+        salePriceCents: solesToCents(data.salePriceCents),
       };
 
       await mutateAsync(

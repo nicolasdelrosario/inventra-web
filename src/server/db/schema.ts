@@ -16,6 +16,8 @@ import {
 import {
   MOVEMENT_REASONS,
   MOVEMENT_TYPES,
+  PURCHASE_ORDER_STATUSES,
+  PurchaseOrderStatus,
   TAG_ENTITY_TYPES,
   USER_ROLES,
   UserRole,
@@ -32,6 +34,13 @@ const timestamps = {
 };
 
 export const roleEnum = pgEnum("role", USER_ROLES);
+export const movementTypeEnum = pgEnum("movement_type", MOVEMENT_TYPES);
+export const movementReasonEnum = pgEnum("movement_reason", MOVEMENT_REASONS);
+export const tagEntityEnum = pgEnum("tag_entity_type", TAG_ENTITY_TYPES);
+export const purchaseOrderStatusEnum = pgEnum(
+  "purchase_order_status",
+  PURCHASE_ORDER_STATUSES
+);
 
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -74,6 +83,9 @@ export const companies = pgTable("companies", {
   ...timestamps,
 });
 
+export type Company = typeof companies.$inferSelect;
+export type NewCompany = typeof companies.$inferInsert;
+
 export const memberships = pgTable(
   "memberships",
   {
@@ -94,6 +106,9 @@ export const memberships = pgTable(
   },
   (table) => [unique("unique_user_company").on(table.userId, table.companyId)]
 );
+
+export type Membership = typeof memberships.$inferSelect;
+export type NewMembership = typeof memberships.$inferInsert;
 
 export const categories = pgTable(
   "categories",
@@ -206,10 +221,8 @@ export const tags = pgTable(
 export type Tag = typeof tags.$inferSelect;
 export type NewTag = typeof tags.$inferInsert;
 
-export const tagEntityEnum = pgEnum("tag_entity_type", TAG_ENTITY_TYPES);
-
 export const taggings = pgTable(
-  "taggins",
+  "taggings",
   {
     id: uuid("id").primaryKey().defaultRandom(),
 
@@ -263,9 +276,7 @@ export const products = pgTable(
 
     unitOfMeasureId: uuid("unit_of_measure_id").references(
       () => unitsOfMeasure.id,
-      {
-        onDelete: "set null",
-      }
+      { onDelete: "set null" }
     ),
 
     hasVariants: boolean("has_variants").notNull().default(false),
@@ -274,8 +285,8 @@ export const products = pgTable(
     minStock: integer("min_stock").notNull().default(0),
     maxStock: integer("max_stock").notNull().default(0),
 
-    costPrice: integer("cost_price").notNull().default(0),
-    salePrice: integer("sale_price").notNull().default(0),
+    costPriceCents: integer("cost_price_cents").notNull().default(0),
+    salePriceCents: integer("sale_price_cents").notNull().default(0),
 
     imageUrl: text("image_url"),
     isActive: boolean("is_active").notNull().default(true),
@@ -368,8 +379,8 @@ export const productVariants = pgTable(
     sku: text("sku").notNull(),
     name: text("name").notNull(),
 
-    costPrice: integer("cost_price").notNull().default(0),
-    salePrice: integer("sale_price").notNull().default(0),
+    costPriceCents: integer("cost_price_cents").notNull().default(0),
+    salePriceCents: integer("sale_price_cents").notNull().default(0),
 
     imageUrl: text("image_url"),
     isActive: boolean("is_active").notNull().default(true),
@@ -433,7 +444,8 @@ export const productSuppliers = pgTable(
 
     supplierSku: text("supplier_sku"),
     leadTimeDays: integer("lead_time_days"),
-    lastPrice: integer("last_price"),
+
+    lastPriceCents: integer("last_price_cents"),
 
     ...timestamps,
   },
@@ -496,9 +508,7 @@ export const stock = pgTable(
 
     variantId: uuid("variant_id")
       .notNull()
-      .references(() => productVariants.id, {
-        onDelete: "cascade",
-      }),
+      .references(() => productVariants.id, { onDelete: "cascade" }),
 
     warehouseId: uuid("warehouse_id")
       .notNull()
@@ -540,9 +550,7 @@ export const lots = pgTable(
 
     variantId: uuid("variant_id")
       .notNull()
-      .references(() => productVariants.id, {
-        onDelete: "cascade",
-      }),
+      .references(() => productVariants.id, { onDelete: "cascade" }),
 
     warehouseId: uuid("warehouse_id")
       .notNull()
@@ -550,13 +558,8 @@ export const lots = pgTable(
 
     lotNumber: text("lot_number").notNull(),
 
-    manufactureDate: timestamp("manufacture_date", {
-      withTimezone: true,
-    }),
-
-    expirationDate: timestamp("expiration_date", {
-      withTimezone: true,
-    }),
+    manufactureDate: timestamp("manufacture_date", { withTimezone: true }),
+    expirationDate: timestamp("expiration_date", { withTimezone: true }),
 
     initialQuantity: integer("initial_quantity").notNull(),
     currentQuantity: integer("current_quantity").notNull(),
@@ -568,7 +571,7 @@ export const lots = pgTable(
     index("lots_product_idx").on(t.productId),
     index("lots_variant_idx").on(t.variantId),
     index("lots_warehouse_idx").on(t.warehouseId),
-
+    index("lots_expiration_idx").on(t.expirationDate),
     uniqueIndex("lots_unique").on(
       t.companyId,
       t.productId,
@@ -581,9 +584,6 @@ export const lots = pgTable(
 
 export type Lot = typeof lots.$inferSelect;
 export type NewLot = typeof lots.$inferInsert;
-
-export const movementTypeEnum = pgEnum("movement_type", MOVEMENT_TYPES);
-export const movementReasonEnum = pgEnum("movement_reason", MOVEMENT_REASONS);
 
 export const movements = pgTable(
   "movements",
@@ -610,9 +610,9 @@ export const movements = pgTable(
       { onDelete: "set null" }
     ),
 
-    userId: uuid("user_id")
-      .notNull()
-      .references(() => users.id, { onDelete: "set null" }),
+    userId: uuid("user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
 
     ...timestamps,
   },
@@ -621,6 +621,14 @@ export const movements = pgTable(
     index("movements_type_idx").on(t.type),
     index("movements_reason_idx").on(t.reason),
     index("movements_created_at_idx").on(t.createdAt),
+    index("movements_company_created_at_idx").on(t.companyId, t.createdAt),
+    index("movements_user_idx").on(t.userId),
+    index("movements_origin_idx").on(t.warehouseOriginId),
+    index("movements_destination_idx").on(t.warehouseDestinationId),
+    uniqueIndex("movements_reference_company_unique_idx").on(
+      t.referenceNumber,
+      t.companyId
+    ),
   ]
 );
 
@@ -654,7 +662,7 @@ export const movementItems = pgTable(
 
     quantity: integer("quantity").notNull(),
 
-    unitCost: integer("unit_cost"),
+    unitCostCents: integer("unit_cost_cents"),
 
     ...timestamps,
   },
@@ -668,3 +676,159 @@ export const movementItems = pgTable(
 
 export type MovementItem = typeof movementItems.$inferSelect;
 export type NewMovementItem = typeof movementItems.$inferInsert;
+
+export const kardex = pgTable(
+  "kardex",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+
+    companyId: uuid("company_id")
+      .notNull()
+      .references(() => companies.id, { onDelete: "cascade" }),
+
+    movementId: uuid("movement_id")
+      .notNull()
+      .references(() => movements.id, { onDelete: "cascade" }),
+
+    movementItemId: uuid("movement_item_id")
+      .notNull()
+      .references(() => movementItems.id, { onDelete: "cascade" }),
+
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+
+    variantId: uuid("variant_id")
+      .notNull()
+      .references(() => productVariants.id, { onDelete: "cascade" }),
+
+    warehouseId: uuid("warehouse_id")
+      .notNull()
+      .references(() => warehouses.id, { onDelete: "cascade" }),
+
+    lotId: uuid("lot_id").references(() => lots.id, {
+      onDelete: "set null",
+    }),
+
+    type: movementTypeEnum("type").notNull(),
+    reason: movementReasonEnum("reason").notNull(),
+
+    entryQuantity: integer("entry_quantity").notNull().default(0),
+    exitQuantity: integer("exit_quantity").notNull().default(0),
+    balanceQuantity: integer("balance_quantity").notNull(),
+
+    unitCostCents: integer("unit_cost_cents").notNull().default(0),
+    totalCostCents: integer("total_cost_cents").notNull().default(0),
+    balanceValueCents: integer("balance_value_cents").notNull().default(0),
+
+    ...timestamps,
+  },
+  (t) => [
+    index("kardex_company_idx").on(t.companyId),
+    index("kardex_product_idx").on(t.productId),
+    index("kardex_variant_idx").on(t.variantId),
+    index("kardex_warehouse_idx").on(t.warehouseId),
+    index("kardex_lot_idx").on(t.lotId),
+    index("kardex_movement_idx").on(t.movementId),
+    index("kardex_created_at_idx").on(t.createdAt),
+    index("kardex_lookup_idx").on(
+      t.companyId,
+      t.productId,
+      t.variantId,
+      t.warehouseId,
+      t.createdAt
+    ),
+    uniqueIndex("kardex_movement_item_unique_idx").on(t.movementItemId),
+  ]
+);
+
+export type Kardex = typeof kardex.$inferSelect;
+export type NewKardex = typeof kardex.$inferInsert;
+
+export const purchaseOrders = pgTable(
+  "purchase_orders",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+
+    companyId: uuid("company_id")
+      .notNull()
+      .references(() => companies.id, { onDelete: "cascade" }),
+
+    supplierId: uuid("supplier_id")
+      .notNull()
+      .references(() => suppliers.id, { onDelete: "restrict" }),
+
+    warehouseId: uuid("warehouse_id").references(() => warehouses.id, {
+      onDelete: "set null",
+    }),
+
+    number: text("number").notNull(),
+
+    status: purchaseOrderStatusEnum("status")
+      .notNull()
+      .default(PurchaseOrderStatus.DRAFT),
+
+    expectedDate: timestamp("expected_date", { withTimezone: true }),
+
+    notes: text("notes"),
+
+    createdById: uuid("created_by_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+
+    ...timestamps,
+  },
+  (t) => [
+    index("purchase_orders_company_idx").on(t.companyId),
+    index("purchase_orders_supplier_idx").on(t.supplierId),
+    index("purchase_orders_warehouse_idx").on(t.warehouseId),
+    index("purchase_orders_status_idx").on(t.status),
+    index("purchase_orders_created_by_idx").on(t.createdById),
+    uniqueIndex("purchase_orders_number_company_unique").on(
+      t.number,
+      t.companyId
+    ),
+  ]
+);
+
+export type PurchaseOrder = typeof purchaseOrders.$inferSelect;
+export type NewPurchaseOrder = typeof purchaseOrders.$inferInsert;
+
+export const purchaseOrderItems = pgTable(
+  "purchase_order_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+
+    companyId: uuid("company_id")
+      .notNull()
+      .references(() => companies.id, { onDelete: "cascade" }),
+
+    purchaseOrderId: uuid("purchase_order_id")
+      .notNull()
+      .references(() => purchaseOrders.id, { onDelete: "cascade" }),
+
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "restrict" }),
+
+    variantId: uuid("variant_id").references(() => productVariants.id, {
+      onDelete: "restrict",
+    }),
+
+    orderedQuantity: integer("ordered_quantity").notNull(),
+
+    receivedQuantity: integer("received_quantity").notNull().default(0),
+
+    unitCostCents: integer("unit_cost_cents").notNull().default(0),
+
+    ...timestamps,
+  },
+  (t) => [
+    index("purchase_order_items_order_idx").on(t.purchaseOrderId),
+    index("purchase_order_items_product_idx").on(t.productId),
+    index("purchase_order_items_variant_idx").on(t.variantId),
+  ]
+);
+
+export type PurchaseOrderItem = typeof purchaseOrderItems.$inferSelect;
+export type NewPurchaseOrderItem = typeof purchaseOrderItems.$inferInsert;

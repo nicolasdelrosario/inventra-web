@@ -45,7 +45,7 @@ export function CreateMovementSheet() {
           variantId: "",
           lotId: null,
           quantity: 1,
-          unitCost: null,
+          unitCostCents: null,
         },
       ],
     },

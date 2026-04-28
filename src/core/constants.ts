@@ -128,3 +128,30 @@ export const MOVEMENT_TYPE_DEFAULT_REASON: Record<
   [MovementType.EXIT]: MovementReason.SALE,
   [MovementType.TRANSFER]: MovementReason.MANUAL,
 };
+
+export enum PurchaseOrderStatus {
+  DRAFT = "draft",
+  SENT = "sent",
+  PARTIAL = "partial",
+  RECEIVED = "received",
+  CANCELLED = "cancelled",
+}
+
+export const PURCHASE_ORDER_STATUSES = [
+  PurchaseOrderStatus.DRAFT,
+  PurchaseOrderStatus.SENT,
+  PurchaseOrderStatus.PARTIAL,
+  PurchaseOrderStatus.RECEIVED,
+  PurchaseOrderStatus.CANCELLED,
+] as const;
+
+export const PURCHASE_ORDER_STATUSES_LABEL: Record<
+  PurchaseOrderStatus,
+  string
+> = {
+  [PurchaseOrderStatus.DRAFT]: "Borrador",
+  [PurchaseOrderStatus.SENT]: "Enviado",
+  [PurchaseOrderStatus.PARTIAL]: "Parcial",
+  [PurchaseOrderStatus.RECEIVED]: "Recibido",
+  [PurchaseOrderStatus.CANCELLED]: "Cancelado",
+};

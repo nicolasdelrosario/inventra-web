@@ -44,11 +44,11 @@ export function UpdateProductVariantSheet({
     defaultValues: {
       name: productVariant?.name ?? "",
       sku: productVariant?.sku ?? "",
-      costPrice: productVariant?.costPrice
-        ? centsToSoles(productVariant.costPrice)
+      costPriceCents: productVariant?.costPriceCents
+        ? centsToSoles(productVariant.costPriceCents)
         : 0,
-      salePrice: productVariant?.salePrice
-        ? centsToSoles(productVariant.salePrice)
+      salePriceCents: productVariant?.salePriceCents
+        ? centsToSoles(productVariant.salePriceCents)
         : 0,
       isActive: productVariant?.isActive ?? true,
       optionValueIds:
@@ -59,8 +59,8 @@ export function UpdateProductVariantSheet({
 
       const payload: UpdateProductVariantSchema = {
         ...values,
-        costPrice: solesToCents(values.costPrice),
-        salePrice: solesToCents(values.salePrice),
+        costPriceCents: solesToCents(values.costPriceCents),
+        salePriceCents: solesToCents(values.salePriceCents),
       };
 
       await mutateAsync(

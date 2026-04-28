@@ -23,7 +23,7 @@ export const productSuppliersSearchParamsCache = createSearchParamsCache({
   supplierId: parseAsString.withDefault(""),
   supplierSku: parseAsString.withDefault(""),
   leadTimeDays: parseAsString.withDefault(""),
-  lastPrice: parseAsString.withDefault(""),
+  lastPriceCents: parseAsString.withDefault(""),
   createdAt: parseAsArrayOf(parseAsInteger).withDefault([]),
   filters: getFiltersStateParser().withDefault([]),
   joinOperator: parseAsStringEnum(["and", "or"]).withDefault("and"),
@@ -49,7 +49,7 @@ export const createProductSupplierSchema = z.object({
     .optional()
     .meta({ description: "Tiempo de entrega en días" }),
 
-  lastPrice: z
+  lastPriceCents: z
     .number()
     .int()
     .nonnegative()
@@ -76,7 +76,7 @@ export const updateProductSupplierSchema = z.object({
     .optional()
     .meta({ description: "Tiempo de entrega en días" }),
 
-  lastPrice: z
+  lastPriceCents: z
     .number()
     .nonnegative()
     .nullable()

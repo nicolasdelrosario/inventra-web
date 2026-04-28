@@ -38,13 +38,15 @@ export function CreateProductSupplierSheet({ productId }: Props) {
       supplierId: "",
       supplierSku: null,
       leadTimeDays: null,
-      lastPrice: null,
+      lastPriceCents: null,
     },
     onSubmit: async (values) => {
       const payload: CreateProductSupplierSchema = {
         ...values,
-        lastPrice:
-          values.lastPrice != null ? solesToCents(values.lastPrice) : null,
+        lastPriceCents:
+          values.lastPriceCents != null
+            ? solesToCents(values.lastPriceCents)
+            : null,
       };
 
       await mutateAsync(

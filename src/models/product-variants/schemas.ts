@@ -23,8 +23,8 @@ export const productVariantsSearchParamsCache = createSearchParamsCache({
   name: parseAsString.withDefault(""),
   sku: parseAsString.withDefault(""),
   isActive: parseAsStringEnum(["true", "false"]).withDefault("true"),
-  costPrice: parseAsArrayOf(parseAsInteger).withDefault([]),
-  salePrice: parseAsArrayOf(parseAsInteger).withDefault([]),
+  costPriceCents: parseAsArrayOf(parseAsInteger).withDefault([]),
+  salePriceCents: parseAsArrayOf(parseAsInteger).withDefault([]),
   optionValueIds: parseAsArrayOf(parseAsString).withDefault([]),
   createdAt: parseAsArrayOf(parseAsInteger).withDefault([]),
   filters: getFiltersStateParser().withDefault([]),
@@ -40,7 +40,7 @@ export const createProductVariantSchema = z.object({
     description: "Nombre del producto",
   }),
 
-  costPrice: z
+  costPriceCents: z
     .number()
     .nonnegative({ error: "Precio de costo debe ser mayor a 0" })
     .positive({ error: "Precio de costo debe ser mayor a 0" })
@@ -48,10 +48,10 @@ export const createProductVariantSchema = z.object({
       description: "Precio de costo del producto",
     }),
 
-  salePrice: z
+  salePriceCents: z
     .number()
-    .nonnegative({ error: "Precio de costo debe ser mayor a 0" })
-    .positive({ error: "Precio de costo debe ser mayor a 0" })
+    .nonnegative({ error: "Precio de venta debe ser mayor a 0" })
+    .positive({ error: "Precio de venta debe ser mayor a 0" })
     .meta({
       description: "Precio de venta del producto",
     }),
@@ -74,7 +74,7 @@ export const updateProductVariantSchema = z.object({
     description: "Nombre del producto",
   }),
 
-  costPrice: z
+  costPriceCents: z
     .number()
     .nonnegative({ error: "Precio de costo debe ser mayor a 0" })
     .positive({ error: "Precio de costo debe ser mayor a 0" })
@@ -82,10 +82,10 @@ export const updateProductVariantSchema = z.object({
       description: "Precio de costo del producto",
     }),
 
-  salePrice: z
+  salePriceCents: z
     .number()
-    .nonnegative({ error: "Precio de costo debe ser mayor a 0" })
-    .positive({ error: "Precio de costo debe ser mayor a 0" })
+    .nonnegative({ error: "Precio de venta debe ser mayor a 0" })
+    .positive({ error: "Precio de venta debe ser mayor a 0" })
     .meta({
       description: "Precio de venta del producto",
     }),

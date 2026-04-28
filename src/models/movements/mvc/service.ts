@@ -218,7 +218,9 @@ export abstract class MovementsService {
           variantId: item.variantId,
           lotId: item.lotId,
           quantity: item.quantity,
-          unitCost: item.unitCost ? solesToCents(item.unitCost) : null,
+          unitCostCents: item.unitCostCents
+            ? solesToCents(item.unitCostCents)
+            : null,
         });
 
         if (movement.type === "entry") {

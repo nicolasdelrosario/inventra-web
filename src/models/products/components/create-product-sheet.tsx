@@ -40,16 +40,16 @@ export function CreateProductSheet() {
       hasLots: false,
       minStock: 0,
       maxStock: 0,
-      costPrice: 0,
-      salePrice: 0,
+      costPriceCents: 0,
+      salePriceCents: 0,
       isActive: true,
       tagIds: [],
     },
     onSubmit: async (values: CreateProductSchema) => {
       const payload: CreateProductSchema = {
         ...values,
-        costPrice: solesToCents(values.costPrice),
-        salePrice: solesToCents(values.salePrice),
+        costPriceCents: solesToCents(values.costPriceCents),
+        salePriceCents: solesToCents(values.salePriceCents),
       };
 
       await mutateAsync(payload, {

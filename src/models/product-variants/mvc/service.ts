@@ -79,35 +79,35 @@ export abstract class ProductVariantsService {
             ? eq(productVariants.isActive, input.isActive === "true")
             : undefined,
 
-          input.costPrice.length > 0
+          input.costPriceCents.length > 0
             ? and(
-                input.costPrice[0]
+                input.costPriceCents[0]
                   ? gte(
-                      productVariants.costPrice,
-                      solesToCents(input.costPrice[0])
+                      productVariants.costPriceCents,
+                      solesToCents(input.costPriceCents[0])
                     )
                   : undefined,
-                input.costPrice[1]
+                input.costPriceCents[1]
                   ? lte(
-                      productVariants.costPrice,
-                      solesToCents(input.costPrice[1])
+                      productVariants.costPriceCents,
+                      solesToCents(input.costPriceCents[1])
                     )
                   : undefined
               )
             : undefined,
 
-          input.salePrice.length > 0
+          input.salePriceCents.length > 0
             ? and(
-                input.salePrice[0]
+                input.salePriceCents[0]
                   ? gte(
-                      productVariants.salePrice,
-                      solesToCents(input.salePrice[0])
+                      productVariants.salePriceCents,
+                      solesToCents(input.salePriceCents[0])
                     )
                   : undefined,
-                input.salePrice[1]
+                input.salePriceCents[1]
                   ? lte(
-                      productVariants.salePrice,
-                      solesToCents(input.salePrice[1])
+                      productVariants.salePriceCents,
+                      solesToCents(input.salePriceCents[1])
                     )
                   : undefined
               )

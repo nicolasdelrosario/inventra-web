@@ -60,8 +60,8 @@ export abstract class ProductSuppliersService {
             ? eq(productSuppliers.leadTimeDays, Number(input.leadTimeDays))
             : undefined,
 
-          input.lastPrice
-            ? eq(productSuppliers.lastPrice, Number(input.lastPrice))
+          input.lastPriceCents
+            ? eq(productSuppliers.lastPriceCents, Number(input.lastPriceCents))
             : undefined,
 
           input.createdAt.length > 0

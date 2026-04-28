@@ -166,12 +166,12 @@ export function getProductsTableColumns({
     },
 
     {
-      id: "costPrice",
-      accessorFn: (row) => centsToSoles(row.costPrice),
+      id: "costPriceCents",
+      accessorFn: (row) => centsToSoles(row.costPriceCents),
       header: ({ column }) => (
         <DataTableColumnHeader column={column} label="Costo" />
       ),
-      cell: ({ row }) => formatSolesFromCents(row.original.costPrice),
+      cell: ({ row }) => formatSolesFromCents(row.original.costPriceCents),
       meta: {
         label: "Costo",
         variant: "range",
@@ -183,12 +183,12 @@ export function getProductsTableColumns({
     },
 
     {
-      id: "salePrice",
-      accessorFn: (row) => centsToSoles(row.salePrice),
+      id: "salePriceCents",
+      accessorFn: (row) => centsToSoles(row.salePriceCents),
       header: ({ column }) => (
         <DataTableColumnHeader column={column} label="Venta" />
       ),
-      cell: ({ row }) => formatSolesFromCents(row.original.salePrice),
+      cell: ({ row }) => formatSolesFromCents(row.original.salePriceCents),
       meta: {
         label: "Venta",
         variant: "range",

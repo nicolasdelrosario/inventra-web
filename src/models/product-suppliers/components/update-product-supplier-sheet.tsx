@@ -44,8 +44,8 @@ export function UpdateProductSupplierSheet({
       supplierId: productSupplier?.supplierId ?? "",
       supplierSku: productSupplier?.supplierSku ?? null,
       leadTimeDays: productSupplier?.leadTimeDays ?? null,
-      lastPrice: productSupplier?.lastPrice
-        ? centsToSoles(productSupplier.lastPrice)
+      lastPriceCents: productSupplier?.lastPriceCents
+        ? centsToSoles(productSupplier.lastPriceCents)
         : 0,
     },
     onSubmit: async (data) => {
@@ -53,7 +53,10 @@ export function UpdateProductSupplierSheet({
 
       const payload: UpdateProductSupplierSchema = {
         ...data,
-        lastPrice: data.lastPrice != null ? solesToCents(data.lastPrice) : null,
+        lastPriceCents:
+          data.lastPriceCents != null
+            ? solesToCents(data.lastPriceCents)
+            : null,
       };
 
       await mutateAsync(

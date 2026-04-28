@@ -16,9 +16,12 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
+import { solesToCents } from "@/lib/money";
 import { ProductVariantForm } from "@/models/product-variants/components/product-variant-form";
 import { useCreateProductVariantForm } from "@/models/product-variants/forms";
 import { useCreateProductVariant } from "@/models/product-variants/queries";
+
+import { CreateProductVariantSchema } from "../schemas";
 
 type Props = { productId: string };
 
@@ -31,14 +34,20 @@ export function CreateProductVariantSheet({ productId }: Props) {
     defaultValues: {
       name: "",
       sku: "",
-      costPrice: 0,
-      salePrice: 0,
+      costPriceCents: 0,
+      salePriceCents: 0,
       isActive: true,
       optionValueIds: [],
     },
     onSubmit: async (values) => {
+      const payload: CreateProductVariantSchema = {
+        ...values,
+        costPriceCents: solesToCents(values.costPriceCents),
+        salePriceCents: solesToCents(values.salePriceCents),
+      };
+
       await mutateAsync(
-        { id: productId, data: values },
+        { id: productId, data: payload },
         {
           onSuccess: () => {
             form.reset();

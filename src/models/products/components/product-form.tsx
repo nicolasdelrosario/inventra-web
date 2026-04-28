@@ -114,7 +114,7 @@ export function ProductForm({ form, children }: Props) {
           }}
         </form.Field>
 
-        <form.Field name="costPrice">
+        <form.Field name="costPriceCents">
           {(field) => {
             const hasError = field.state.meta.errors.length > 0;
             return (
@@ -136,7 +136,7 @@ export function ProductForm({ form, children }: Props) {
           }}
         </form.Field>
 
-        <form.Field name="salePrice">
+        <form.Field name="salePriceCents">
           {(field) => {
             const hasError = field.state.meta.errors.length > 0;
             return (

@@ -129,8 +129,8 @@ export function GenerateProductVariantsDialog({
         data: {
           variants: variants.map((v) => ({
             ...v,
-            costPrice: product.costPrice,
-            salePrice: product.salePrice,
+            costPriceCents: product.costPriceCents,
+            salePriceCents: product.salePriceCents,
             isActive: true,
           })),
         },

@@ -108,14 +108,14 @@ export function getProductSuppliersTableColumns({
     },
 
     {
-      id: "lastPrice",
-      accessorKey: "lastPrice",
+      id: "lastPriceCents",
+      accessorKey: "lastPriceCents",
       header: ({ column }) => (
         <DataTableColumnHeader column={column} label="Último precio" />
       ),
       cell: ({ row }) =>
-        row.original.lastPrice
-          ? formatSolesFromCents(row.original.lastPrice)
+        row.original.lastPriceCents
+          ? formatSolesFromCents(row.original.lastPriceCents)
           : "-",
       meta: {
         label: "Último precio",

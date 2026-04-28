@@ -30,8 +30,8 @@ export const productsSearchParamsCache = createSearchParamsCache({
   hasLots: parseAsStringEnum(["true", "false"]),
   createdAt: parseAsArrayOf(parseAsInteger).withDefault([]),
   isActive: parseAsStringEnum(["true", "false"]).withDefault("true"),
-  costPrice: parseAsArrayOf(parseAsInteger).withDefault([]),
-  salePrice: parseAsArrayOf(parseAsInteger).withDefault([]),
+  costPriceCents: parseAsArrayOf(parseAsInteger).withDefault([]),
+  salePriceCents: parseAsArrayOf(parseAsInteger).withDefault([]),
   // advanced filters
   categoryId: parseAsArrayOf(parseAsString).withDefault([]),
   unitOfMeasureId: parseAsArrayOf(parseAsString).withDefault([]),
@@ -96,7 +96,7 @@ export const createProductSchema = z.object({
       description: "Stock máximo del producto",
     }),
 
-  costPrice: z
+  costPriceCents: z
     .number()
     .nonnegative({ error: "Precio de costo debe ser mayor a 0" })
     .positive({ error: "Precio de costo debe ser mayor a 0" })
@@ -104,7 +104,7 @@ export const createProductSchema = z.object({
       description: "Precio de costo del producto",
     }),
 
-  salePrice: z
+  salePriceCents: z
     .number()
     .nonnegative({ error: "Precio de venta debe ser mayor a 0" })
     .positive({ error: "Precio de venta debe ser mayor a 0" })
@@ -176,14 +176,14 @@ export const updateProductSchema = z.object({
     description: "Stock máximo del producto",
   }),
 
-  costPrice: z
+  costPriceCents: z
     .number()
     .positive({ error: "Precio de costo debe ser mayor a 0" })
     .meta({
       description: "Precio de costo del producto",
     }),
 
-  salePrice: z
+  salePriceCents: z
     .number()
     .positive({ error: "Precio de venta debe ser mayor a 0" })
     .meta({

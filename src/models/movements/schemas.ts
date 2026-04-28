@@ -77,7 +77,7 @@ export const createMovementSchema = z
           variantId: z.uuid(),
           lotId: z.uuid().nullable().optional(),
           quantity: z.number().positive(),
-          unitCost: z.number().nonnegative().nullable().optional(),
+          unitCostCents: z.number().nonnegative().nullable().optional(),
         })
       )
       .min(1, { error: "Debe haber al menos un item" })
