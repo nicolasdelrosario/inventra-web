@@ -5,6 +5,7 @@ import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 import { Shell } from "@/components/shell";
 import { verifySession } from "@/lib/dal";
 import { getValidFilters } from "@/lib/data-table";
+import { MembershipsService } from "@/models/memberships/mvc/service";
 import { MovementsTable } from "@/models/movements/components/movements-table";
 import { MovementsService } from "@/models/movements/mvc/service";
 import { movementsSearchParamsCache } from "@/models/movements/schemas";
@@ -47,6 +48,7 @@ async function MovementsTableToggle({ searchParams }: Props) {
       session.companyId
     ),
     WarehousesService.get(session.companyId),
+    MembershipsService.get(session.companyId),
   ]);
 
   return <MovementsTable promises={promises} />;

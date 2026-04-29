@@ -610,7 +610,7 @@ export const movements = pgTable(
       { onDelete: "set null" }
     ),
 
-    userId: uuid("user_id").references(() => users.id, {
+    responsibleUserId: uuid("responsible_user_id").references(() => users.id, {
       onDelete: "set null",
     }),
 
@@ -622,7 +622,7 @@ export const movements = pgTable(
     index("movements_reason_idx").on(t.reason),
     index("movements_created_at_idx").on(t.createdAt),
     index("movements_company_created_at_idx").on(t.companyId, t.createdAt),
-    index("movements_user_idx").on(t.userId),
+    index("movements_user_idx").on(t.responsibleUserId),
     index("movements_origin_idx").on(t.warehouseOriginId),
     index("movements_destination_idx").on(t.warehouseDestinationId),
     uniqueIndex("movements_reference_company_unique_idx").on(

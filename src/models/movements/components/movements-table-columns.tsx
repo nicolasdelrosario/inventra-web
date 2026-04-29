@@ -15,6 +15,7 @@ import Link from "next/link";
 import * as React from "react";
 
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -31,15 +32,18 @@ import {
 } from "@/core/constants";
 import { Routes } from "@/core/routes";
 import { formatDate } from "@/lib/format";
+import { MembershipsService } from "@/models/memberships/mvc/service";
 import { MovementsService } from "@/models/movements/mvc/service";
 import { WarehousesService } from "@/models/warehouses/mvc/service";
 import type { DataTableRowAction } from "@/types/data-table";
 
 type Movements = Awaited<ReturnType<typeof MovementsService.getAll>>;
+type Members = Awaited<ReturnType<typeof MembershipsService.get>>;
 type Warehouses = Awaited<ReturnType<typeof WarehousesService.get>>;
 type Movement = Movements["data"][number];
 
 type Props = {
+  members: Members;
   warehouses: Warehouses;
   setRowAction: React.Dispatch<
     React.SetStateAction<DataTableRowAction<Movement> | null>
@@ -82,6 +86,7 @@ const movementReasonOptions = Object.values(MovementReason).map((value) => ({
 }));
 
 export function getMovementsTableColumns({
+  members,
   warehouses = [],
 }: Props): ColumnDef<Movement>[] {
   return [
@@ -227,18 +232,62 @@ export function getMovementsTableColumns({
     },
 
     {
-      id: "userName",
-      accessorKey: "userName",
+      id: "responsibleUserId",
+      accessorKey: "responsibleUserId",
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} label="Usuario" />
+        <DataTableColumnHeader column={column} label="Responsable" />
       ),
-      cell: ({ cell }) => cell.getValue<string | null>() ?? "—",
-      meta: {
-        label: "Usuario",
-        variant: "text",
-        icon: User,
+      cell: ({ row }) => {
+        const {
+          responsibleUserName,
+          responsibleUserLastName,
+          responsibleUserEmail,
+          responsibleUserAvatar,
+        } = row.original;
+
+        if (!responsibleUserName) {
+          return <span className="text-muted-foreground">—</span>;
+        }
+
+        const fullName = `${responsibleUserName} ${responsibleUserLastName ?? ""}`;
+        const initials = `${responsibleUserName[0]}${
+          responsibleUserLastName?.[0] ?? ""
+        }`.toUpperCase();
+
+        return (
+          <div className="flex min-w-0 items-center gap-3">
+            <Avatar className="size-8 shrink-0">
+              <AvatarImage
+                src={responsibleUserAvatar ?? undefined}
+                alt={fullName}
+              />
+              <AvatarFallback className="text-xs">{initials}</AvatarFallback>
+            </Avatar>
+
+            <div className="flex min-w-0 flex-col">
+              <span className="truncate text-sm leading-none font-medium">
+                {fullName}
+              </span>
+
+              {responsibleUserEmail && (
+                <span className="truncate text-xs text-muted-foreground">
+                  {responsibleUserEmail}
+                </span>
+              )}
+            </div>
+          </div>
+        );
       },
-      enableColumnFilter: false,
+      meta: {
+        label: "Responsable",
+        variant: "multiSelect",
+        icon: User,
+        options: members.map((m) => ({
+          label: `${m.name} ${m.paternalLastName}`,
+          value: m.id,
+        })),
+      },
+      enableColumnFilter: true,
     },
 
     {

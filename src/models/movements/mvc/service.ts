@@ -84,17 +84,32 @@ export abstract class MovementsService {
               )
             : undefined,
 
-          input.userId.length > 0
-            ? inArray(movements.userId, input.userId)
+          input.responsibleUserId.length > 0
+            ? inArray(movements.responsibleUserId, input.responsibleUserId)
             : undefined,
 
           input.createdAt.length > 0
             ? and(
                 input.createdAt[0]
-                  ? gte(movements.createdAt, new Date(input.createdAt[0]))
+                  ? gte(
+                      movements.createdAt,
+                      (() => {
+                        const date = new Date(input.createdAt[0]);
+                        date.setHours(0, 0, 0, 0);
+                        return date;
+                      })()
+                    )
                   : undefined,
+
                 input.createdAt[1]
-                  ? lte(movements.createdAt, new Date(input.createdAt[1]))
+                  ? lte(
+                      movements.createdAt,
+                      (() => {
+                        const date = new Date(input.createdAt[1]);
+                        date.setHours(23, 59, 59, 999);
+                        return date;
+                      })()
+                    )
                   : undefined
               )
             : undefined
@@ -106,45 +121,63 @@ export abstract class MovementsService {
       input.sort.length > 0
         ? input.sort
             .map((item) => {
-              const column = columns[item.id as keyof typeof columns];
+              const sortId = String(item.id);
+
+              const column =
+                sortId === "warehouseOriginName"
+                  ? warehouseOrigin.name
+                  : sortId === "warehouseDestinationName"
+                    ? warehouseDestination.name
+                    : sortId === "responsibleUserName"
+                      ? users.name
+                      : columns[sortId as keyof typeof columns];
+
               if (!column) return null;
+
               return item.desc ? desc(column) : asc(column);
             })
             .filter((v) => v !== null)
         : [desc(movements.createdAt)];
 
-    const data = await db
-      .select({
-        ...getTableColumns(movements),
-        warehouseOriginName: warehouseOrigin.name,
-        warehouseDestinationName: warehouseDestination.name,
-        userName: users.name,
-      })
-      .from(movements)
-      .leftJoin(
-        warehouseOrigin,
-        eq(movements.warehouseOriginId, warehouseOrigin.id)
-      )
-      .leftJoin(
-        warehouseDestination,
-        eq(movements.warehouseDestinationId, warehouseDestination.id)
-      )
-      .leftJoin(users, eq(movements.userId, users.id))
-      .limit(input.perPage)
-      .offset(offset)
-      .where(where)
-      .orderBy(...orderBy);
+    return db.transaction(async (tx) => {
+      const data = await tx
+        .select({
+          ...getTableColumns(movements),
 
-    const total = await db
-      .select({ count: count() })
-      .from(movements)
-      .where(where)
-      .then((res) => res[0]?.count ?? 0);
+          warehouseOriginName: warehouseOrigin.name,
+          warehouseDestinationName: warehouseDestination.name,
 
-    return {
-      data,
-      pageCount: Math.ceil(total / input.perPage),
-    };
+          responsibleUserName: users.name,
+          responsibleUserLastName: users.paternalLastName,
+          responsibleUserEmail: users.email,
+          responsibleUserAvatar: users.avatar,
+        })
+        .from(movements)
+        .leftJoin(
+          warehouseOrigin,
+          eq(movements.warehouseOriginId, warehouseOrigin.id)
+        )
+        .leftJoin(
+          warehouseDestination,
+          eq(movements.warehouseDestinationId, warehouseDestination.id)
+        )
+        .leftJoin(users, eq(movements.responsibleUserId, users.id))
+        .where(where)
+        .orderBy(...orderBy)
+        .limit(input.perPage)
+        .offset(offset);
+
+      const total = await tx
+        .select({ count: count() })
+        .from(movements)
+        .where(where)
+        .then((res) => res[0]?.count ?? 0);
+
+      return {
+        data,
+        pageCount: Math.ceil(total / input.perPage),
+      };
+    });
   }
 
   static async getById(id: string, companyId: string) {
@@ -164,7 +197,7 @@ export abstract class MovementsService {
         warehouseDestination,
         eq(movements.warehouseDestinationId, warehouseDestination.id)
       )
-      .leftJoin(users, eq(movements.userId, users.id))
+      .leftJoin(users, eq(movements.responsibleUserId, users.id))
       .where(and(eq(movements.id, id), eq(movements.companyId, companyId)));
 
     if (!movement) throw new ServiceError("Movimiento no encontrado");
@@ -198,7 +231,7 @@ export abstract class MovementsService {
         .insert(movements)
         .values({
           companyId,
-          userId,
+          responsibleUserId: userId,
           type: data.type,
           reason: data.reason,
           referenceNumber: data.referenceNumber,

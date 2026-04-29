@@ -137,7 +137,7 @@ export function getCategoriesTableColumns({
       id: "tagsIds",
       accessorKey: "tagsIds",
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} label="Tags" />
+        <DataTableColumnHeader column={column} label="Etiquetas" />
       ),
       cell: ({ row }) => {
         const tags = row.original.tags ?? [];
@@ -163,7 +163,7 @@ export function getCategoriesTableColumns({
         );
       },
       meta: {
-        label: "Tags",
+        label: "Etiquetas",
         variant: "multiSelect",
         options: tags.map((t) => {
           const colorOption = colorOptions.find((c) => c.value === t.color);

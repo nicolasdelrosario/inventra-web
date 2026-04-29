@@ -112,6 +112,8 @@ export abstract class WarehousesService {
           ...getTableColumns(warehouses),
           responsibleUserName: users.name,
           responsibleUserLastName: users.paternalLastName,
+          responsibleUserEmail: users.email,
+          responsibleUserAvatar: users.avatar,
         })
         .from(warehouses)
         .leftJoin(users, eq(warehouses.responsibleUserId, users.id))

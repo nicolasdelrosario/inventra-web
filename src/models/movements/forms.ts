@@ -23,6 +23,8 @@ export function useCreateMovementForm(props?: UseCreateMovementFormProps) {
       warehouseOriginId: null,
       warehouseDestinationId: null,
 
+      responsibleUserId: null,
+
       items: [
         {
           productId: "",

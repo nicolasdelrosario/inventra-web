@@ -36,7 +36,7 @@ export const movementsSearchParamsCache = createSearchParamsCache({
 
   warehouseOriginId: parseAsArrayOf(parseAsString).withDefault([]),
   warehouseDestinationId: parseAsArrayOf(parseAsString).withDefault([]),
-  userId: parseAsArrayOf(parseAsString).withDefault([]),
+  responsibleUserId: parseAsArrayOf(parseAsString).withDefault([]),
 
   filters: getFiltersStateParser().withDefault([]),
   joinOperator: parseAsStringEnum(["and", "or"]).withDefault("and"),
@@ -69,6 +69,12 @@ export const createMovementSchema = z
       .nullable()
       .optional()
       .meta({ description: "ID del almacén de destino" }),
+
+    responsibleUserId: z
+      .uuid()
+      .nullable()
+      .optional()
+      .meta({ description: "ID del usuario responsable" }),
 
     items: z
       .array(

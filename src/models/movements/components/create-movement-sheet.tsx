@@ -39,6 +39,8 @@ export function CreateMovementSheet() {
       warehouseOriginId: null,
       warehouseDestinationId: null,
 
+      responsibleUserId: null,
+
       items: [
         {
           productId: "",

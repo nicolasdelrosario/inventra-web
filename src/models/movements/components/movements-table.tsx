@@ -10,6 +10,7 @@ import { DataTableFilterMenu } from "@/components/data-table/data-table-filter-m
 import { DataTableSortList } from "@/components/data-table/data-table-sort-list";
 import { DataTableToolbar } from "@/components/data-table/data-table-toolbar";
 import { useDataTable } from "@/hooks/use-data-table";
+import { MembershipsService } from "@/models/memberships/mvc/service";
 import { MovementsTableActionBar } from "@/models/movements/components/movements-table-action-bar";
 import { getMovementsTableColumns } from "@/models/movements/components/movements-table-columns";
 import { MovementsTableToolbarActions } from "@/models/movements/components/movements-table-toolbar-actions";
@@ -18,28 +19,30 @@ import { WarehousesService } from "@/models/warehouses/mvc/service";
 import { DataTableRowAction, QueryKeys } from "@/types/data-table";
 
 type Movements = Awaited<ReturnType<typeof MovementsService.getAll>>;
+type Members = Awaited<ReturnType<typeof MembershipsService.get>>;
 type Warehouses = Awaited<ReturnType<typeof WarehousesService.get>>;
 type Movement = Movements["data"][number];
 
 type Props = {
-  promises: Promise<[Movements, Warehouses]>;
+  promises: Promise<[Movements, Warehouses, Members]>;
   queryKeys?: Partial<QueryKeys>;
 };
 
 export function MovementsTable({ promises, queryKeys }: Props) {
   const { enableAdvancedFilter, filterFlag } = useFeatureFlags();
 
-  const [{ data, pageCount }, warehouses] = use(promises);
+  const [{ data, pageCount }, warehouses, members] = use(promises);
 
   const [, setRowAction] = useState<DataTableRowAction<Movement> | null>(null);
 
   const columns = useMemo(
     () =>
       getMovementsTableColumns({
+        members,
         warehouses: warehouses ?? [],
         setRowAction,
       }),
-    [warehouses]
+    [members, warehouses]
   );
 
   const { table, shallow, debounceMs, throttleMs } = useDataTable({

@@ -284,7 +284,7 @@ export function getProductsTableColumns({
         );
       },
       meta: {
-        label: "Tags",
+        label: "Etiquetas",
         variant: "multiSelect",
         options: tags.map((t) => {
           const colorOption = colorOptions.find((c) => c.value === t.color);

@@ -14,6 +14,7 @@ import {
 import * as React from "react";
 
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -147,10 +148,45 @@ export function getWarehousesTableColumns({
         <DataTableColumnHeader column={column} label="Responsable" />
       ),
       cell: ({ row }) => {
-        const name = row.original.responsibleUserName;
-        const lastName = row.original.responsibleUserLastName;
-        if (!name) return <span className="text-muted-foreground">—</span>;
-        return `${name} ${lastName}`;
+        const {
+          responsibleUserName,
+          responsibleUserLastName,
+          responsibleUserEmail,
+          responsibleUserAvatar,
+        } = row.original;
+
+        if (!responsibleUserName) {
+          return <span className="text-muted-foreground">—</span>;
+        }
+
+        const fullName = `${responsibleUserName} ${responsibleUserLastName ?? ""}`;
+        const initials = `${responsibleUserName[0]}${
+          responsibleUserLastName?.[0] ?? ""
+        }`.toUpperCase();
+
+        return (
+          <div className="flex items-center gap-3">
+            <Avatar className="size-8">
+              <AvatarImage
+                src={responsibleUserAvatar ?? undefined}
+                alt={fullName}
+              />
+              <AvatarFallback className="text-xs">{initials}</AvatarFallback>
+            </Avatar>
+
+            <div className="flex flex-col">
+              <span className="text-sm leading-none font-medium">
+                {fullName}
+              </span>
+
+              {responsibleUserEmail && (
+                <span className="text-xs text-muted-foreground">
+                  {responsibleUserEmail}
+                </span>
+              )}
+            </div>
+          </div>
+        );
       },
       meta: {
         label: "Responsable",
