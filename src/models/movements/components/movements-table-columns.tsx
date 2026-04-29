@@ -184,7 +184,7 @@ export function getMovementsTableColumns({
         variant: "text",
         icon: Hash,
       },
-      enableColumnFilter: true,
+      enableColumnFilter: false,
     },
 
     {
