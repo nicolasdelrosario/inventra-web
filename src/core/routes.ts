@@ -17,6 +17,18 @@ export const Routes = {
     path: "/restablecer-contrasena",
   },
 
+  demo: {
+    path: "/demo",
+  },
+
+  // Legal
+  privacy: {
+    path: "/privacidad",
+  },
+  terms: {
+    path: "/terminos",
+  },
+
   // Workspace
   selectWorkspace: {
     path: "/seleccionar-empresa",
