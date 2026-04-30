@@ -6,6 +6,14 @@ export const CENTS_PER_SOL = 100;
 
 export const DATABASE_PREFIX = "table";
 
+export const WHATSAPP_URL = "https://wa.me/51913621524";
+
+export const WA_MSG_COMENZAR =
+  "Hola, me interesa comenzar con Inventra. ¿Cuáles son los pasos?";
+
+export const WA_MSG_CONSULTAR =
+  "Hola, tengo una consulta sobre el sistema de inventario Inventra. ¿Me pueden ayudar?";
+
 export enum UserRole {
   SUPER_ADMIN = "super_admin",
   ADMIN = "admin",

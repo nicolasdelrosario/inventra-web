@@ -21,14 +21,9 @@ export default function RootLayout({ children }: Props) {
     <html
       lang="es"
       suppressHydrationWarning
-      className={cn(
-        "min-h-screen bg-background antialiased",
-        fontMono.variable,
-        "font-sans",
-        inter.variable
-      )}
+      className={cn(inter.variable, fontMono.variable)}
     >
-      <body>
+      <body className="min-h-screen bg-background font-sans antialiased">
         <Providers>{children}</Providers>
       </body>
     </html>
