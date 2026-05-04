@@ -9,6 +9,7 @@ import { TypographySmall } from "@/components/typography";
 import { Button } from "@/components/ui/button";
 import { navLinks } from "@/config/landing";
 import { WA_MSG_COMENZAR } from "@/core/constants";
+import { Routes } from "@/core/routes";
 import { getWhatsAppUrl } from "@/lib/whatsapp";
 
 export function Header() {
@@ -33,7 +34,7 @@ export function Header() {
       <div className="w-full max-w-5xl overflow-hidden rounded-2xl border border-border/40 bg-background/80 shadow-lg backdrop-blur-md dark:border-border/60 dark:bg-background/70">
         <div className="flex items-center justify-between px-5 py-3">
           <Link
-            href="/"
+            href={Routes.home.path}
             className="flex items-center gap-2 text-foreground transition-opacity hover:opacity-80"
           >
             <Warehouse className="h-5 w-5 text-primary" aria-hidden />
@@ -60,7 +61,17 @@ export function Header() {
           <div className="flex items-center gap-2">
             <Button
               size="sm"
+              variant="ghost"
               className="hidden rounded-full px-5 text-xs tracking-[0.2em] uppercase md:inline-flex"
+              asChild
+            >
+              <Link href={Routes.login.path}>Iniciar sesión</Link>
+            </Button>
+
+            <Button
+              size="sm"
+              className="hidden rounded-full px-5 text-xs tracking-[0.2em] uppercase md:inline-flex"
+              asChild
             >
               <Link href={WA_URL} target="_blank" rel="noopener noreferrer">
                 Comenzar
@@ -112,10 +123,19 @@ export function Header() {
                 {link.label}
               </Link>
             ))}
-            <div className="mt-2 pb-1">
+            <div className="mt-2 flex flex-col gap-2 pb-1">
+              <Button
+                size="sm"
+                variant="outline"
+                className="w-full rounded-full text-xs tracking-[0.2em] uppercase"
+                asChild
+              >
+                <Link href={Routes.login.path}>Iniciar sesión</Link>
+              </Button>
               <Button
                 size="sm"
                 className="w-full rounded-full text-xs tracking-[0.2em] uppercase"
+                asChild
               >
                 <Link href={WA_URL} target="_blank" rel="noopener noreferrer">
                   Comenzar

@@ -7,6 +7,7 @@ import { decodeJwtPayload } from "@/lib/jwt";
 const PUBLIC_ROUTES = [
   Routes.home.path,
   Routes.login.path,
+  Routes.demo.path,
   Routes.register.path,
   Routes.forgotPassword.path,
   Routes.resetPassword.path,
