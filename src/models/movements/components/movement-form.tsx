@@ -168,7 +168,7 @@ function MovementItem({
                 value={field.state.value ?? ""}
                 onChange={(e) =>
                   field.handleChange(
-                    e.target.value === "" ? null : Number(e.target.value)
+                    e.target.value === "" ? 0 : Number(e.target.value)
                   )
                 }
                 onBlur={field.handleBlur}
@@ -183,7 +183,7 @@ function MovementItem({
   );
 }
 
-export function MovementFormComponent({ form, children }: Props) {
+export function MovementForm({ form, children }: Props) {
   const { data: products } = useProducts();
   const { data: warehouses } = useWarehouses();
 
@@ -381,7 +381,7 @@ export function MovementFormComponent({ form, children }: Props) {
                     variantId: "",
                     lotId: null,
                     quantity: 1,
-                    unitCost: null,
+                    unitCost: 0,
                   })
                 }
               >

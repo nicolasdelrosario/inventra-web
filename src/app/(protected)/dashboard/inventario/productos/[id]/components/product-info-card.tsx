@@ -21,11 +21,11 @@ export function ProductInfoCard({ product }: Props) {
       <Card title="Precios y stock">
         <InfoRow
           label="Precio de costo"
-          value={formatSolesFromCents(product.costPrice)}
+          value={formatSolesFromCents(product.costPriceCents)}
         />
         <InfoRow
           label="Precio de venta"
-          value={formatSolesFromCents(product.salePrice)}
+          value={formatSolesFromCents(product.salePriceCents)}
         />
         <InfoRow label="Stock mínimo" value={product.minStock} />
         <InfoRow label="Stock máximo" value={product.maxStock} />

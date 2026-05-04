@@ -14,10 +14,12 @@ export function exportTableToCSV<TData>(
     onlySelected = false,
   } = opts;
 
+  const excludeSet = new Set<string>(excludeColumns as string[]);
+
   const headers = table
     .getAllLeafColumns()
     .map((column) => column.id)
-    .filter((id) => !excludeColumns.includes(id));
+    .filter((id) => !excludeSet.has(id));
 
   const csvContent = [
     headers.join(","),

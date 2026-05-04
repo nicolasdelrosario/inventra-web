@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
 import { MovementReason, MovementType } from "@/core/constants";
-import { MovementFormComponent } from "@/models/movements/components/movement-form";
+import { MovementForm } from "@/models/movements/components/movement-form";
 import { useCreateMovementForm } from "@/models/movements/forms";
 import { useCreateMovement } from "@/models/movements/queries";
 import { CreateMovementSchema } from "@/models/movements/schemas";
@@ -83,7 +83,7 @@ export function CreateMovementSheet() {
             Registra una entrada, salida o transferencia de inventario
           </SheetDescription>
         </SheetHeader>
-        <MovementFormComponent form={form}>
+        <MovementForm form={form}>
           <SheetFooter className="gap-2 pt-2 sm:space-x-0">
             <SheetClose asChild>
               <Button type="button" variant="outline">
@@ -101,7 +101,7 @@ export function CreateMovementSheet() {
               )}
             </Button>
           </SheetFooter>
-        </MovementFormComponent>
+        </MovementForm>
       </SheetContent>
     </Sheet>
   );

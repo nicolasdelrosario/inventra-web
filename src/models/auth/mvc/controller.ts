@@ -209,7 +209,7 @@ export const authController = new Elysia({
         });
       }
 
-      return ctx.status(StatusCodes.OK, ctx.session);
+      return ctx.status(StatusCodes.OK as 200, ctx.session);
     },
     {
       detail: {

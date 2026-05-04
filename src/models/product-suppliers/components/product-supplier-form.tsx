@@ -110,7 +110,7 @@ export function ProductSupplierForm({
           }}
         </form.Field>
 
-        <form.Field name="lastPrice">
+        <form.Field name="lastPriceCents">
           {(field) => {
             const hasError = field.state.meta.errors.length > 0;
             return (
