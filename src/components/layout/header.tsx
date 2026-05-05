@@ -1,7 +1,8 @@
 "use client";
 
 import { motion, useMotionValueEvent, useScroll } from "framer-motion";
-import { Menu, Warehouse, X } from "lucide-react";
+import { Menu, X } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -37,7 +38,13 @@ export function Header() {
             href={Routes.home.path}
             className="flex items-center gap-2 text-foreground transition-opacity hover:opacity-80"
           >
-            <Warehouse className="h-5 w-5 text-primary" aria-hidden />
+            <Image
+              src="/logo.png"
+              alt="Inventra Logo"
+              width={48}
+              height={48}
+              className="h-6 w-6"
+            />
             <TypographySmall className="font-semibold tracking-[0.2em] uppercase">
               Inventra
             </TypographySmall>

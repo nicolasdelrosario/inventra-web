@@ -1,4 +1,3 @@
-import { GalleryVerticalEnd } from "lucide-react";
 import Image from "next/image";
 
 import { Routes } from "@/core/routes";
@@ -13,9 +12,13 @@ export default function Page() {
             href={Routes.home.path}
             className="flex items-center gap-2 font-medium"
           >
-            <div className="flex size-6 items-center justify-center rounded-md bg-primary text-primary-foreground">
-              <GalleryVerticalEnd className="size-4" />
-            </div>
+            <Image
+              src="/logo.png"
+              alt="Inventra Logo"
+              width={48}
+              height={48}
+              className="size-6"
+            />
             Inventra.
           </a>
         </div>

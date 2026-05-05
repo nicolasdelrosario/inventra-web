@@ -1,0 +1,44 @@
+<svg width="460" height="460" viewBox="0 0 460 460" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="460" height="460" rx="100" fill="#0B0B0F"/>
+  <defs>
+    <linearGradient id="borderGrad" x1="60" y1="40" x2="400" y2="420">
+      <stop offset="0%" stop-color="#7C5CFF"/>
+      <stop offset="100%" stop-color="#4F46E5"/>
+    </linearGradient>
+
+    <linearGradient id="topFace" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#7C5CFF"/>
+      <stop offset="100%" stop-color="#5B5BFF"/>
+    </linearGradient>
+
+    <linearGradient id="leftFace" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2B2B35"/>
+      <stop offset="100%" stop-color="#1C1C24"/>
+    </linearGradient>
+
+    <linearGradient id="rightFace" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#3A3A46"/>
+      <stop offset="100%" stop-color="#262632"/>
+    </linearGradient>
+  </defs>
+  <path d="M230 55 
+           L365 135 
+           L365 285 
+           L230 365 
+           L95 285 
+           L95 135 Z"
+        stroke="url(#borderGrad)"
+        stroke-width="20"
+        fill="none"
+        stroke-linejoin="round"
+        stroke-linecap="round"/>
+
+  <polygon points="230,135 300,175 230,215 160,175"
+           fill="url(#topFace)"/>
+
+  <polygon points="160,175 230,215 230,300 160,260"
+           fill="url(#leftFace)"/>
+
+  <polygon points="300,175 230,215 230,300 300,260"
+           fill="url(#rightFace)"/>
+</svg>
