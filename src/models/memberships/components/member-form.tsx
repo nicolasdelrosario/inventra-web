@@ -130,7 +130,9 @@ export function MemberForm({ form, children, showPassword = true }: Props) {
                   <SelectValue placeholder="Selecciona un rol" />
                 </SelectTrigger>
                 <SelectContent>
-                  {USER_ROLES.map((role) => (
+                  {USER_ROLES.filter(
+                    (role) => role !== UserRole.SUPER_ADMIN
+                  ).map((role) => (
                     <SelectItem key={role} value={role}>
                       {USER_ROLE_LABEL[role]}
                     </SelectItem>
