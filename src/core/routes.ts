@@ -44,7 +44,7 @@ export const Routes = {
 
   // Inventory
   inventory: {
-    path: "/dashboard/inventario",
+    path: "/dashboard/inventario/productos",
   },
   products: {
     path: "/dashboard/inventario/productos",
@@ -61,7 +61,7 @@ export const Routes = {
 
   // Warehouses
   warehouses: {
-    path: "/dashboard/almacenes",
+    path: "/dashboard/almacenes/mis-almacenes",
   },
   myWarehouses: {
     path: "/dashboard/almacenes/mis-almacenes",
@@ -75,7 +75,7 @@ export const Routes = {
 
   // Operations
   operations: {
-    path: "/dashboard/operaciones",
+    path: "/dashboard/operaciones/movimientos",
   },
   movements: {
     path: "/dashboard/operaciones/movimientos",
@@ -109,7 +109,7 @@ export const Routes = {
 
   // Settings
   settings: {
-    path: "/dashboard/configuracion",
+    path: "/dashboard/configuracion/usuarios",
   },
   companySettings: {
     path: "/dashboard/configuracion/empresa",
