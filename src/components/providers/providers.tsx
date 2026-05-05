@@ -5,6 +5,7 @@ import { QueryProvider } from "@/components/providers/query-provider";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { env } from "@/env.mjs";
 
 import { TanstackDevtoolsProvider } from "./tanstack-devtools-provider";
 
@@ -19,7 +20,7 @@ export function Providers({ children }: Props) {
         <AuthProvider>
           <TooltipProvider>
             <NuqsAdapter>
-              <TanstackDevtoolsProvider />
+              {env.NODE_ENV !== "production" && <TanstackDevtoolsProvider />}
               <Toaster />
               {children}
             </NuqsAdapter>
