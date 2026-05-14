@@ -12,6 +12,8 @@ import { MovementReason, MovementType } from "@/core/constants";
 import { getFiltersStateParser, getSortingStateParser } from "@/lib/parsers";
 import { type Movement } from "@/server/db/schema";
 
+import { movementItemSchema } from "../movement-items/schemas";
+
 export const movementsSearchParamsCache = createSearchParamsCache({
   filterFlag: parseAsStringEnum(
     flagConfig.featureFlags.map((flag) => flag.value)
@@ -77,15 +79,7 @@ export const createMovementSchema = z
       .meta({ description: "ID del usuario responsable" }),
 
     items: z
-      .array(
-        z.object({
-          productId: z.uuid(),
-          variantId: z.uuid(),
-          lotId: z.uuid().nullable().optional(),
-          quantity: z.number().positive(),
-          unitCostCents: z.number().nonnegative().nullable().optional(),
-        })
-      )
+      .array(movementItemSchema)
       .min(1, { error: "Debe haber al menos un item" })
       .meta({ description: "Items" }),
   })
