@@ -1,0 +1,44 @@
+import {
+  createSearchParamsCache,
+  parseAsArrayOf,
+  parseAsInteger,
+  parseAsString,
+  parseAsStringEnum,
+} from "nuqs/server";
+import * as z from "zod";
+
+import { flagConfig } from "@/config/flag";
+import { getFiltersStateParser, getSortingStateParser } from "@/lib/parsers";
+import { type MovementItem } from "@/server/db/schema";
+
+export const movementItemsSearchParamsCache = createSearchParamsCache({
+  filterFlag: parseAsStringEnum(
+    flagConfig.featureFlags.map((flag) => flag.value)
+  ),
+  page: parseAsInteger.withDefault(1),
+  perPage: parseAsInteger.withDefault(10),
+  sort: getSortingStateParser<MovementItem>().withDefault([
+    { id: "createdAt", desc: true },
+  ]),
+
+  createdAt: parseAsArrayOf(parseAsInteger).withDefault([]),
+
+  productId: parseAsArrayOf(parseAsString).withDefault([]),
+  variantId: parseAsArrayOf(parseAsString).withDefault([]),
+  lotId: parseAsArrayOf(parseAsString).withDefault([]),
+
+  filters: getFiltersStateParser().withDefault([]),
+  joinOperator: parseAsStringEnum(["and", "or"]).withDefault("and"),
+});
+
+export type GetMovementItemsSchema = Awaited<
+  ReturnType<typeof movementItemsSearchParamsCache.parse>
+>;
+
+export const movementItemSchema = z.object({
+  productId: z.uuid(),
+  variantId: z.uuid(),
+  lotId: z.uuid().nullable().optional(),
+  quantity: z.number().positive(),
+  unitCostCents: z.number().nonnegative().nullable().optional(),
+});
