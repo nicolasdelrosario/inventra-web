@@ -1,0 +1,345 @@
+"use client";
+
+import type { ColumnDef } from "@tanstack/react-table";
+import {
+  ArrowDownToLine,
+  ArrowUpFromLine,
+  CalendarIcon,
+  Package,
+  Warehouse,
+} from "lucide-react";
+
+import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
+import { Badge } from "@/components/ui/badge";
+import {
+  MOVEMENT_REASON_LABEL,
+  MovementReason,
+  MovementType,
+} from "@/core/constants";
+import { formatDate } from "@/lib/format";
+import { formatSolesFromCents } from "@/lib/money";
+import { KardexService } from "@/models/kardex/mvc/service";
+import { ProductsService } from "@/models/products/mvc/service";
+import { WarehousesService } from "@/models/warehouses/mvc/service";
+
+type Kardex = Awaited<ReturnType<typeof KardexService.getAll>>;
+type Products = Awaited<ReturnType<typeof ProductsService.get>>;
+type Warehouses = Awaited<ReturnType<typeof WarehousesService.get>>;
+
+type KardexRow = Kardex["data"][number];
+
+type Props = {
+  products: Products;
+  warehouses: Warehouses;
+};
+
+const movementTypeConfig: Record<
+  MovementType,
+  {
+    label: string;
+    variant: "default" | "secondary" | "destructive";
+  }
+> = {
+  entry: {
+    label: "Entrada",
+    variant: "default",
+  },
+
+  exit: {
+    label: "Salida",
+    variant: "destructive",
+  },
+
+  transfer: {
+    label: "Transferencia",
+    variant: "secondary",
+  },
+};
+
+export function getKardexTableColumns({
+  products,
+  warehouses,
+}: Props): ColumnDef<KardexRow>[] {
+  return [
+    {
+      id: "createdAt",
+      accessorKey: "createdAt",
+
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} label="Fecha" />
+      ),
+
+      cell: ({ cell }) => formatDate(cell.getValue<Date>()),
+
+      meta: {
+        label: "Fecha",
+        variant: "dateRange",
+        icon: CalendarIcon,
+      },
+
+      enableColumnFilter: true,
+    },
+
+    {
+      id: "type",
+      accessorKey: "type",
+
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} label="Tipo" />
+      ),
+
+      cell: ({ cell }) => {
+        const value = cell.getValue<MovementType>();
+
+        const config = movementTypeConfig[value];
+
+        return <Badge variant={config.variant}>{config.label}</Badge>;
+      },
+
+      meta: {
+        label: "Tipo",
+        variant: "multiSelect",
+
+        options: Object.values(MovementType).map((value) => ({
+          label: movementTypeConfig[value].label,
+          value,
+        })),
+      },
+
+      enableColumnFilter: true,
+    },
+
+    {
+      id: "reason",
+      accessorKey: "reason",
+
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} label="Motivo" />
+      ),
+
+      cell: ({ cell }) => {
+        const value = cell.getValue<MovementReason>();
+
+        return MOVEMENT_REASON_LABEL[value] ?? "—";
+      },
+
+      meta: {
+        label: "Motivo",
+        variant: "multiSelect",
+
+        options: Object.values(MovementReason).map((value) => ({
+          label: MOVEMENT_REASON_LABEL[value],
+          value,
+        })),
+      },
+
+      enableColumnFilter: true,
+    },
+
+    {
+      id: "productId",
+      accessorKey: "productName",
+
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} label="Producto" />
+      ),
+
+      cell: ({ row }) => (
+        <div className="flex flex-col">
+          <span className="font-medium">{row.original.productName}</span>
+
+          {row.original.variantName && (
+            <span className="text-xs text-muted-foreground">
+              {row.original.variantName}
+            </span>
+          )}
+        </div>
+      ),
+
+      meta: {
+        label: "Producto",
+        variant: "multiSelect",
+
+        options: products.map((product) => ({
+          label: product.name,
+          value: product.id,
+        })),
+
+        icon: Package,
+      },
+
+      enableColumnFilter: true,
+    },
+
+    {
+      id: "warehouseId",
+      accessorKey: "warehouseName",
+
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} label="Almacén" />
+      ),
+
+      cell: ({ cell }) => cell.getValue<string>(),
+
+      meta: {
+        label: "Almacén",
+        variant: "multiSelect",
+
+        options: warehouses.map((warehouse) => ({
+          label: warehouse.name,
+          value: warehouse.id,
+        })),
+
+        icon: Warehouse,
+      },
+
+      enableColumnFilter: true,
+    },
+
+    {
+      id: "lotNumber",
+      accessorKey: "lotNumber",
+
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} label="Lote" />
+      ),
+
+      cell: ({ cell }) => {
+        const value = cell.getValue<string | null>();
+
+        return value ?? "—";
+      },
+
+      meta: {
+        label: "Lote",
+      },
+    },
+
+    {
+      id: "quantityIn",
+      accessorKey: "quantityIn",
+
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} label="Entrada" />
+      ),
+
+      cell: ({ cell }) => {
+        const value = cell.getValue<number>();
+
+        if (!value) {
+          return <span className="text-muted-foreground">—</span>;
+        }
+
+        return (
+          <div className="flex items-center gap-2 font-medium">
+            <ArrowDownToLine className="size-4" />
+
+            {value}
+          </div>
+        );
+      },
+
+      meta: {
+        label: "Entrada",
+      },
+    },
+
+    {
+      id: "quantityOut",
+      accessorKey: "quantityOut",
+
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} label="Salida" />
+      ),
+
+      cell: ({ cell }) => {
+        const value = cell.getValue<number>();
+
+        if (!value) {
+          return <span className="text-muted-foreground">—</span>;
+        }
+
+        return (
+          <div className="flex items-center gap-2 font-medium">
+            <ArrowUpFromLine className="size-4" />
+
+            {value}
+          </div>
+        );
+      },
+
+      meta: {
+        label: "Salida",
+      },
+    },
+
+    {
+      id: "balance",
+      accessorKey: "balance",
+
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} label="Saldo" />
+      ),
+
+      cell: ({ cell }) => {
+        const value = cell.getValue<number>();
+
+        if (!value) {
+          return <span className="text-muted-foreground">—</span>;
+        }
+
+        return <span className="font-medium">{value}</span>;
+      },
+
+      meta: {
+        label: "Saldo",
+      },
+    },
+
+    {
+      id: "unitCostCents",
+      accessorKey: "unitCostCents",
+
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} label="Costo Unit." />
+      ),
+
+      cell: ({ cell }) => {
+        const value = cell.getValue<number | null>();
+
+        if (!value) {
+          return <span className="text-muted-foreground">—</span>;
+        }
+
+        return formatSolesFromCents(value);
+      },
+
+      meta: {
+        label: "Costo Unit.",
+      },
+    },
+
+    {
+      id: "totalCost",
+      accessorKey: "totalCost",
+
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} label="Costo Total" />
+      ),
+
+      cell: ({ cell }) => {
+        const value = cell.getValue<number | null>();
+
+        if (!value) {
+          return <span className="text-muted-foreground">—</span>;
+        }
+
+        return formatSolesFromCents(value);
+      },
+
+      meta: {
+        label: "Costo Total",
+      },
+    },
+  ];
+}

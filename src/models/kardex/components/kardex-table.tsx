@@ -1,0 +1,86 @@
+"use client";
+
+import { use, useMemo } from "react";
+
+import { useFeatureFlags } from "@/app/(protected)/dashboard/components/providers/feature-flags-provider";
+import { DataTable } from "@/components/data-table/data-table";
+import { DataTableAdvancedToolbar } from "@/components/data-table/data-table-advanced-toolbar";
+import { DataTableFilterList } from "@/components/data-table/data-table-filter-list";
+import { DataTableFilterMenu } from "@/components/data-table/data-table-filter-menu";
+import { DataTableSortList } from "@/components/data-table/data-table-sort-list";
+import { DataTableToolbar } from "@/components/data-table/data-table-toolbar";
+import { useDataTable } from "@/hooks/use-data-table";
+import { getKardexTableColumns } from "@/models/kardex/components/kardex-table-columns";
+import { KardexService } from "@/models/kardex/mvc/service";
+import { ProductsService } from "@/models/products/mvc/service";
+import { WarehousesService } from "@/models/warehouses/mvc/service";
+
+type Kardex = Awaited<ReturnType<typeof KardexService.getAll>>;
+type Warehouses = Awaited<ReturnType<typeof WarehousesService.get>>;
+type Products = Awaited<ReturnType<typeof ProductsService.get>>;
+
+type Props = {
+  promises: Promise<[Kardex, Warehouses, Products]>;
+};
+
+export function KardexTable({ promises }: Props) {
+  const { enableAdvancedFilter, filterFlag } = useFeatureFlags();
+
+  const [{ data, pageCount }, warehouses, products] = use(promises);
+
+  const columns = useMemo(
+    () =>
+      getKardexTableColumns({
+        warehouses,
+        products,
+      }),
+    [warehouses, products]
+  );
+
+  const { table, shallow, debounceMs, throttleMs } = useDataTable({
+    data,
+    columns,
+    pageCount,
+    enableAdvancedFilter,
+
+    initialState: {
+      sorting: [{ id: "createdAt", desc: true }],
+    },
+
+    getRowId: (row) => row.id,
+
+    shallow: false,
+    clearOnDefault: false,
+  });
+
+  return (
+    <DataTable table={table}>
+      {enableAdvancedFilter ? (
+        <DataTableAdvancedToolbar table={table}>
+          <DataTableSortList table={table} align="start" />
+
+          {filterFlag === "advancedFilters" ? (
+            <DataTableFilterList
+              table={table}
+              shallow={shallow}
+              debounceMs={debounceMs}
+              throttleMs={throttleMs}
+              align="start"
+            />
+          ) : (
+            <DataTableFilterMenu
+              table={table}
+              shallow={shallow}
+              debounceMs={debounceMs}
+              throttleMs={throttleMs}
+            />
+          )}
+        </DataTableAdvancedToolbar>
+      ) : (
+        <DataTableToolbar table={table}>
+          <DataTableSortList table={table} align="end" />
+        </DataTableToolbar>
+      )}
+    </DataTable>
+  );
+}

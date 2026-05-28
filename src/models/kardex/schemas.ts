@@ -1,0 +1,57 @@
+import {
+  createSearchParamsCache,
+  parseAsArrayOf,
+  parseAsInteger,
+  parseAsString,
+  parseAsStringEnum,
+} from "nuqs/server";
+
+import { flagConfig } from "@/config/flag";
+import { MovementReason, MovementType } from "@/core/constants";
+import { getFiltersStateParser, getSortingStateParser } from "@/lib/parsers";
+import { type Kardex } from "@/server/db/schema";
+
+export const kardexSearchParamsCache = createSearchParamsCache({
+  filterFlag: parseAsStringEnum(
+    flagConfig.featureFlags.map((flag) => flag.value)
+  ),
+
+  page: parseAsInteger.withDefault(1),
+
+  perPage: parseAsInteger.withDefault(10),
+
+  sort: getSortingStateParser<Kardex>().withDefault([
+    {
+      id: "createdAt",
+      desc: true,
+    },
+  ]),
+
+  type: parseAsArrayOf(
+    parseAsStringEnum(Object.values(MovementType))
+  ).withDefault([]),
+
+  reason: parseAsArrayOf(
+    parseAsStringEnum(Object.values(MovementReason))
+  ).withDefault([]),
+
+  productId: parseAsArrayOf(parseAsString).withDefault([]),
+
+  variantId: parseAsArrayOf(parseAsString).withDefault([]),
+
+  warehouseId: parseAsArrayOf(parseAsString).withDefault([]),
+
+  lotId: parseAsArrayOf(parseAsString).withDefault([]),
+
+  movementId: parseAsArrayOf(parseAsString).withDefault([]),
+
+  createdAt: parseAsArrayOf(parseAsInteger).withDefault([]),
+
+  filters: getFiltersStateParser().withDefault([]),
+
+  joinOperator: parseAsStringEnum(["and", "or"]).withDefault("and"),
+});
+
+export type GetKardexSchema = Awaited<
+  ReturnType<typeof kardexSearchParamsCache.parse>
+>;

@@ -12,9 +12,11 @@ import {
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
+import { MovementType } from "@/core/constants";
 import { ServiceError } from "@/core/errors";
 import { filterColumns } from "@/lib/filter-columns";
 import { solesToCents } from "@/lib/money";
+import { KardexService } from "@/models/kardex/mvc/service";
 import {
   CreateMovementSchema,
   GetMovementsSchema,
@@ -168,7 +170,9 @@ export abstract class MovementsService {
         .offset(offset);
 
       const total = await tx
-        .select({ count: count() })
+        .select({
+          count: count(),
+        })
         .from(movements)
         .where(where)
         .then((res) => res[0]?.count ?? 0);
@@ -200,7 +204,9 @@ export abstract class MovementsService {
       .leftJoin(users, eq(movements.responsibleUserId, users.id))
       .where(and(eq(movements.id, id), eq(movements.companyId, companyId)));
 
-    if (!movement) throw new ServiceError("Movimiento no encontrado");
+    if (!movement) {
+      throw new ServiceError("Movimiento no encontrado");
+    }
 
     const items = await db
       .select({
@@ -218,7 +224,10 @@ export abstract class MovementsService {
       .leftJoin(lots, eq(movementItems.lotId, lots.id))
       .where(eq(movementItems.movementId, id));
 
-    return { ...movement, items };
+    return {
+      ...movement,
+      items,
+    };
   }
 
   static async create(
@@ -226,7 +235,7 @@ export abstract class MovementsService {
     companyId: string,
     userId: string
   ) {
-    return await db.transaction(async (tx) => {
+    return db.transaction(async (tx) => {
       const [movement] = await tx
         .insert(movements)
         .values({
@@ -241,22 +250,32 @@ export abstract class MovementsService {
         })
         .returning();
 
-      if (!movement) throw new ServiceError("Error al crear movimiento");
+      if (!movement) {
+        throw new ServiceError("Error al crear movimiento");
+      }
 
       for (const item of data.items) {
-        await tx.insert(movementItems).values({
-          companyId,
-          movementId: movement.id,
-          productId: item.productId,
-          variantId: item.variantId,
-          lotId: item.lotId,
-          quantity: item.quantity,
-          unitCostCents: item.unitCostCents
-            ? solesToCents(item.unitCostCents)
-            : null,
-        });
+        const unitCostCents =
+          item.unitCostCents != null ? solesToCents(item.unitCostCents) : 0;
 
-        if (movement.type === "entry") {
+        const [movementItem] = await tx
+          .insert(movementItems)
+          .values({
+            companyId,
+            movementId: movement.id,
+            productId: item.productId,
+            variantId: item.variantId,
+            lotId: item.lotId,
+            quantity: item.quantity,
+            unitCostCents,
+          })
+          .returning();
+
+        if (!movementItem) {
+          throw new ServiceError("Error al crear item de movimiento");
+        }
+
+        if (movement.type === MovementType.ENTRY) {
           await this.updateStockAndLot(
             tx,
             companyId,
@@ -267,7 +286,24 @@ export abstract class MovementsService {
             item.lotId ?? null,
             "increase"
           );
-        } else if (movement.type === "exit") {
+
+          await KardexService.createEntry(tx, {
+            companyId,
+            movementId: movement.id,
+            movementItemId: movementItem.id,
+            productId: item.productId,
+            variantId: item.variantId,
+            warehouseId: movement.warehouseDestinationId!,
+            lotId: item.lotId,
+            type: movement.type,
+            reason: movement.reason,
+            quantity: item.quantity,
+            unitCostCents,
+            isEntry: true,
+          });
+        }
+
+        if (movement.type === MovementType.EXIT) {
           await this.updateStockAndLot(
             tx,
             companyId,
@@ -278,7 +314,24 @@ export abstract class MovementsService {
             item.lotId ?? null,
             "decrease"
           );
-        } else if (movement.type === "transfer") {
+
+          await KardexService.createEntry(tx, {
+            companyId,
+            movementId: movement.id,
+            movementItemId: movementItem.id,
+            productId: item.productId,
+            variantId: item.variantId,
+            warehouseId: movement.warehouseOriginId!,
+            lotId: item.lotId,
+            type: movement.type,
+            reason: movement.reason,
+            quantity: item.quantity,
+            unitCostCents,
+            isEntry: false,
+          });
+        }
+
+        if (movement.type === MovementType.TRANSFER) {
           await this.updateStockAndLot(
             tx,
             companyId,
@@ -289,6 +342,7 @@ export abstract class MovementsService {
             item.lotId ?? null,
             "decrease"
           );
+
           await this.updateStockAndLot(
             tx,
             companyId,
@@ -299,6 +353,36 @@ export abstract class MovementsService {
             item.lotId ?? null,
             "increase"
           );
+
+          await KardexService.createEntry(tx, {
+            companyId,
+            movementId: movement.id,
+            movementItemId: movementItem.id,
+            productId: item.productId,
+            variantId: item.variantId,
+            warehouseId: movement.warehouseOriginId!,
+            lotId: item.lotId,
+            type: movement.type,
+            reason: movement.reason,
+            quantity: item.quantity,
+            unitCostCents,
+            isEntry: false,
+          });
+
+          await KardexService.createEntry(tx, {
+            companyId,
+            movementId: movement.id,
+            movementItemId: movementItem.id,
+            productId: item.productId,
+            variantId: item.variantId,
+            warehouseId: movement.warehouseDestinationId!,
+            lotId: item.lotId,
+            type: movement.type,
+            reason: movement.reason,
+            quantity: item.quantity,
+            unitCostCents,
+            isEntry: true,
+          });
         }
       }
 
@@ -318,6 +402,24 @@ export abstract class MovementsService {
   ) {
     const qtyChange = action === "increase" ? quantity : -quantity;
 
+    const [existingStock] = await tx
+      .select()
+      .from(stock)
+      .where(
+        and(
+          eq(stock.companyId, companyId),
+          eq(stock.productId, productId),
+          eq(stock.variantId, variantId),
+          eq(stock.warehouseId, warehouseId)
+        )
+      );
+
+    const currentStock = existingStock?.quantity ?? 0;
+
+    if (action === "decrease" && currentStock < quantity) {
+      throw new ServiceError("Stock insuficiente");
+    }
+
     await tx
       .insert(stock)
       .values({
@@ -334,6 +436,7 @@ export abstract class MovementsService {
           stock.variantId,
           stock.warehouseId,
         ],
+
         set: {
           quantity: sql`${stock.quantity} + ${qtyChange}`,
         },
@@ -343,16 +446,32 @@ export abstract class MovementsService {
       const [lot] = await tx
         .select()
         .from(lots)
-        .where(and(eq(lots.id, lotId), eq(lots.companyId, companyId)));
+        .where(
+          and(
+            eq(lots.id, lotId),
 
-      if (lot && lot.warehouseId === warehouseId) {
-        await tx
-          .update(lots)
-          .set({
-            currentQuantity: sql`${lots.currentQuantity} + ${qtyChange}`,
-          })
-          .where(eq(lots.id, lotId));
+            eq(lots.companyId, companyId)
+          )
+        );
+
+      if (!lot) {
+        throw new ServiceError("Lote no encontrado");
       }
+
+      if (lot.warehouseId !== warehouseId) {
+        throw new ServiceError("El lote no pertenece al almacén");
+      }
+
+      if (action === "decrease" && lot.currentQuantity < quantity) {
+        throw new ServiceError("Stock insuficiente en lote");
+      }
+
+      await tx
+        .update(lots)
+        .set({
+          currentQuantity: sql`${lots.currentQuantity} + ${qtyChange}`,
+        })
+        .where(eq(lots.id, lotId));
     }
   }
 }

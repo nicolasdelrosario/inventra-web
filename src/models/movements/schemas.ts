@@ -10,9 +10,8 @@ import z from "zod";
 import { flagConfig } from "@/config/flag";
 import { MovementReason, MovementType } from "@/core/constants";
 import { getFiltersStateParser, getSortingStateParser } from "@/lib/parsers";
+import { movementItemSchema } from "@/models/movement-items/schemas";
 import { type Movement } from "@/server/db/schema";
-
-import { movementItemSchema } from "../movement-items/schemas";
 
 export const movementsSearchParamsCache = createSearchParamsCache({
   filterFlag: parseAsStringEnum(
