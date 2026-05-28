@@ -738,7 +738,7 @@ export const kardex = pgTable(
       t.warehouseId,
       t.createdAt
     ),
-    uniqueIndex("kardex_movement_item_unique_idx").on(t.movementItemId),
+    index("kardex_movement_item_idx").on(t.movementItemId),
   ]
 );
 
