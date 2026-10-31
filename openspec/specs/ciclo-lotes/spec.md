@@ -1,8 +1,10 @@
+# Ciclo de lotes Specification
+
 ## Purpose
 
 Esta capacidad establece el ciclo de vida de lotes por producto, variante y almacén, conectando cada saldo con operaciones de inventario sin perder la trazabilidad histórica.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Lote válido por ámbito y producto
 El sistema MUST asegurar que un lote usado en una operación corresponde al mismo tenant, producto, variante y almacén de esa operación. Para productos configurados con lotes, toda operación que afecte existencias MUST identificar lote explícitamente; el sistema MUST NOT seleccionar un lote automáticamente.
@@ -12,7 +14,7 @@ El sistema MUST asegurar que un lote usado en una operación corresponde al mism
 - **THEN** el sistema MUST rechazar la operación sin cambiar stock ni kardex
 
 #### Scenario: Lote de otro almacén
-- **WHEN** una operación intenta usar un lote cuya ubicación no coincide con el almacén origen
+- **WHEN** un ingreso usa un lote cuya ubicación no coincide con el almacén destino, o una salida/transferencia usa un lote cuya ubicación no coincide con el almacén origen
 - **THEN** el sistema MUST rechazarla sin cambiar saldos ni referencias
 
 #### Scenario: Lote ajeno al tenant o producto
@@ -55,3 +57,7 @@ El sistema MUST restringir las operaciones sobre lotes a la empresa activa y a r
 #### Scenario: Acceso cruzado de empresa
 - **WHEN** una persona intenta consultar o mutar un lote de otra empresa
 - **THEN** el sistema MUST denegar la operación sin exponer ni cambiar el lote
+
+#### Scenario: Rol sin permiso para administrar lotes
+- **WHEN** una persona intenta crear, actualizar o eliminar un lote sin el permiso correspondiente
+- **THEN** el servidor MUST denegar la operación sin cambiar el lote ni sus referencias
