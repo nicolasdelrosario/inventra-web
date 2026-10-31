@@ -1,4 +1,10 @@
-## ADDED Requirements
+# Aislamiento multiempresa Specification
+
+## Purpose
+
+Esta capacidad evita que una empresa acceda o manipule recursos asociados a otra dentro de Inventra, protegiendo consultas y operaciones multiempresa.
+
+## Requirements
 
 ### Requirement: Empresa activa de sesión como límite de confianza
 El sistema MUST derivar la empresa efectiva de una sesión autenticada y vigente y MUST NOT aceptar un identificador de empresa enviado por el cliente como autoridad para consultas o escrituras.
