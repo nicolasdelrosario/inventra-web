@@ -2,6 +2,7 @@ import Elysia from "elysia";
 import { ReasonPhrases, StatusCodes } from "http-status-codes";
 
 import { errorHandler } from "@/app/api/[[...slugs]]/error-handler";
+import { Permission } from "@/lib/rbac/permissions";
 import { idParamsSchema } from "@/lib/schemas";
 import { ProductsService } from "@/models/products/mvc/service";
 import {
@@ -30,6 +31,7 @@ export const productsController = new Elysia({
       return ctx.status(StatusCodes.OK as 200, products);
     },
     {
+      requirePermission: Permission.READ_PRODUCT,
       detail: {
         summary: "Obtener productos",
         description: "Obtiene todos los productos de la empresa actual.",
@@ -53,6 +55,7 @@ export const productsController = new Elysia({
       return ctx.status(StatusCodes.CREATED, product);
     },
     {
+      requirePermission: Permission.CREATE_PRODUCT,
       body: createProductSchema,
       detail: {
         summary: "Crear producto",
@@ -78,6 +81,7 @@ export const productsController = new Elysia({
       return ctx.status(StatusCodes.OK, product);
     },
     {
+      requirePermission: Permission.UPDATE_PRODUCT,
       params: idParamsSchema,
       body: updateProductSchema,
       detail: {
@@ -100,6 +104,7 @@ export const productsController = new Elysia({
       return ctx.status(StatusCodes.NO_CONTENT);
     },
     {
+      requirePermission: Permission.DELETE_PRODUCT,
       params: idParamsSchema,
       detail: {
         summary: "Eliminar producto",

@@ -2,6 +2,7 @@ import Elysia from "elysia";
 import { ReasonPhrases, StatusCodes } from "http-status-codes";
 
 import { errorHandler } from "@/app/api/[[...slugs]]/error-handler";
+import { Permission } from "@/lib/rbac/permissions";
 import { idParamsSchema } from "@/lib/schemas";
 import { ProductSuppliersService } from "@/models/product-suppliers/mvc/service";
 import {
@@ -34,6 +35,7 @@ export const productSuppliersController = new Elysia({
       return ctx.status(StatusCodes.CREATED, created);
     },
     {
+      requirePermission: Permission.UPDATE_PRODUCT,
       params: idParamsSchema,
       body: createProductSupplierSchema,
       detail: {
@@ -60,6 +62,7 @@ export const productSuppliersController = new Elysia({
       return ctx.status(StatusCodes.OK, updated);
     },
     {
+      requirePermission: Permission.UPDATE_PRODUCT,
       params: idParamsSchema,
       body: updateProductSupplierSchema,
       detail: {
@@ -85,6 +88,7 @@ export const productSuppliersController = new Elysia({
       return ctx.status(StatusCodes.NO_CONTENT);
     },
     {
+      requirePermission: Permission.UPDATE_PRODUCT,
       params: idParamsSchema,
       detail: {
         summary: "Eliminar proveedor del producto",

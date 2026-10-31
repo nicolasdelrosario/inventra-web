@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createQuery } from "react-query-kit";
 
+import { getApiErrorMessage } from "@/lib/api-error";
 import { api } from "@/lib/eden";
 import {
   BulkCreateProductVariantsSchema,
@@ -15,7 +16,7 @@ export const useProductVariantsOptions = createQuery({
 
     if (res.error)
       throw new Error(
-        res.error.value?.message ?? "Error al obtener variantes de producto"
+        getApiErrorMessage(res.error, "Error al obtener variantes de producto")
       );
 
     return res.data;
@@ -37,7 +38,7 @@ export function useCreateProductVariant() {
 
       if (res.error)
         throw new Error(
-          res.error.value?.message ?? "Error al crear variante de producto"
+          getApiErrorMessage(res.error, "Error al crear variante de producto")
         );
 
       return res.data;
@@ -63,7 +64,7 @@ export function useBulkCreateProductVariants() {
 
       if (res.error)
         throw new Error(
-          res.error.value?.message ?? "Error al generar variantes de producto"
+          getApiErrorMessage(res.error, "Error al generar variantes de producto")
         );
 
       return res.data;
@@ -89,7 +90,7 @@ export function useUpdateProductVariant() {
 
       if (res.error)
         throw new Error(
-          res.error.value?.message ?? "Error al actualizar variante de producto"
+          getApiErrorMessage(res.error, "Error al actualizar variante de producto")
         );
 
       return res.data;
@@ -109,7 +110,7 @@ export function useDeleteProductVariant() {
 
       if (res.error)
         throw new Error(
-          res.error.value?.message ?? "Error al eliminar variante de producto"
+          getApiErrorMessage(res.error, "Error al eliminar variante de producto")
         );
 
       return res.data;

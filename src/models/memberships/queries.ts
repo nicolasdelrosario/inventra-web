@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createQuery } from "react-query-kit";
 
+import { getApiErrorMessage } from "@/lib/api-error";
 import { api } from "@/lib/eden";
 import {
   CreateMemberSchema,
@@ -13,7 +14,7 @@ export const useMembers = createQuery({
     const res = await api.v1.memberships.get();
 
     if (res.error)
-      throw new Error(res.error.value?.message ?? "Error al obtener miembros");
+      throw new Error(getApiErrorMessage(res.error, "Error al obtener miembros"));
 
     return res.data;
   },
@@ -27,7 +28,7 @@ export function useCreateMember() {
       const res = await api.v1.memberships.post(data);
 
       if (res.error)
-        throw new Error(res.error.value?.message ?? "Error al crear miembro");
+        throw new Error(getApiErrorMessage(res.error, "Error al crear miembro"));
 
       return res.data;
     },
@@ -52,7 +53,7 @@ export function useUpdateMember() {
 
       if (res.error)
         throw new Error(
-          res.error.value?.message ?? "Error al actualizar miembro"
+          getApiErrorMessage(res.error, "Error al actualizar miembro")
         );
 
       return res.data;
@@ -73,7 +74,7 @@ export function useDeleteMembers() {
           const res = await api.v1.memberships({ id }).delete();
           if (res.error)
             throw new Error(
-              res.error.value?.message ?? "Error al eliminar miembro"
+              getApiErrorMessage(res.error, "Error al eliminar miembro")
             );
         })
       );

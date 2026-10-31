@@ -5,6 +5,7 @@ import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 import { Shell } from "@/components/shell";
 import { verifySession } from "@/lib/dal";
 import { getValidFilters } from "@/lib/data-table";
+import { Permission } from "@/lib/rbac/permissions";
 import { UnitsOfMeasureTable } from "@/models/units-of-measure/components/units-of-measure-table";
 import { UnitsOfMeasureService } from "@/models/units-of-measure/mvc/service";
 import { unitsOfMeasureSearchParamsCache } from "@/models/units-of-measure/schemas";
@@ -38,7 +39,7 @@ export default function Page(props: Props) {
 async function UnitsOfMeasureTableWrapper({ searchParams }: Props) {
   const search = unitsOfMeasureSearchParamsCache.parse(await searchParams);
   const validFilters = getValidFilters(search.filters);
-  const session = await verifySession();
+  const session = await verifySession(Permission.READ_UNIT);
 
   const promises = Promise.all([
     UnitsOfMeasureService.getAll(

@@ -2,6 +2,7 @@ import Elysia from "elysia";
 import { ReasonPhrases, StatusCodes } from "http-status-codes";
 
 import { errorHandler } from "@/app/api/[[...slugs]]/error-handler";
+import { Permission } from "@/lib/rbac/permissions";
 import { idParamsSchema } from "@/lib/schemas";
 import { UnitsOfMeasureService } from "@/models/units-of-measure/mvc/service";
 import {
@@ -35,6 +36,7 @@ export const unitsOfMeasureController = new Elysia({
       return ctx.status(StatusCodes.OK as 200, unitsOfMeasure);
     },
     {
+      requirePermission: Permission.READ_UNIT,
       detail: {
         summary: "Obtener unidades de medida",
         description:
@@ -59,6 +61,7 @@ export const unitsOfMeasureController = new Elysia({
       return ctx.status(StatusCodes.CREATED, category);
     },
     {
+      requirePermission: Permission.CREATE_UNIT,
       body: createUnitOfMeasureSchema,
       detail: {
         summary: "Crear unidad de medida",
@@ -84,6 +87,7 @@ export const unitsOfMeasureController = new Elysia({
       return ctx.status(StatusCodes.OK, category);
     },
     {
+      requirePermission: Permission.UPDATE_UNIT,
       params: idParamsSchema,
       body: updateUnitOfMeasureSchema,
       detail: {
@@ -107,6 +111,7 @@ export const unitsOfMeasureController = new Elysia({
       return ctx.status(StatusCodes.OK);
     },
     {
+      requirePermission: Permission.DELETE_UNIT,
       params: idParamsSchema,
       detail: {
         summary: "Eliminar unidad de medida",

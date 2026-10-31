@@ -2,11 +2,12 @@ import { InfoPanel } from "@/app/(protected)/dashboard/components/info-panel";
 import { Shell } from "@/components/shell";
 import { TypographyH2, TypographyMuted } from "@/components/typography";
 import { verifySession } from "@/lib/dal";
+import { Permission } from "@/lib/rbac/permissions";
 import { UpdateCompanyForm } from "@/models/companies/components/update-company-form";
 import { CompaniesService } from "@/models/companies/mvc/service";
 
 export default async function Page() {
-  const session = await verifySession();
+  const session = await verifySession(Permission.READ_COMPANY_SETTINGS);
   const company = await CompaniesService.getById(session.companyId);
 
   return (

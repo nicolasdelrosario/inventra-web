@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
+import { getApiErrorMessage } from "@/lib/api-error";
 import { api } from "@/lib/eden";
 import type {
   CreateProductSupplierSchema,
@@ -23,7 +24,7 @@ export function useCreateProductSupplier() {
 
       if (res.error)
         throw new Error(
-          res.error.value?.message ?? "Error al agregar proveedor"
+          getApiErrorMessage(res.error, "Error al agregar proveedor")
         );
 
       return res.data;
@@ -50,7 +51,7 @@ export function useUpdateProductSupplier() {
 
       if (res.error)
         throw new Error(
-          res.error.value?.message ?? "Error al actualizar proveedor"
+          getApiErrorMessage(res.error, "Error al actualizar proveedor")
         );
 
       return res.data;

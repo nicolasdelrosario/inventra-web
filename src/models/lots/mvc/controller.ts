@@ -2,6 +2,7 @@ import Elysia from "elysia";
 import { ReasonPhrases, StatusCodes } from "http-status-codes";
 
 import { errorHandler } from "@/app/api/[[...slugs]]/error-handler";
+import { Permission } from "@/lib/rbac/permissions";
 import { idParamsSchema } from "@/lib/schemas";
 import { LotsService } from "@/models/lots/mvc/service";
 import { createLotSchema, updateLotSchema } from "@/models/lots/schemas";
@@ -27,6 +28,7 @@ export const lotsController = new Elysia({
       return ctx.status(StatusCodes.OK as 200, lots);
     },
     {
+      requirePermission: Permission.READ_BATCH,
       detail: {
         summary: "Obtener lotes",
         description: "Obtiene todos los lotes de la empresa actual.",
@@ -47,6 +49,7 @@ export const lotsController = new Elysia({
       return ctx.status(StatusCodes.CREATED, lot);
     },
     {
+      requirePermission: Permission.CREATE_BATCH,
       body: createLotSchema,
       detail: {
         summary: "Crear lote",
@@ -72,6 +75,7 @@ export const lotsController = new Elysia({
       return ctx.status(StatusCodes.OK, lot);
     },
     {
+      requirePermission: Permission.UPDATE_BATCH,
       body: updateLotSchema,
       params: idParamsSchema,
       detail: {
@@ -94,6 +98,7 @@ export const lotsController = new Elysia({
       return ctx.status(StatusCodes.NO_CONTENT);
     },
     {
+      requirePermission: Permission.DELETE_BATCH,
       params: idParamsSchema,
       detail: {
         summary: "Eliminar lote",

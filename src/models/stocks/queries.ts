@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { getApiErrorMessage } from "@/lib/api-error";
 import { api } from "@/lib/eden";
 import {
   AdjustStockSchema,
@@ -13,7 +14,7 @@ export function useGetStocks() {
       const res = await api.v1.stocks.get();
 
       if (res.error) {
-        throw new Error(res.error.value?.message ?? "Error al obtener stocks");
+        throw new Error(getApiErrorMessage(res.error, "Error al obtener stocks"));
       }
 
       return res.data;
@@ -29,7 +30,7 @@ export function useAdjustStock() {
       const res = await api.v1.stocks.adjust.post(data);
 
       if (res.error) {
-        throw new Error(res.error.value?.message ?? "Error al ajustar stock");
+        throw new Error(getApiErrorMessage(res.error, "Error al ajustar stock"));
       }
 
       return res.data;
@@ -47,7 +48,7 @@ export function useTransferStock() {
 
       if (res.error) {
         throw new Error(
-          res.error.value?.message ?? "Error al transferir stock"
+          getApiErrorMessage(res.error, "Error al transferir stock")
         );
       }
 

@@ -5,6 +5,8 @@ import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 import { Shell } from "@/components/shell";
 import { verifySession } from "@/lib/dal";
 import { getValidFilters } from "@/lib/data-table";
+import { Permission } from "@/lib/rbac/permissions";
+import { hasPermission } from "@/lib/rbac/roles";
 import { CategoriesService } from "@/models/categories/mvc/service";
 import { ProductsTable } from "@/models/products/components/products-table";
 import { ProductsService } from "@/models/products/mvc/service";
@@ -41,7 +43,7 @@ export default function Page(props: Props) {
 async function ProductsTableToggle({ searchParams }: Props) {
   const search = productsSearchParamsCache.parse(await searchParams);
   const validFilters = getValidFilters(search.filters);
-  const session = await verifySession();
+  const session = await verifySession(Permission.READ_PRODUCT);
 
   const promises = Promise.all([
     ProductsService.getAll(
@@ -51,7 +53,9 @@ async function ProductsTableToggle({ searchParams }: Props) {
       },
       session.companyId
     ),
-    TagsService.get(session.companyId),
+    hasPermission(session.role, Permission.READ_TAGS)
+      ? TagsService.get(session.companyId)
+      : Promise.resolve([]),
     CategoriesService.get(session.companyId),
     UnitsOfMeasureService.get(session.companyId),
   ]);

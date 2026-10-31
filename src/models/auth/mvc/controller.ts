@@ -61,6 +61,7 @@ export const authController = new Elysia({
         userId: result.userId,
         email: result.email,
         name: result.name,
+        sessionVersion: result.sessionVersion,
         companyId: result.companyId,
         role: result.role,
       });
@@ -105,6 +106,7 @@ export const authController = new Elysia({
         userId: result.userId,
         email: result.email,
         name: result.name,
+        sessionVersion: ctx.session.sessionVersion,
         companyId: result.companyId,
         role: result.role,
       });

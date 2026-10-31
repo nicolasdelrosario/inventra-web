@@ -10,7 +10,7 @@ import * as z from "zod";
 import { flagConfig } from "@/config/flag";
 import { UserRole } from "@/core/constants";
 import { getFiltersStateParser, getSortingStateParser } from "@/lib/parsers";
-import { createUserSchema, updateUserSchema } from "@/models/users/schemas";
+import { createUserSchema } from "@/models/users/schemas";
 import { type User } from "@/server/db/schema";
 
 export const membersSearchParamsCache = createSearchParamsCache({
@@ -40,11 +40,15 @@ export const createMemberSchema = createUserSchema.extend({
   }),
 });
 
-export const updateMemberSchema = updateUserSchema.extend({
-  role: z.enum(UserRole, {
-    error: "Rol inválido",
-  }),
-});
+export const updateMemberSchema = z
+  .object({
+    role: z.enum(UserRole).optional(),
+    isActive: z.boolean().optional(),
+  })
+  .strict()
+  .refine((data) => Object.keys(data).length > 0, {
+    error: "Debe indicar un cambio de rol o estado",
+  });
 
 export type GetMembersSchema = Awaited<
   ReturnType<typeof membersSearchParamsCache.parse>

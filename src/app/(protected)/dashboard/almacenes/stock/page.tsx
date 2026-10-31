@@ -5,6 +5,7 @@ import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 import { Shell } from "@/components/shell";
 import { verifySession } from "@/lib/dal";
 import { getValidFilters } from "@/lib/data-table";
+import { Permission } from "@/lib/rbac/permissions";
 import { ProductsService } from "@/models/products/mvc/service";
 import { StockTable } from "@/models/stocks/components/stock-table";
 import { StocksService } from "@/models/stocks/mvc/service";
@@ -40,7 +41,7 @@ export default function Page(props: Props) {
 async function StocksTableWrapper({ searchParams }: Props) {
   const search = stockSearchParamsCache.parse(await searchParams);
   const validFilters = getValidFilters(search.filters);
-  const session = await verifySession();
+  const session = await verifySession(Permission.READ_STOCK);
 
   const promises = Promise.all([
     StocksService.getAll(

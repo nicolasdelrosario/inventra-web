@@ -2,6 +2,7 @@ import Elysia from "elysia";
 import { ReasonPhrases, StatusCodes } from "http-status-codes";
 
 import { errorHandler } from "@/app/api/[[...slugs]]/error-handler";
+import { Permission } from "@/lib/rbac/permissions";
 import { idParamsSchema } from "@/lib/schemas";
 import {
   createProductOptionSchema,
@@ -32,6 +33,7 @@ export const productOptionsController = new Elysia({
       return ctx.status(StatusCodes.OK as 200, data);
     },
     {
+      requirePermission: Permission.READ_VARIANT,
       params: idParamsSchema,
       detail: {
         summary: "Listar opciones del producto",
@@ -58,6 +60,7 @@ export const productOptionsController = new Elysia({
       return ctx.status(StatusCodes.CREATED, data);
     },
     {
+      requirePermission: Permission.CREATE_VARIANT,
       params: idParamsSchema,
       body: createProductOptionSchema,
       detail: {
@@ -85,6 +88,7 @@ export const productOptionsController = new Elysia({
       return ctx.status(StatusCodes.OK, data);
     },
     {
+      requirePermission: Permission.UPDATE_VARIANT,
       params: idParamsSchema,
       body: updateProductOptionSchema,
       detail: {
@@ -108,6 +112,7 @@ export const productOptionsController = new Elysia({
       return ctx.status(StatusCodes.NO_CONTENT);
     },
     {
+      requirePermission: Permission.DELETE_VARIANT,
       params: idParamsSchema,
       detail: {
         summary: "Eliminar opción de producto",

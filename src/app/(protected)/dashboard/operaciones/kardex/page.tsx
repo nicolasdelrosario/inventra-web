@@ -5,6 +5,7 @@ import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 import { Shell } from "@/components/shell";
 import { verifySession } from "@/lib/dal";
 import { getValidFilters } from "@/lib/data-table";
+import { Permission } from "@/lib/rbac/permissions";
 import { KardexTable } from "@/models/kardex/components/kardex-table";
 import { KardexService } from "@/models/kardex/mvc/service";
 import { kardexSearchParamsCache } from "@/models/kardex/schemas";
@@ -37,7 +38,7 @@ async function KardexTableToggle({ searchParams }: Props) {
 
   const validFilters = getValidFilters(search.filters);
 
-  const session = await verifySession();
+  const session = await verifySession(Permission.READ_KARDEX);
 
   const promises = Promise.all([
     KardexService.getAll(

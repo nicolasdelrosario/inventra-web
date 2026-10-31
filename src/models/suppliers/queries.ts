@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createQuery } from "react-query-kit";
 
+import { getApiErrorMessage } from "@/lib/api-error";
 import { api } from "@/lib/eden";
 import {
   CreateSupplierSchema,
@@ -14,7 +15,7 @@ export const useSuppliers = createQuery({
 
     if (res.error) {
       throw new Error(
-        res.error.value?.message ?? "Error al obtener categorías"
+        getApiErrorMessage(res.error, "Error al obtener categorías")
       );
     }
 
@@ -31,7 +32,7 @@ export function useCreateSupplier() {
 
       if (res.error) {
         throw new Error(
-          res.error.value?.message ?? "Error al crear el proveedor"
+          getApiErrorMessage(res.error, "Error al crear el proveedor")
         );
       }
 
@@ -58,7 +59,7 @@ export function useUpdateSupplier() {
 
       if (res.error) {
         throw new Error(
-          res.error.value?.message ?? "Error al actualizar el proveedor"
+          getApiErrorMessage(res.error, "Error al actualizar el proveedor")
         );
       }
 
@@ -81,7 +82,7 @@ export function useDeleteSuppliers() {
 
           if (res.error) {
             throw new Error(
-              res.error.value?.message ?? "Error al eliminar el proveedor"
+              getApiErrorMessage(res.error, "Error al eliminar el proveedor")
             );
           }
         })

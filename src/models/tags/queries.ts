@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createQuery } from "react-query-kit";
 
+import { getApiErrorMessage } from "@/lib/api-error";
 import { api } from "@/lib/eden";
 import { CreateTagSchema, UpdateTagSchema } from "@/models/tags/schemas";
 
@@ -10,7 +11,7 @@ export const useTags = createQuery({
     const res = await api.v1.tags.get();
 
     if (res.error) {
-      throw new Error(res.error.value?.message ?? "Error al obtener etiquetas");
+      throw new Error(getApiErrorMessage(res.error, "Error al obtener etiquetas"));
     }
 
     return res.data;
@@ -26,7 +27,7 @@ export function useCreateTag() {
 
       if (res.error) {
         throw new Error(
-          res.error.value?.message ?? "Error al crear la etiqueta"
+          getApiErrorMessage(res.error, "Error al crear la etiqueta")
         );
       }
 
@@ -47,7 +48,7 @@ export function useUpdateTag() {
 
       if (res.error) {
         throw new Error(
-          res.error.value?.message ?? "Error al actualizar la etiqueta"
+          getApiErrorMessage(res.error, "Error al actualizar la etiqueta")
         );
       }
 
@@ -70,7 +71,7 @@ export function useDeleteTags() {
 
           if (res.error) {
             throw new Error(
-              res.error.value?.message ?? "Error al eliminar la etiqueta"
+              getApiErrorMessage(res.error, "Error al eliminar la etiqueta")
             );
           }
         })

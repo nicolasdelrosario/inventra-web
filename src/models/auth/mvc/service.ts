@@ -1,6 +1,6 @@
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
-import { and, eq, gt } from "drizzle-orm";
+import { and, eq, gt, sql } from "drizzle-orm";
 
 import { ServiceError } from "@/core/errors";
 import { Session } from "@/core/session";
@@ -56,6 +56,7 @@ export abstract class AuthService {
     const ok = await bcrypt.compare(data.password, user.password);
 
     if (!ok) throw new ServiceError("Credenciales inválidas");
+    if (!user.isActive) throw new ServiceError("Cuenta desactivada");
 
     const userCompanies = await db
       .select({
@@ -79,6 +80,7 @@ export abstract class AuthService {
       userId: user.id,
       email: user.email,
       name: user.name,
+      sessionVersion: user.sessionVersion,
       companyId: activeCompany?.companyId,
       role: activeCompany?.role,
       companiesCount: userCompanies.length,
@@ -88,7 +90,7 @@ export abstract class AuthService {
   static async switchCompany(
     userId: string,
     companyId: string
-  ): Promise<Session> {
+  ): Promise<Omit<Session, "sessionVersion">> {
     const [result] = await db
       .select({
         role: memberships.role,
@@ -176,28 +178,24 @@ export abstract class AuthService {
       .update(data.token)
       .digest("hex");
 
+    const hashedPassword = await bcrypt.hash(data.password, 10);
+
     const [user] = await db
-      .select({ id: users.id })
-      .from(users)
+      .update(users)
+      .set({
+        password: hashedPassword,
+        resetPasswordToken: null,
+        resetPasswordExpires: null,
+        sessionVersion: sql`${users.sessionVersion} + 1`,
+      })
       .where(
         and(
           eq(users.resetPasswordToken, tokenHash),
           gt(users.resetPasswordExpires, new Date())
         )
       )
-      .limit(1);
+      .returning({ id: users.id });
 
     if (!user) throw new ServiceError("Token inválido o expirado");
-
-    const hashedPassword = await bcrypt.hash(data.password, 10);
-
-    await db
-      .update(users)
-      .set({
-        password: hashedPassword,
-        resetPasswordToken: null,
-        resetPasswordExpires: null,
-      })
-      .where(eq(users.id, user.id));
   }
 }

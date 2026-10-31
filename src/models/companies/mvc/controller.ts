@@ -2,6 +2,7 @@ import { Elysia } from "elysia";
 import { ReasonPhrases, StatusCodes } from "http-status-codes";
 
 import { errorHandler } from "@/app/api/[[...slugs]]/error-handler";
+import { Permission } from "@/lib/rbac/permissions";
 import { CompaniesService } from "@/models/companies/mvc/service";
 import {
   createCompanySchema,
@@ -30,6 +31,7 @@ export const companiesController = new Elysia({
       return ctx.status(StatusCodes.OK as 200, company);
     },
     {
+      requirePermission: Permission.READ_COMPANY_SETTINGS,
       detail: {
         summary: "Ver empresa actual",
         description: "Obtiene la empresa actual del usuario autenticado.",
@@ -78,6 +80,7 @@ export const companiesController = new Elysia({
     },
     {
       body: updateCompanySchema,
+      requirePermission: Permission.MANAGE_COMPANY_SETTINGS,
       detail: {
         summary: "Actualizar empresa",
         description: "Actualiza la empresa actual del usuario autenticado.",

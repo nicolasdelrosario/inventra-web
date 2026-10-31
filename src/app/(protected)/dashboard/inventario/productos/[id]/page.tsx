@@ -9,6 +9,7 @@ import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 import { Shell } from "@/components/shell";
 import { verifySession } from "@/lib/dal";
 import { getValidFilters } from "@/lib/data-table";
+import { Permission } from "@/lib/rbac/permissions";
 import { ProductOptionsTable } from "@/models/product-options/components/product-options-table";
 import { ProductOptionsService } from "@/models/product-options/mvc/service";
 import { productOptionsSearchParamsCache } from "@/models/product-options/schemas";
@@ -96,7 +97,7 @@ export default function Page(props: Props) {
 
 async function ProductHeaderWrapper({ params }: Pick<Props, "params">) {
   const { id: productId } = await params;
-  const session = await verifySession();
+  const session = await verifySession(Permission.READ_PRODUCT);
 
   const product = await ProductsService.getById(productId, session.companyId);
 
@@ -105,7 +106,7 @@ async function ProductHeaderWrapper({ params }: Pick<Props, "params">) {
 
 async function ProductInfoCardWrapper({ params }: Pick<Props, "params">) {
   const { id: productId } = await params;
-  const session = await verifySession();
+  const session = await verifySession(Permission.READ_PRODUCT);
 
   const product = await ProductsService.getById(productId, session.companyId);
 
@@ -116,7 +117,8 @@ async function ProductSuppliersTableWrapper({ params, searchParams }: Props) {
   const { id: productId } = await params;
   const search = productSuppliersSearchParamsCache.parse(await searchParams);
   const validFilters = getValidFilters(search.filters);
-  const session = await verifySession();
+  const session = await verifySession(Permission.READ_PRODUCT);
+  await verifySession(Permission.READ_SUPPLIER);
 
   const promises = Promise.all([
     ProductSuppliersService.getByProduct(
@@ -133,7 +135,8 @@ async function ProductOptionsTableWrapper({ params, searchParams }: Props) {
   const { id: productId } = await params;
   const search = productOptionsSearchParamsCache.parse(await searchParams);
   const validFilters = getValidFilters(search.filters);
-  const session = await verifySession();
+  const session = await verifySession(Permission.READ_PRODUCT);
+  await verifySession(Permission.READ_VARIANT);
 
   const promise = Promise.all([
     ProductOptionsService.getByProduct(
@@ -150,7 +153,8 @@ async function ProductVariantsTableWrapper({ params, searchParams }: Props) {
   const { id: productId } = await params;
   const search = productVariantsSearchParamsCache.parse(await searchParams);
   const validFilters = getValidFilters(search.filters);
-  const session = await verifySession();
+  const session = await verifySession(Permission.READ_PRODUCT);
+  await verifySession(Permission.READ_VARIANT);
 
   const promises = Promise.all([
     ProductVariantsService.getByProduct(

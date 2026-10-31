@@ -13,6 +13,7 @@ export const jwtPlugin = new Elysia({ name: "jwt" }).use(
       userId: t.String(),
       email: t.String(),
       name: t.String(),
+      sessionVersion: t.Integer({ minimum: 0 }),
       companyId: t.Optional(t.String()),
       role: t.Optional(t.Enum(UserRole)),
     }),

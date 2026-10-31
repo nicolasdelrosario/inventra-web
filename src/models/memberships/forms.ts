@@ -40,14 +40,8 @@ export function useCreateMemberForm(props?: UseCreateMemberFormProps) {
 export function useUpdateMemberForm(props?: UseUpdateMemberFormProps) {
   return useForm({
     defaultValues: props?.defaultValues ?? {
-      name: "",
-      paternalLastName: "",
-      maternalLastName: "",
-      avatar: null,
-      email: "",
-      password: "",
-      isActive: true,
       role: UserRole.VIEWER,
+      isActive: true,
     },
 
     validators: { onSubmit: updateMemberSchema },

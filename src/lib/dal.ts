@@ -7,9 +7,11 @@ import {
   AuthSession,
   authSessionSchema,
   Session,
-  sessionSchema,
 } from "@/core/session";
 import { verifyToken } from "@/lib/jwt";
+import { Permission } from "@/lib/rbac/permissions";
+import { hasPermission } from "@/lib/rbac/roles";
+import { resolveSession } from "@/server/auth/session";
 
 /**
  * Gets the session from the cookie. Returns `Session` or `null` — DOES NOT redirect.
@@ -21,22 +23,22 @@ export const getSession = cache(async (): Promise<Session | null> => {
   if (!token) return null;
 
   const payload = await verifyToken(token);
-  const result = sessionSchema.safeParse(payload);
-  if (!result.success) return null;
-
-  return result.data;
+  return resolveSession(payload);
 });
 
 /**
  * Gets the session and redirects to login if it does not exist or is invalid.
  * Use this in protected layouts and pages.
  */
-export const verifySession = cache(async (): Promise<AuthSession> => {
+export const verifySession = cache(async (permission?: Permission): Promise<AuthSession> => {
   const session = await getSession();
 
   const result = authSessionSchema.safeParse(session);
 
   if (!result.success) redirect(Routes.login.path);
+
+  if (permission && !hasPermission(result.data.role, permission))
+    redirect(Routes.login.path);
 
   return result.data;
 });
