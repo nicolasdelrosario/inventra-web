@@ -9,6 +9,7 @@ import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 import { Shell } from "@/components/shell";
 import { verifySession } from "@/lib/dal";
 import { getValidFilters } from "@/lib/data-table";
+import { Permission } from "@/lib/rbac/permissions";
 import { LotsService } from "@/models/lots/mvc/service";
 import { MovementItemsTable } from "@/models/movement-items/components/movement-items-table";
 import { MovementItemsService } from "@/models/movement-items/mvc/service";
@@ -59,7 +60,7 @@ export default function Page(props: Props) {
 
 async function MovementHeaderWrapper({ params }: Pick<Props, "params">) {
   const { id: movementId } = await params;
-  const session = await verifySession();
+  const session = await verifySession(Permission.READ_MOVEMENT);
   const movement = await MovementsService.getById(
     movementId,
     session.companyId
@@ -69,7 +70,7 @@ async function MovementHeaderWrapper({ params }: Pick<Props, "params">) {
 
 async function MovementInfoCardWrapper({ params }: Pick<Props, "params">) {
   const { id: movementId } = await params;
-  const session = await verifySession();
+  const session = await verifySession(Permission.READ_MOVEMENT);
   const movement = await MovementsService.getById(
     movementId,
     session.companyId
@@ -79,7 +80,7 @@ async function MovementInfoCardWrapper({ params }: Pick<Props, "params">) {
 
 async function MovementItemsTableWrapper({ params, searchParams }: Props) {
   const { id: movementId } = await params;
-  const session = await verifySession();
+  const session = await verifySession(Permission.READ_MOVEMENT);
   const search = movementItemsSearchParamsCache.parse(await searchParams);
   const validFilters = getValidFilters(search.filters);
 

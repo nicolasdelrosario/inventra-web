@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createQuery } from "react-query-kit";
 
+import { getApiErrorMessage } from "@/lib/api-error";
 import { api } from "@/lib/eden";
 import {
   CreateProductOptionSchema,
@@ -14,7 +15,7 @@ export const useProductOptions = createQuery({
 
     if (res.error)
       throw new Error(
-        res.error.value?.message ?? "Error al obtener opciones del producto"
+        getApiErrorMessage(res.error, "Error al obtener opciones del producto")
       );
 
     return res.data;
@@ -35,7 +36,7 @@ export function useCreateProductOption() {
       const res = await api.v1["product-options"]({ id }).post(data);
 
       if (res.error)
-        throw new Error(res.error.value?.message ?? "Error al crear opción");
+        throw new Error(getApiErrorMessage(res.error, "Error al crear opción"));
 
       return res.data;
     },
@@ -59,7 +60,7 @@ export function useUpdateProductOption() {
 
       if (res.error)
         throw new Error(
-          res.error.value?.message ?? "Error al actualizar opción"
+          getApiErrorMessage(res.error, "Error al actualizar opción")
         );
 
       return res.data;
@@ -80,7 +81,7 @@ export function useDeleteProductsOption() {
 
           if (res.error)
             throw new Error(
-              res.error.value?.message ?? "Error al eliminar opción"
+              getApiErrorMessage(res.error, "Error al eliminar opción")
             );
 
           return res.data;

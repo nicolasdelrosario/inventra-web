@@ -2,6 +2,7 @@ import Elysia from "elysia";
 import { ReasonPhrases, StatusCodes } from "http-status-codes";
 
 import { errorHandler } from "@/app/api/[[...slugs]]/error-handler";
+import { Permission } from "@/lib/rbac/permissions";
 import { idParamsSchema } from "@/lib/schemas";
 import { SuppliersService } from "@/models/suppliers/mvc/service";
 import {
@@ -33,6 +34,7 @@ export const suppliersController = new Elysia({
       return ctx.status(StatusCodes.OK as 200, suppliers);
     },
     {
+      requirePermission: Permission.READ_SUPPLIER,
       detail: {
         summary: "Obtener proveedores",
         description: "Obtiene todos los proveedores de la empresa actual.",
@@ -56,6 +58,7 @@ export const suppliersController = new Elysia({
       return ctx.status(StatusCodes.CREATED, supplier);
     },
     {
+      requirePermission: Permission.CREATE_SUPPLIER,
       body: createSupplierSchema,
       detail: {
         summary: "Crear proveedor",
@@ -81,6 +84,7 @@ export const suppliersController = new Elysia({
       return ctx.status(StatusCodes.OK, supplier);
     },
     {
+      requirePermission: Permission.UPDATE_SUPPLIER,
       params: idParamsSchema,
       body: updateSupplierSchema,
       detail: {
@@ -103,6 +107,7 @@ export const suppliersController = new Elysia({
       return ctx.status(StatusCodes.OK);
     },
     {
+      requirePermission: Permission.DELETE_SUPPLIER,
       params: idParamsSchema,
       detail: {
         summary: "Eliminar proveedor",

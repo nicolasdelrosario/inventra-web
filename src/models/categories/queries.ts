@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createQuery } from "react-query-kit";
 
+import { getApiErrorMessage } from "@/lib/api-error";
 import { api } from "@/lib/eden";
 import {
   CreateCategorySchema,
@@ -14,7 +15,7 @@ export const useCategories = createQuery({
 
     if (res.error) {
       throw new Error(
-        res.error.value?.message ?? "Error al obtener categorías"
+        getApiErrorMessage(res.error, "Error al obtener categorías")
       );
     }
 
@@ -30,7 +31,7 @@ export function useCreateCategory() {
       const res = await api.v1.categories.post(data);
 
       if (res.error) {
-        throw new Error(res.error.value?.message ?? "Error al crear categoría");
+        throw new Error(getApiErrorMessage(res.error, "Error al crear categoría"));
       }
 
       return res.data;
@@ -55,7 +56,7 @@ export function useUpdateCategory() {
 
       if (res.error) {
         throw new Error(
-          res.error.value?.message ?? "Error al actualizar categoría"
+          getApiErrorMessage(res.error, "Error al actualizar categoría")
         );
       }
 
@@ -76,7 +77,7 @@ export function useDeleteCategories() {
           const res = await api.v1.categories({ id }).delete();
           if (res.error) {
             throw new Error(
-              res.error.value?.message ?? "Error al eliminar categoría"
+              getApiErrorMessage(res.error, "Error al eliminar categoría")
             );
           }
         })

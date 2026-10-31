@@ -2,6 +2,7 @@ import Elysia from "elysia";
 import { ReasonPhrases, StatusCodes } from "http-status-codes";
 
 import { errorHandler } from "@/app/api/[[...slugs]]/error-handler";
+import { Permission } from "@/lib/rbac/permissions";
 import { idParamsSchema } from "@/lib/schemas";
 import { TagsService } from "@/models/tags/mvc/service";
 import { createTagSchema, updateTagSchema } from "@/models/tags/schemas";
@@ -30,6 +31,7 @@ export const tagsController = new Elysia({
       return ctx.status(StatusCodes.OK as 200, tags);
     },
     {
+      requirePermission: Permission.READ_TAGS,
       detail: {
         summary: "Obtener tags",
         description: "Obtiene todas las etiquetas de la empresa actual.",
@@ -50,6 +52,7 @@ export const tagsController = new Elysia({
       return ctx.status(StatusCodes.CREATED, tag);
     },
     {
+      requirePermission: Permission.MANAGE_TAGS,
       body: createTagSchema,
       detail: {
         summary: "Crear etiqueta",
@@ -75,6 +78,7 @@ export const tagsController = new Elysia({
       return ctx.status(StatusCodes.OK, tag);
     },
     {
+      requirePermission: Permission.MANAGE_TAGS,
       params: idParamsSchema,
       body: updateTagSchema,
       detail: {
@@ -97,6 +101,7 @@ export const tagsController = new Elysia({
       return ctx.status(StatusCodes.OK);
     },
     {
+      requirePermission: Permission.MANAGE_TAGS,
       params: idParamsSchema,
       detail: {
         summary: "Eliminar etiqueta",

@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createQuery } from "react-query-kit";
 
+import { getApiErrorMessage } from "@/lib/api-error";
 import { api } from "@/lib/eden";
 import {
   CreateProductSchema,
@@ -13,7 +14,7 @@ export const useProducts = createQuery({
     const res = await api.v1.products.get();
 
     if (res.error) {
-      throw new Error(res.error.value?.message ?? "Error al obtener productos");
+      throw new Error(getApiErrorMessage(res.error, "Error al obtener productos"));
     }
 
     return res.data;
@@ -28,7 +29,7 @@ export function useCreateProduct() {
       const res = await api.v1.products.post(data);
 
       if (res.error) {
-        throw new Error(res.error.value?.message ?? "Error al crear producto");
+        throw new Error(getApiErrorMessage(res.error, "Error al crear producto"));
       }
 
       return res.data;
@@ -52,7 +53,7 @@ export function useUpdateProduct() {
 
       if (res.error) {
         throw new Error(
-          res.error.value?.message ?? "Error al actualizar producto"
+          getApiErrorMessage(res.error, "Error al actualizar producto")
         );
       }
 
@@ -72,7 +73,7 @@ export function useDeleteProducts() {
           const res = await api.v1.products({ id }).delete();
           if (res.error) {
             throw new Error(
-              res.error.value?.message ?? "Error al eliminar producto"
+              getApiErrorMessage(res.error, "Error al eliminar producto")
             );
           }
         })

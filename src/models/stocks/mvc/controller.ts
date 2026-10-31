@@ -2,6 +2,7 @@ import Elysia from "elysia";
 import { ReasonPhrases, StatusCodes } from "http-status-codes";
 
 import { errorHandler } from "@/app/api/[[...slugs]]/error-handler";
+import { Permission } from "@/lib/rbac/permissions";
 import { StocksService } from "@/models/stocks/mvc/service";
 import {
   adjustStockSchema,
@@ -29,6 +30,7 @@ export const stocksController = new Elysia({
       return ctx.status(StatusCodes.OK, stocks);
     },
     {
+      requirePermission: Permission.READ_STOCK,
       detail: {
         summary: "Obtener stocks",
         description: "Obtiene los niveles de stock para todos los productos.",
@@ -48,6 +50,7 @@ export const stocksController = new Elysia({
       return ctx.status(StatusCodes.OK, stock);
     },
     {
+      requirePermission: Permission.ADJUST_STOCK,
       body: adjustStockSchema,
       detail: {
         summary: "Ajustar stock",
@@ -69,6 +72,7 @@ export const stocksController = new Elysia({
       return ctx.status(StatusCodes.NO_CONTENT);
     },
     {
+      requirePermission: Permission.TRANSFER_STOCK,
       body: transferStockSchema,
       detail: {
         summary: "Transferir stock",

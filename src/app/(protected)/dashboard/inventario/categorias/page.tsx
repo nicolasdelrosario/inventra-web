@@ -5,6 +5,8 @@ import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 import { Shell } from "@/components/shell";
 import { verifySession } from "@/lib/dal";
 import { getValidFilters } from "@/lib/data-table";
+import { Permission } from "@/lib/rbac/permissions";
+import { hasPermission } from "@/lib/rbac/roles";
 import { CategoriesTable } from "@/models/categories/components/categories-table";
 import { CategoriesService } from "@/models/categories/mvc/service";
 import { categoriesSearchParamsCache } from "@/models/categories/schemas";
@@ -39,7 +41,7 @@ export default function Page(props: Props) {
 async function CategoriesTableWrapper({ searchParams }: Props) {
   const search = categoriesSearchParamsCache.parse(await searchParams);
   const validFilters = getValidFilters(search.filters);
-  const session = await verifySession();
+  const session = await verifySession(Permission.READ_CATEGORY);
 
   const promises = Promise.all([
     CategoriesService.getAll(
@@ -49,7 +51,9 @@ async function CategoriesTableWrapper({ searchParams }: Props) {
       },
       session.companyId
     ),
-    TagsService.get(session.companyId),
+    hasPermission(session.role, Permission.READ_TAGS)
+      ? TagsService.get(session.companyId)
+      : Promise.resolve([]),
   ]);
 
   return <CategoriesTable promises={promises} />;

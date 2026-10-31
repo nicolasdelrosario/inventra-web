@@ -5,6 +5,8 @@ import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 import { Shell } from "@/components/shell";
 import { verifySession } from "@/lib/dal";
 import { getValidFilters } from "@/lib/data-table";
+import { Permission } from "@/lib/rbac/permissions";
+import { hasPermission } from "@/lib/rbac/roles";
 import { MembershipsService } from "@/models/memberships/mvc/service";
 import { WarehousesTable } from "@/models/warehouses/components/warehouses-table";
 import { WarehousesService } from "@/models/warehouses/mvc/service";
@@ -40,7 +42,7 @@ async function WarehousesTableWrapper({ searchParams }: Props) {
   const search = warehousesSearchParamsCache.parse(await searchParams);
   const validFilters = getValidFilters(search.filters);
 
-  const session = await verifySession();
+  const session = await verifySession(Permission.READ_WAREHOUSE);
 
   const promises = Promise.all([
     WarehousesService.getAll(
@@ -50,7 +52,9 @@ async function WarehousesTableWrapper({ searchParams }: Props) {
       },
       session.companyId
     ),
-    MembershipsService.get(session.companyId),
+    hasPermission(session.role, Permission.READ_USER)
+      ? MembershipsService.get(session.companyId)
+      : Promise.resolve([]),
   ]);
 
   return <WarehousesTable promises={promises} />;

@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 
 import { Routes } from "@/core/routes";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { api } from "@/lib/eden";
 import {
   CreateCompanySchema,
@@ -33,7 +34,7 @@ export function useCreateCompany() {
       const res = await api.v1.companies.post(data);
 
       if (res.error)
-        throw new Error(res.error.value?.message ?? "Error al crear empresa");
+        throw new Error(getApiErrorMessage(res.error, "Error al crear empresa"));
 
       return res.data;
     },
@@ -44,7 +45,7 @@ export function useCreateCompany() {
 
       if (res.error)
         throw new Error(
-          res.error.value?.message ?? "Error al activar la empresa"
+          getApiErrorMessage(res.error, "Error al activar la empresa")
         );
 
       queryClient.clear();
@@ -62,7 +63,7 @@ export function useUpdateCompany() {
 
       if (res.error)
         throw new Error(
-          res.error.value?.message ?? "Error al actualizar empresa"
+          getApiErrorMessage(res.error, "Error al actualizar empresa")
         );
 
       return res.data;

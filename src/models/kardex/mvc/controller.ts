@@ -2,6 +2,7 @@ import Elysia from "elysia";
 import { ReasonPhrases, StatusCodes } from "http-status-codes";
 
 import { errorHandler } from "@/app/api/[[...slugs]]/error-handler";
+import { Permission } from "@/lib/rbac/permissions";
 import { idParamsSchema } from "@/lib/schemas";
 import { KardexService } from "@/models/kardex/mvc/service";
 import { kardexSearchParamsCache } from "@/models/kardex/schemas";
@@ -36,6 +37,7 @@ export const kardexController = new Elysia({
     },
 
     {
+      requirePermission: Permission.READ_KARDEX,
       detail: {
         summary: "Obtener kardex",
         description: "Obtiene el historial kardex de la empresa.",
@@ -60,6 +62,7 @@ export const kardexController = new Elysia({
       return ctx.status(StatusCodes.OK as 200, entry);
     },
     {
+      requirePermission: Permission.READ_KARDEX,
       params: idParamsSchema,
 
       detail: {
@@ -86,6 +89,7 @@ export const kardexController = new Elysia({
       return ctx.status(StatusCodes.OK as 200, entries);
     },
     {
+      requirePermission: Permission.READ_KARDEX,
       params: idParamsSchema,
       detail: {
         summary: "Obtener historial kardex de movimiento",
@@ -114,6 +118,7 @@ export const kardexController = new Elysia({
     },
 
     {
+      requirePermission: Permission.READ_KARDEX,
       params: idParamsSchema,
       detail: {
         summary: "Obtener historial kardex de producto",
@@ -140,6 +145,7 @@ export const kardexController = new Elysia({
     },
 
     {
+      requirePermission: Permission.READ_KARDEX,
       params: idParamsSchema,
       detail: {
         summary: "Obtener historial kardex de almacén",

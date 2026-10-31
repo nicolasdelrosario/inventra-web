@@ -17,10 +17,11 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { UserRole } from "@/core/constants";
 import { useUpdateMemberForm } from "@/models/memberships/forms";
+import { memberFormResetAction } from "@/models/memberships/member-form-state";
 import { useUpdateMember } from "@/models/memberships/queries";
 
 import { MembershipsService } from "../mvc/service";
-import { MemberForm } from "./member-form";
+import { UpdateMemberForm } from "./update-member-form";
 
 type Members = Awaited<ReturnType<typeof MembershipsService.getAll>>;
 type Member = Members["data"][number];
@@ -31,17 +32,15 @@ type Props = React.ComponentPropsWithRef<typeof Sheet> & {
 
 export function UpdateMemberSheet({ member, ...props }: Props) {
   const { mutateAsync, isPending } = useUpdateMember();
+  const previousSheetState = React.useRef({
+    open: false,
+    memberId: null as string | null,
+  });
 
   const router = useRouter();
 
   const form = useUpdateMemberForm({
     defaultValues: {
-      name: member?.name ?? "",
-      paternalLastName: member?.paternalLastName ?? "",
-      maternalLastName: member?.maternalLastName ?? "",
-      avatar: member?.avatar ?? null,
-      email: member?.email ?? "",
-      password: "",
       isActive: member?.isActive ?? true,
       role: member?.role ?? UserRole.VIEWER,
     },
@@ -62,17 +61,30 @@ export function UpdateMemberSheet({ member, ...props }: Props) {
     },
   });
 
+  React.useEffect(() => {
+    const current = { open: props.open === true, memberId: member?.id ?? null };
+    const action = memberFormResetAction(previousSheetState.current, current);
+
+    if (action === "clear") {
+      form.reset({ role: UserRole.VIEWER, isActive: true });
+    } else if (action === "load" && member) {
+      form.reset({ role: member.role, isActive: member.isActive });
+    }
+
+    previousSheetState.current = current;
+  }, [form, member, props.open]);
+
   return (
     <Sheet {...props}>
       <SheetContent className="flex flex-col gap-6 sm:max-w-md">
         <SheetHeader className="text-left">
           <SheetTitle>Editar miembro</SheetTitle>
           <SheetDescription>
-            Actualiza los datos del usuario y su rol en la empresa
+            Actualiza el rol o estado de la membresía en la empresa
           </SheetDescription>
         </SheetHeader>
 
-        <MemberForm form={form} showPassword={false}>
+        <UpdateMemberForm form={form}>
           <SheetFooter>
             <SheetClose asChild>
               <Button variant="outline">Cancelar</Button>
@@ -89,7 +101,7 @@ export function UpdateMemberSheet({ member, ...props }: Props) {
               )}
             </Button>
           </SheetFooter>
-        </MemberForm>
+        </UpdateMemberForm>
       </SheetContent>
     </Sheet>
   );

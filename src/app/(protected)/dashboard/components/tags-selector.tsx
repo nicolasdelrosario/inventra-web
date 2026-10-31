@@ -26,7 +26,8 @@ type Props = {
 };
 
 export function TagsSelector({ value, onChange }: Props) {
-  const { data: tags = [], isLoading } = useTags();
+  const { data, isLoading } = useTags();
+  const tags = data ?? [];
 
   const toggle = (id: string) => {
     if (value.includes(id)) {

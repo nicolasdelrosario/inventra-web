@@ -2,6 +2,7 @@ import Elysia from "elysia";
 import { ReasonPhrases, StatusCodes } from "http-status-codes";
 
 import { errorHandler } from "@/app/api/[[...slugs]]/error-handler";
+import { Permission } from "@/lib/rbac/permissions";
 import { idParamsSchema } from "@/lib/schemas";
 import { MovementsService } from "@/models/movements/mvc/service";
 import { createMovementSchema } from "@/models/movements/schemas";
@@ -30,6 +31,7 @@ export const movementsController = new Elysia({
       return ctx.status(StatusCodes.OK as 200, movements);
     },
     {
+      requirePermission: Permission.READ_MOVEMENT,
       detail: {
         summary: "Obtener movimientos",
         description: "Obtiene todos los movimientos de la empresa actual.",
@@ -53,6 +55,7 @@ export const movementsController = new Elysia({
       return ctx.status(StatusCodes.OK as 200, movement);
     },
     {
+      requirePermission: Permission.READ_MOVEMENT,
       params: idParamsSchema,
       detail: {
         summary: "Obtener movimiento por ID",
@@ -78,6 +81,7 @@ export const movementsController = new Elysia({
       return ctx.status(StatusCodes.CREATED, movement);
     },
     {
+      requirePermission: Permission.CREATE_MOVEMENT,
       body: createMovementSchema,
       detail: {
         summary: "Crear movimiento",

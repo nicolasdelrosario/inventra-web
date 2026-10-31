@@ -2,6 +2,7 @@ import Elysia from "elysia";
 import { ReasonPhrases, StatusCodes } from "http-status-codes";
 
 import { errorHandler } from "@/app/api/[[...slugs]]/error-handler";
+import { Permission } from "@/lib/rbac/permissions";
 import { idParamsSchema } from "@/lib/schemas";
 import { ProductVariantsService } from "@/models/product-variants/mvc/service";
 import {
@@ -34,6 +35,7 @@ export const productVariantsController = new Elysia({
       return ctx.status(StatusCodes.OK as 200, data);
     },
     {
+      requirePermission: Permission.READ_VARIANT,
       params: idParamsSchema,
       detail: {
         summary: "Listar variantes del producto",
@@ -60,6 +62,7 @@ export const productVariantsController = new Elysia({
       return ctx.status(StatusCodes.CREATED, created);
     },
     {
+      requirePermission: Permission.CREATE_VARIANT,
       params: idParamsSchema,
       body: createProductVariantSchema,
       detail: {
@@ -87,6 +90,7 @@ export const productVariantsController = new Elysia({
       return ctx.status(StatusCodes.CREATED, created);
     },
     {
+      requirePermission: Permission.CREATE_VARIANT,
       params: idParamsSchema,
       body: bulkCreateProductVariantsSchema,
       detail: {
@@ -114,6 +118,7 @@ export const productVariantsController = new Elysia({
       return ctx.status(StatusCodes.OK, updated);
     },
     {
+      requirePermission: Permission.UPDATE_VARIANT,
       params: idParamsSchema,
       body: updateProductVariantSchema,
       detail: {
@@ -137,6 +142,7 @@ export const productVariantsController = new Elysia({
       return ctx.status(StatusCodes.NO_CONTENT);
     },
     {
+      requirePermission: Permission.DELETE_VARIANT,
       params: idParamsSchema,
       detail: {
         summary: "Eliminar variante del producto",

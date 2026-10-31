@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createQuery } from "react-query-kit";
 
+import { getApiErrorMessage } from "@/lib/api-error";
 import { api } from "@/lib/eden";
 import { CreateMovementSchema } from "@/models/movements/schemas";
 
@@ -11,7 +12,7 @@ export const useMovements = createQuery({
 
     if (res.error) {
       throw new Error(
-        res.error.value?.message ?? "Error al obtener movimientos"
+        getApiErrorMessage(res.error, "Error al obtener movimientos")
       );
     }
 
@@ -26,7 +27,7 @@ export const useMovement = createQuery({
 
     if (res.error) {
       throw new Error(
-        res.error.value?.message ?? "Error al obtener movimiento"
+        getApiErrorMessage(res.error, "Error al obtener movimiento")
       );
     }
 
@@ -43,7 +44,7 @@ export function useCreateMovement() {
 
       if (res.error) {
         throw new Error(
-          res.error.value?.message ?? "Error al crear movimiento"
+          getApiErrorMessage(res.error, "Error al crear movimiento")
         );
       }
 

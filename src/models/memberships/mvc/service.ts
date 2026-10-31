@@ -1,18 +1,28 @@
 import bcrypt from "bcryptjs";
 import {
   and,
+  type AnyColumn,
   asc,
   count,
   desc,
   eq,
-  getTableColumns,
   gte,
   ilike,
+  inArray,
   lte,
+  or,
 } from "drizzle-orm";
 
+import { UserRole } from "@/core/constants";
 import { ServiceError } from "@/core/errors";
+import type { Session } from "@/core/session";
 import { filterColumns } from "@/lib/filter-columns";
+import {
+  canGrantRole,
+  preservesActiveAdministrator,
+} from "@/lib/rbac/membership-policy";
+import { Permission } from "@/lib/rbac/permissions";
+import { ROLE_PERMISSIONS } from "@/lib/rbac/roles";
 import {
   CreateMemberSchema,
   GetMembersSchema,
@@ -20,6 +30,92 @@ import {
 } from "@/models/memberships/schemas";
 import { db } from "@/server/db";
 import { companies, memberships, users } from "@/server/db/schema";
+import type { ExtendedColumnFilter } from "@/types/data-table";
+
+type MembershipActor = Pick<Session, "userId" | "sessionVersion">;
+const publicFilterColumns = [
+  "name",
+  "paternalLastName",
+  "maternalLastName",
+  "email",
+  "createdAt",
+  "role",
+  "isActive",
+  "joinedAt",
+] as const;
+const membershipFilterColumns = new Set(["role", "isActive", "joinedAt"]);
+const adminRoles = [UserRole.SUPER_ADMIN, UserRole.ADMIN];
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+function requireActorPermission(role: UserRole, permission: Permission) {
+  if (!ROLE_PERMISSIONS[role].includes(permission))
+    throw new ServiceError("No tienes permiso para realizar esta acción");
+}
+
+async function lockAndValidateActor(
+  tx: Transaction,
+  companyId: string,
+  actor: MembershipActor
+) {
+  const [company] = await tx
+    .select({ id: companies.id, isActive: companies.isActive })
+    .from(companies)
+    .where(eq(companies.id, companyId))
+    .for("update");
+  const [user] = await tx
+    .select({
+      id: users.id,
+      isActive: users.isActive,
+      sessionVersion: users.sessionVersion,
+    })
+    .from(users)
+    .where(eq(users.id, actor.userId))
+    .for("update");
+  const [membership] = await tx
+    .select({ role: memberships.role, isActive: memberships.isActive })
+    .from(memberships)
+    .where(
+      and(
+        eq(memberships.companyId, companyId),
+        eq(memberships.userId, actor.userId)
+      )
+    );
+  if (
+    !company?.isActive ||
+    !user?.isActive ||
+    user.sessionVersion !== actor.sessionVersion ||
+    !membership?.isActive
+  )
+    throw new ServiceError("Sesión o membresía no vigente");
+  return membership.role;
+}
+
+async function activeAdministratorCount(tx: Transaction, companyId: string) {
+  const [result] = await tx
+    .select({ count: count() })
+    .from(memberships)
+    .innerJoin(users, eq(users.id, memberships.userId))
+    .where(
+      and(
+        eq(memberships.companyId, companyId),
+        eq(memberships.isActive, true),
+        eq(users.isActive, true),
+        inArray(memberships.role, adminRoles)
+      )
+    );
+  return result?.count ?? 0;
+}
+
+function safeUser(user: typeof users.$inferSelect) {
+  return {
+    id: user.id,
+    name: user.name,
+    paternalLastName: user.paternalLastName,
+    maternalLastName: user.maternalLastName,
+    email: user.email,
+    avatar: user.avatar,
+  };
+}
 
 export abstract class MembershipsService {
   static async get(companyId: string) {
@@ -46,42 +142,68 @@ export abstract class MembershipsService {
   }
 
   static async getAll(companyId: string, input: GetMembersSchema) {
-    const offset = (input.page - 1) * input.perPage;
-
-    const advancedTable =
+    const filters = input.filters;
+    if (
+      filters.some(
+        (filter) =>
+          !publicFilterColumns.includes(
+            filter.id as (typeof publicFilterColumns)[number]
+          )
+      )
+    )
+      throw new ServiceError("Filtro de miembro inválido");
+    const allowedSort = new Set([
+      ...publicFilterColumns,
+      "role",
+      "isActive",
+      "joinedAt",
+    ]);
+    if (input.sort.some((sort) => !allowedSort.has(sort.id)))
+      throw new ServiceError("Orden de miembros inválido");
+    const advanced =
       input.filterFlag === "advancedFilters" ||
       input.filterFlag === "commandFilters";
-
-    const advancedWhere = filterColumns({
-      table: users,
-      filters: input.filters,
-      joinOperator: input.joinOperator,
-    });
-
-    const where = advancedTable
+    const advancedConditions = filters
+      .map((filter) => {
+        if (membershipFilterColumns.has(filter.id)) {
+          const membershipFilter = {
+            ...filter,
+            id: filter.id === "joinedAt" ? "createdAt" : filter.id,
+          } as unknown as ExtendedColumnFilter<typeof memberships>;
+          return filterColumns({
+            table: memberships,
+            filters: [membershipFilter],
+            joinOperator: "and",
+          });
+        }
+        return filterColumns({
+          table: users,
+          filters: [filter as unknown as ExtendedColumnFilter<typeof users>],
+          joinOperator: "and",
+        });
+      })
+      .filter((condition) => condition !== undefined);
+    const advancedWhere =
+      input.joinOperator === "or"
+        ? or(...advancedConditions)
+        : and(...advancedConditions);
+    const where = advanced
       ? and(eq(memberships.companyId, companyId), advancedWhere)
       : and(
           eq(memberships.companyId, companyId),
-
           input.name ? ilike(users.name, `%${input.name}%`) : undefined,
-
           input.paternalLastName
             ? ilike(users.paternalLastName, `%${input.paternalLastName}%`)
             : undefined,
-
           input.maternalLastName
             ? ilike(users.maternalLastName, `%${input.maternalLastName}%`)
             : undefined,
-
           input.email ? ilike(users.email, `%${input.email}%`) : undefined,
-
           input.role ? eq(memberships.role, input.role) : undefined,
-
           input.isActive
             ? eq(memberships.isActive, input.isActive === "true")
             : undefined,
-
-          input.createdAt.length > 0
+          input.createdAt.length
             ? and(
                 input.createdAt[0]
                   ? gte(users.createdAt, new Date(input.createdAt[0]))
@@ -92,28 +214,22 @@ export abstract class MembershipsService {
               )
             : undefined
         );
-
-    const userColumns = getTableColumns(users);
-    const membershipColumns = getTableColumns(memberships);
-
-    const orderBy =
-      input.sort.length > 0
-        ? input.sort
-            .map((item) => {
-              const column =
-                userColumns[item.id as keyof typeof userColumns] ||
-                membershipColumns[item.id as keyof typeof membershipColumns] ||
-                ((item.id as string) === "joinedAt"
+    const orderBy = input.sort.length
+      ? input.sort.map(({ id, desc: descending }) => {
+          const sortId = id as string;
+          const column =
+            sortId === "role"
+              ? memberships.role
+              : sortId === "isActive"
+                ? memberships.isActive
+                : sortId === "joinedAt"
                   ? memberships.createdAt
-                  : null);
-
-              if (!column) return null;
-
-              return item.desc ? desc(column) : asc(column);
-            })
-            .filter((v) => v !== null)
-        : [desc(users.createdAt)];
-
+                  : users[id as keyof typeof users];
+          return descending
+            ? desc(column as AnyColumn)
+            : asc(column as AnyColumn);
+        })
+      : [desc(users.createdAt)];
     return db.transaction(async (tx) => {
       const data = await tx
         .select({
@@ -123,30 +239,25 @@ export abstract class MembershipsService {
           maternalLastName: users.maternalLastName,
           email: users.email,
           avatar: users.avatar,
-
           role: memberships.role,
           isActive: memberships.isActive,
           joinedAt: memberships.createdAt,
-
           createdAt: users.createdAt,
         })
         .from(memberships)
         .innerJoin(users, eq(users.id, memberships.userId))
         .where(where)
         .limit(input.perPage)
-        .offset(offset)
+        .offset((input.page - 1) * input.perPage)
         .orderBy(...orderBy);
-
-      const total = await tx
+      const [total] = await tx
         .select({ count: count() })
         .from(memberships)
         .innerJoin(users, eq(users.id, memberships.userId))
-        .where(where)
-        .then((res) => res[0]?.count ?? 0);
-
+        .where(where);
       return {
         data,
-        pageCount: Math.ceil(total / input.perPage),
+        pageCount: Math.ceil((total?.count ?? 0) / input.perPage),
       };
     });
   }
@@ -160,11 +271,9 @@ export abstract class MembershipsService {
         maternalLastName: users.maternalLastName,
         email: users.email,
         avatar: users.avatar,
-
         role: memberships.role,
         isActive: memberships.isActive,
         joinedAt: memberships.createdAt,
-
         companyId: companies.id,
         companyName: companies.name,
       })
@@ -180,34 +289,42 @@ export abstract class MembershipsService {
         )
       )
       .limit(1);
-
     if (!result) throw new ServiceError("Miembro no encontrado");
-
     return result;
   }
 
-  static async create(data: CreateMemberSchema, companyId: string) {
+  static async create(
+    data: CreateMemberSchema,
+    companyId: string,
+    actor: MembershipActor
+  ) {
     return db.transaction(async (tx) => {
-      let user = await tx
+      const actorRole = await lockAndValidateActor(tx, companyId, actor);
+      requireActorPermission(actorRole, Permission.CREATE_USER);
+      if (!canGrantRole(actorRole, data.role))
+        throw new ServiceError("No puedes conceder ese rol");
+      let [user] = await tx
         .select()
         .from(users)
         .where(eq(users.email, data.email))
-        .limit(1)
-        .then((res) => res[0]);
-
+        .limit(1);
       if (!user) {
-        const hashedPassword = await bcrypt.hash(data.password, 10);
-
+        const password = await bcrypt.hash(data.password, 10);
         [user] = await tx
           .insert(users)
-          .values({ ...data, password: hashedPassword })
+          .values({
+            name: data.name,
+            paternalLastName: data.paternalLastName,
+            maternalLastName: data.maternalLastName,
+            email: data.email,
+            avatar: data.avatar,
+            password,
+          })
           .returning();
       }
-
       if (!user) throw new ServiceError("Error al crear usuario");
-
-      const [existingMembership] = await tx
-        .select()
+      const [existing] = await tx
+        .select({ userId: memberships.userId })
         .from(memberships)
         .where(
           and(
@@ -216,46 +333,69 @@ export abstract class MembershipsService {
           )
         )
         .limit(1);
-
-      if (existingMembership)
+      if (existing)
         throw new ServiceError("El usuario ya pertenece a la empresa");
-
       await tx.insert(memberships).values({
         userId: user.id,
         companyId,
         role: data.role,
-        isActive: true,
+        isActive: data.isActive,
       });
-
-      return user;
+      return { ...safeUser(user), role: data.role, isActive: data.isActive };
     });
   }
 
   static async update(
     companyId: string,
     userId: string,
-    data: UpdateMemberSchema
+    data: UpdateMemberSchema,
+    actor: MembershipActor
   ) {
-    const { role, isActive, password, ...userDetails } = data;
-
     return db.transaction(async (tx) => {
-      const updateData: Record<string, unknown> = { ...userDetails };
-
-      if (password && password.length > 0) {
-        updateData.password = await bcrypt.hash(password, 10);
+      const actorRole = await lockAndValidateActor(tx, companyId, actor);
+      requireActorPermission(actorRole, Permission.UPDATE_USER);
+      const [target] = await tx
+        .select({ role: memberships.role, isActive: memberships.isActive })
+        .from(memberships)
+        .where(
+          and(
+            eq(memberships.companyId, companyId),
+            eq(memberships.userId, userId)
+          )
+        )
+        .for("update");
+      if (!target) throw new ServiceError("Membresía no encontrada");
+      if (data.role !== undefined && data.role !== target.role) {
+        requireActorPermission(actorRole, Permission.CHANGE_USER_ROLE);
+        if (!canGrantRole(actorRole, data.role))
+          throw new ServiceError("No puedes conceder ese rol");
       }
-
-      const [user] = await tx
-        .update(users)
-        .set(updateData)
-        .where(eq(users.id, userId))
-        .returning();
-
-      if (!user) throw new ServiceError("Usuario no encontrado");
-
+      if (data.isActive !== undefined && data.isActive !== target.isActive)
+        requireActorPermission(actorRole, Permission.TOGGLE_USER_STATUS);
+      const [targetUser] = await tx
+        .select({ isActive: users.isActive })
+        .from(users)
+        .where(eq(users.id, userId));
+      if (!targetUser) throw new ServiceError("Usuario no encontrado");
+      const newRole = data.role ?? target.role;
+      const newActive = data.isActive ?? target.isActive;
+      const wasAdmin =
+        target.isActive &&
+        targetUser.isActive &&
+        adminRoles.includes(target.role);
+      const remainsAdmin =
+        newActive && targetUser.isActive && adminRoles.includes(newRole);
+      const admins = await activeAdministratorCount(tx, companyId);
+      if (!preservesActiveAdministrator(admins, wasAdmin, remainsAdmin))
+        throw new ServiceError(
+          "La empresa debe conservar un administrador activo"
+        );
       const [membership] = await tx
         .update(memberships)
-        .set({ role, isActive })
+        .set({
+          ...(data.role !== undefined ? { role: newRole } : {}),
+          ...(data.isActive !== undefined ? { isActive: newActive } : {}),
+        })
         .where(
           and(
             eq(memberships.companyId, companyId),
@@ -263,30 +403,58 @@ export abstract class MembershipsService {
           )
         )
         .returning();
-
-      if (!membership) throw new ServiceError("Membresía no encontrada");
-
+      const [user] = await tx.select().from(users).where(eq(users.id, userId));
+      if (!membership || !user) throw new ServiceError("Miembro no encontrado");
       return {
-        ...user,
+        ...safeUser(user),
         role: membership.role,
         isActive: membership.isActive,
       };
     });
   }
 
-  static async delete(companyId: string, userId: string) {
-    const [deleted] = await db
-      .delete(memberships)
-      .where(
-        and(
-          eq(memberships.companyId, companyId),
-          eq(memberships.userId, userId)
+  static async delete(
+    companyId: string,
+    userId: string,
+    actor: MembershipActor
+  ) {
+    return db.transaction(async (tx) => {
+      const role = await lockAndValidateActor(tx, companyId, actor);
+      requireActorPermission(role, Permission.DELETE_USER);
+      const [target] = await tx
+        .select({ role: memberships.role, isActive: memberships.isActive })
+        .from(memberships)
+        .where(
+          and(
+            eq(memberships.companyId, companyId),
+            eq(memberships.userId, userId)
+          )
         )
+        .for("update");
+      if (!target) throw new ServiceError("Miembro no encontrado");
+      const [targetUser] = await tx
+        .select({ isActive: users.isActive })
+        .from(users)
+        .where(eq(users.id, userId));
+      if (
+        target.isActive &&
+        targetUser?.isActive &&
+        adminRoles.includes(target.role) &&
+        (await activeAdministratorCount(tx, companyId)) <= 1
       )
-      .returning();
-
-    if (!deleted) throw new ServiceError("Miembro no encontrado");
-
-    return deleted;
+        throw new ServiceError(
+          "La empresa debe conservar un administrador activo"
+        );
+      const [deleted] = await tx
+        .delete(memberships)
+        .where(
+          and(
+            eq(memberships.companyId, companyId),
+            eq(memberships.userId, userId)
+          )
+        )
+        .returning();
+      if (!deleted) throw new ServiceError("Miembro no encontrado");
+    });
   }
 }

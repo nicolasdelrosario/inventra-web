@@ -1,13 +1,10 @@
-import { type Context, Elysia } from "elysia";
+import { Elysia } from "elysia";
 
-import { Session, sessionSchema } from "@/core/session";
+import { Session } from "@/core/session";
 import { Permission } from "@/lib/rbac/permissions";
 import { hasPermission } from "@/lib/rbac/roles";
+import { resolveSession } from "@/server/auth/session";
 import { jwtPlugin } from "@/server/plugins/jwt";
-
-type AuthContext = Context & {
-  session: Session | null;
-};
 
 export const authPlugin = new Elysia({ name: "auth-plugin" })
   .use(jwtPlugin)
@@ -23,32 +20,25 @@ export const authPlugin = new Elysia({ name: "auth-plugin" })
       const payload = await jwt.verify(token);
       if (!payload) return { session: null };
 
-      const result = sessionSchema.safeParse(payload);
-      if (!result.success) return { session: null };
-
-      return { session: result.data };
+      return { session: await resolveSession(payload) };
     }
   )
-  .macro(({ onBeforeHandle }) => ({
-    requirePermission(permission: Permission) {
-      onBeforeHandle(({ session, set }: AuthContext) => {
+  .macro({
+    requirePermission: (permission: Permission) => ({
+      beforeHandle({ session, status }) {
         if (!session) {
-          set.status = 401;
-          return { message: "No autenticado" };
+          return status(401, { message: "No autenticado" });
         }
         if (!session.role || !hasPermission(session.role, permission)) {
-          set.status = 403;
-          return { message: "No tienes permiso para realizar esta acción" };
+          return status(403, { message: "No tienes permiso para realizar esta acción" });
         }
-      });
-    },
-    requireAuth(value: boolean) {
-      if (!value) return;
-      onBeforeHandle(({ session, set }: AuthContext) => {
-        if (!session) {
-          set.status = 401;
-          return { message: "No autenticado" };
+      },
+    }),
+    requireAuth: (value: boolean) => ({
+      beforeHandle({ session, status }) {
+        if (value && !session) {
+          return status(401, { message: "No autenticado" });
         }
-      });
-    },
-  }));
+      },
+    }),
+  });

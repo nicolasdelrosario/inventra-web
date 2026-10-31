@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createQuery } from "react-query-kit";
 
+import { getApiErrorMessage } from "@/lib/api-error";
 import { api } from "@/lib/eden";
 import { CreateLotSchema, UpdateLotSchema } from "@/models/lots/schemas";
 
@@ -10,7 +11,7 @@ export const useLots = createQuery({
     const res = await api.v1.lots.get();
 
     if (res.error)
-      throw new Error(res.error.value?.message ?? "Error al obtener lotes");
+      throw new Error(getApiErrorMessage(res.error, "Error al obtener lotes"));
 
     return res.data;
   },
@@ -24,7 +25,7 @@ export function useCreateLot() {
       const res = await api.v1.lots.post(data);
 
       if (res.error)
-        throw new Error(res.error.value?.message ?? "Error al crear lote");
+        throw new Error(getApiErrorMessage(res.error, "Error al crear lote"));
 
       return res.data;
     },
@@ -40,7 +41,7 @@ export function useUpdateLot() {
       const res = await api.v1.lots({ id }).patch(data);
 
       if (res.error)
-        throw new Error(res.error.value?.message ?? "Error al actualizar lote");
+        throw new Error(getApiErrorMessage(res.error, "Error al actualizar lote"));
 
       return res.data;
     },
@@ -58,7 +59,7 @@ export function useDeleteLots() {
           const res = await api.v1.lots({ id }).delete();
           if (res.error)
             throw new Error(
-              res.error.value?.message ?? "Error al eliminar lote"
+              getApiErrorMessage(res.error, "Error al eliminar lote")
             );
         })
       );

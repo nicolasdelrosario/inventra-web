@@ -2,6 +2,7 @@ import Elysia from "elysia";
 import { ReasonPhrases, StatusCodes } from "http-status-codes";
 
 import { errorHandler } from "@/app/api/[[...slugs]]/error-handler";
+import { Permission } from "@/lib/rbac/permissions";
 import { idParamsSchema } from "@/lib/schemas";
 import { WarehousesService } from "@/models/warehouses/mvc/service";
 import {
@@ -30,6 +31,7 @@ export const warehousesController = new Elysia({
       return ctx.status(StatusCodes.OK as 200, warehouses);
     },
     {
+      requirePermission: Permission.READ_WAREHOUSE,
       detail: {
         summary: "Obtener almacenes",
         description: "Obtiene todos los almacenes de la empresa actual.",
@@ -53,6 +55,7 @@ export const warehousesController = new Elysia({
       return ctx.status(StatusCodes.CREATED, warehouse);
     },
     {
+      requirePermission: Permission.CREATE_WAREHOUSE,
       body: createWarehouseSchema,
       detail: {
         summary: "Crear almacén",
@@ -78,6 +81,7 @@ export const warehousesController = new Elysia({
       return ctx.status(StatusCodes.OK, warehouse);
     },
     {
+      requirePermission: Permission.UPDATE_WAREHOUSE,
       params: idParamsSchema,
       body: updateWarehouseSchema,
       detail: {
@@ -100,6 +104,7 @@ export const warehousesController = new Elysia({
       return ctx.status(StatusCodes.NO_CONTENT);
     },
     {
+      requirePermission: Permission.DELETE_WAREHOUSE,
       params: idParamsSchema,
       detail: {
         summary: "Eliminar almacén",

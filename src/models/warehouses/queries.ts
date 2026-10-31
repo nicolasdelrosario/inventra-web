@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createQuery } from "react-query-kit";
 
+import { getApiErrorMessage } from "@/lib/api-error";
 import { api } from "@/lib/eden";
 import {
   CreateWarehouseSchema,
@@ -14,7 +15,7 @@ export const useWarehouses = createQuery({
 
     if (res.error) {
       throw new Error(
-        res.error.value?.message ?? "Error al obtener proveedores"
+        getApiErrorMessage(res.error, "Error al obtener proveedores")
       );
     }
 
@@ -31,7 +32,7 @@ export function useCreateWarehouse() {
 
       if (res.error) {
         throw new Error(
-          res.error.value?.message ?? "Error al crear el proveedor"
+          getApiErrorMessage(res.error, "Error al crear el proveedor")
         );
       }
 
@@ -58,7 +59,7 @@ export function useUpdateWarehouse() {
 
       if (res.error) {
         throw new Error(
-          res.error.value?.message ?? "Error al actualizar el proveedor"
+          getApiErrorMessage(res.error, "Error al actualizar el proveedor")
         );
       }
 
@@ -81,7 +82,7 @@ export function useDeleteWarehouses() {
 
           if (res.error) {
             throw new Error(
-              res.error.value?.message ?? "Error al eliminar el proveedor"
+              getApiErrorMessage(res.error, "Error al eliminar el proveedor")
             );
           }
         })

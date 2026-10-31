@@ -54,6 +54,7 @@ export const users = pgTable("users", {
   password: text("password").notNull(),
 
   isActive: boolean("is_active").default(true).notNull(),
+  sessionVersion: integer("session_version").notNull().default(0),
 
   resetPasswordToken: text("reset_password_token"),
   resetPasswordExpires: timestamp("reset_password_expires", {

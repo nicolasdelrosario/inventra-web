@@ -5,6 +5,7 @@ import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 import { Shell } from "@/components/shell";
 import { verifySession } from "@/lib/dal";
 import { getValidFilters } from "@/lib/data-table";
+import { Permission } from "@/lib/rbac/permissions";
 import { LotsTable } from "@/models/lots/components/lots-table";
 import { LotsService } from "@/models/lots/mvc/service";
 import { lotsSearchParamsCache } from "@/models/lots/schemas";
@@ -40,7 +41,7 @@ export default function Page(props: Props) {
 async function LotsTableToggle({ searchParams }: Props) {
   const search = lotsSearchParamsCache.parse(await searchParams);
   const validFilters = getValidFilters(search.filters);
-  const session = await verifySession();
+  const session = await verifySession(Permission.READ_BATCH);
 
   const promises = Promise.all([
     LotsService.getAll({ ...search, filters: validFilters }, session.companyId),

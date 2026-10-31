@@ -5,6 +5,8 @@ import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 import { Shell } from "@/components/shell";
 import { verifySession } from "@/lib/dal";
 import { getValidFilters } from "@/lib/data-table";
+import { Permission } from "@/lib/rbac/permissions";
+import { hasPermission } from "@/lib/rbac/roles";
 import { MembershipsService } from "@/models/memberships/mvc/service";
 import { MovementsTable } from "@/models/movements/components/movements-table";
 import { MovementsService } from "@/models/movements/mvc/service";
@@ -40,7 +42,7 @@ export default function Page(props: Props) {
 async function MovementsTableToggle({ searchParams }: Props) {
   const search = movementsSearchParamsCache.parse(await searchParams);
   const validFilters = getValidFilters(search.filters);
-  const session = await verifySession();
+  const session = await verifySession(Permission.READ_MOVEMENT);
 
   const promises = Promise.all([
     MovementsService.getAll(
@@ -48,7 +50,9 @@ async function MovementsTableToggle({ searchParams }: Props) {
       session.companyId
     ),
     WarehousesService.get(session.companyId),
-    MembershipsService.get(session.companyId),
+    hasPermission(session.role, Permission.READ_USER)
+      ? MembershipsService.get(session.companyId)
+      : Promise.resolve([]),
   ]);
 
   return <MovementsTable promises={promises} />;

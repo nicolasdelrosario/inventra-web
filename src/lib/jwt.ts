@@ -1,12 +1,11 @@
 import { JWTPayload, jwtVerify, SignJWT } from "jose";
 
+import type { Session } from "@/core/session";
 import { env } from "@/env.mjs";
 
 const getSecret = () => new TextEncoder().encode(env.JWT_SECRET);
 
-export async function signToken(
-  payload: Record<string, unknown>
-): Promise<string> {
+export async function signToken(payload: Session): Promise<string> {
   return new SignJWT(payload)
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()

@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createQuery } from "react-query-kit";
 
+import { getApiErrorMessage } from "@/lib/api-error";
 import { api } from "@/lib/eden";
 import {
   CreateUnitOfMeasureSchema,
@@ -14,7 +15,7 @@ export const useUnitsOfMeasure = createQuery({
 
     if (res.error) {
       throw new Error(
-        res.error.value?.message ?? "Error al obtener unidades de medida"
+        getApiErrorMessage(res.error, "Error al obtener unidades de medida")
       );
     }
 
@@ -31,7 +32,7 @@ export function useCreateUnitOfMeasure() {
 
       if (res.error) {
         throw new Error(
-          res.error.value?.message ?? "Error al crear unidad de medida"
+          getApiErrorMessage(res.error, "Error al crear unidad de medida")
         );
       }
 
@@ -58,7 +59,7 @@ export function useUpdateUnitOfMeasure() {
 
       if (res.error) {
         throw new Error(
-          res.error.value?.message ?? "Error al actualizar la unidad de medida"
+          getApiErrorMessage(res.error, "Error al actualizar la unidad de medida")
         );
       }
 
@@ -81,8 +82,7 @@ export function useDeleteUnitsOfMeasure() {
 
           if (res.error) {
             throw new Error(
-              res.error.value?.message ??
-                "Error al eliminar la unidad de medida"
+              getApiErrorMessage(res.error, "Error al eliminar la unidad de medida")
             );
           }
         })

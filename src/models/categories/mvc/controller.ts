@@ -2,6 +2,7 @@ import Elysia from "elysia";
 import { ReasonPhrases, StatusCodes } from "http-status-codes";
 
 import { errorHandler } from "@/app/api/[[...slugs]]/error-handler";
+import { Permission } from "@/lib/rbac/permissions";
 import { idParamsSchema } from "@/lib/schemas";
 import { CategoriesService } from "@/models/categories/mvc/service";
 import {
@@ -30,6 +31,7 @@ export const categoriesController = new Elysia({
       return ctx.status(200, categories);
     },
     {
+      requirePermission: Permission.READ_CATEGORY,
       detail: {
         summary: "Obtener categorías",
         description: "Obtiene todas las categorías de la empresa actual.",
@@ -53,6 +55,7 @@ export const categoriesController = new Elysia({
       return ctx.status(StatusCodes.CREATED, category);
     },
     {
+      requirePermission: Permission.CREATE_CATEGORY,
       body: createCategorySchema,
       detail: {
         summary: "Crear categoría",
@@ -78,6 +81,7 @@ export const categoriesController = new Elysia({
       return ctx.status(StatusCodes.OK, category);
     },
     {
+      requirePermission: Permission.UPDATE_CATEGORY,
       params: idParamsSchema,
       body: updateCategorySchema,
       detail: {
@@ -100,6 +104,7 @@ export const categoriesController = new Elysia({
       return ctx.status(StatusCodes.NO_CONTENT);
     },
     {
+      requirePermission: Permission.DELETE_CATEGORY,
       params: idParamsSchema,
       detail: {
         summary: "Eliminar categoría",

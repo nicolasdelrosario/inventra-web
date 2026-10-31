@@ -27,9 +27,10 @@ type Props = {
 };
 
 export function ProductVariantForm({ form, productId, children }: Props) {
-  const { data: options = [] } = useProductOptions({
+  const { data } = useProductOptions({
     variables: { id: productId },
   });
+  const options = data ?? [];
 
   return (
     <form

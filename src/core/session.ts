@@ -6,6 +6,7 @@ export const sessionSchema = z.object({
   userId: z.string(),
   email: z.email(),
   name: z.string(),
+  sessionVersion: z.number().int().nonnegative(),
   companyId: z.string().optional(),
   role: z.enum(UserRole).optional(),
 });
