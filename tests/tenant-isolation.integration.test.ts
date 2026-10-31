@@ -128,7 +128,12 @@ test(
         name: `User B ${marker}`, paternalLastName: "Tenant", maternalLastName: "B",
         email: `tenant-b-${marker}@example.test`, password: "unused-test-password",
       }).returning();
-      assert.ok(userB);
+      const [userA] = await db.insert(schema.users).values({
+        name: `User A ${marker}`, paternalLastName: "Tenant", maternalLastName: "A",
+        email: `tenant-a-${marker}@example.test`, password: "unused-test-password",
+      }).returning();
+      assert.ok(userA && userB);
+      await db.insert(schema.memberships).values({ userId: userA.id, companyId: companyA.id });
       await db.insert(schema.memberships).values({ userId: userB.id, companyId: companyB.id });
 
       const [categoryA] = await db.insert(schema.categories).values({ name: `Category A ${marker}`, companyId: companyA.id }).returning();
@@ -209,15 +214,15 @@ test(
         manufactureDate: null, expirationDate: null,
       }), companyA.id), /Referencia no encontrada/);
       await assert.rejects(StocksService.adjust(adjustStockSchema.parse({
-        productId: productA.id, variantId: variantB.id, warehouseId: warehouseA.id, quantity: 1, reservedQuantity: 0,
-      }), companyA.id), /Stock no encontrado/);
+       productId: productA.id, variantId: variantB.id, warehouseId: warehouseA.id, quantity: 1, reservedQuantity: 0,
+       }), companyA.id, userB.id), /Stock no encontrado/);
       await assert.rejects(StocksService.adjust(adjustStockSchema.parse({
         productId: productA.id, variantId: variantA.id, warehouseId: warehouseB.id, quantity: 1, reservedQuantity: 0,
-      }), companyA.id), /Stock no encontrado/);
+       }), companyA.id, userB.id), /Stock no encontrado/);
       await assert.rejects(StocksService.transfer(transferStockSchema.parse({
         productId: productA.id, variantId: variantA.id, fromWarehouseId: warehouseA.id,
         toWarehouseId: warehouseB.id, quantity: 1,
-      }), companyA.id), /Stock no encontrado/);
+       }), companyA.id, userB.id), /Almacén no encontrado/);
       assert.equal((await StocksService.getById(sourceStock.id, companyA.id)).quantity, 10);
       await assert.rejects(ProductSuppliersService.create(productA.id, createProductSupplierSchema.parse({ supplierId: supplierB.id }), companyA.id), /Producto o proveedor no encontrado/);
       await assert.rejects(ProductSuppliersService.create(productB.id, createProductSupplierSchema.parse({ supplierId: supplierA.id }), companyA.id), /Producto o proveedor no encontrado/);
@@ -252,6 +257,205 @@ test(
       assert.equal((await StocksService.getById(sourceStock.id, companyA.id)).quantity, 10);
       assert.equal((await db.select().from(schema.kardex).where((await import("drizzle-orm")).eq(schema.kardex.companyId, companyA.id))).length, kardexCountBefore.length);
 
+      const adjustInput = (quantity: number, reservedQuantity = 0) =>
+        adjustStockSchema.parse({
+          productId: productA.id,
+          variantId: variantA.id,
+          warehouseId: warehouseA.id,
+          quantity,
+          reservedQuantity,
+        });
+      const stockQuantity = async (warehouseId: string) => {
+        const [row] = await db.select({ quantity: schema.stock.quantity })
+          .from(schema.stock)
+          .where((await import("drizzle-orm")).and(
+            (await import("drizzle-orm")).eq(schema.stock.companyId, companyA.id),
+            (await import("drizzle-orm")).eq(schema.stock.productId, productA.id),
+            (await import("drizzle-orm")).eq(schema.stock.variantId, variantA.id),
+            (await import("drizzle-orm")).eq(schema.stock.warehouseId, warehouseId),
+          ));
+        return row?.quantity ?? 0;
+      };
+      const countCompanyMovements = async () =>
+        (await db.select().from(schema.movements).where(
+          (await import("drizzle-orm")).eq(schema.movements.companyId, companyA.id)
+        )).length;
+      const countCompanyKardex = async () =>
+        (await db.select().from(schema.kardex).where(
+          (await import("drizzle-orm")).eq(schema.kardex.companyId, companyA.id)
+        )).length;
+
+      assert.throws(() => adjustStockSchema.parse({
+        productId: productA.id, variantId: variantA.id, warehouseId: warehouseA.id,
+        quantity: 1.5, reservedQuantity: 0,
+      }));
+      assert.throws(() => transferStockSchema.parse({
+        productId: productA.id, variantId: variantA.id, fromWarehouseId: warehouseA.id,
+        toWarehouseId: warehouseA2.id, quantity: 1.5,
+      }));
+      assert.throws(() => createMovementSchema.parse({
+        type: MovementType.EXIT, reason: MovementReason.SALE,
+        warehouseOriginId: warehouseA.id,
+        items: [{ productId: productA.id, variantId: variantA.id, quantity: 1.5 }],
+      }));
+      const [legacyValueProduct] = await db.insert(schema.products).values({
+        name: `Legacy value ${marker}`, sku: `legacy-value-${marker}`, companyId: companyA.id,
+      }).returning();
+      const [legacyValueVariant] = await db.insert(schema.productVariants).values({
+        name: `Legacy value variant ${marker}`, sku: `legacy-value-variant-${marker}`,
+        companyId: companyA.id, productId: legacyValueProduct!.id,
+      }).returning();
+      await db.insert(schema.stock).values({
+        companyId: companyA.id, productId: legacyValueProduct!.id,
+        variantId: legacyValueVariant!.id, warehouseId: warehouseA.id, quantity: 3,
+      });
+      const beforeLegacyCostExit = await countCompanyMovements();
+      await assert.rejects(MovementsService.create(createMovementSchema.parse({
+        type: MovementType.EXIT,
+        reason: MovementReason.SALE,
+        warehouseOriginId: warehouseA.id,
+        items: [{
+          productId: legacyValueProduct!.id,
+          variantId: legacyValueVariant!.id,
+          quantity: 1,
+          unitCostCents: 1.5,
+        }],
+      }), companyA.id, userA.id), /sin un saldo monetario kardex previo/);
+      await assert.rejects(MovementsService.create(createMovementSchema.parse({
+        type: MovementType.ENTRY,
+        reason: MovementReason.PURCHASE,
+        warehouseDestinationId: warehouseA.id,
+        items: [{
+          productId: legacyValueProduct!.id,
+          variantId: legacyValueVariant!.id,
+          quantity: 1,
+          unitCostCents: 1.5,
+        }],
+      }), companyA.id, userA.id), /sin un saldo monetario kardex previo/);
+      const [legacyValueStock] = await db.select({ quantity: schema.stock.quantity })
+        .from(schema.stock)
+        .where((await import("drizzle-orm")).eq(schema.stock.productId, legacyValueProduct!.id));
+      assert.equal(legacyValueStock?.quantity, 3);
+      assert.equal(await countCompanyMovements(), beforeLegacyCostExit);
+
+      const zeroBaselineMovements = await countCompanyMovements();
+      await StocksService.adjust(
+        adjustStockSchema.parse({
+          productId: productA.id, variantId: variantA.id, warehouseId: warehouseA2.id,
+          quantity: 0, reservedQuantity: 0,
+        }),
+        companyA.id,
+        userA.id
+      );
+      assert.equal(await stockQuantity(warehouseA2.id), 0);
+      assert.equal(await countCompanyMovements(), zeroBaselineMovements);
+      const adjustDestination = (quantity: number) => adjustStockSchema.parse({
+        productId: productA.id,
+        variantId: variantA.id,
+        warehouseId: warehouseA2.id,
+        quantity,
+        reservedQuantity: 0,
+      });
+      await StocksService.adjust(adjustDestination(2), companyA.id, userA.id);
+      assert.equal(await stockQuantity(warehouseA2.id), 2);
+      await StocksService.adjust(adjustDestination(0), companyA.id, userA.id);
+      assert.equal(await stockQuantity(warehouseA2.id), 0);
+
+      const stockMovementCount = await countCompanyMovements();
+      const stockKardexCount = await countCompanyKardex();
+      await StocksService.adjust(adjustInput(12), companyA.id, userA.id);
+      assert.equal(await stockQuantity(warehouseA.id), 12);
+      assert.equal(await countCompanyMovements(), stockMovementCount + 1);
+      assert.equal(await countCompanyKardex(), stockKardexCount + 1);
+      const [increaseEntry] = await db.select().from(schema.kardex).where(
+        (await import("drizzle-orm")).and(
+          (await import("drizzle-orm")).eq(schema.kardex.productId, productA.id),
+          (await import("drizzle-orm")).eq(schema.kardex.warehouseId, warehouseA.id),
+        )
+      );
+      assert.equal(increaseEntry?.balanceQuantity, 12);
+      await StocksService.adjust(adjustInput(8), companyA.id, userA.id);
+      assert.equal(await stockQuantity(warehouseA.id), 8);
+      const [decreaseEntry] = await db.select().from(schema.kardex).where(
+        (await import("drizzle-orm")).and(
+          (await import("drizzle-orm")).eq(schema.kardex.productId, productA.id),
+          (await import("drizzle-orm")).eq(schema.kardex.warehouseId, warehouseA.id),
+        )
+      ).orderBy((await import("drizzle-orm")).desc(schema.kardex.createdAt)).limit(1);
+      assert.equal(decreaseEntry?.balanceQuantity, 8);
+      const afterDeltaMovements = await countCompanyMovements();
+      const afterDeltaKardex = await countCompanyKardex();
+      await StocksService.adjust(adjustInput(8), companyA.id, userA.id);
+      assert.equal(await countCompanyMovements(), afterDeltaMovements);
+      assert.equal(await countCompanyKardex(), afterDeltaKardex);
+
+      const movementItemCount = (await db.select().from(schema.movementItems).where(
+        (await import("drizzle-orm")).eq(schema.movementItems.companyId, companyA.id)
+      )).length;
+      await client.query(`
+        CREATE FUNCTION reject_kardex_for_test() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN RAISE EXCEPTION 'injected kardex failure'; END;
+        $$;
+        CREATE TRIGGER reject_kardex_for_test BEFORE INSERT ON kardex
+        FOR EACH ROW EXECUTE FUNCTION reject_kardex_for_test();
+      `);
+      try {
+        await assert.rejects(
+          StocksService.adjust(adjustInput(9), companyA.id, userA.id),
+          /Failed query: insert into "kardex"/
+        );
+      } finally {
+        await client.query("DROP TRIGGER reject_kardex_for_test ON kardex");
+        await client.query("DROP FUNCTION reject_kardex_for_test()");
+      }
+      assert.equal(await stockQuantity(warehouseA.id), 8);
+      assert.equal(await countCompanyMovements(), afterDeltaMovements);
+      assert.equal(await countCompanyKardex(), afterDeltaKardex);
+      assert.equal((await db.select().from(schema.movementItems).where(
+        (await import("drizzle-orm")).eq(schema.movementItems.companyId, companyA.id)
+      )).length, movementItemCount);
+
+      await StocksService.adjust(adjustInput(8, 6), companyA.id, userA.id);
+      await assert.rejects(
+        StocksService.adjust(adjustInput(5, 6), companyA.id, userA.id),
+        /reservado no puede superar la cantidad/
+      );
+      const transferInput = (quantity: number) => transferStockSchema.parse({
+        productId: productA.id,
+        variantId: variantA.id,
+        fromWarehouseId: warehouseA.id,
+        toWarehouseId: warehouseA2.id,
+        quantity,
+      });
+      const beforeReservedTransfer = await countCompanyMovements();
+      await assert.rejects(MovementsService.create(createMovementSchema.parse({
+        type: MovementType.EXIT,
+        reason: MovementReason.SALE,
+        warehouseOriginId: warehouseA.id,
+        items: [{ productId: productA.id, variantId: variantA.id, quantity: 3 }],
+      }), companyA.id, userA.id), /Stock insuficiente/);
+      await assert.rejects(StocksService.transfer(
+        transferInput(3), companyA.id, userA.id
+      ), /Stock insuficiente/);
+      assert.equal(await stockQuantity(warehouseA.id), 8);
+      assert.equal(await stockQuantity(warehouseA2.id), 0);
+      assert.equal(await countCompanyMovements(), beforeReservedTransfer);
+
+      await StocksService.adjust(adjustInput(8, 3), companyA.id, userA.id);
+      const parallelTransfers = await Promise.allSettled([
+        StocksService.transfer(transferInput(4), companyA.id, userA.id),
+        StocksService.transfer(transferInput(4), companyA.id, userA.id),
+      ]);
+      assert.equal(parallelTransfers.filter((result) => result.status === "fulfilled").length, 1);
+      const transferMovement = parallelTransfers.find(
+        (result) => result.status === "fulfilled"
+      );
+      assert.equal(transferMovement?.status === "fulfilled" && transferMovement.value.type, MovementType.TRANSFER);
+      assert.equal(transferMovement?.status === "fulfilled" && transferMovement.value.warehouseOriginId, warehouseA.id);
+      assert.equal(transferMovement?.status === "fulfilled" && transferMovement.value.warehouseDestinationId, warehouseA2.id);
+      assert.equal(await stockQuantity(warehouseA.id), 4);
+      assert.equal(await stockQuantity(warehouseA2.id), 4);
+
       const [lotProduct] = await db.insert(schema.products).values({
         name: `Lot product ${marker}`, sku: `lot-${marker}`, companyId: companyA.id, hasLots: true,
       }).returning();
@@ -275,11 +479,11 @@ test(
       await assert.rejects(StocksService.adjust(adjustStockSchema.parse({
         productId: lotProduct.id, variantId: lotVariant.id, warehouseId: warehouseA.id,
         quantity: 5, reservedQuantity: 0,
-      }), companyA.id), /deben ajustarse mediante movimientos/);
+       }), companyA.id, userA.id), /deben ajustarse mediante movimientos/);
       await assert.rejects(StocksService.transfer(transferStockSchema.parse({
         productId: lotProduct.id, variantId: lotVariant.id, fromWarehouseId: warehouseA.id,
         toWarehouseId: warehouseA2.id, quantity: 1,
-      }), companyA.id), /deben transferirse mediante movimientos/);
+       }), companyA.id, userA.id), /Debe especificar un lote/);
       assert.equal((await db.select().from(schema.stock).where((await import("drizzle-orm")).eq(schema.stock.productId, lotProduct.id))).length, 0);
       const lotMovementCounts = async (): Promise<{ movements: number; kardex: number }> => ({
         movements: (await db.select().from(schema.movements).where((await import("drizzle-orm")).eq(schema.movements.companyId, companyA.id))).length,

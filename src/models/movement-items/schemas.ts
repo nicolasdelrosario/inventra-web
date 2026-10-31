@@ -39,6 +39,6 @@ export const movementItemSchema = z.object({
   productId: z.uuid(),
   variantId: z.uuid(),
   lotId: z.uuid().nullable().optional(),
-  quantity: z.number().positive(),
+  quantity: z.number().int().max(2147483647).positive(),
   unitCostCents: z.number().nonnegative().nullable().optional(),
 });

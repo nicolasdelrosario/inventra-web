@@ -281,7 +281,17 @@ export abstract class MovementsService {
     companyId: string,
     userId: string
   ) {
-    return db.transaction(async (tx) => {
+    return db.transaction((tx) =>
+      this.createInTransaction(tx, data, companyId, userId)
+    );
+  }
+
+  static async createInTransaction(
+    tx: DbTransaction,
+    data: CreateMovementSchema,
+    companyId: string,
+    userId: string
+  ) {
       const warehouseIds = [data.warehouseOriginId, data.warehouseDestinationId].filter(
         (id): id is string => Boolean(id)
       );
@@ -324,6 +334,56 @@ export abstract class MovementsService {
         }
       }
 
+      const stockKeys = data.items.flatMap((item) =>
+        (data.type === MovementType.ENTRY
+          ? [data.warehouseDestinationId!]
+          : data.type === MovementType.EXIT
+            ? [data.warehouseOriginId!]
+            : [data.warehouseOriginId!, data.warehouseDestinationId!]
+        ).map((warehouseId) => ({
+          productId: item.productId,
+          variantId: item.variantId,
+          warehouseId,
+        }))
+      );
+      const orderedStockKeys = [
+        ...new Map(
+          stockKeys.map((key) => [
+            `${key.productId}:${key.variantId}:${key.warehouseId}`,
+            key,
+          ])
+        ).values(),
+      ].sort((a, b) =>
+        `${a.productId}:${a.variantId}:${a.warehouseId}`.localeCompare(
+          `${b.productId}:${b.variantId}:${b.warehouseId}`
+        )
+      );
+      for (const key of orderedStockKeys) {
+        await tx
+          .insert(stock)
+          .values({ companyId, ...key, quantity: 0 })
+          .onConflictDoNothing({
+            target: [
+              stock.companyId,
+              stock.productId,
+              stock.variantId,
+              stock.warehouseId,
+            ],
+          });
+        await tx
+          .select({ id: stock.id })
+          .from(stock)
+          .where(
+            and(
+              eq(stock.companyId, companyId),
+              eq(stock.productId, key.productId),
+              eq(stock.variantId, key.variantId),
+              eq(stock.warehouseId, key.warehouseId)
+            )
+          )
+          .for("update");
+      }
+
       const [movement] = await tx
         .insert(movements)
         .values({
@@ -364,7 +424,7 @@ export abstract class MovementsService {
         }
 
         if (movement.type === MovementType.ENTRY) {
-          await this.updateStockAndLot(
+          const stockBefore = await this.updateStockAndLot(
             tx,
             companyId,
             item.productId,
@@ -386,13 +446,14 @@ export abstract class MovementsService {
             type: movement.type,
             reason: movement.reason,
             quantity: item.quantity,
+            previousBalanceQuantity: stockBefore,
             unitCostCents,
             isEntry: true,
           });
         }
 
         if (movement.type === MovementType.EXIT) {
-          await this.updateStockAndLot(
+          const stockBefore = await this.updateStockAndLot(
             tx,
             companyId,
             item.productId,
@@ -414,6 +475,7 @@ export abstract class MovementsService {
             type: movement.type,
             reason: movement.reason,
             quantity: item.quantity,
+            previousBalanceQuantity: stockBefore,
             unitCostCents,
             isEntry: false,
           });
@@ -431,7 +493,7 @@ export abstract class MovementsService {
               )
             : null;
 
-          await this.updateStockAndLot(
+          const originStockBefore = await this.updateStockAndLot(
             tx,
             companyId,
             item.productId,
@@ -442,7 +504,7 @@ export abstract class MovementsService {
             "decrease"
           );
 
-          await this.updateStockAndLot(
+          const destinationStockBefore = await this.updateStockAndLot(
             tx,
             companyId,
             item.productId,
@@ -464,6 +526,7 @@ export abstract class MovementsService {
             type: movement.type,
             reason: movement.reason,
             quantity: item.quantity,
+            previousBalanceQuantity: originStockBefore,
             unitCostCents,
             isEntry: false,
           });
@@ -479,6 +542,7 @@ export abstract class MovementsService {
             type: movement.type,
             reason: movement.reason,
             quantity: item.quantity,
+            previousBalanceQuantity: destinationStockBefore,
             unitCostCents,
             isEntry: true,
           });
@@ -486,7 +550,6 @@ export abstract class MovementsService {
       }
 
       return movement;
-    });
   }
 
   private static async updateStockAndLot(
@@ -511,11 +574,18 @@ export abstract class MovementsService {
           eq(stock.variantId, variantId),
           eq(stock.warehouseId, warehouseId)
         )
-      );
+      )
+      .for("update");
 
     const currentStock = existingStock?.quantity ?? 0;
 
-    if (action === "decrease" && currentStock < quantity) {
+    if ((existingStock?.reservedQuantity ?? 0) > currentStock) {
+      throw new ServiceError("El stock reservado supera el stock disponible");
+    }
+    if (
+      action === "decrease" &&
+      currentStock - (existingStock?.reservedQuantity ?? 0) < quantity
+    ) {
       throw new ServiceError("Stock insuficiente");
     }
 
@@ -575,6 +645,8 @@ export abstract class MovementsService {
         })
         .where(and(eq(lots.id, lotId), eq(lots.companyId, companyId)));
     }
+
+    return currentStock;
   }
 
   private static async getOrCreateDestinationLot(

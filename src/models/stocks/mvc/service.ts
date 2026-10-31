@@ -8,11 +8,12 @@ import {
   gte,
   inArray,
   lte,
-  sql,
 } from "drizzle-orm";
 
+import { MovementReason, MovementType } from "@/core/constants";
 import { ServiceError } from "@/core/errors";
 import { filterColumns } from "@/lib/filter-columns";
+import { MovementsService } from "@/models/movements/mvc/service";
 import {
   AdjustStockSchema,
   GetStockSchema,
@@ -209,25 +210,11 @@ export abstract class StocksService {
     return row;
   }
 
-  // static async adjust(data: AdjustStockSchema, companyId: string) {
-  //   const [row] = await db
-  //     .insert(stock)
-  //     .values({ ...data, companyId })
-  //     .onConflictDoUpdate({
-  //       target: [stock.productId, stock.variantId, stock.warehouseId],
-  //       set: {
-  //         quantity: data.quantity,
-  //         reservedQuantity: data.reservedQuantity,
-  //       },
-  //     })
-  //     .returning();
-
-  //   if (!row) throw new ServiceError("Error al ajustar el stock");
-
-  //   return row;
-  // }
-
-  static async adjust(data: AdjustStockSchema, companyId: string) {
+  static async adjust(
+    data: AdjustStockSchema,
+    companyId: string,
+    userId: string
+  ) {
     return db.transaction(async (tx) => {
       const [variant] = await tx
         .select({ id: productVariants.id, hasLots: products.hasLots })
@@ -250,172 +237,94 @@ export abstract class StocksService {
         );
       }
 
-      const [row] = await tx
+      await tx
         .insert(stock)
-        .values({ ...data, companyId })
-        .onConflictDoUpdate({
+        .values({
+          companyId,
+          productId: data.productId,
+          variantId: data.variantId,
+          warehouseId: data.warehouseId,
+          quantity: 0,
+        })
+        .onConflictDoNothing({
           target: [
             stock.companyId,
             stock.productId,
             stock.variantId,
             stock.warehouseId,
           ],
-          set: {
-            quantity: data.quantity,
-            reservedQuantity: data.reservedQuantity,
-          },
         })
-        .returning();
-
-      if (!row) throw new ServiceError("Error al ajustar el stock");
-      return row;
-    });
-  }
-
-  // static async transfer(data: TransferStockSchema, companyId: string) {
-  //   console.log("transfer", data);
-  //   const { productId, variantId, fromWarehouseId, toWarehouseId, quantity } =
-  //     data;
-
-  //   return db.transaction(async (tx) => {
-  //     const [origin] = await tx
-  //       .select()
-  //       .from(stock)
-  //       .where(
-  //         and(
-  //           eq(stock.companyId, companyId),
-  //           eq(stock.productId, productId),
-  //           eq(stock.warehouseId, fromWarehouseId),
-  //           variantId ? eq(stock.variantId, variantId) : isNull(stock.variantId)
-  //         )
-  //       );
-
-  //     if (!origin) throw new ServiceError("Stock de origen no encontrado");
-
-  //     const available = origin.quantity - origin.reservedQuantity;
-  //     if (available < quantity) {
-  //       throw new ServiceError(
-  //         `Stock insuficiente. Disponible: ${available}, solicitado: ${quantity}`
-  //       );
-  //     }
-
-  //     await tx
-  //       .update(stock)
-  //       .set({
-  //         quantity: origin.quantity - quantity,
-  //       })
-  //       .where(eq(stock.id, origin.id));
-
-  //     await tx
-  //       .insert(stock)
-  //       .values({
-  //         companyId,
-  //         productId,
-  //         variantId: variantId ?? null,
-  //         warehouseId: toWarehouseId,
-  //         quantity,
-  //         reservedQuantity: 0,
-  //       })
-  //       .onConflictDoUpdate({
-  //         target: [
-  //           stock.companyId,
-  //           stock.productId,
-  //           stock.variantId,
-  //           stock.warehouseId,
-  //         ],
-  //         set: {
-  //           quantity: sql`${stock.quantity} + ${quantity}`,
-  //         },
-  //       });
-  //   });
-  // }
-  //
-  static async transfer(data: TransferStockSchema, companyId: string) {
-    const { productId, variantId, fromWarehouseId, toWarehouseId, quantity } =
-      data;
-
-    return db.transaction(async (tx) => {
-      const [variant] = await tx
-        .select({ id: productVariants.id, hasLots: products.hasLots })
-        .from(productVariants)
-        .innerJoin(products, eq(products.id, productVariants.productId))
-        .innerJoin(warehouses, eq(warehouses.companyId, companyId))
-        .where(
-          and(
-            eq(productVariants.id, variantId),
-            eq(productVariants.companyId, companyId),
-            eq(productVariants.productId, productId),
-            eq(products.companyId, companyId),
-            inArray(warehouses.id, [fromWarehouseId, toWarehouseId])
-          )
-        );
-      const validWarehouses = await tx
-        .select({ id: warehouses.id })
-        .from(warehouses)
-        .where(
-          and(
-            eq(warehouses.companyId, companyId),
-            inArray(warehouses.id, [fromWarehouseId, toWarehouseId])
-          )
-        );
-      if (!variant || validWarehouses.length !== 2)
-        throw new ServiceError("Stock no encontrado");
-      if (variant.hasLots) {
-        throw new ServiceError(
-          "Los productos con lotes deben transferirse mediante movimientos"
-        );
-      }
-
-      const [origin] = await tx
+      const [current] = await tx
         .select()
         .from(stock)
         .where(
           and(
             eq(stock.companyId, companyId),
-            eq(stock.productId, productId),
-            eq(stock.variantId, variantId),
-            eq(stock.warehouseId, fromWarehouseId)
+            eq(stock.productId, data.productId),
+            eq(stock.variantId, data.variantId),
+            eq(stock.warehouseId, data.warehouseId)
           )
-        );
+        )
+        .for("update");
+      if (!current) throw new ServiceError("Stock no encontrado");
+      if (current.reservedQuantity > current.quantity) {
+        throw new ServiceError("El stock reservado supera el stock disponible");
+      }
+      if (data.reservedQuantity > data.quantity) {
+        throw new ServiceError("El stock reservado no puede superar la cantidad");
+      }
 
-      if (!origin) throw new ServiceError("Stock de origen no encontrado");
-
-      const available = origin.quantity - origin.reservedQuantity;
-
-      if (available < quantity) {
-        throw new ServiceError(
-          `Stock insuficiente. Disponible: ${available}, solicitado: ${quantity}`
+      const delta = data.quantity - current.quantity;
+      if (delta < 0 && -delta > current.quantity - current.reservedQuantity) {
+        throw new ServiceError("No se puede reducir stock reservado");
+      }
+      if (delta !== 0) {
+        await MovementsService.createInTransaction(
+          tx,
+          {
+            type: delta > 0 ? MovementType.ENTRY : MovementType.EXIT,
+            reason: MovementReason.ADJUSTMENT,
+            warehouseOriginId: delta < 0 ? data.warehouseId : null,
+            warehouseDestinationId: delta > 0 ? data.warehouseId : null,
+            items: [
+              {
+                productId: data.productId,
+                variantId: data.variantId,
+                quantity: Math.abs(delta),
+              },
+            ],
+          },
+          companyId,
+          userId
         );
       }
 
-      await tx
+      const [row] = await tx
         .update(stock)
-        .set({
-          quantity: sql`${stock.quantity} - ${quantity}`,
-        })
-        .where(eq(stock.id, origin.id));
-
-      await tx
-        .insert(stock)
-        .values({
-          companyId,
-          productId,
-          variantId,
-          warehouseId: toWarehouseId,
-          quantity,
-          reservedQuantity: 0,
-        })
-        .onConflictDoUpdate({
-          target: [
-            stock.companyId,
-            stock.productId,
-            stock.variantId,
-            stock.warehouseId,
-          ],
-          set: {
-            quantity: sql`${stock.quantity} + ${quantity}`,
-          },
-        });
+        .set({ reservedQuantity: data.reservedQuantity })
+        .where(eq(stock.id, current.id))
+        .returning();
+      if (!row) throw new ServiceError("Error al ajustar el stock");
+      return row;
     });
+  }
+
+  static async transfer(
+    data: TransferStockSchema,
+    companyId: string,
+    userId: string
+  ) {
+    const { productId, variantId, fromWarehouseId, toWarehouseId, quantity } = data;
+    return MovementsService.create(
+      {
+        type: MovementType.TRANSFER,
+        reason: MovementReason.MANUAL,
+        warehouseOriginId: fromWarehouseId,
+        warehouseDestinationId: toWarehouseId,
+        items: [{ productId, variantId, quantity }],
+      },
+      companyId,
+      userId
+    );
   }
 }

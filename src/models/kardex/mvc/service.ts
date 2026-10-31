@@ -278,6 +278,7 @@ export abstract class KardexService {
       quantity,
       unitCostCents,
       isEntry,
+      previousBalanceQuantity,
     }: {
       companyId: string;
       movementId: string;
@@ -291,6 +292,7 @@ export abstract class KardexService {
       quantity: number;
       unitCostCents: number;
       isEntry: boolean;
+      previousBalanceQuantity?: number;
     }
   ) {
     const [lastEntry] = await tx
@@ -307,11 +309,18 @@ export abstract class KardexService {
       .orderBy(desc(kardex.createdAt))
       .limit(1);
 
-    const previousBalanceQuantity = lastEntry?.balanceQuantity ?? 0;
+    const previousQuantity =
+      previousBalanceQuantity ?? lastEntry?.balanceQuantity ?? 0;
 
     const previousBalanceValue = lastEntry?.balanceValueCents ?? 0;
 
-    if (!isEntry && previousBalanceQuantity < quantity) {
+    if (!lastEntry && previousQuantity > 0 && unitCostCents > 0) {
+      throw new ServiceError(
+        "No se puede calcular el valor del movimiento sin un saldo monetario kardex previo"
+      );
+    }
+
+    if (!isEntry && previousQuantity < quantity) {
       throw new Error("Stock insuficiente para realizar la salida");
     }
 
@@ -320,8 +329,8 @@ export abstract class KardexService {
     const exitQuantity = isEntry ? 0 : quantity;
 
     const balanceQuantity = isEntry
-      ? previousBalanceQuantity + quantity
-      : previousBalanceQuantity - quantity;
+      ? previousQuantity + quantity
+      : previousQuantity - quantity;
 
     const totalCostCents = quantity * unitCostCents;
 

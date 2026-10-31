@@ -44,6 +44,8 @@ export const adjustStockSchema = z.object({
 
   quantity: z
     .number()
+    .int()
+    .max(2147483647)
     .nonnegative({ error: "La cantidad debe ser mayor o igual a 0" })
     .meta({
       description: "Cantidad actual en stock",
@@ -51,6 +53,8 @@ export const adjustStockSchema = z.object({
 
   reservedQuantity: z
     .number()
+    .int()
+    .max(2147483647)
     .nonnegative({ error: "Stock reservado debe ser mayor o igual a 0" })
     .meta({
       description: "Cantidad reservada del stock",
@@ -77,6 +81,8 @@ export const transferStockSchema = z
 
     quantity: z
       .number()
+      .int()
+      .max(2147483647)
       .positive({ error: "La cantidad a transferir debe ser mayor a 0" })
       .meta({
         description: "Cantidad a transferir",

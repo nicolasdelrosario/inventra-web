@@ -41,12 +41,16 @@ export const stocksController = new Elysia({
   .post(
     "/adjust",
     async (ctx) => {
-      if (!ctx.session || !ctx.session.companyId)
+      if (!ctx.session || !ctx.session.companyId || !ctx.session.userId)
         return ctx.status(StatusCodes.UNAUTHORIZED, {
           message: ReasonPhrases.UNAUTHORIZED,
         });
 
-      const stock = await StocksService.adjust(ctx.body, ctx.session.companyId);
+      const stock = await StocksService.adjust(
+        ctx.body,
+        ctx.session.companyId,
+        ctx.session.userId
+      );
       return ctx.status(StatusCodes.OK, stock);
     },
     {
@@ -63,12 +67,16 @@ export const stocksController = new Elysia({
   .post(
     "/transfer",
     async (ctx) => {
-      if (!ctx.session || !ctx.session.companyId)
+      if (!ctx.session || !ctx.session.companyId || !ctx.session.userId)
         return ctx.status(StatusCodes.UNAUTHORIZED, {
           message: ReasonPhrases.UNAUTHORIZED,
         });
 
-      await StocksService.transfer(ctx.body, ctx.session.companyId);
+      await StocksService.transfer(
+        ctx.body,
+        ctx.session.companyId,
+        ctx.session.userId
+      );
       return ctx.status(StatusCodes.NO_CONTENT);
     },
     {

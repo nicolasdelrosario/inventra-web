@@ -88,6 +88,8 @@ test(
         { authController },
         { companiesController },
         { membershipsController },
+        { stocksController },
+        { movementsController },
         { authPlugin },
         { AuthService },
         { MembershipsService },
@@ -99,6 +101,8 @@ test(
         import("../src/models/auth/mvc/controller"),
         import("../src/models/companies/mvc/controller"),
         import("../src/models/memberships/mvc/controller"),
+        import("../src/models/stocks/mvc/controller"),
+        import("../src/models/movements/mvc/controller"),
         import("../src/server/plugins/auth"),
         import("../src/models/auth/mvc/service"),
         import("../src/models/memberships/mvc/service"),
@@ -109,7 +113,9 @@ test(
         .use(authPlugin)
         .use(authController)
         .use(companiesController)
-        .use(membershipsController);
+        .use(membershipsController)
+        .use(stocksController)
+        .use(movementsController);
       const { hash } = await import("bcryptjs");
       const marker = randomUUID();
       const password = "integration-password";
@@ -168,6 +174,36 @@ test(
         });
         assert.equal(roleLogin.status, 200);
         const roleCookie = roleLogin.headers.get("set-cookie")!.split(";")[0]!;
+        if (role === UserRole.VIEWER) {
+          const headers = {
+            cookie: roleCookie,
+            "content-type": "application/json",
+          };
+          const productId = randomUUID();
+          const variantId = randomUUID();
+          const warehouseId = randomUUID();
+          assert.equal((await request("/stocks/adjust", {
+            method: "POST",
+            headers,
+            body: JSON.stringify({ productId, variantId, warehouseId, quantity: 1, reservedQuantity: 0 }),
+          })).status, 403);
+          assert.equal((await request("/stocks/transfer", {
+            method: "POST",
+            headers,
+            body: JSON.stringify({
+              productId, variantId, fromWarehouseId: warehouseId,
+              toWarehouseId: randomUUID(), quantity: 1,
+            }),
+          })).status, 403);
+          assert.equal((await request("/movements/", {
+            method: "POST",
+            headers,
+            body: JSON.stringify({
+              type: "entry", reason: "purchase", warehouseDestinationId: warehouseId,
+              items: [{ productId, variantId, quantity: 1 }],
+            }),
+          })).status, 403);
+        }
         const memberList = await request("/memberships/", { headers: { cookie: roleCookie } });
         assert.equal(memberList.status, [UserRole.ADMIN, UserRole.SUPER_ADMIN, UserRole.MANAGER].includes(role) ? 200 : 403);
         const companyUpdate = await request("/companies/my-company", {
