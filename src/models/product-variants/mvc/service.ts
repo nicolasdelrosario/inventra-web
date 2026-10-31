@@ -22,12 +22,52 @@ import {
 } from "@/models/product-variants/schemas";
 import { db } from "@/server/db";
 import {
+  productOptions,
   productOptionValues,
+  products,
   productVariants,
   variantValues,
 } from "@/server/db/schema";
 
 export abstract class ProductVariantsService {
+  private static async validateReferences(
+    tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+    productId: string,
+    optionValueIds: string[],
+    companyId: string
+  ) {
+    const [product] = await tx
+      .select({ id: products.id })
+      .from(products)
+      .where(and(eq(products.id, productId), eq(products.companyId, companyId)))
+      .limit(1);
+    const ids = [...new Set(optionValueIds)];
+    const values = ids.length
+      ? await tx
+          .select({ id: productOptionValues.id })
+          .from(productOptionValues)
+          .innerJoin(
+            productOptions,
+            eq(productOptionValues.optionId, productOptions.id)
+          )
+          .where(
+            and(
+              eq(productOptionValues.companyId, companyId),
+              eq(productOptions.companyId, companyId),
+              eq(productOptions.productId, productId),
+              inArray(productOptionValues.id, ids)
+            )
+          )
+      : [];
+
+    if (
+      !product ||
+      ids.length !== optionValueIds.length ||
+      values.length !== ids.length
+    )
+      throw new ServiceError("Referencia no encontrada");
+  }
+
   static async getOptionsByProduct(productId: string, companyId: string) {
     return db
       .select()
@@ -181,7 +221,21 @@ export abstract class ProductVariantsService {
               productOptionValues,
               eq(variantValues.optionValueId, productOptionValues.id)
             )
-            .where(inArray(variantValues.variantId, variantIds))
+            .innerJoin(
+              productOptions,
+              and(
+                eq(productOptionValues.optionId, productOptions.id),
+                eq(productOptions.companyId, companyId),
+                eq(productOptions.productId, productId)
+              )
+            )
+            .where(
+              and(
+                eq(variantValues.companyId, companyId),
+                eq(productOptionValues.companyId, companyId),
+                inArray(variantValues.variantId, variantIds)
+              )
+            )
         : [];
 
       const valuesByVariant = variantValuesData.reduce(
@@ -210,6 +264,7 @@ export abstract class ProductVariantsService {
     const { optionValueIds, ...variantData } = data;
 
     return db.transaction(async (tx) => {
+      await this.validateReferences(tx, productId, optionValueIds, companyId);
       const [variant] = await tx
         .insert(productVariants)
         .values({ ...variantData, productId, companyId })
@@ -236,6 +291,14 @@ export abstract class ProductVariantsService {
     companyId: string
   ) {
     return db.transaction(async (tx) => {
+      await this.validateReferences(tx, productId, [], companyId);
+      for (const variant of data.variants)
+        await this.validateReferences(
+          tx,
+          productId,
+          variant.optionValueIds,
+          companyId
+        );
       const created = [];
 
       for (const variantData of data.variants) {
@@ -272,6 +335,24 @@ export abstract class ProductVariantsService {
     const { optionValueIds, ...variantData } = data;
 
     return db.transaction(async (tx) => {
+      const [existing] = await tx
+        .select({ productId: productVariants.productId })
+        .from(productVariants)
+        .where(
+          and(
+            eq(productVariants.id, id),
+            eq(productVariants.companyId, companyId)
+          )
+        )
+        .limit(1);
+      if (!existing) throw new ServiceError("Variante no encontrada");
+      await this.validateReferences(
+        tx,
+        existing.productId,
+        optionValueIds,
+        companyId
+      );
+
       const [updated] = await tx
         .update(productVariants)
         .set(variantData)
@@ -285,7 +366,14 @@ export abstract class ProductVariantsService {
 
       if (!updated) throw new ServiceError("Variante no encontrada");
 
-      await tx.delete(variantValues).where(eq(variantValues.variantId, id));
+      await tx
+        .delete(variantValues)
+        .where(
+          and(
+            eq(variantValues.variantId, id),
+            eq(variantValues.companyId, companyId)
+          )
+        );
 
       if (optionValueIds.length > 0)
         await tx.insert(variantValues).values(

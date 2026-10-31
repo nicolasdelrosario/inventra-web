@@ -144,9 +144,25 @@ export abstract class LotsService {
         warehouseName: warehouses.name,
       })
       .from(lots)
-      .innerJoin(products, eq(lots.productId, products.id))
-      .innerJoin(productVariants, eq(lots.variantId, productVariants.id))
-      .innerJoin(warehouses, eq(lots.warehouseId, warehouses.id))
+      .innerJoin(
+        products,
+        and(eq(lots.productId, products.id), eq(products.companyId, companyId))
+      )
+      .innerJoin(
+        productVariants,
+        and(
+          eq(lots.variantId, productVariants.id),
+          eq(productVariants.companyId, companyId),
+          eq(productVariants.productId, lots.productId)
+        )
+      )
+      .innerJoin(
+        warehouses,
+        and(
+          eq(lots.warehouseId, warehouses.id),
+          eq(warehouses.companyId, companyId)
+        )
+      )
       .limit(input.perPage)
       .offset(offset)
       .where(where)
@@ -173,9 +189,25 @@ export abstract class LotsService {
         warehouseName: warehouses.name,
       })
       .from(lots)
-      .innerJoin(products, eq(lots.productId, products.id))
-      .innerJoin(productVariants, eq(lots.variantId, productVariants.id))
-      .innerJoin(warehouses, eq(lots.warehouseId, warehouses.id))
+      .innerJoin(
+        products,
+        and(eq(lots.productId, products.id), eq(products.companyId, companyId))
+      )
+      .innerJoin(
+        productVariants,
+        and(
+          eq(lots.variantId, productVariants.id),
+          eq(productVariants.companyId, companyId),
+          eq(productVariants.productId, lots.productId)
+        )
+      )
+      .innerJoin(
+        warehouses,
+        and(
+          eq(lots.warehouseId, warehouses.id),
+          eq(warehouses.companyId, companyId)
+        )
+      )
       .where(and(eq(lots.id, id), eq(lots.companyId, companyId)));
 
     if (!lot) throw new ServiceError("Lote no encontrado");
@@ -184,13 +216,46 @@ export abstract class LotsService {
   }
 
   static async create(data: CreateLotSchema, companyId: string) {
-    const [lot] = await db
-      .insert(lots)
-      .values({
-        ...data,
-        companyId,
-      })
-      .returning();
+    const [lot] = await db.transaction(async (tx) => {
+      const [product] = await tx
+        .select({ id: products.id })
+        .from(products)
+        .where(
+          and(
+            eq(products.id, data.productId),
+            eq(products.companyId, companyId)
+          )
+        )
+        .limit(1);
+      const [variant] = await tx
+        .select({ id: productVariants.id })
+        .from(productVariants)
+        .where(
+          and(
+            eq(productVariants.id, data.variantId),
+            eq(productVariants.productId, data.productId),
+            eq(productVariants.companyId, companyId)
+          )
+        )
+        .limit(1);
+      const [warehouse] = await tx
+        .select({ id: warehouses.id })
+        .from(warehouses)
+        .where(
+          and(
+            eq(warehouses.id, data.warehouseId),
+            eq(warehouses.companyId, companyId)
+          )
+        )
+        .limit(1);
+      if (!product || !variant || !warehouse)
+        throw new ServiceError("Referencia no encontrada");
+
+      return tx
+        .insert(lots)
+        .values({ ...data, companyId })
+        .returning();
+    });
 
     if (!lot) throw new ServiceError("Error al crear lote");
 

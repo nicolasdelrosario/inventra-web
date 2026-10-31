@@ -24,6 +24,7 @@ import {
 import { db } from "@/server/db";
 import {
   lots,
+  memberships,
   movementItems,
   movements,
   products,
@@ -36,6 +37,7 @@ import {
 type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 const warehouseOrigin = alias(warehouses, "warehouse_origin");
 const warehouseDestination = alias(warehouses, "warehouse_destination");
+const responsibleMembership = alias(memberships, "responsible_membership");
 
 export abstract class MovementsService {
   static async get(companyId: string) {
@@ -157,13 +159,26 @@ export abstract class MovementsService {
         .from(movements)
         .leftJoin(
           warehouseOrigin,
-          eq(movements.warehouseOriginId, warehouseOrigin.id)
+          and(
+            eq(movements.warehouseOriginId, warehouseOrigin.id),
+            eq(warehouseOrigin.companyId, companyId)
+          )
         )
         .leftJoin(
           warehouseDestination,
-          eq(movements.warehouseDestinationId, warehouseDestination.id)
+          and(
+            eq(movements.warehouseDestinationId, warehouseDestination.id),
+            eq(warehouseDestination.companyId, companyId)
+          )
         )
-        .leftJoin(users, eq(movements.responsibleUserId, users.id))
+        .leftJoin(
+          responsibleMembership,
+          and(
+            eq(movements.responsibleUserId, responsibleMembership.userId),
+            eq(responsibleMembership.companyId, companyId)
+          )
+        )
+        .leftJoin(users, eq(responsibleMembership.userId, users.id))
         .where(where)
         .orderBy(...orderBy)
         .limit(input.perPage)
@@ -195,13 +210,26 @@ export abstract class MovementsService {
       .from(movements)
       .leftJoin(
         warehouseOrigin,
-        eq(movements.warehouseOriginId, warehouseOrigin.id)
+        and(
+          eq(movements.warehouseOriginId, warehouseOrigin.id),
+          eq(warehouseOrigin.companyId, companyId)
+        )
       )
       .leftJoin(
         warehouseDestination,
-        eq(movements.warehouseDestinationId, warehouseDestination.id)
+        and(
+          eq(movements.warehouseDestinationId, warehouseDestination.id),
+          eq(warehouseDestination.companyId, companyId)
+        )
       )
-      .leftJoin(users, eq(movements.responsibleUserId, users.id))
+      .leftJoin(
+        responsibleMembership,
+        and(
+          eq(movements.responsibleUserId, responsibleMembership.userId),
+          eq(responsibleMembership.companyId, companyId)
+        )
+      )
+      .leftJoin(users, eq(responsibleMembership.userId, users.id))
       .where(and(eq(movements.id, id), eq(movements.companyId, companyId)));
 
     if (!movement) {
@@ -216,13 +244,31 @@ export abstract class MovementsService {
         lotNumber: lots.lotNumber,
       })
       .from(movementItems)
-      .innerJoin(products, eq(movementItems.productId, products.id))
-      .innerJoin(
-        productVariants,
-        eq(movementItems.variantId, productVariants.id)
+      .leftJoin(
+        products,
+        and(
+          eq(movementItems.productId, products.id),
+          eq(products.companyId, companyId)
+        )
       )
-      .leftJoin(lots, eq(movementItems.lotId, lots.id))
-      .where(eq(movementItems.movementId, id));
+      .leftJoin(
+        productVariants,
+        and(
+          eq(movementItems.variantId, productVariants.id),
+          eq(productVariants.companyId, companyId),
+          eq(productVariants.productId, movementItems.productId)
+        )
+      )
+      .leftJoin(
+        lots,
+        and(
+          eq(movementItems.lotId, lots.id),
+          eq(lots.companyId, companyId),
+          eq(lots.productId, movementItems.productId),
+          eq(lots.variantId, movementItems.variantId)
+        )
+      )
+      .where(and(eq(movementItems.movementId, id), eq(movementItems.companyId, companyId)));
 
     return {
       ...movement,
@@ -236,6 +282,45 @@ export abstract class MovementsService {
     userId: string
   ) {
     return db.transaction(async (tx) => {
+      const warehouseIds = [data.warehouseOriginId, data.warehouseDestinationId].filter(
+        (id): id is string => Boolean(id)
+      );
+      const ownedWarehouses = warehouseIds.length
+        ? await tx.select({ id: warehouses.id }).from(warehouses).where(and(
+            eq(warehouses.companyId, companyId), inArray(warehouses.id, warehouseIds)
+          ))
+        : [];
+      if (ownedWarehouses.length !== new Set(warehouseIds).size) {
+        throw new ServiceError("Almacén no encontrado");
+      }
+
+      for (const item of data.items) {
+        const [variant] = await tx.select({ id: productVariants.id })
+          .from(productVariants)
+          .innerJoin(products, and(eq(productVariants.productId, products.id), eq(products.companyId, companyId)))
+          .where(and(
+            eq(productVariants.id, item.variantId),
+            eq(productVariants.productId, item.productId),
+            eq(productVariants.companyId, companyId)
+          ));
+        if (!variant) throw new ServiceError("Producto o variante no encontrado");
+        if (item.lotId) {
+          const expectedWarehouseId =
+            data.type === MovementType.ENTRY
+              ? data.warehouseDestinationId
+              : data.warehouseOriginId;
+          const [lot] = await tx.select({ id: lots.id }).from(lots)
+            .where(and(
+              eq(lots.id, item.lotId),
+              eq(lots.companyId, companyId),
+              eq(lots.productId, item.productId),
+              eq(lots.variantId, item.variantId),
+              expectedWarehouseId ? eq(lots.warehouseId, expectedWarehouseId) : undefined
+            ));
+          if (!lot) throw new ServiceError("Lote no encontrado");
+        }
+      }
+
       const [movement] = await tx
         .insert(movements)
         .values({

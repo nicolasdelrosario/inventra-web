@@ -37,9 +37,25 @@ export abstract class StocksService {
         warehouseName: warehouses.name,
       })
       .from(stock)
-      .leftJoin(products, eq(stock.productId, products.id))
-      .leftJoin(productVariants, eq(stock.variantId, productVariants.id))
-      .leftJoin(warehouses, eq(stock.warehouseId, warehouses.id))
+      .leftJoin(
+        products,
+        and(eq(stock.productId, products.id), eq(products.companyId, companyId))
+      )
+      .leftJoin(
+        productVariants,
+        and(
+          eq(stock.variantId, productVariants.id),
+          eq(productVariants.companyId, companyId),
+          eq(productVariants.productId, stock.productId)
+        )
+      )
+      .leftJoin(
+        warehouses,
+        and(
+          eq(stock.warehouseId, warehouses.id),
+          eq(warehouses.companyId, companyId)
+        )
+      )
       .where(eq(stock.companyId, companyId));
   }
 
@@ -120,9 +136,25 @@ export abstract class StocksService {
           warehouseName: warehouses.name,
         })
         .from(stock)
-        .leftJoin(products, eq(stock.productId, products.id))
-        .leftJoin(productVariants, eq(stock.variantId, productVariants.id))
-        .leftJoin(warehouses, eq(stock.warehouseId, warehouses.id))
+        .leftJoin(
+          products,
+          and(eq(stock.productId, products.id), eq(products.companyId, companyId))
+        )
+        .leftJoin(
+          productVariants,
+          and(
+            eq(stock.variantId, productVariants.id),
+            eq(productVariants.companyId, companyId),
+            eq(productVariants.productId, stock.productId)
+          )
+        )
+        .leftJoin(
+          warehouses,
+          and(
+            eq(stock.warehouseId, warehouses.id),
+            eq(warehouses.companyId, companyId)
+          )
+        )
         .limit(input.perPage)
         .offset(offset)
         .where(where)
@@ -151,9 +183,25 @@ export abstract class StocksService {
         warehouseName: warehouses.name,
       })
       .from(stock)
-      .leftJoin(products, eq(stock.productId, products.id))
-      .leftJoin(productVariants, eq(stock.variantId, productVariants.id))
-      .leftJoin(warehouses, eq(stock.warehouseId, warehouses.id))
+      .leftJoin(
+        products,
+        and(eq(stock.productId, products.id), eq(products.companyId, companyId))
+      )
+      .leftJoin(
+        productVariants,
+        and(
+          eq(stock.variantId, productVariants.id),
+          eq(productVariants.companyId, companyId),
+          eq(productVariants.productId, stock.productId)
+        )
+      )
+      .leftJoin(
+        warehouses,
+        and(
+          eq(stock.warehouseId, warehouses.id),
+          eq(warehouses.companyId, companyId)
+        )
+      )
       .where(and(eq(stock.id, id), eq(stock.companyId, companyId)));
 
     if (!row) throw new ServiceError("Stock no encontrado");
@@ -180,29 +228,43 @@ export abstract class StocksService {
   // }
 
   static async adjust(data: AdjustStockSchema, companyId: string) {
-    const [row] = await db
-      .insert(stock)
-      .values({
-        ...data,
-        companyId,
-      })
-      .onConflictDoUpdate({
-        target: [
-          stock.companyId,
-          stock.productId,
-          stock.variantId,
-          stock.warehouseId,
-        ],
-        set: {
-          quantity: data.quantity,
-          reservedQuantity: data.reservedQuantity,
-        },
-      })
-      .returning();
+    return db.transaction(async (tx) => {
+      const [variant] = await tx
+        .select({ id: productVariants.id })
+        .from(productVariants)
+        .innerJoin(products, eq(products.id, productVariants.productId))
+        .innerJoin(warehouses, eq(warehouses.id, data.warehouseId))
+        .where(
+          and(
+            eq(productVariants.id, data.variantId),
+            eq(productVariants.companyId, companyId),
+            eq(productVariants.productId, data.productId),
+            eq(products.companyId, companyId),
+            eq(warehouses.companyId, companyId)
+          )
+        );
+      if (!variant) throw new ServiceError("Stock no encontrado");
 
-    if (!row) throw new ServiceError("Error al ajustar el stock");
+      const [row] = await tx
+        .insert(stock)
+        .values({ ...data, companyId })
+        .onConflictDoUpdate({
+          target: [
+            stock.companyId,
+            stock.productId,
+            stock.variantId,
+            stock.warehouseId,
+          ],
+          set: {
+            quantity: data.quantity,
+            reservedQuantity: data.reservedQuantity,
+          },
+        })
+        .returning();
 
-    return row;
+      if (!row) throw new ServiceError("Error al ajustar el stock");
+      return row;
+    });
   }
 
   // static async transfer(data: TransferStockSchema, companyId: string) {
@@ -268,6 +330,32 @@ export abstract class StocksService {
       data;
 
     return db.transaction(async (tx) => {
+      const [variant] = await tx
+        .select({ id: productVariants.id })
+        .from(productVariants)
+        .innerJoin(products, eq(products.id, productVariants.productId))
+        .innerJoin(warehouses, eq(warehouses.companyId, companyId))
+        .where(
+          and(
+            eq(productVariants.id, variantId),
+            eq(productVariants.companyId, companyId),
+            eq(productVariants.productId, productId),
+            eq(products.companyId, companyId),
+            inArray(warehouses.id, [fromWarehouseId, toWarehouseId])
+          )
+        );
+      const validWarehouses = await tx
+        .select({ id: warehouses.id })
+        .from(warehouses)
+        .where(
+          and(
+            eq(warehouses.companyId, companyId),
+            inArray(warehouses.id, [fromWarehouseId, toWarehouseId])
+          )
+        );
+      if (!variant || validWarehouses.length !== 2)
+        throw new ServiceError("Stock no encontrado");
+
       const [origin] = await tx
         .select()
         .from(stock)

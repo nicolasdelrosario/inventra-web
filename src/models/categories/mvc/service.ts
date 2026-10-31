@@ -20,7 +20,6 @@ import {
   GetCategoriesSchema,
   UpdateCategorySchema,
 } from "@/models/categories/schemas";
-import { TaggingsService } from "@/models/taggings/mvc/service";
 import { db } from "@/server/db";
 import { categories, taggings, tags } from "@/server/db/schema";
 
@@ -136,7 +135,13 @@ export abstract class CategoriesService {
           parentName: parentCategory.name,
         })
         .from(categories)
-        .leftJoin(parentCategory, eq(categories.parentId, parentCategory.id))
+        .leftJoin(
+          parentCategory,
+          and(
+            eq(categories.parentId, parentCategory.id),
+            eq(parentCategory.companyId, companyId)
+          )
+        )
         .limit(input.perPage)
         .offset(offset)
         .where(where)
@@ -159,7 +164,10 @@ export abstract class CategoriesService {
               color: tags.color,
             })
             .from(taggings)
-            .innerJoin(tags, eq(taggings.tagId, tags.id))
+            .innerJoin(
+              tags,
+              and(eq(taggings.tagId, tags.id), eq(tags.companyId, companyId))
+            )
             .where(
               and(
                 eq(taggings.companyId, companyId),
@@ -188,6 +196,40 @@ export abstract class CategoriesService {
     const { tagIds, ...values } = data;
 
     const created = await db.transaction(async (tx) => {
+      const tagIdsToSet = tagIds ?? [];
+      if (
+        new Set(tagIdsToSet).size !== tagIdsToSet.length ||
+        (tagIdsToSet.length > 0 &&
+          (
+            await tx
+              .select({ id: tags.id })
+              .from(tags)
+              .where(
+                and(
+                  eq(tags.companyId, companyId),
+                  inArray(tags.id, tagIdsToSet)
+                )
+              )
+          ).length !== tagIdsToSet.length)
+      )
+        throw new ServiceError("Referencia no encontrada");
+      if (
+        values.parentId &&
+        !(
+          await tx
+            .select({ id: categories.id })
+            .from(categories)
+            .where(
+              and(
+                eq(categories.id, values.parentId),
+                eq(categories.companyId, companyId)
+              )
+            )
+            .limit(1)
+        ).length
+      )
+        throw new ServiceError("Referencia no encontrada");
+
       const [category] = await tx
         .insert(categories)
         .values({
@@ -198,12 +240,24 @@ export abstract class CategoriesService {
 
       if (!category) throw new ServiceError("Error al crear categoría");
 
-      await TaggingsService.replaceTags({
-        companyId,
-        entityId: category.id,
-        entityType: TagEntityType.CATEGORY,
-        tagIds: tagIds ?? [],
-      });
+      await tx
+        .delete(taggings)
+        .where(
+          and(
+            eq(taggings.companyId, companyId),
+            eq(taggings.entityId, category.id),
+            eq(taggings.entityType, TagEntityType.CATEGORY)
+          )
+        );
+      if (tagIdsToSet.length)
+        await tx.insert(taggings).values(
+          tagIdsToSet.map((tagId) => ({
+            companyId,
+            entityId: category.id,
+            entityType: TagEntityType.CATEGORY,
+            tagId,
+          }))
+        );
 
       return category;
     });
@@ -219,6 +273,40 @@ export abstract class CategoriesService {
     const { tagIds, ...values } = data;
 
     const updated = await db.transaction(async (tx) => {
+      const tagIdsToSet = tagIds ?? [];
+      if (
+        new Set(tagIdsToSet).size !== tagIdsToSet.length ||
+        (tagIdsToSet.length > 0 &&
+          (
+            await tx
+              .select({ id: tags.id })
+              .from(tags)
+              .where(
+                and(
+                  eq(tags.companyId, companyId),
+                  inArray(tags.id, tagIdsToSet)
+                )
+              )
+          ).length !== tagIdsToSet.length)
+      )
+        throw new ServiceError("Referencia no encontrada");
+      if (
+        values.parentId &&
+        !(
+          await tx
+            .select({ id: categories.id })
+            .from(categories)
+            .where(
+              and(
+                eq(categories.id, values.parentId),
+                eq(categories.companyId, companyId)
+              )
+            )
+            .limit(1)
+        ).length
+      )
+        throw new ServiceError("Referencia no encontrada");
+
       const [category] = await tx
         .update(categories)
         .set(values)
@@ -227,12 +315,24 @@ export abstract class CategoriesService {
 
       if (!category) throw new ServiceError("Categoria no encontrada");
 
-      await TaggingsService.replaceTags({
-        companyId,
-        entityId: id,
-        entityType: TagEntityType.CATEGORY,
-        tagIds: tagIds ?? [],
-      });
+      await tx
+        .delete(taggings)
+        .where(
+          and(
+            eq(taggings.companyId, companyId),
+            eq(taggings.entityId, id),
+            eq(taggings.entityType, TagEntityType.CATEGORY)
+          )
+        );
+      if (tagIdsToSet.length)
+        await tx.insert(taggings).values(
+          tagIdsToSet.map((tagId) => ({
+            companyId,
+            entityId: id,
+            entityType: TagEntityType.CATEGORY,
+            tagId,
+          }))
+        );
 
       return category;
     });

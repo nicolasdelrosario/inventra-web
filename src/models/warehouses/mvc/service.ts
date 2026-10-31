@@ -19,9 +19,29 @@ import {
   UpdateWarehouseSchema,
 } from "@/models/warehouses/schemas";
 import { db } from "@/server/db";
-import { users, warehouses } from "@/server/db/schema";
+import { memberships, users, warehouses } from "@/server/db/schema";
 
 export abstract class WarehousesService {
+  private static async validateResponsibleUser(
+    tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+    userId: string | null | undefined,
+    companyId: string
+  ) {
+    if (!userId) return;
+    const [membership] = await tx
+      .select({ userId: memberships.userId })
+      .from(memberships)
+      .where(
+        and(
+          eq(memberships.userId, userId),
+          eq(memberships.companyId, companyId),
+          eq(memberships.isActive, true)
+        )
+      )
+      .limit(1);
+    if (!membership) throw new ServiceError("Referencia no encontrada");
+  }
+
   static async get(companyId: string) {
     return db
       .select()
@@ -116,7 +136,15 @@ export abstract class WarehousesService {
           responsibleUserAvatar: users.avatar,
         })
         .from(warehouses)
-        .leftJoin(users, eq(warehouses.responsibleUserId, users.id))
+        .leftJoin(
+          memberships,
+          and(
+            eq(warehouses.responsibleUserId, memberships.userId),
+            eq(memberships.companyId, companyId),
+            eq(memberships.isActive, true)
+          )
+        )
+        .leftJoin(users, eq(memberships.userId, users.id))
         .limit(input.perPage)
         .offset(offset)
         .where(where)
@@ -136,10 +164,13 @@ export abstract class WarehousesService {
   }
 
   static async create(data: CreateWarehouseSchema, companyId: string) {
-    const [created] = await db
-      .insert(warehouses)
-      .values({ ...data, companyId })
-      .returning();
+    const [created] = await db.transaction(async (tx) => {
+      await this.validateResponsibleUser(tx, data.responsibleUserId, companyId);
+      return tx
+        .insert(warehouses)
+        .values({ ...data, companyId })
+        .returning();
+    });
 
     return created;
   }
@@ -149,11 +180,14 @@ export abstract class WarehousesService {
     data: UpdateWarehouseSchema,
     companyId: string
   ) {
-    const [updated] = await db
-      .update(warehouses)
-      .set(data)
-      .where(and(eq(warehouses.id, id), eq(warehouses.companyId, companyId)))
-      .returning();
+    const [updated] = await db.transaction(async (tx) => {
+      await this.validateResponsibleUser(tx, data.responsibleUserId, companyId);
+      return tx
+        .update(warehouses)
+        .set(data)
+        .where(and(eq(warehouses.id, id), eq(warehouses.companyId, companyId)))
+        .returning();
+    });
 
     if (!updated) throw new ServiceError("Almacén no encontrado");
 

@@ -9,13 +9,16 @@ import {
   inArray,
   lte,
 } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 
+import { ServiceError } from "@/core/errors";
 import { filterColumns } from "@/lib/filter-columns";
 import { GetKardexSchema } from "@/models/kardex/schemas";
 import { db } from "@/server/db";
 import {
   kardex,
   lots,
+  memberships,
   movements,
   products,
   productVariants,
@@ -24,6 +27,7 @@ import {
 } from "@/server/db/schema";
 
 type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+const responsibleMembership = alias(memberships, "kardex_responsible_membership");
 
 export abstract class KardexService {
   static async getAll(input: GetKardexSchema, companyId: string) {
@@ -137,12 +141,43 @@ export abstract class KardexService {
           responsibleUserLastName: users.paternalLastName,
         })
         .from(kardex)
-        .innerJoin(movements, eq(kardex.movementId, movements.id))
-        .innerJoin(products, eq(kardex.productId, products.id))
-        .innerJoin(productVariants, eq(kardex.variantId, productVariants.id))
-        .innerJoin(warehouses, eq(kardex.warehouseId, warehouses.id))
-        .leftJoin(lots, eq(kardex.lotId, lots.id))
-        .leftJoin(users, eq(movements.responsibleUserId, users.id))
+        .leftJoin(
+          movements,
+          and(eq(kardex.movementId, movements.id), eq(movements.companyId, companyId))
+        )
+        .leftJoin(
+          products,
+          and(eq(kardex.productId, products.id), eq(products.companyId, companyId))
+        )
+        .leftJoin(
+          productVariants,
+          and(
+            eq(kardex.variantId, productVariants.id),
+            eq(productVariants.companyId, companyId),
+            eq(productVariants.productId, kardex.productId)
+          )
+        )
+        .leftJoin(
+          warehouses,
+          and(eq(kardex.warehouseId, warehouses.id), eq(warehouses.companyId, companyId))
+        )
+        .leftJoin(
+          lots,
+          and(
+            eq(kardex.lotId, lots.id),
+            eq(lots.companyId, companyId),
+            eq(lots.productId, kardex.productId),
+            eq(lots.variantId, kardex.variantId)
+          )
+        )
+        .leftJoin(
+          responsibleMembership,
+          and(
+            eq(movements.responsibleUserId, responsibleMembership.userId),
+            eq(responsibleMembership.companyId, companyId)
+          )
+        )
+        .leftJoin(users, eq(responsibleMembership.userId, users.id))
         .where(where)
         .orderBy(...orderBy)
         .limit(input.perPage)
@@ -182,16 +217,47 @@ export abstract class KardexService {
         responsibleUserLastName: users.paternalLastName,
       })
       .from(kardex)
-      .innerJoin(movements, eq(kardex.movementId, movements.id))
-      .innerJoin(products, eq(kardex.productId, products.id))
-      .innerJoin(productVariants, eq(kardex.variantId, productVariants.id))
-      .innerJoin(warehouses, eq(kardex.warehouseId, warehouses.id))
-      .leftJoin(lots, eq(kardex.lotId, lots.id))
-      .leftJoin(users, eq(movements.responsibleUserId, users.id))
+      .leftJoin(
+        movements,
+        and(eq(kardex.movementId, movements.id), eq(movements.companyId, companyId))
+      )
+      .leftJoin(
+        products,
+        and(eq(kardex.productId, products.id), eq(products.companyId, companyId))
+      )
+      .leftJoin(
+        productVariants,
+        and(
+          eq(kardex.variantId, productVariants.id),
+          eq(productVariants.companyId, companyId),
+          eq(productVariants.productId, kardex.productId)
+        )
+      )
+      .leftJoin(
+        warehouses,
+        and(eq(kardex.warehouseId, warehouses.id), eq(warehouses.companyId, companyId))
+      )
+      .leftJoin(
+        lots,
+        and(
+          eq(kardex.lotId, lots.id),
+          eq(lots.companyId, companyId),
+          eq(lots.productId, kardex.productId),
+          eq(lots.variantId, kardex.variantId)
+        )
+      )
+      .leftJoin(
+        responsibleMembership,
+        and(
+          eq(movements.responsibleUserId, responsibleMembership.userId),
+          eq(responsibleMembership.companyId, companyId)
+        )
+      )
+      .leftJoin(users, eq(responsibleMembership.userId, users.id))
       .where(and(eq(kardex.id, id), eq(kardex.companyId, companyId)));
 
     if (!entry) {
-      throw new Error("Registro kardex no encontrado");
+      throw new ServiceError("Registro kardex no encontrado");
     }
 
     return entry;
@@ -299,9 +365,22 @@ export abstract class KardexService {
         variantName: productVariants.name,
       })
       .from(kardex)
-      .innerJoin(movements, eq(kardex.movementId, movements.id))
-      .innerJoin(productVariants, eq(kardex.variantId, productVariants.id))
-      .innerJoin(warehouses, eq(kardex.warehouseId, warehouses.id))
+      .leftJoin(
+        movements,
+        and(eq(kardex.movementId, movements.id), eq(movements.companyId, companyId))
+      )
+      .leftJoin(
+        productVariants,
+        and(
+          eq(kardex.variantId, productVariants.id),
+          eq(productVariants.companyId, companyId),
+          eq(productVariants.productId, kardex.productId)
+        )
+      )
+      .leftJoin(
+        warehouses,
+        and(eq(kardex.warehouseId, warehouses.id), eq(warehouses.companyId, companyId))
+      )
       .where(
         and(eq(kardex.productId, productId), eq(kardex.companyId, companyId))
       )
@@ -318,8 +397,18 @@ export abstract class KardexService {
         variantName: productVariants.name,
       })
       .from(kardex)
-      .innerJoin(products, eq(kardex.productId, products.id))
-      .innerJoin(productVariants, eq(kardex.variantId, productVariants.id))
+      .leftJoin(
+        products,
+        and(eq(kardex.productId, products.id), eq(products.companyId, companyId))
+      )
+      .leftJoin(
+        productVariants,
+        and(
+          eq(kardex.variantId, productVariants.id),
+          eq(productVariants.companyId, companyId),
+          eq(productVariants.productId, kardex.productId)
+        )
+      )
       .where(
         and(
           eq(kardex.warehouseId, warehouseId),
@@ -341,9 +430,22 @@ export abstract class KardexService {
         warehouseName: warehouses.name,
       })
       .from(kardex)
-      .innerJoin(products, eq(kardex.productId, products.id))
-      .innerJoin(productVariants, eq(kardex.variantId, productVariants.id))
-      .innerJoin(warehouses, eq(kardex.warehouseId, warehouses.id))
+      .leftJoin(
+        products,
+        and(eq(kardex.productId, products.id), eq(products.companyId, companyId))
+      )
+      .leftJoin(
+        productVariants,
+        and(
+          eq(kardex.variantId, productVariants.id),
+          eq(productVariants.companyId, companyId),
+          eq(productVariants.productId, kardex.productId)
+        )
+      )
+      .leftJoin(
+        warehouses,
+        and(eq(kardex.warehouseId, warehouses.id), eq(warehouses.companyId, companyId))
+      )
       .where(
         and(eq(kardex.movementId, movementId), eq(kardex.companyId, companyId))
       )

@@ -1,0 +1,340 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import test from "node:test";
+
+const databaseUrl = process.env.TEST_DATABASE_URL;
+
+test(
+  "tenant isolation rejects cross-company references and hides joined data",
+  {
+    skip: !databaseUrl
+      ? "Set TEST_DATABASE_URL to a disposable loopback tenant_test PostgreSQL database"
+      : false,
+  },
+  async () => {
+    const target = new URL(databaseUrl!);
+    assert.ok(["127.0.0.1", "localhost", "::1"].includes(target.hostname));
+    assert.equal(target.pathname, "/tenant_test");
+    assert.equal(process.env.INTEGRATION_ALLOW_SCHEMA_RESET, "1");
+    Object.assign(process.env, {
+      NODE_ENV: "test",
+      DATABASE_URL: databaseUrl,
+      JWT_SECRET: "tenant-test-secret-never-use-in-production",
+      COOKIE_SECURE: "false",
+      NEXT_PUBLIC_API_URL: "http://localhost:3000",
+    });
+
+    const { Client } = await import("pg");
+    const client = new Client({ connectionString: databaseUrl });
+    await client.connect();
+    let integrationDb: { $client: { end: () => Promise<void> } } | undefined;
+    try {
+      const tables = await client.query(
+        "select table_name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'"
+      );
+      if (tables.rowCount === 0) {
+        const schema = execFileSync(
+          "./node_modules/.bin/drizzle-kit",
+          ["export", "--dialect", "postgresql", "--schema", "./src/server/db/schema.ts"],
+          { encoding: "utf8", env: { ...process.env, DATABASE_URL: databaseUrl } }
+        );
+        await client.query(schema);
+      } else {
+        const names = new Set(tables.rows.map((row: { table_name: string }) => row.table_name));
+        assert.ok(
+          names.has("users") && names.has("companies") && names.has("memberships") &&
+          names.has("products") && names.has("stock") && names.has("kardex"),
+          "Existing database is not an application schema; refusing to continue"
+        );
+        const sessionVersion = await client.query(
+          "select 1 from information_schema.columns where table_schema = 'public' and table_name = 'users' and column_name = 'session_version'"
+        );
+        assert.equal(sessionVersion.rowCount, 1, "Existing application schema is missing session_version");
+      }
+
+      const [
+        { db },
+        schema,
+        { ProductsService },
+        { CategoriesService },
+        { ProductOptionsService },
+        { ProductVariantsService },
+        { LotsService },
+        { WarehousesService },
+        { SuppliersService },
+        { TagsService },
+        { UnitsOfMeasureService },
+        { StocksService },
+        { MovementsService },
+        { MovementItemsService },
+        { ProductSuppliersService },
+        { KardexService },
+        { createProductSchema },
+        { productsSearchParamsCache },
+        { createCategorySchema, categoriesSearchParamsCache },
+        { createProductOptionSchema },
+        { createProductVariantSchema, updateProductVariantSchema },
+        { createLotSchema },
+        { lotsSearchParamsCache },
+        { adjustStockSchema, transferStockSchema },
+        { stockSearchParamsCache },
+        { createMovementSchema, movementsSearchParamsCache },
+        { createProductSupplierSchema, updateProductSupplierSchema, productSuppliersSearchParamsCache },
+        { createWarehouseSchema },
+        { movementItemsSearchParamsCache },
+        { MovementType, MovementReason },
+        { kardexSearchParamsCache },
+      ] = await Promise.all([
+        import("../src/server/db/index"),
+        import("../src/server/db/schema"),
+        import("../src/models/products/mvc/service"),
+        import("../src/models/categories/mvc/service"),
+        import("../src/models/product-options/mvc/service"),
+        import("../src/models/product-variants/mvc/service"),
+        import("../src/models/lots/mvc/service"),
+        import("../src/models/warehouses/mvc/service"),
+        import("../src/models/suppliers/mvc/service"),
+        import("../src/models/tags/mvc/service"),
+        import("../src/models/units-of-measure/mvc/service"),
+        import("../src/models/stocks/mvc/service"),
+        import("../src/models/movements/mvc/service"),
+        import("../src/models/movement-items/mvc/service"),
+        import("../src/models/product-suppliers/mvc/service"),
+        import("../src/models/kardex/mvc/service"),
+        import("../src/models/products/schemas"),
+        import("../src/models/products/schemas"),
+        import("../src/models/categories/schemas"),
+        import("../src/models/product-options/schemas"),
+        import("../src/models/product-variants/schemas"),
+        import("../src/models/lots/schemas"),
+        import("../src/models/lots/schemas"),
+        import("../src/models/stocks/schemas"),
+        import("../src/models/stocks/schemas"),
+        import("../src/models/movements/schemas"),
+        import("../src/models/product-suppliers/schemas"),
+        import("../src/models/warehouses/schemas"),
+        import("../src/models/movement-items/schemas"),
+        import("../src/core/constants"),
+        import("../src/models/kardex/schemas"),
+      ]);
+      integrationDb = db;
+
+      const marker = randomUUID();
+      const [companyA] = await db.insert(schema.companies).values({ name: `Tenant A ${marker}`, country: "PE" }).returning();
+      const [companyB] = await db.insert(schema.companies).values({ name: `Tenant B ${marker}`, country: "PE" }).returning();
+      assert.ok(companyA && companyB);
+      const [userB] = await db.insert(schema.users).values({
+        name: `User B ${marker}`, paternalLastName: "Tenant", maternalLastName: "B",
+        email: `tenant-b-${marker}@example.test`, password: "unused-test-password",
+      }).returning();
+      assert.ok(userB);
+      await db.insert(schema.memberships).values({ userId: userB.id, companyId: companyB.id });
+
+      const [categoryA] = await db.insert(schema.categories).values({ name: `Category A ${marker}`, companyId: companyA.id }).returning();
+      const [categoryB] = await db.insert(schema.categories).values({ name: `Category B ${marker}`, companyId: companyB.id }).returning();
+      const [unitA] = await db.insert(schema.unitsOfMeasure).values({ name: `Unit A ${marker}`, symbol: `ua${marker.slice(0, 4)}`, companyId: companyA.id }).returning();
+      await db.insert(schema.unitsOfMeasure).values({ name: `Unit B ${marker}`, symbol: `ub${marker.slice(0, 4)}`, companyId: companyB.id });
+      await db.insert(schema.tags).values({ name: `Tag A ${marker}`, color: "#ffffff", companyId: companyA.id });
+      const [tagB] = await db.insert(schema.tags).values({ name: `Tag B ${marker}`, color: "#000000", companyId: companyB.id }).returning();
+      const [supplierA] = await db.insert(schema.suppliers).values({ name: `Supplier A ${marker}`, companyId: companyA.id }).returning();
+      const [supplierB] = await db.insert(schema.suppliers).values({ name: `Supplier B ${marker}`, companyId: companyB.id }).returning();
+      const [warehouseA] = await db.insert(schema.warehouses).values({ name: `Warehouse A ${marker}`, companyId: companyA.id }).returning();
+      const [warehouseB] = await db.insert(schema.warehouses).values({ name: `Warehouse B ${marker}`, companyId: companyB.id }).returning();
+      await assert.rejects(WarehousesService.create(createWarehouseSchema.parse({
+        name: `Cross warehouse ${marker}`, responsibleUserId: userB.id, isActive: true,
+      }), companyA.id), /Referencia no encontrada/);
+      const [productA] = await db.insert(schema.products).values({ name: `Product A ${marker}`, sku: `a-${marker}`, companyId: companyA.id }).returning();
+      const [productB] = await db.insert(schema.products).values({ name: `Product B ${marker}`, sku: `b-${marker}`, companyId: companyB.id }).returning();
+      assert.ok(categoryA && categoryB && unitA && tagB && supplierA && supplierB && warehouseA && warehouseB && productA && productB);
+      assert.ok((await SuppliersService.get(companyA.id)).every((supplier) => supplier.companyId === companyA.id));
+      assert.ok((await TagsService.get(companyA.id)).every((tag) => tag.companyId === companyA.id));
+      assert.ok((await UnitsOfMeasureService.get(companyA.id)).every((unit) => unit.companyId === companyA.id));
+      const [variantA] = await db.insert(schema.productVariants).values({ name: `Variant A ${marker}`, sku: `va-${marker}`, costPriceCents: 1, salePriceCents: 1, companyId: companyA.id, productId: productA.id }).returning();
+      const [variantB] = await db.insert(schema.productVariants).values({ name: `Variant B ${marker}`, sku: `vb-${marker}`, companyId: companyB.id, productId: productB.id }).returning();
+      assert.ok(variantA && variantB);
+      const [sourceStock] = await db.insert(schema.stock).values({
+        companyId: companyA.id, productId: productA.id, variantId: variantA.id, warehouseId: warehouseA.id, quantity: 10,
+      }).returning();
+      assert.ok(sourceStock);
+      const [optionB] = await db.insert(schema.productOptions).values({ name: `Option B ${marker}`, companyId: companyB.id, productId: productB.id }).returning();
+      assert.ok(optionB);
+      const [optionValueB] = await db.insert(schema.productOptionValues).values({ value: `Value B ${marker}`, companyId: companyB.id, optionId: optionB.id }).returning();
+      assert.ok(optionValueB);
+      const [lotB] = await db.insert(schema.lots).values({
+        companyId: companyB.id, productId: productB.id, variantId: variantB.id, warehouseId: warehouseB.id,
+        lotNumber: `lot-${marker}`, initialQuantity: 10, currentQuantity: 10,
+      }).returning();
+      assert.ok(lotB);
+
+      const productCountBefore = await db.select().from(schema.products).where((await import("drizzle-orm")).eq(schema.products.companyId, companyA.id));
+      await assert.rejects(ProductsService.create(createProductSchema.parse({
+        name: "Cross tenant", sku: `cross-${marker}`, categoryId: categoryB.id, unitOfMeasureId: unitA.id,
+        hasVariants: false, hasLots: false, minStock: 0, maxStock: 1, costPriceCents: 1, salePriceCents: 1,
+        isActive: true, tagIds: [tagB.id],
+      }), companyA.id), /Referencia no encontrada/);
+      assert.equal((await db.select().from(schema.products).where((await import("drizzle-orm")).eq(schema.products.companyId, companyA.id))).length, productCountBefore.length);
+
+      await assert.rejects(CategoriesService.create(createCategorySchema.parse({
+        name: `Cross category ${marker}`, parentId: categoryB.id, tagIds: [tagB.id], isActive: true,
+      }), companyA.id), /Referencia no encontrada/);
+      await assert.rejects(ProductOptionsService.create(productB.id, createProductOptionSchema.parse({ name: "Cross option", values: ["x"] }), companyA.id), /Referencia no encontrada/);
+      await assert.rejects(ProductVariantsService.create(productA.id, createProductVariantSchema.parse({
+        sku: `cross-variant-${marker}`, name: "Cross variant", costPriceCents: 1, salePriceCents: 1, isActive: true,
+        optionValueIds: [optionValueB.id],
+      }), companyA.id), /Referencia no encontrada/);
+      await db.insert(schema.variantValues).values({
+        companyId: companyB.id, variantId: variantA.id, optionValueId: optionValueB.id,
+      });
+      const variantUpdate = {
+        sku: `va-${marker}`, name: `Variant A ${marker}`, costPriceCents: 1, salePriceCents: 1, isActive: true,
+      };
+      await assert.rejects(ProductVariantsService.update(variantA.id, updateProductVariantSchema.parse({
+        ...variantUpdate, optionValueIds: [optionValueB.id],
+      }), companyA.id), /Referencia no encontrada/);
+      await ProductVariantsService.update(variantA.id, updateProductVariantSchema.parse({
+        ...variantUpdate, optionValueIds: [],
+      }), companyA.id);
+      assert.equal((await db.select().from(schema.variantValues).where((await import("drizzle-orm")).and(
+        (await import("drizzle-orm")).eq(schema.variantValues.variantId, variantA.id),
+        (await import("drizzle-orm")).eq(schema.variantValues.companyId, companyB.id),
+      ))).length, 1);
+      await assert.rejects(LotsService.create(createLotSchema.parse({
+        productId: productA.id, variantId: variantB.id, warehouseId: warehouseA.id, lotNumber: `cross-${marker}`,
+        manufactureDate: null, expirationDate: null, initialQuantity: 1, currentQuantity: 1,
+      }), companyA.id), /Referencia no encontrada/);
+      await assert.rejects(LotsService.create(createLotSchema.parse({
+        productId: productA.id, variantId: variantA.id, warehouseId: warehouseB.id, lotNumber: `cross-warehouse-${marker}`,
+        manufactureDate: null, expirationDate: null, initialQuantity: 1, currentQuantity: 1,
+      }), companyA.id), /Referencia no encontrada/);
+      await assert.rejects(StocksService.adjust(adjustStockSchema.parse({
+        productId: productA.id, variantId: variantB.id, warehouseId: warehouseA.id, quantity: 1, reservedQuantity: 0,
+      }), companyA.id), /Stock no encontrado/);
+      await assert.rejects(StocksService.adjust(adjustStockSchema.parse({
+        productId: productA.id, variantId: variantA.id, warehouseId: warehouseB.id, quantity: 1, reservedQuantity: 0,
+      }), companyA.id), /Stock no encontrado/);
+      await assert.rejects(StocksService.transfer(transferStockSchema.parse({
+        productId: productA.id, variantId: variantA.id, fromWarehouseId: warehouseA.id,
+        toWarehouseId: warehouseB.id, quantity: 1,
+      }), companyA.id), /Stock no encontrado/);
+      assert.equal((await StocksService.getById(sourceStock.id, companyA.id)).quantity, 10);
+      await assert.rejects(ProductSuppliersService.create(productA.id, createProductSupplierSchema.parse({ supplierId: supplierB.id }), companyA.id), /Producto o proveedor no encontrado/);
+      await assert.rejects(ProductSuppliersService.create(productB.id, createProductSupplierSchema.parse({ supplierId: supplierA.id }), companyA.id), /Producto o proveedor no encontrado/);
+      const [association] = await db.insert(schema.productSuppliers).values({
+        companyId: companyA.id, productId: productA.id, supplierId: supplierA.id,
+      }).returning();
+      assert.ok(association);
+      await assert.rejects(ProductSuppliersService.update(association.id, updateProductSupplierSchema.parse({ supplierId: supplierB.id }), companyA.id), /Proveedor del producto no encontrado/);
+      assert.equal((await db.select().from(schema.productSuppliers).where((await import("drizzle-orm")).eq(schema.productSuppliers.id, association.id)))[0]?.supplierId, supplierA.id);
+
+      const [movementA] = await db.insert(schema.movements).values({ companyId: companyA.id, type: MovementType.ENTRY, reason: MovementReason.PURCHASE }).returning();
+      const [movementB] = await db.insert(schema.movements).values({ companyId: companyB.id, type: MovementType.ENTRY, reason: MovementReason.PURCHASE }).returning();
+      assert.ok(movementA && movementB);
+      await db.update(schema.movements).set({
+        warehouseOriginId: warehouseB.id,
+        responsibleUserId: userB.id,
+      }).where((await import("drizzle-orm")).eq(schema.movements.id, movementA.id));
+      const movementCountBefore = await db.select().from(schema.movements).where((await import("drizzle-orm")).eq(schema.movements.companyId, companyA.id));
+      const kardexCountBefore = await db.select().from(schema.kardex).where((await import("drizzle-orm")).eq(schema.kardex.companyId, companyA.id));
+      await assert.rejects(MovementsService.create(createMovementSchema.parse({
+        type: MovementType.ENTRY, reason: MovementReason.PURCHASE, warehouseDestinationId: warehouseA.id,
+        items: [
+          { productId: productA.id, variantId: variantA.id, quantity: 1 },
+          { productId: productA.id, variantId: variantB.id, quantity: 1 },
+        ],
+      }), companyA.id, randomUUID()), /Producto o variante no encontrado/);
+      await assert.rejects(MovementsService.create(createMovementSchema.parse({
+        type: MovementType.ENTRY, reason: MovementReason.PURCHASE, warehouseDestinationId: warehouseB.id,
+        items: [{ productId: productA.id, variantId: variantA.id, quantity: 1 }],
+      }), companyA.id, randomUUID()), /Almacén no encontrado/);
+      assert.equal((await db.select().from(schema.movements).where((await import("drizzle-orm")).eq(schema.movements.companyId, companyA.id))).length, movementCountBefore.length);
+      assert.equal((await StocksService.getById(sourceStock.id, companyA.id)).quantity, 10);
+      assert.equal((await db.select().from(schema.kardex).where((await import("drizzle-orm")).eq(schema.kardex.companyId, companyA.id))).length, kardexCountBefore.length);
+
+      // Simulate legacy/corrupt cross-tenant references to ensure joined readers do not reveal names.
+      const [crossItem] = await db.insert(schema.movementItems).values({
+        companyId: companyA.id, movementId: movementA.id, productId: productB.id, variantId: variantB.id, lotId: lotB.id, quantity: 1,
+      }).returning();
+      assert.ok(crossItem);
+      const [crossStock] = await db.insert(schema.stock).values({
+        companyId: companyA.id, productId: productB.id, variantId: variantB.id, warehouseId: warehouseB.id, quantity: 1,
+      }).returning();
+      const [stockB] = await db.insert(schema.stock).values({
+        companyId: companyB.id, productId: productB.id, variantId: variantB.id, warehouseId: warehouseB.id, quantity: 2,
+      }).returning();
+      await db.insert(schema.productSuppliers).values({ companyId: companyA.id, productId: productA.id, supplierId: supplierB.id });
+      const [crossKardex] = await db.insert(schema.kardex).values({
+        companyId: companyA.id, movementId: movementB.id, movementItemId: crossItem.id, productId: productB.id,
+        variantId: variantB.id, warehouseId: warehouseB.id, lotId: lotB.id, type: MovementType.ENTRY,
+        reason: MovementReason.PURCHASE, balanceQuantity: 1,
+      }).returning();
+      const [movementItemB] = await db.insert(schema.movementItems).values({
+        companyId: companyB.id, movementId: movementB.id, productId: productB.id, variantId: variantB.id, lotId: lotB.id, quantity: 2,
+      }).returning();
+      assert.ok(movementItemB);
+      const [kardexB] = await db.insert(schema.kardex).values({
+        companyId: companyB.id, movementId: movementB.id, movementItemId: movementItemB.id, productId: productB.id,
+        variantId: variantB.id, warehouseId: warehouseB.id, lotId: lotB.id, type: MovementType.ENTRY,
+        reason: MovementReason.PURCHASE, balanceQuantity: 2,
+      }).returning();
+      assert.ok(crossStock && stockB && crossKardex && kardexB);
+
+      const movementItemsQuery = await movementItemsSearchParamsCache.parse({});
+      const relatedItems = await MovementItemsService.getByMovement(movementA.id, movementItemsQuery, companyA.id);
+      assert.equal(relatedItems.data[0]?.productName, null);
+      assert.equal(relatedItems.data[0]?.variantName, null);
+      assert.equal(relatedItems.data[0]?.lotNumber, null);
+      const movementDetail = await MovementsService.getById(movementA.id, companyA.id);
+      assert.equal(movementDetail.warehouseOriginName, null);
+      assert.equal(movementDetail.userName, null);
+      assert.equal(movementDetail.items[0]?.productName, null);
+      assert.equal(movementDetail.items[0]?.variantName, null);
+      assert.equal(movementDetail.items[0]?.lotNumber, null);
+      const movementsQuery = await movementsSearchParamsCache.parse({});
+      const movementList = await MovementsService.getAll(movementsQuery, companyA.id);
+      const visibleMovement = movementList.data.find((movement) => movement.id === movementA.id);
+      assert.ok(visibleMovement);
+      assert.equal(visibleMovement.warehouseOriginName, null);
+      assert.equal(visibleMovement.responsibleUserEmail, null);
+      const stockDetail = await StocksService.getById(crossStock.id, companyA.id);
+      assert.equal(stockDetail.productName, null);
+      assert.equal(stockDetail.variantName, null);
+      assert.equal(stockDetail.warehouseName, null);
+      await assert.rejects(StocksService.getById(stockB.id, companyA.id), /Stock no encontrado/);
+      const productSuppliersQuery = await productSuppliersSearchParamsCache.parse({});
+      const relatedSuppliers = await ProductSuppliersService.getByProduct(productA.id, productSuppliersQuery, companyA.id);
+      assert.equal(relatedSuppliers.data[0]?.supplierName, null);
+      const kardexDetail = await KardexService.getById(crossKardex.id, companyA.id);
+      assert.equal(kardexDetail.productName, null);
+      assert.equal(kardexDetail.variantName, null);
+      assert.equal(kardexDetail.warehouseName, null);
+      assert.equal(kardexDetail.lotNumber, null);
+      assert.equal(kardexDetail.movementReferenceNumber, null);
+      await assert.rejects(KardexService.getById(kardexB.id, companyA.id), /Registro kardex no encontrado/);
+
+      await assert.rejects(ProductsService.getById(productB.id, companyA.id), /Producto no encontrado/);
+      await assert.rejects(MovementsService.getById(movementB.id, companyA.id), /Movimiento no encontrado/);
+      await db.update(schema.categories).set({ parentId: categoryB.id }).where((await import("drizzle-orm")).eq(schema.categories.id, categoryA.id));
+      const categoriesQuery = await categoriesSearchParamsCache.parse({});
+      const tenantCategories = await CategoriesService.getAll(categoriesQuery, companyA.id);
+      assert.equal(tenantCategories.data.some((category) => category.id === categoryB.id), false);
+      assert.equal(tenantCategories.data.find((category) => category.id === categoryA.id)?.parentName, null);
+      await assert.rejects(LotsService.getById(lotB.id, companyA.id), /Lote no encontrado/);
+      await db.update(schema.products).set({ categoryId: categoryB.id }).where((await import("drizzle-orm")).eq(schema.products.id, productA.id));
+      assert.equal((await ProductsService.getById(productA.id, companyA.id)).categoryName, null);
+      assert.equal((await ProductOptionsService.getAllByProduct(productB.id, companyA.id)).length, 0);
+      assert.equal((await ProductVariantsService.getOptionsByProduct(productB.id, companyA.id)).length, 0);
+      const productsQuery = await productsSearchParamsCache.parse({});
+      assert.equal((await ProductsService.getAll(productsQuery, companyA.id)).data.some((product) => product.id === productB.id), false);
+      const lotsQuery = await lotsSearchParamsCache.parse({});
+      assert.equal((await LotsService.getAll(lotsQuery, companyA.id)).data.some((lot) => lot.id === lotB.id), false);
+      const stockQuery = await stockSearchParamsCache.parse({});
+      assert.equal((await StocksService.getAll(stockQuery, companyA.id)).data.some((row) => row.id === stockB.id), false);
+      const kardexQuery = await kardexSearchParamsCache.parse({});
+      assert.equal((await KardexService.getAll(kardexQuery, companyA.id)).data.some((entry) => entry.id === kardexB.id), false);
+    } finally {
+      await integrationDb?.$client.end();
+      await client.end();
+    }
+  }
+);

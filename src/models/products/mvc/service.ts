@@ -20,7 +20,6 @@ import {
   GetProductsSchema,
   UpdateProductSchema,
 } from "@/models/products/schemas";
-import { TaggingsService } from "@/models/taggings/mvc/service";
 import { db } from "@/server/db";
 import {
   categories,
@@ -190,10 +189,19 @@ export abstract class ProductsService {
           unitOfMeasureName: unitsOfMeasure.name,
         })
         .from(products)
-        .leftJoin(categories, eq(products.categoryId, categories.id))
+        .leftJoin(
+          categories,
+          and(
+            eq(products.categoryId, categories.id),
+            eq(categories.companyId, companyId)
+          )
+        )
         .leftJoin(
           unitsOfMeasure,
-          eq(products.unitOfMeasureId, unitsOfMeasure.id)
+          and(
+            eq(products.unitOfMeasureId, unitsOfMeasure.id),
+            eq(unitsOfMeasure.companyId, companyId)
+          )
         )
         .limit(input.perPage)
         .offset(offset)
@@ -217,7 +225,10 @@ export abstract class ProductsService {
               color: tags.color,
             })
             .from(taggings)
-            .innerJoin(tags, eq(taggings.tagId, tags.id))
+            .innerJoin(
+              tags,
+              and(eq(taggings.tagId, tags.id), eq(tags.companyId, companyId))
+            )
             .where(
               and(
                 eq(taggings.companyId, companyId),
@@ -250,8 +261,20 @@ export abstract class ProductsService {
         unitOfMeasureName: unitsOfMeasure.name,
       })
       .from(products)
-      .leftJoin(categories, eq(products.categoryId, categories.id))
-      .leftJoin(unitsOfMeasure, eq(products.unitOfMeasureId, unitsOfMeasure.id))
+      .leftJoin(
+        categories,
+        and(
+          eq(products.categoryId, categories.id),
+          eq(categories.companyId, companyId)
+        )
+      )
+      .leftJoin(
+        unitsOfMeasure,
+        and(
+          eq(products.unitOfMeasureId, unitsOfMeasure.id),
+          eq(unitsOfMeasure.companyId, companyId)
+        )
+      )
       .where(and(eq(products.id, id), eq(products.companyId, companyId)));
 
     if (!product) throw new ServiceError("Producto no encontrado");
@@ -264,7 +287,10 @@ export abstract class ProductsService {
         color: tags.color,
       })
       .from(taggings)
-      .innerJoin(tags, eq(taggings.tagId, tags.id))
+      .innerJoin(
+        tags,
+        and(eq(taggings.tagId, tags.id), eq(tags.companyId, companyId))
+      )
       .where(
         and(
           eq(taggings.companyId, companyId),
@@ -280,6 +306,57 @@ export abstract class ProductsService {
     const { tagIds, ...values } = data;
 
     const created = await db.transaction(async (tx) => {
+      const tagIdsToSet = tagIds ?? [];
+      if (
+        new Set(tagIdsToSet).size !== tagIdsToSet.length ||
+        (tagIdsToSet.length > 0 &&
+          (
+            await tx
+              .select({ id: tags.id })
+              .from(tags)
+              .where(
+                and(
+                  eq(tags.companyId, companyId),
+                  inArray(tags.id, tagIdsToSet)
+                )
+              )
+          ).length !== tagIdsToSet.length)
+      )
+        throw new ServiceError("Referencia no encontrada");
+
+      if (
+        values.categoryId &&
+        !(
+          await tx
+            .select({ id: categories.id })
+            .from(categories)
+            .where(
+              and(
+                eq(categories.id, values.categoryId),
+                eq(categories.companyId, companyId)
+              )
+            )
+            .limit(1)
+        ).length
+      )
+        throw new ServiceError("Referencia no encontrada");
+      if (
+        values.unitOfMeasureId &&
+        !(
+          await tx
+            .select({ id: unitsOfMeasure.id })
+            .from(unitsOfMeasure)
+            .where(
+              and(
+                eq(unitsOfMeasure.id, values.unitOfMeasureId),
+                eq(unitsOfMeasure.companyId, companyId)
+              )
+            )
+            .limit(1)
+        ).length
+      )
+        throw new ServiceError("Referencia no encontrada");
+
       const [product] = await tx
         .insert(products)
         .values({
@@ -290,12 +367,24 @@ export abstract class ProductsService {
 
       if (!product) throw new ServiceError("Error al crear producto");
 
-      await TaggingsService.replaceTags({
-        companyId,
-        entityId: product.id,
-        entityType: TagEntityType.PRODUCT,
-        tagIds: tagIds ?? [],
-      });
+      await tx
+        .delete(taggings)
+        .where(
+          and(
+            eq(taggings.companyId, companyId),
+            eq(taggings.entityId, product.id),
+            eq(taggings.entityType, TagEntityType.PRODUCT)
+          )
+        );
+      if (tagIdsToSet.length)
+        await tx.insert(taggings).values(
+          tagIdsToSet.map((tagId) => ({
+            companyId,
+            entityId: product.id,
+            entityType: TagEntityType.PRODUCT,
+            tagId,
+          }))
+        );
 
       return product;
     });
@@ -311,6 +400,57 @@ export abstract class ProductsService {
     const { tagIds, ...values } = data;
 
     const updated = await db.transaction(async (tx) => {
+      const tagIdsToSet = tagIds ?? [];
+      if (
+        new Set(tagIdsToSet).size !== tagIdsToSet.length ||
+        (tagIdsToSet.length > 0 &&
+          (
+            await tx
+              .select({ id: tags.id })
+              .from(tags)
+              .where(
+                and(
+                  eq(tags.companyId, companyId),
+                  inArray(tags.id, tagIdsToSet)
+                )
+              )
+          ).length !== tagIdsToSet.length)
+      )
+        throw new ServiceError("Referencia no encontrada");
+
+      if (
+        values.categoryId &&
+        !(
+          await tx
+            .select({ id: categories.id })
+            .from(categories)
+            .where(
+              and(
+                eq(categories.id, values.categoryId),
+                eq(categories.companyId, companyId)
+              )
+            )
+            .limit(1)
+        ).length
+      )
+        throw new ServiceError("Referencia no encontrada");
+      if (
+        values.unitOfMeasureId &&
+        !(
+          await tx
+            .select({ id: unitsOfMeasure.id })
+            .from(unitsOfMeasure)
+            .where(
+              and(
+                eq(unitsOfMeasure.id, values.unitOfMeasureId),
+                eq(unitsOfMeasure.companyId, companyId)
+              )
+            )
+            .limit(1)
+        ).length
+      )
+        throw new ServiceError("Referencia no encontrada");
+
       const [product] = await tx
         .update(products)
         .set(values)
@@ -319,12 +459,24 @@ export abstract class ProductsService {
 
       if (!product) throw new ServiceError("Producto no encontrado");
 
-      await TaggingsService.replaceTags({
-        companyId,
-        entityId: id,
-        entityType: TagEntityType.PRODUCT,
-        tagIds: tagIds ?? [],
-      });
+      await tx
+        .delete(taggings)
+        .where(
+          and(
+            eq(taggings.companyId, companyId),
+            eq(taggings.entityId, id),
+            eq(taggings.entityType, TagEntityType.PRODUCT)
+          )
+        );
+      if (tagIdsToSet.length)
+        await tx.insert(taggings).values(
+          tagIdsToSet.map((tagId) => ({
+            companyId,
+            entityId: id,
+            entityType: TagEntityType.PRODUCT,
+            tagId,
+          }))
+        );
 
       return product;
     });

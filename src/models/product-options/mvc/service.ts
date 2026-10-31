@@ -19,7 +19,11 @@ import {
   UpdateProductOptionSchema,
 } from "@/models/product-options/schemas";
 import { db } from "@/server/db";
-import { productOptions, productOptionValues } from "@/server/db/schema";
+import {
+  productOptions,
+  productOptionValues,
+  products,
+} from "@/server/db/schema";
 
 export abstract class ProductOptionsService {
   static async getAllByProduct(productId: string, companyId: string) {
@@ -199,6 +203,15 @@ export abstract class ProductOptionsService {
     const { values, ...optionData } = data;
 
     return db.transaction(async (tx) => {
+      const [product] = await tx
+        .select({ id: products.id })
+        .from(products)
+        .where(
+          and(eq(products.id, productId), eq(products.companyId, companyId))
+        )
+        .limit(1);
+      if (!product) throw new ServiceError("Referencia no encontrada");
+
       const [option] = await tx
         .insert(productOptions)
         .values({ ...optionData, productId, companyId })

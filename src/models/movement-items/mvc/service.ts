@@ -113,12 +113,30 @@ export abstract class MovementItemsService {
           lotNumber: lots.lotNumber,
         })
         .from(movementItems)
-        .leftJoin(products, eq(movementItems.productId, products.id))
+        .leftJoin(
+          products,
+          and(
+            eq(movementItems.productId, products.id),
+            eq(products.companyId, companyId)
+          )
+        )
         .leftJoin(
           productVariants,
-          eq(movementItems.variantId, productVariants.id)
+          and(
+            eq(movementItems.variantId, productVariants.id),
+            eq(productVariants.companyId, companyId),
+            eq(productVariants.productId, movementItems.productId)
+          )
         )
-        .leftJoin(lots, eq(movementItems.lotId, lots.id))
+        .leftJoin(
+          lots,
+          and(
+            eq(movementItems.lotId, lots.id),
+            eq(lots.companyId, companyId),
+            eq(lots.productId, movementItems.productId),
+            eq(lots.variantId, movementItems.variantId)
+          )
+        )
         .where(where)
         .orderBy(...orderBy)
         .limit(input.perPage)
