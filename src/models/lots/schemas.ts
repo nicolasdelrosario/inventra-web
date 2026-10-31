@@ -67,23 +67,6 @@ export const createLotSchema = z
       description: "Fecha de expiración (ISO string)",
     }),
 
-    initialQuantity: z
-      .number()
-      .positive({
-        error: "Cantidad inicial debe ser mayor a 0",
-      })
-      .meta({
-        description: "Cantidad inicial",
-      }),
-
-    currentQuantity: z
-      .number()
-      .nonnegative({
-        error: "Cantidad actual no puede ser negativa",
-      })
-      .meta({
-        description: "Cantidad actual",
-      }),
   })
   .transform((data) => ({
     ...data,
@@ -107,13 +90,6 @@ export const createLotSchema = z
       });
     }
 
-    if (data.currentQuantity > data.initialQuantity) {
-      ctx.addIssue({
-        code: "custom",
-        message: "Cantidad actual no puede ser mayor a la inicial",
-        path: ["currentQuantity"],
-      });
-    }
   });
 
 export const updateLotSchema = z
@@ -195,23 +171,6 @@ export const createLotFormSchema = z
       description: "Fecha de expiración",
     }),
 
-    initialQuantity: z
-      .number()
-      .positive({
-        error: "Cantidad inicial debe ser mayor a 0",
-      })
-      .meta({
-        description: "Cantidad inicial",
-      }),
-
-    currentQuantity: z
-      .number()
-      .nonnegative({
-        error: "Cantidad actual no puede ser negativa",
-      })
-      .meta({
-        description: "Cantidad actual",
-      }),
   })
   .superRefine((data, ctx) => {
     if (
@@ -226,13 +185,6 @@ export const createLotFormSchema = z
       });
     }
 
-    if (data.currentQuantity > data.initialQuantity) {
-      ctx.addIssue({
-        code: "custom",
-        message: "Cantidad actual no puede ser mayor a la inicial",
-        path: ["currentQuantity"],
-      });
-    }
   });
 
 export const updateLotFormSchema = z

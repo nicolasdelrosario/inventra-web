@@ -26,8 +26,6 @@ export function useCreateLotForm(props?: UseCreateLotFormProps) {
       lotNumber: "",
       manufactureDate: null,
       expirationDate: null,
-      initialQuantity: 0,
-      currentQuantity: 0,
     },
 
     validators: { onSubmit: createLotFormSchema },

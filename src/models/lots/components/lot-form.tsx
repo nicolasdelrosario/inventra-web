@@ -156,50 +156,6 @@ export function CreateLotFormComponent({ form, children }: CreateProps) {
           }}
         </form.Field>
 
-        <form.Field name="initialQuantity">
-          {(field) => {
-            const hasError = field.state.meta.errors.length > 0;
-            return (
-              <Field data-invalid={hasError}>
-                <FieldLabel>Cantidad inicial</FieldLabel>
-                <Input
-                  type="number"
-                  value={field.state.value}
-                  onChange={(e) =>
-                    field.handleChange(
-                      e.target.value === "" ? 0 : Number(e.target.value)
-                    )
-                  }
-                  onBlur={field.handleBlur}
-                />
-                {hasError && <FieldError errors={field.state.meta.errors} />}
-              </Field>
-            );
-          }}
-        </form.Field>
-
-        <form.Field name="currentQuantity">
-          {(field) => {
-            const hasError = field.state.meta.errors.length > 0;
-            return (
-              <Field data-invalid={hasError}>
-                <FieldLabel>Cantidad actual</FieldLabel>
-                <Input
-                  type="number"
-                  value={field.state.value}
-                  onChange={(e) =>
-                    field.handleChange(
-                      e.target.value === "" ? 0 : Number(e.target.value)
-                    )
-                  }
-                  onBlur={field.handleBlur}
-                />
-                {hasError && <FieldError errors={field.state.meta.errors} />}
-              </Field>
-            );
-          }}
-        </form.Field>
-
         <form.Field name="manufactureDate">
           {(field) => {
             const hasError = field.state.meta.errors.length > 0;

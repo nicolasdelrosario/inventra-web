@@ -295,7 +295,7 @@ export abstract class MovementsService {
       }
 
       for (const item of data.items) {
-        const [variant] = await tx.select({ id: productVariants.id })
+        const [variant] = await tx.select({ id: productVariants.id, hasLots: products.hasLots })
           .from(productVariants)
           .innerJoin(products, and(eq(productVariants.productId, products.id), eq(products.companyId, companyId)))
           .where(and(
@@ -304,6 +304,9 @@ export abstract class MovementsService {
             eq(productVariants.companyId, companyId)
           ));
         if (!variant) throw new ServiceError("Producto o variante no encontrado");
+        if (variant.hasLots && !item.lotId) {
+          throw new ServiceError("Debe especificar un lote para este producto");
+        }
         if (item.lotId) {
           const expectedWarehouseId =
             data.type === MovementType.ENTRY
@@ -417,6 +420,17 @@ export abstract class MovementsService {
         }
 
         if (movement.type === MovementType.TRANSFER) {
+          const destinationLotId = item.lotId
+            ? await this.getOrCreateDestinationLot(
+                tx,
+                item.lotId,
+                companyId,
+                item.productId,
+                item.variantId,
+                movement.warehouseDestinationId!
+              )
+            : null;
+
           await this.updateStockAndLot(
             tx,
             companyId,
@@ -435,7 +449,7 @@ export abstract class MovementsService {
             item.variantId,
             movement.warehouseDestinationId!,
             item.quantity,
-            item.lotId ?? null,
+            destinationLotId,
             "increase"
           );
 
@@ -461,7 +475,7 @@ export abstract class MovementsService {
             productId: item.productId,
             variantId: item.variantId,
             warehouseId: movement.warehouseDestinationId!,
-            lotId: item.lotId,
+            lotId: destinationLotId,
             type: movement.type,
             reason: movement.reason,
             quantity: item.quantity,
@@ -534,17 +548,16 @@ export abstract class MovementsService {
         .where(
           and(
             eq(lots.id, lotId),
-
-            eq(lots.companyId, companyId)
+            eq(lots.companyId, companyId),
+            eq(lots.productId, productId),
+            eq(lots.variantId, variantId),
+            eq(lots.warehouseId, warehouseId)
           )
-        );
+        )
+        .for("update");
 
       if (!lot) {
         throw new ServiceError("Lote no encontrado");
-      }
-
-      if (lot.warehouseId !== warehouseId) {
-        throw new ServiceError("El lote no pertenece al almacén");
       }
 
       if (action === "decrease" && lot.currentQuantity < quantity) {
@@ -555,8 +568,76 @@ export abstract class MovementsService {
         .update(lots)
         .set({
           currentQuantity: sql`${lots.currentQuantity} + ${qtyChange}`,
+          initialQuantity:
+            action === "increase" && lot.initialQuantity === 0
+              ? quantity
+              : lot.initialQuantity,
         })
-        .where(eq(lots.id, lotId));
+        .where(and(eq(lots.id, lotId), eq(lots.companyId, companyId)));
     }
+  }
+
+  private static async getOrCreateDestinationLot(
+    tx: DbTransaction,
+    sourceLotId: string,
+    companyId: string,
+    productId: string,
+    variantId: string,
+    warehouseId: string
+  ) {
+    const [sourceLot] = await tx
+      .select()
+      .from(lots)
+      .where(
+        and(
+          eq(lots.id, sourceLotId),
+          eq(lots.companyId, companyId),
+          eq(lots.productId, productId),
+          eq(lots.variantId, variantId)
+        )
+      )
+      .for("update");
+    if (!sourceLot) throw new ServiceError("Lote no encontrado");
+
+    const destinationScope = and(
+      eq(lots.companyId, companyId),
+      eq(lots.productId, productId),
+      eq(lots.variantId, variantId),
+      eq(lots.warehouseId, warehouseId),
+      eq(lots.lotNumber, sourceLot.lotNumber)
+    );
+    const [existingDestination] = await tx
+      .select({ id: lots.id })
+      .from(lots)
+      .where(destinationScope)
+      .for("update");
+    if (existingDestination) return existingDestination.id;
+
+    const [createdDestination] = await tx
+      .insert(lots)
+      .values({
+        companyId,
+        productId,
+        variantId,
+        warehouseId,
+        lotNumber: sourceLot.lotNumber,
+        manufactureDate: sourceLot.manufactureDate,
+        expirationDate: sourceLot.expirationDate,
+        initialQuantity: 0,
+        currentQuantity: 0,
+      })
+      .onConflictDoNothing()
+      .returning({ id: lots.id });
+    if (createdDestination) return createdDestination.id;
+
+    const [concurrentDestination] = await tx
+      .select({ id: lots.id })
+      .from(lots)
+      .where(destinationScope)
+      .limit(1);
+    if (!concurrentDestination) {
+      throw new ServiceError("No se pudo preparar el lote de destino");
+    }
+    return concurrentDestination.id;
   }
 }

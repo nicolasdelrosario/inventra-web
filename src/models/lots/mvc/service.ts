@@ -20,7 +20,9 @@ import {
 } from "@/models/lots/schemas";
 import { db } from "@/server/db";
 import {
+  kardex,
   lots,
+  movementItems,
   products,
   productVariants,
   warehouses,
@@ -253,7 +255,12 @@ export abstract class LotsService {
 
       return tx
         .insert(lots)
-        .values({ ...data, companyId })
+        .values({
+          ...data,
+          companyId,
+          initialQuantity: 0,
+          currentQuantity: 0,
+        })
         .returning();
     });
 
@@ -276,10 +283,33 @@ export abstract class LotsService {
   }
 
   static async delete(id: string, companyId: string) {
-    const [lot] = await db
-      .delete(lots)
-      .where(and(eq(lots.id, id), eq(lots.companyId, companyId)))
-      .returning();
+    const [lot] = await db.transaction(async (tx) => {
+      const [existing] = await tx
+        .select()
+        .from(lots)
+        .where(and(eq(lots.id, id), eq(lots.companyId, companyId)))
+        .for("update");
+      if (!existing) throw new ServiceError("Lote no encontrado");
+
+      const [movementReference] = await tx
+        .select({ id: movementItems.id })
+        .from(movementItems)
+        .where(eq(movementItems.lotId, id))
+        .limit(1);
+      const [kardexReference] = await tx
+        .select({ id: kardex.id })
+        .from(kardex)
+        .where(eq(kardex.lotId, id))
+        .limit(1);
+      if (existing.currentQuantity > 0 || movementReference || kardexReference) {
+        throw new ServiceError("No se puede eliminar un lote con saldo o historial");
+      }
+
+      return tx
+        .delete(lots)
+        .where(and(eq(lots.id, id), eq(lots.companyId, companyId)))
+        .returning();
+    });
 
     if (!lot) throw new ServiceError("Lote no encontrado o error al eliminar");
 

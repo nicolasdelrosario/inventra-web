@@ -230,7 +230,7 @@ export abstract class StocksService {
   static async adjust(data: AdjustStockSchema, companyId: string) {
     return db.transaction(async (tx) => {
       const [variant] = await tx
-        .select({ id: productVariants.id })
+        .select({ id: productVariants.id, hasLots: products.hasLots })
         .from(productVariants)
         .innerJoin(products, eq(products.id, productVariants.productId))
         .innerJoin(warehouses, eq(warehouses.id, data.warehouseId))
@@ -244,6 +244,11 @@ export abstract class StocksService {
           )
         );
       if (!variant) throw new ServiceError("Stock no encontrado");
+      if (variant.hasLots) {
+        throw new ServiceError(
+          "Los productos con lotes deben ajustarse mediante movimientos"
+        );
+      }
 
       const [row] = await tx
         .insert(stock)
@@ -331,7 +336,7 @@ export abstract class StocksService {
 
     return db.transaction(async (tx) => {
       const [variant] = await tx
-        .select({ id: productVariants.id })
+        .select({ id: productVariants.id, hasLots: products.hasLots })
         .from(productVariants)
         .innerJoin(products, eq(products.id, productVariants.productId))
         .innerJoin(warehouses, eq(warehouses.companyId, companyId))
@@ -355,6 +360,11 @@ export abstract class StocksService {
         );
       if (!variant || validWarehouses.length !== 2)
         throw new ServiceError("Stock no encontrado");
+      if (variant.hasLots) {
+        throw new ServiceError(
+          "Los productos con lotes deben transferirse mediante movimientos"
+        );
+      }
 
       const [origin] = await tx
         .select()

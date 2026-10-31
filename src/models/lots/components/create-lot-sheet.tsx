@@ -34,8 +34,6 @@ export function CreateLotSheet() {
       lotNumber: "",
       manufactureDate: null,
       expirationDate: null,
-      initialQuantity: 0,
-      currentQuantity: 0,
     },
     onSubmit: async (values) => {
       await mutateAsync(values, {
@@ -64,7 +62,7 @@ export function CreateLotSheet() {
         <SheetHeader className="text-left">
           <SheetTitle>Crear lote</SheetTitle>
           <SheetDescription>
-            Completa los datos para registrar un nuevo lote
+            Registra sus datos; el saldo se crea mediante un movimiento de entrada.
           </SheetDescription>
         </SheetHeader>
         <CreateLotFormComponent form={form}>

@@ -75,7 +75,7 @@ test(
         { createCategorySchema, categoriesSearchParamsCache },
         { createProductOptionSchema },
         { createProductVariantSchema, updateProductVariantSchema },
-        { createLotSchema },
+        { createLotSchema, updateLotSchema },
         { lotsSearchParamsCache },
         { adjustStockSchema, transferStockSchema },
         { stockSearchParamsCache },
@@ -141,12 +141,13 @@ test(
       const [supplierB] = await db.insert(schema.suppliers).values({ name: `Supplier B ${marker}`, companyId: companyB.id }).returning();
       const [warehouseA] = await db.insert(schema.warehouses).values({ name: `Warehouse A ${marker}`, companyId: companyA.id }).returning();
       const [warehouseB] = await db.insert(schema.warehouses).values({ name: `Warehouse B ${marker}`, companyId: companyB.id }).returning();
+      const [warehouseA2] = await db.insert(schema.warehouses).values({ name: `Warehouse A2 ${marker}`, companyId: companyA.id }).returning();
       await assert.rejects(WarehousesService.create(createWarehouseSchema.parse({
         name: `Cross warehouse ${marker}`, responsibleUserId: userB.id, isActive: true,
       }), companyA.id), /Referencia no encontrada/);
       const [productA] = await db.insert(schema.products).values({ name: `Product A ${marker}`, sku: `a-${marker}`, companyId: companyA.id }).returning();
       const [productB] = await db.insert(schema.products).values({ name: `Product B ${marker}`, sku: `b-${marker}`, companyId: companyB.id }).returning();
-      assert.ok(categoryA && categoryB && unitA && tagB && supplierA && supplierB && warehouseA && warehouseB && productA && productB);
+      assert.ok(categoryA && categoryB && unitA && tagB && supplierA && supplierB && warehouseA && warehouseA2 && warehouseB && productA && productB);
       assert.ok((await SuppliersService.get(companyA.id)).every((supplier) => supplier.companyId === companyA.id));
       assert.ok((await TagsService.get(companyA.id)).every((tag) => tag.companyId === companyA.id));
       assert.ok((await UnitsOfMeasureService.get(companyA.id)).every((unit) => unit.companyId === companyA.id));
@@ -201,11 +202,11 @@ test(
       ))).length, 1);
       await assert.rejects(LotsService.create(createLotSchema.parse({
         productId: productA.id, variantId: variantB.id, warehouseId: warehouseA.id, lotNumber: `cross-${marker}`,
-        manufactureDate: null, expirationDate: null, initialQuantity: 1, currentQuantity: 1,
+        manufactureDate: null, expirationDate: null,
       }), companyA.id), /Referencia no encontrada/);
       await assert.rejects(LotsService.create(createLotSchema.parse({
         productId: productA.id, variantId: variantA.id, warehouseId: warehouseB.id, lotNumber: `cross-warehouse-${marker}`,
-        manufactureDate: null, expirationDate: null, initialQuantity: 1, currentQuantity: 1,
+        manufactureDate: null, expirationDate: null,
       }), companyA.id), /Referencia no encontrada/);
       await assert.rejects(StocksService.adjust(adjustStockSchema.parse({
         productId: productA.id, variantId: variantB.id, warehouseId: warehouseA.id, quantity: 1, reservedQuantity: 0,
@@ -250,6 +251,128 @@ test(
       assert.equal((await db.select().from(schema.movements).where((await import("drizzle-orm")).eq(schema.movements.companyId, companyA.id))).length, movementCountBefore.length);
       assert.equal((await StocksService.getById(sourceStock.id, companyA.id)).quantity, 10);
       assert.equal((await db.select().from(schema.kardex).where((await import("drizzle-orm")).eq(schema.kardex.companyId, companyA.id))).length, kardexCountBefore.length);
+
+      const [lotProduct] = await db.insert(schema.products).values({
+        name: `Lot product ${marker}`, sku: `lot-${marker}`, companyId: companyA.id, hasLots: true,
+      }).returning();
+      assert.ok(lotProduct);
+      const [lotVariant] = await db.insert(schema.productVariants).values({
+        name: `Lot variant ${marker}`, sku: `lot-variant-${marker}`, companyId: companyA.id, productId: lotProduct.id,
+      }).returning();
+      assert.ok(lotVariant);
+      const lotInput = {
+        productId: lotProduct.id, variantId: lotVariant.id, warehouseId: warehouseA.id,
+        lotNumber: `cycle-${marker}`, manufactureDate: null, expirationDate: null,
+      };
+      const emptyMetadataLot = await LotsService.create(createLotSchema.parse({
+        ...lotInput, initialQuantity: 50, currentQuantity: 50,
+      }), companyA.id);
+      assert.equal(emptyMetadataLot.initialQuantity, 0);
+      assert.equal(emptyMetadataLot.currentQuantity, 0);
+      assert.equal((await db.select().from(schema.stock).where((await import("drizzle-orm")).eq(schema.stock.productId, lotProduct.id))).length, 0);
+      await LotsService.delete(emptyMetadataLot.id, companyA.id);
+      const metadataLot = await LotsService.create(createLotSchema.parse(lotInput), companyA.id);
+      await assert.rejects(StocksService.adjust(adjustStockSchema.parse({
+        productId: lotProduct.id, variantId: lotVariant.id, warehouseId: warehouseA.id,
+        quantity: 5, reservedQuantity: 0,
+      }), companyA.id), /deben ajustarse mediante movimientos/);
+      await assert.rejects(StocksService.transfer(transferStockSchema.parse({
+        productId: lotProduct.id, variantId: lotVariant.id, fromWarehouseId: warehouseA.id,
+        toWarehouseId: warehouseA2.id, quantity: 1,
+      }), companyA.id), /deben transferirse mediante movimientos/);
+      assert.equal((await db.select().from(schema.stock).where((await import("drizzle-orm")).eq(schema.stock.productId, lotProduct.id))).length, 0);
+      const lotMovementCounts = async (): Promise<{ movements: number; kardex: number }> => ({
+        movements: (await db.select().from(schema.movements).where((await import("drizzle-orm")).eq(schema.movements.companyId, companyA.id))).length,
+        kardex: (await db.select().from(schema.kardex).where((await import("drizzle-orm")).eq(schema.kardex.companyId, companyA.id))).length,
+      });
+
+      const lotCountsBeforeInvalidReferences = await lotMovementCounts();
+      const wrongWarehouseLot = await LotsService.create(createLotSchema.parse({
+        ...lotInput, warehouseId: warehouseA2.id, lotNumber: `${lotInput.lotNumber}-other-warehouse`,
+      }), companyA.id);
+      await assert.rejects(MovementsService.create(createMovementSchema.parse({
+        type: MovementType.ENTRY, reason: MovementReason.PURCHASE, warehouseDestinationId: warehouseA.id,
+        items: [{ productId: lotProduct.id, variantId: lotVariant.id, lotId: wrongWarehouseLot.id, quantity: 1 }],
+      }), companyA.id, userB.id), /Lote no encontrado/);
+      await assert.rejects(MovementsService.create(createMovementSchema.parse({
+        type: MovementType.ENTRY, reason: MovementReason.PURCHASE, warehouseDestinationId: warehouseA.id,
+        items: [{ productId: lotProduct.id, variantId: lotVariant.id, lotId: lotB.id, quantity: 1 }],
+      }), companyA.id, userB.id), /Lote no encontrado/);
+      assert.deepEqual(await lotMovementCounts(), lotCountsBeforeInvalidReferences);
+      await LotsService.delete(wrongWarehouseLot.id, companyA.id);
+
+      const beforeMissingLot = await lotMovementCounts();
+      await assert.rejects(MovementsService.create(createMovementSchema.parse({
+        type: MovementType.ENTRY, reason: MovementReason.PURCHASE, warehouseDestinationId: warehouseA.id,
+        items: [{ productId: lotProduct.id, variantId: lotVariant.id, quantity: 8 }],
+      }), companyA.id, userB.id), /Debe especificar un lote/);
+      assert.deepEqual(await lotMovementCounts(), beforeMissingLot);
+
+      await MovementsService.create(createMovementSchema.parse({
+        type: MovementType.ENTRY, reason: MovementReason.PURCHASE, warehouseDestinationId: warehouseA.id,
+        items: [{ productId: lotProduct.id, variantId: lotVariant.id, lotId: metadataLot.id, quantity: 8 }],
+      }), companyA.id, userB.id);
+      const enteredLot = await LotsService.getById(metadataLot.id, companyA.id);
+      assert.equal(enteredLot.initialQuantity, 8);
+      assert.equal(enteredLot.currentQuantity, 8);
+      const [lotStock] = await db.select().from(schema.stock).where((await import("drizzle-orm")).and(
+        (await import("drizzle-orm")).eq(schema.stock.productId, lotProduct.id),
+        (await import("drizzle-orm")).eq(schema.stock.warehouseId, warehouseA.id),
+      ));
+      assert.equal(lotStock?.quantity, 8);
+
+      await db.update(schema.stock).set({ quantity: 10 }).where((await import("drizzle-orm")).eq(schema.stock.id, lotStock!.id));
+      const beforeOversizedExit = await lotMovementCounts();
+      await assert.rejects(MovementsService.create(createMovementSchema.parse({
+        type: MovementType.EXIT, reason: MovementReason.SALE, warehouseOriginId: warehouseA.id,
+        items: [{ productId: lotProduct.id, variantId: lotVariant.id, lotId: metadataLot.id, quantity: 9 }],
+      }), companyA.id, userB.id), /Stock insuficiente en lote/);
+      assert.deepEqual(await lotMovementCounts(), beforeOversizedExit);
+      assert.equal((await LotsService.getById(metadataLot.id, companyA.id)).currentQuantity, 8);
+      await db.update(schema.stock).set({ quantity: 8 }).where((await import("drizzle-orm")).eq(schema.stock.id, lotStock!.id));
+
+      const transfer = (quantity: number) => createMovementSchema.parse({
+        type: MovementType.TRANSFER, reason: MovementReason.ADJUSTMENT,
+        warehouseOriginId: warehouseA.id, warehouseDestinationId: warehouseA2.id,
+        items: [{ productId: lotProduct.id, variantId: lotVariant.id, lotId: metadataLot.id, quantity }],
+      });
+      const lotRowsBeforeInvalidTransfer = await db.select().from(schema.lots).where((await import("drizzle-orm")).eq(schema.lots.productId, lotProduct.id));
+      const beforeInvalidTransfer = await lotMovementCounts();
+      await assert.rejects(MovementsService.create(transfer(9), companyA.id, userB.id), /Stock insuficiente/);
+      assert.deepEqual(await lotMovementCounts(), beforeInvalidTransfer);
+      assert.equal((await db.select().from(schema.lots).where((await import("drizzle-orm")).eq(schema.lots.productId, lotProduct.id))).length, lotRowsBeforeInvalidTransfer.length);
+      await MovementsService.create(transfer(3), companyA.id, userB.id);
+      const [destinationLot] = await db.select().from(schema.lots).where((await import("drizzle-orm")).and(
+        (await import("drizzle-orm")).eq(schema.lots.companyId, companyA.id),
+        (await import("drizzle-orm")).eq(schema.lots.productId, lotProduct.id),
+        (await import("drizzle-orm")).eq(schema.lots.warehouseId, warehouseA2.id),
+        (await import("drizzle-orm")).eq(schema.lots.lotNumber, metadataLot.lotNumber),
+      ));
+      assert.ok(destinationLot);
+      assert.equal(destinationLot.currentQuantity, 3);
+      assert.equal(destinationLot.initialQuantity, 3);
+      await MovementsService.create(transfer(5), companyA.id, userB.id);
+      assert.equal((await LotsService.getById(metadataLot.id, companyA.id)).currentQuantity, 0);
+      assert.equal((await LotsService.getById(metadataLot.id, companyA.id)).initialQuantity, 8);
+      const finalDestinationLot = await LotsService.getById(destinationLot.id, companyA.id);
+      assert.equal(finalDestinationLot.currentQuantity, 8);
+      assert.equal(finalDestinationLot.initialQuantity, 3);
+      await assert.rejects(LotsService.delete(destinationLot.id, companyA.id), /saldo o historial/);
+      const lotHistory = await db.select().from(schema.kardex).where((await import("drizzle-orm")).and(
+        (await import("drizzle-orm")).eq(schema.kardex.productId, lotProduct.id),
+        (await import("drizzle-orm")).eq(schema.kardex.movementId, (await db.select({ id: schema.movements.id }).from(schema.movements).where((await import("drizzle-orm")).and(
+          (await import("drizzle-orm")).eq(schema.movements.companyId, companyA.id),
+          (await import("drizzle-orm")).eq(schema.movements.type, MovementType.TRANSFER),
+        ))).at(-1)!.id),
+      ));
+      assert.ok(lotHistory.some((row) => row.warehouseId === warehouseA.id && row.lotId === metadataLot.id));
+      assert.ok(lotHistory.some((row) => row.warehouseId === warehouseA2.id && row.lotId === destinationLot.id));
+      await assert.rejects(LotsService.delete(metadataLot.id, companyA.id), /saldo o historial/);
+      const beforeLotMetadataUpdate = await LotsService.getById(destinationLot.id, companyA.id);
+      await LotsService.update(destinationLot.id, updateLotSchema.parse({
+        lotNumber: `${metadataLot.lotNumber}-renamed`, manufactureDate: null, expirationDate: null,
+      }), companyA.id);
+      assert.equal((await LotsService.getById(destinationLot.id, companyA.id)).currentQuantity, beforeLotMetadataUpdate.currentQuantity);
 
       // Simulate legacy/corrupt cross-tenant references to ensure joined readers do not reveal names.
       const [crossItem] = await db.insert(schema.movementItems).values({
