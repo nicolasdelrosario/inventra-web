@@ -1,0 +1,63 @@
+# Operaciones de inventario Specification
+
+## Purpose
+
+Esta capacidad define operaciones de inventario transaccionales y consistentes entre existencias, movimientos, lotes aplicables y kardex, preservando el saldo disponible y la trazabilidad.
+
+## Requirements
+
+### Requirement: Cambios de stock trazables y atómicos
+El sistema MUST registrar todo ajuste, entrada, salida o transferencia que cambie existencias mediante movimiento y partidas, actualizar stock y kardex en una única transacción, y actualizar lotes cuando sean aplicables. Un fallo de cualquiera de esos pasos MUST revertir el conjunto.
+
+#### Scenario: Fallo parcial en una operación
+- **WHEN** falla una escritura de stock, partida, lote o kardex durante una operación
+- **THEN** el sistema MUST revertir todas las escrituras de esa operación y conservar los saldos previos
+
+#### Scenario: Ajuste manual
+- **WHEN** una persona autorizada confirma un ajuste de inventario
+- **THEN** el sistema MUST conservar el saldo anterior en el historial y registrar movimiento, delta resultante y nuevo saldo de forma vinculada
+
+#### Scenario: Ajuste sin cambio de saldo
+- **WHEN** el saldo final solicitado coincide con el saldo actual
+- **THEN** el sistema MUST devolver el saldo actual sin crear un movimiento ni evento kardex vacío
+
+#### Scenario: Movimiento valorizado sobre stock legado sin balance monetario
+- **WHEN** se intenta registrar una entrada, salida o transferencia con costo positivo para una clave que tiene stock físico pero no historial kardex
+- **THEN** el sistema MUST rechazarla sin escrituras hasta que exista un saldo monetario inicial aprobado
+
+### Requirement: Cantidades enteras y disponibilidad no reservada
+El sistema MUST aceptar cantidades de unidades como enteros positivos para entradas, salidas y transferencias; los ajustes MUST mantener `0 <= reservedQuantity <= quantity`, y las salidas/transferencias no MUST consumir unidades reservadas. Los cambios de cantidad no MUST usar decimales mientras el modelo persistente sea entero.
+
+#### Scenario: Cantidad fraccionaria
+- **WHEN** una solicitud de movimiento o ajuste contiene una cantidad fraccionaria
+- **THEN** el sistema MUST rechazarla antes de modificar cualquier dato
+
+#### Scenario: Salida excede disponible
+- **WHEN** una salida o transferencia solicita más que `quantity - reservedQuantity`
+- **THEN** el sistema MUST rechazar la operación y dejar stock, lotes e historial sin cambios
+
+#### Scenario: Ajuste deja reserva superior al saldo
+- **WHEN** un ajuste solicita `reservedQuantity > quantity`
+- **THEN** el sistema MUST rechazarlo sin modificar el saldo
+
+### Requirement: Transferencia atómica con disponibilidad concurrente
+El sistema MUST descontar una transferencia del almacén origen y acreditarla en destino como un único hecho trazable. La validación y descuento MUST ser atómicos respecto de solicitudes concurrentes para impedir saldos negativos o consumir reservas.
+
+#### Scenario: Dos transferencias compiten por el mismo saldo
+- **WHEN** dos transferencias concurrentes intentan consumir unidades cuya suma supera el disponible
+- **THEN** como máximo se confirmarán transferencias cuya suma no exceda el disponible inicial y el stock final no será negativo
+
+#### Scenario: Transferencia entre almacenes distintos
+- **WHEN** se confirma una transferencia válida
+- **THEN** el origen disminuirá y el destino aumentará exactamente la misma cantidad, con historial vinculado para ambas ubicaciones
+
+### Requirement: Aislamiento y autorización de operaciones
+El sistema MUST limitar lectura y escritura a la empresa activa y MUST comprobar en servidor que la persona tiene permiso para ejecutar cada operación, conforme a `validar-aislamiento-multiempresa` y `asegurar-acceso-y-membresias`.
+
+#### Scenario: Referencias de otra empresa
+- **WHEN** una solicitud incluye producto, variante o almacén que pertenece a otra empresa
+- **THEN** el sistema MUST rechazarla sin revelar ni modificar datos de esa empresa
+
+#### Scenario: Rol sin permiso
+- **WHEN** una persona autenticada sin permiso de modificación intenta ajustar, transferir o registrar movimientos
+- **THEN** el servidor MUST denegar la operación y mantener los datos intactos
