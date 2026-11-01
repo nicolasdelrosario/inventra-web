@@ -11,6 +11,7 @@ import { productOptionsController } from "@/models/product-options/mvc/controlle
 import { productSuppliersController } from "@/models/product-suppliers/mvc/controller";
 import { productVariantsController } from "@/models/product-variants/mvc/controller";
 import { productsController } from "@/models/products/mvc/controller";
+import { purchaseOrdersController } from "@/models/purchase-orders/mvc/controller";
 import { stocksController } from "@/models/stocks/mvc/controller";
 import { suppliersController } from "@/models/suppliers/mvc/controller";
 import { tagsController } from "@/models/tags/mvc/controller";
@@ -40,7 +41,8 @@ const app = new Elysia({
   .use(productVariantsController)
   .use(stocksController)
   .use(lotsController)
-  .use(movementsController);
+  .use(movementsController)
+  .use(purchaseOrdersController);
 
 export type App = typeof app;
 

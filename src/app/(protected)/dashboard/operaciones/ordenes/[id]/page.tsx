@@ -1,0 +1,141 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+
+import { Shell } from "@/components/shell";
+import { Button } from "@/components/ui/button";
+import {
+  PURCHASE_ORDER_STATUSES_LABEL,
+  PurchaseOrderStatus,
+} from "@/core/constants";
+import { ServiceError } from "@/core/errors";
+import { verifySession } from "@/lib/dal";
+import { Permission } from "@/lib/rbac/permissions";
+import { hasPermission } from "@/lib/rbac/roles";
+import { PurchaseOrderActions } from "@/models/purchase-orders/components/purchase-order-actions";
+import { PurchaseOrderForm } from "@/models/purchase-orders/components/purchase-order-form";
+import { PurchaseOrdersService } from "@/models/purchase-orders/mvc/service";
+
+type Props = { params: Promise<{ id: string }> };
+
+export default async function PurchaseOrderDetailPage({ params }: Props) {
+  const { id } = await params;
+  const session = await verifySession(Permission.READ_ORDER);
+  let order: Awaited<ReturnType<typeof PurchaseOrdersService.get>>;
+  try {
+    order = await PurchaseOrdersService.get(id, session.companyId);
+  } catch (error) {
+    if (error instanceof ServiceError) notFound();
+    throw error;
+  }
+
+  const canEdit =
+    order.status === PurchaseOrderStatus.DRAFT &&
+    hasPermission(session.role, Permission.UPDATE_ORDER);
+  const canSend =
+    order.status === PurchaseOrderStatus.DRAFT &&
+    hasPermission(session.role, Permission.APPROVE_ORDER);
+  const canCancel =
+    order.status === PurchaseOrderStatus.DRAFT &&
+    hasPermission(session.role, Permission.DELETE_ORDER);
+  const canReceive =
+    [PurchaseOrderStatus.SENT, PurchaseOrderStatus.PARTIAL].includes(
+      order.status
+    ) && hasPermission(session.role, Permission.RECEIVE_ORDER);
+  const [options, lots] = await Promise.all([
+    canEdit
+      ? PurchaseOrdersService.getFormOptions(session.companyId)
+      : Promise.resolve(null),
+    canReceive
+      ? PurchaseOrdersService.getLotsForOrder(id, session.companyId)
+      : Promise.resolve([]),
+  ]);
+
+  return (
+    <Shell>
+      <main className="mx-auto grid w-full max-w-5xl gap-6 p-4">
+        <header className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <Button asChild size="sm" variant="link" className="mb-2 px-0">
+              <Link href="/dashboard/operaciones/ordenes">← Órdenes</Link>
+            </Button>
+            <h1 className="text-2xl font-bold">{order.number}</h1>
+            <p className="text-muted-foreground">
+              {PURCHASE_ORDER_STATUSES_LABEL[order.status]}
+            </p>
+          </div>
+        </header>
+        <section className="grid gap-2 rounded-lg border p-4 sm:grid-cols-2">
+          <p>
+            <strong>Proveedor:</strong> {order.supplierName ?? "No disponible"}
+          </p>
+          <p>
+            <strong>Almacén:</strong> {order.warehouseName ?? "No disponible"}
+          </p>
+          <p>
+            <strong>Fecha esperada:</strong>{" "}
+            {order.expectedDate?.toLocaleDateString() ?? "—"}
+          </p>
+          {order.notes && (
+            <p>
+              <strong>Notas:</strong> {order.notes}
+            </p>
+          )}
+        </section>
+        <section className="overflow-x-auto rounded-lg border">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b bg-muted/50">
+              <tr>
+                <th className="p-3">Producto / variante</th>
+                <th className="p-3">Cantidad</th>
+                <th className="p-3">Recibido</th>
+                <th className="p-3">Costo (céntimos)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {order.items.map((item) => (
+                <tr key={item.id} className="border-b last:border-0">
+                  <td className="p-3">
+                    {item.productName} ·{" "}
+                    {item.variantName ?? "Variante no disponible"}
+                  </td>
+                  <td className="p-3">{item.orderedQuantity}</td>
+                  <td className="p-3">{item.receivedQuantity}</td>
+                  <td className="p-3">{item.unitCostCents}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+        {canEdit && options && (
+          <PurchaseOrderForm
+            options={options}
+            order={{
+              id: order.id,
+              supplierId: order.supplierId,
+              warehouseId: order.warehouseId ?? "",
+              expectedDate: order.expectedDate,
+              notes: order.notes,
+              items: order.items.map(
+                ({ productId, variantId, orderedQuantity, unitCostCents }) => ({
+                  productId,
+                  variantId: variantId ?? "",
+                  orderedQuantity,
+                  unitCostCents,
+                })
+              ),
+            }}
+          />
+        )}
+        <PurchaseOrderActions
+          id={order.id}
+          status={order.status}
+          canSend={canSend}
+          canCancel={canCancel}
+          canReceive={canReceive}
+          items={order.items}
+          lots={lots}
+        />
+      </main>
+    </Shell>
+  );
+}

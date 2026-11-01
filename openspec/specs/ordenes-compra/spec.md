@@ -1,0 +1,71 @@
+# Órdenes de compra Specification
+
+## Purpose
+
+Permite a una empresa preparar órdenes de compra, enviarlas al proveedor y registrar recepciones controladas, manteniendo un único efecto en existencias, lotes y kardex.
+
+## Requirements
+
+### Requirement: Gestión aislada de órdenes de compra
+El sistema SHALL permitir a usuarios autorizados crear y consultar órdenes y partidas únicamente dentro de su empresa, asociando proveedor, almacén, producto y una variante existente de ese producto, cantidad ordenada y costo unitario en céntimos. Las partidas SHALL requerir variante, pues las operaciones de inventario actuales no admiten una variante nula. El estado SHALL usar los valores existentes `draft`, `sent`, `partial`, `received` y `cancelled`. Solo las órdenes `draft` SHALL ser editables o cancelables; las órdenes `sent` podrán recibirse, pero no editarse ni cancelarse, y `partial`, `received` y `cancelled` no podrán editarse ni cancelarse.
+
+#### Scenario: Acceso a órdenes de otra empresa
+- **WHEN** un usuario consulta o modifica una orden que pertenece a otra empresa
+- **THEN** el servidor SHALL denegar la operación sin revelar datos de la orden
+
+#### Scenario: Crear orden borrador
+- **WHEN** un usuario con permiso crea una orden con referencias pertenecientes a su empresa
+- **THEN** el sistema SHALL persistirla en estado `draft` con sus partidas y cantidades válidas
+
+#### Scenario: Partida sin variante existente
+- **WHEN** una partida no identifica una variante existente del producto en la empresa activa
+- **THEN** el sistema SHALL rechazarla antes de persistir la orden o modificar inventario
+
+#### Scenario: Editar o cancelar borrador
+- **WHEN** un usuario autorizado modifica o cancela una orden `draft`
+- **THEN** el sistema SHALL aplicar el cambio y, al cancelarla, pasarla a `cancelled`
+
+#### Scenario: Mutar orden posterior al borrador
+- **WHEN** se intenta editar o cancelar una orden `sent`, `partial`, `received` o `cancelled`
+- **THEN** el sistema SHALL rechazar la transición y conservar orden, recepciones e inventario
+
+### Requirement: Envío de orden al proveedor
+El sistema SHALL permitir la transición de una orden elegible a `sent` como registro de que se envió al proveedor, sin implicar envío automático de correo ni integración externa.
+
+#### Scenario: Enviar orden
+- **WHEN** un usuario autorizado confirma el envío de una orden borrador
+- **THEN** el sistema SHALL cambiar su estado a `sent` y conservar proveedor, almacén y partidas
+
+### Requirement: Recepciones parciales y completas
+El sistema SHALL acumular recepciones por partida sin permitir que la cantidad recibida acumulada exceda la ordenada. Cada recepción SHALL incluir una clave de idempotencia estable y un registro persistente de sus partidas. Una recepción aceptada SHALL generar una única operación de entrada de inventario, manteniendo coherencia de stock, lotes y kardex.
+
+#### Scenario: Recepción parcial
+- **WHEN** se registra una cantidad positiva inferior a la cantidad pendiente
+- **THEN** el sistema SHALL actualizar el acumulado y el estado a `partial` sin exceder lo ordenado
+
+#### Scenario: Recepción completa
+- **WHEN** las recepciones acumuladas completan todas las partidas
+- **THEN** el sistema SHALL marcar la orden `received` y reflejar una sola entrada por cantidad recibida en stock, lotes y kardex
+
+#### Scenario: Sobre-recepción
+- **WHEN** la recepción propuesta haría que una partida supere su cantidad ordenada
+- **THEN** el sistema SHALL rechazarla sin modificar la orden ni el inventario
+
+#### Scenario: Reintento concurrente de recepción
+- **WHEN** se reintenta o compite concurrentemente el mismo registro de recepción
+- **THEN** el sistema SHALL aplicar como máximo una vez el incremento de recibido y su operación de inventario
+
+#### Scenario: Reintento con la misma clave y contenido
+- **WHEN** se repite una recepción con la misma clave de idempotencia y el mismo contenido
+- **THEN** el sistema SHALL devolver el resultado previamente registrado sin volver a incrementar cantidades ni inventario
+
+#### Scenario: Reutilizar clave con contenido distinto
+- **WHEN** se presenta una clave de idempotencia ya registrada con partidas o cantidades diferentes
+- **THEN** el sistema SHALL rechazar la solicitud sin modificar la recepción ni el inventario
+
+### Requirement: Autorización de órdenes de compra
+El sistema SHALL autorizar las acciones en servidor con los permisos existentes: `READ_ORDER` para consultar, `CREATE_ORDER` para crear, `UPDATE_ORDER` para editar borradores, `APPROVE_ORDER` para enviar, `RECEIVE_ORDER` para recibir y `DELETE_ORDER` para cancelar borradores.
+
+#### Scenario: Usuario sin permiso de recepción
+- **WHEN** un usuario sin `RECEIVE_ORDER` intenta recibir una orden
+- **THEN** el servidor SHALL denegar la operación sin cambiar orden ni inventario

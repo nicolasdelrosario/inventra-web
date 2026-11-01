@@ -1,0 +1,87 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+
+import { getApiErrorMessage } from "@/lib/api-error";
+import { api } from "@/lib/eden";
+import type {
+  CreatePurchaseOrderSchema,
+  ReceivePurchaseOrderSchema,
+} from "@/models/purchase-orders/schemas";
+
+function usePurchaseOrderMutation<TVariables>(
+  mutationFn: (variables: TVariables) => Promise<unknown>
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["purchase-orders"] });
+      queryClient.invalidateQueries({ queryKey: ["stock"] });
+      queryClient.invalidateQueries({ queryKey: ["lots"] });
+      queryClient.invalidateQueries({ queryKey: ["kardex"] });
+    },
+  });
+}
+
+export function useCreatePurchaseOrder() {
+  return usePurchaseOrderMutation(async (data: CreatePurchaseOrderSchema) => {
+    const response = await api.v1["purchase-orders"].post(data);
+    if (response.error) {
+      throw new Error(
+        getApiErrorMessage(response.error, "Error al crear la orden")
+      );
+    }
+    return response.data;
+  });
+}
+
+export function useUpdatePurchaseOrder() {
+  return usePurchaseOrderMutation(
+    async ({ id, data }: { id: string; data: CreatePurchaseOrderSchema }) => {
+      const response = await api.v1["purchase-orders"]({ id }).patch(data);
+      if (response.error) {
+        throw new Error(
+          getApiErrorMessage(response.error, "Error al actualizar la orden")
+        );
+      }
+      return response.data;
+    }
+  );
+}
+
+export function useSendPurchaseOrder() {
+  return usePurchaseOrderMutation(async (id: string) => {
+    const response = await api.v1["purchase-orders"]({ id }).send.post();
+    if (response.error) {
+      throw new Error(
+        getApiErrorMessage(response.error, "Error al enviar la orden")
+      );
+    }
+    return response.data;
+  });
+}
+
+export function useCancelPurchaseOrder() {
+  return usePurchaseOrderMutation(async (id: string) => {
+    const response = await api.v1["purchase-orders"]({ id }).delete();
+    if (response.error) {
+      throw new Error(
+        getApiErrorMessage(response.error, "Error al cancelar la orden")
+      );
+    }
+    return response.data;
+  });
+}
+
+export function useReceivePurchaseOrder() {
+  return usePurchaseOrderMutation(
+    async ({ id, data }: { id: string; data: ReceivePurchaseOrderSchema }) => {
+      const response = await api.v1["purchase-orders"]({ id }).receive.post(data);
+      if (response.error) {
+        throw new Error(
+          getApiErrorMessage(response.error, "Error al registrar recepción")
+        );
+      }
+      return response.data;
+    }
+  );
+}

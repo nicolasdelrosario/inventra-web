@@ -1,0 +1,358 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import test from "node:test";
+
+import { and, eq } from "drizzle-orm";
+
+const databaseUrl = process.env.TEST_DATABASE_URL;
+
+test(
+  "purchase receipt retries and concurrent idempotency keys apply inventory once",
+  {
+    skip: !databaseUrl
+      ? "Set TEST_DATABASE_URL to a disposable loopback tenant_test PostgreSQL database"
+      : false,
+  },
+  async () => {
+    const target = new URL(databaseUrl!);
+    assert.ok(["127.0.0.1", "localhost", "::1"].includes(target.hostname));
+    assert.equal(target.pathname, "/tenant_test");
+    assert.equal(process.env.INTEGRATION_ALLOW_SCHEMA_RESET, "1");
+    Object.assign(process.env, {
+      NODE_ENV: "test",
+      DATABASE_URL: databaseUrl,
+      JWT_SECRET: "purchase-order-test-secret-never-use-in-production",
+      COOKIE_SECURE: "false",
+      NEXT_PUBLIC_API_URL: "http://localhost:3000",
+    });
+
+    const { Client } = await import("pg");
+    const client = new Client({ connectionString: databaseUrl });
+    await client.connect();
+    let integrationDb: { $client: { end: () => Promise<void> } } | undefined;
+    try {
+      const tables = await client.query(
+        "select table_name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'"
+      );
+      if (tables.rowCount === 0) {
+        const schema = execFileSync(
+          "./node_modules/.bin/drizzle-kit",
+          [
+            "export",
+            "--dialect",
+            "postgresql",
+            "--schema",
+            "./src/server/db/schema.ts",
+          ],
+          {
+            encoding: "utf8",
+            env: { ...process.env, DATABASE_URL: databaseUrl },
+          }
+        );
+        await client.query(schema);
+      } else {
+        const names = new Set(
+          tables.rows.map((row: { table_name: string }) => row.table_name)
+        );
+        assert.ok(
+          names.has("purchase_order_receipts") &&
+            names.has("purchase_order_receipt_items") &&
+            names.has("kardex") &&
+            names.has("stock"),
+          "Test DB must use the current schema; this test never applies migrations"
+        );
+      }
+
+      const [
+        { db },
+        schema,
+        { PurchaseOrdersService },
+        { createPurchaseOrderSchema },
+        { PurchaseOrderStatus },
+      ] = await Promise.all([
+        import("../src/server/db/index"),
+        import("../src/server/db/schema"),
+        import("../src/models/purchase-orders/mvc/service"),
+        import("../src/models/purchase-orders/schemas"),
+        import("../src/core/constants"),
+      ]);
+      integrationDb = db;
+      const marker = randomUUID();
+      const [company] = await db
+        .insert(schema.companies)
+        .values({ name: `PO test ${marker}`, country: "PE" })
+        .returning();
+      const [otherCompany] = await db
+        .insert(schema.companies)
+        .values({ name: `PO other tenant ${marker}`, country: "PE" })
+        .returning();
+      const [user] = await db
+        .insert(schema.users)
+        .values({
+          name: `PO ${marker}`,
+          paternalLastName: "Test",
+          maternalLastName: "User",
+          email: `po-${marker}@example.test`,
+          password: "unused-test-password",
+        })
+        .returning();
+      if (!company || !otherCompany || !user)
+        throw new Error("Failed to create test company/user");
+
+      const [supplier] = await db
+        .insert(schema.suppliers)
+        .values({ companyId: company.id, name: `Supplier ${marker}` })
+        .returning();
+      const [warehouse] = await db
+        .insert(schema.warehouses)
+        .values({ companyId: company.id, name: `Warehouse ${marker}` })
+        .returning();
+      const [product] = await db
+        .insert(schema.products)
+        .values({
+          companyId: company.id,
+          name: `Product ${marker}`,
+          sku: marker,
+          hasLots: true,
+        })
+        .returning();
+      if (!supplier || !warehouse || !product)
+        throw new Error("Failed to create purchase-order fixtures");
+      const [variant] = await db
+        .insert(schema.productVariants)
+        .values({
+          companyId: company.id,
+          productId: product.id,
+          name: `Variant ${marker}`,
+          sku: `variant-${marker}`,
+          costPriceCents: 1234,
+        })
+        .returning();
+      if (!variant) throw new Error("Failed to create test product variant");
+      const [lot] = await db
+        .insert(schema.lots)
+        .values({
+          companyId: company.id,
+          productId: product.id,
+          variantId: variant.id,
+          warehouseId: warehouse.id,
+          lotNumber: `lot-${marker}`,
+          initialQuantity: 0,
+          currentQuantity: 0,
+        })
+        .returning();
+      if (!lot) throw new Error("Failed to create test lot");
+
+      const companyId = company.id;
+      const userId = user.id;
+      const supplierId = supplier.id;
+      const warehouseId = warehouse.id;
+      const productId = product.id;
+      const variantId = variant.id;
+
+      async function createSentOrder() {
+        const input = createPurchaseOrderSchema.parse({
+          supplierId,
+          warehouseId,
+          items: [
+            {
+              productId,
+              variantId,
+              orderedQuantity: 5,
+              unitCostCents: 1234,
+            },
+          ],
+        });
+        const order = await PurchaseOrdersService.create(
+          input,
+          companyId,
+          userId
+        );
+        await PurchaseOrdersService.send(order.id, companyId);
+        return order.id;
+      }
+
+      const [sameOrderId, competingOrderA, competingOrderB] = await Promise.all(
+        [createSentOrder(), createSentOrder(), createSentOrder()]
+      );
+      await assert.rejects(
+        PurchaseOrdersService.get(sameOrderId, otherCompany.id),
+        /no encontrada/
+      );
+      await assert.rejects(
+        PurchaseOrdersService.create(
+          createPurchaseOrderSchema.parse({
+            supplierId,
+            warehouseId,
+            items: [
+              { productId, variantId, orderedQuantity: 1, unitCostCents: 1234 },
+            ],
+          }),
+          otherCompany.id,
+          userId
+        ),
+        /Proveedor o almacén no encontrado/
+      );
+      const [sameOrder] = await db
+        .select()
+        .from(schema.purchaseOrderItems)
+        .where(eq(schema.purchaseOrderItems.purchaseOrderId, sameOrderId));
+      const [itemA] = await db
+        .select()
+        .from(schema.purchaseOrderItems)
+        .where(eq(schema.purchaseOrderItems.purchaseOrderId, competingOrderA));
+      const [itemB] = await db
+        .select()
+        .from(schema.purchaseOrderItems)
+        .where(eq(schema.purchaseOrderItems.purchaseOrderId, competingOrderB));
+      if (!sameOrder || !itemA || !itemB)
+        throw new Error("Failed to create test purchase-order lines");
+
+      const retryKey = `same-order-${marker}`;
+      const samePayload = {
+        idempotencyKey: retryKey,
+        items: [
+          { purchaseOrderItemId: sameOrder.id, quantity: 3, lotId: lot.id },
+        ],
+      };
+      const retries = await Promise.all([
+        PurchaseOrdersService.receive(
+          sameOrderId,
+          samePayload,
+          company.id,
+          user.id
+        ),
+        PurchaseOrdersService.receive(
+          sameOrderId,
+          samePayload,
+          company.id,
+          user.id
+        ),
+      ]);
+      assert.equal(retries.filter((result) => result.replayed).length, 1);
+      assert.equal(retries.filter((result) => !result.replayed).length, 1);
+      const [partiallyReceivedOrder] = await db
+        .select()
+        .from(schema.purchaseOrders)
+        .where(eq(schema.purchaseOrders.id, sameOrderId));
+      assert.equal(partiallyReceivedOrder?.status, PurchaseOrderStatus.PARTIAL);
+      await assert.rejects(
+        PurchaseOrdersService.receive(
+          sameOrderId,
+          {
+            idempotencyKey: retryKey,
+            items: [
+              { purchaseOrderItemId: sameOrder.id, quantity: 2, lotId: lot.id },
+            ],
+          },
+          company.id,
+          user.id
+        ),
+        /clave de idempotencia/
+      );
+      await assert.rejects(
+        PurchaseOrdersService.receive(
+          sameOrderId,
+          {
+            idempotencyKey: `over-receipt-${marker}`,
+            items: [
+              { purchaseOrderItemId: sameOrder.id, quantity: 3, lotId: lot.id },
+            ],
+          },
+          company.id,
+          user.id
+        ),
+        /excede/
+      );
+
+      const crossOrderKey = `cross-order-${marker}`;
+      const crossOrderResults = await Promise.allSettled([
+        PurchaseOrdersService.receive(
+          competingOrderA,
+          {
+            idempotencyKey: crossOrderKey,
+            items: [
+              { purchaseOrderItemId: itemA.id, quantity: 1, lotId: lot.id },
+            ],
+          },
+          company.id,
+          user.id
+        ),
+        PurchaseOrdersService.receive(
+          competingOrderB,
+          {
+            idempotencyKey: crossOrderKey,
+            items: [
+              { purchaseOrderItemId: itemB.id, quantity: 1, lotId: lot.id },
+            ],
+          },
+          company.id,
+          user.id
+        ),
+      ]);
+      assert.equal(
+        crossOrderResults.filter((result) => result.status === "fulfilled")
+          .length,
+        1
+      );
+      assert.equal(
+        crossOrderResults.filter((result) => result.status === "rejected")
+          .length,
+        1
+      );
+      const rejectedCrossOrder = crossOrderResults.find(
+        (result) => result.status === "rejected"
+      );
+      if (!rejectedCrossOrder || rejectedCrossOrder.status !== "rejected")
+        throw new Error("Expected a domain conflict for the reused key");
+      assert.match(String(rejectedCrossOrder.reason), /clave de idempotencia/);
+
+      const [stockRow] = await db
+        .select()
+        .from(schema.stock)
+        .where(
+          and(
+            eq(schema.stock.companyId, company.id),
+            eq(schema.stock.productId, product.id),
+            eq(schema.stock.variantId, variant.id),
+            eq(schema.stock.warehouseId, warehouse.id)
+          )
+        );
+      const [lotRow] = await db
+        .select()
+        .from(schema.lots)
+        .where(eq(schema.lots.id, lot.id));
+      const receipts = await db
+        .select()
+        .from(schema.purchaseOrderReceipts)
+        .where(eq(schema.purchaseOrderReceipts.companyId, company.id));
+      const movements = await db
+        .select()
+        .from(schema.movements)
+        .where(eq(schema.movements.companyId, company.id));
+      const kardexRows = await db
+        .select()
+        .from(schema.kardex)
+        .where(eq(schema.kardex.companyId, company.id));
+      const movementItems = await db
+        .select()
+        .from(schema.movementItems)
+        .where(eq(schema.movementItems.companyId, company.id));
+
+      assert.equal(stockRow?.quantity, 4);
+      assert.equal(lotRow?.currentQuantity, 4);
+      assert.equal(receipts.length, 2);
+      assert.equal(movements.length, 2);
+      assert.equal(kardexRows.length, 2);
+      assert.equal(movementItems.length, 2);
+      assert.equal(
+        movementItems.every((item) => item.unitCostCents === 1234),
+        true
+      );
+    } finally {
+      await integrationDb?.$client.end();
+      await client.end();
+    }
+  }
+);

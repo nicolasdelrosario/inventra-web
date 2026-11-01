@@ -838,3 +838,54 @@ export const purchaseOrderItems = pgTable(
 
 export type PurchaseOrderItem = typeof purchaseOrderItems.$inferSelect;
 export type NewPurchaseOrderItem = typeof purchaseOrderItems.$inferInsert;
+
+export const purchaseOrderReceipts = pgTable(
+  "purchase_order_receipts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: uuid("company_id")
+      .notNull()
+      .references(() => companies.id, { onDelete: "cascade" }),
+    purchaseOrderId: uuid("purchase_order_id")
+      .notNull()
+      .references(() => purchaseOrders.id, { onDelete: "restrict" }),
+    idempotencyKey: text("idempotency_key").notNull(),
+    movementId: uuid("movement_id")
+      .notNull()
+      .references(() => movements.id, { onDelete: "restrict" }),
+    receivedById: uuid("received_by_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("purchase_order_receipts_company_key_unique").on(
+      t.companyId,
+      t.idempotencyKey
+    ),
+    index("purchase_order_receipts_order_idx").on(t.purchaseOrderId),
+  ]
+);
+export type PurchaseOrderReceipt = typeof purchaseOrderReceipts.$inferSelect;
+
+export const purchaseOrderReceiptItems = pgTable(
+  "purchase_order_receipt_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: uuid("company_id")
+      .notNull()
+      .references(() => companies.id, { onDelete: "cascade" }),
+    receiptId: uuid("receipt_id")
+      .notNull()
+      .references(() => purchaseOrderReceipts.id, { onDelete: "cascade" }),
+    purchaseOrderItemId: uuid("purchase_order_item_id")
+      .notNull()
+      .references(() => purchaseOrderItems.id, { onDelete: "restrict" }),
+    quantity: integer("quantity").notNull(),
+    lotId: uuid("lot_id").references(() => lots.id, { onDelete: "restrict" }),
+    ...timestamps,
+  },
+  (t) => [index("purchase_order_receipt_items_receipt_idx").on(t.receiptId)]
+);
+export type PurchaseOrderReceiptItem =
+  typeof purchaseOrderReceiptItems.$inferSelect;
