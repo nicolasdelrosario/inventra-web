@@ -27,11 +27,23 @@ import {
   warehouses,
 } from "@/server/db/schema";
 
+const stockResponseColumns = {
+  id: stock.id,
+  companyId: stock.companyId,
+  productId: stock.productId,
+  variantId: stock.variantId,
+  warehouseId: stock.warehouseId,
+  quantity: stock.quantity,
+  reservedQuantity: stock.reservedQuantity,
+  createdAt: stock.createdAt,
+  updatedAt: stock.updatedAt,
+};
+
 export abstract class StocksService {
   static async get(companyId: string) {
     return db
       .select({
-        ...getTableColumns(stock),
+        ...stockResponseColumns,
         productName: products.name,
         productSku: products.sku,
         variantName: productVariants.name,
@@ -130,7 +142,7 @@ export abstract class StocksService {
     return db.transaction(async (tx) => {
       const data = await tx
         .select({
-          ...getTableColumns(stock),
+          ...stockResponseColumns,
           productName: products.name,
           productSku: products.sku,
           variantName: productVariants.name,
@@ -177,7 +189,7 @@ export abstract class StocksService {
   static async getById(id: string, companyId: string) {
     const [row] = await db
       .select({
-        ...getTableColumns(stock),
+        ...stockResponseColumns,
         productName: products.name,
         productSku: products.sku,
         variantName: productVariants.name,

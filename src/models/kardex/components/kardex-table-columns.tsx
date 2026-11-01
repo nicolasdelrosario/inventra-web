@@ -81,6 +81,24 @@ export function getKardexTableColumns({
     },
 
     {
+      id: "sequence",
+      accessorKey: "sequence",
+      header: "Secuencia (por clave)",
+      cell: ({ cell }) => {
+        const sequence = cell.getValue<number | null>();
+        return sequence == null ? (
+          <Badge variant="outline">Legado sin secuencia</Badge>
+        ) : (
+          sequence
+        );
+      },
+      meta: {
+        label: "Secuencia (por clave)",
+      },
+      enableSorting: false,
+    },
+
+    {
       id: "type",
       accessorKey: "type",
 

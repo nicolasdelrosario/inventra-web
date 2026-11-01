@@ -309,6 +309,33 @@ test(
         companyId: companyA.id, productId: legacyValueProduct!.id,
         variantId: legacyValueVariant!.id, warehouseId: warehouseA.id, quantity: 3,
       });
+      const [legacyMovement] = await db.insert(schema.movements).values({
+        companyId: companyA.id,
+        responsibleUserId: userA.id,
+        type: MovementType.ENTRY,
+        reason: MovementReason.PURCHASE,
+        warehouseDestinationId: warehouseA.id,
+      }).returning();
+      const [legacyItem] = await db.insert(schema.movementItems).values({
+        companyId: companyA.id,
+        movementId: legacyMovement!.id,
+        productId: legacyValueProduct!.id,
+        variantId: legacyValueVariant!.id,
+        quantity: 3,
+        unitCostCents: 0,
+      }).returning();
+      await db.insert(schema.kardex).values({
+        companyId: companyA.id,
+        movementId: legacyMovement!.id,
+        movementItemId: legacyItem!.id,
+        productId: legacyValueProduct!.id,
+        variantId: legacyValueVariant!.id,
+        warehouseId: warehouseA.id,
+        type: MovementType.ENTRY,
+        reason: MovementReason.PURCHASE,
+        entryQuantity: 3,
+        balanceQuantity: 3,
+      });
       const beforeLegacyCostExit = await countCompanyMovements();
       await assert.rejects(MovementsService.create(createMovementSchema.parse({
         type: MovementType.EXIT,
@@ -320,7 +347,7 @@ test(
           quantity: 1,
           unitCostCents: 1.5,
         }],
-      }), companyA.id, userA.id), /sin un saldo monetario kardex previo/);
+      }), companyA.id, userA.id), /sin secuencia y saldo monetario inicial aprobado/);
       await assert.rejects(MovementsService.create(createMovementSchema.parse({
         type: MovementType.ENTRY,
         reason: MovementReason.PURCHASE,
@@ -331,12 +358,195 @@ test(
           quantity: 1,
           unitCostCents: 1.5,
         }],
-      }), companyA.id, userA.id), /sin un saldo monetario kardex previo/);
+      }), companyA.id, userA.id), /sin secuencia y saldo monetario inicial aprobado/);
       const [legacyValueStock] = await db.select({ quantity: schema.stock.quantity })
         .from(schema.stock)
         .where((await import("drizzle-orm")).eq(schema.stock.productId, legacyValueProduct!.id));
       assert.equal(legacyValueStock?.quantity, 3);
       assert.equal(await countCompanyMovements(), beforeLegacyCostExit);
+      const diagnosticsBefore = await KardexService.getDiagnostics(companyA.id, {
+        page: 1,
+        perPage: 100,
+      });
+      assert.ok(
+        (diagnosticsBefore.data as Array<{ code: string }>).some(
+          (entry) => entry.code === "legacy_kardex_sequence"
+        )
+      );
+      assert.equal(await countCompanyMovements(), beforeLegacyCostExit);
+
+      const [orderedProduct] = await db.insert(schema.products).values({
+        name: `Sequence order ${marker}`, sku: `sequence-order-${marker}`, companyId: companyA.id,
+      }).returning();
+      const [orderedVariant] = await db.insert(schema.productVariants).values({
+        name: `Sequence order variant ${marker}`, sku: `sequence-order-variant-${marker}`,
+        companyId: companyA.id, productId: orderedProduct!.id,
+      }).returning();
+      const createOrderedEntry = (quantity: number) => createMovementSchema.parse({
+        type: MovementType.ENTRY,
+        reason: MovementReason.PURCHASE,
+        warehouseDestinationId: warehouseA.id,
+        items: [{ productId: orderedProduct!.id, variantId: orderedVariant!.id, quantity }],
+      });
+      await MovementsService.create(createMovementSchema.parse({
+        type: MovementType.ENTRY,
+        reason: MovementReason.PURCHASE,
+        warehouseDestinationId: warehouseA.id,
+        items: [
+          { productId: orderedProduct!.id, variantId: orderedVariant!.id, quantity: 2 },
+          { productId: orderedProduct!.id, variantId: orderedVariant!.id, quantity: 3 },
+        ],
+      }), companyA.id, userA.id);
+      let orderedEntries = await db.select().from(schema.kardex).where(
+        (await import("drizzle-orm")).eq(schema.kardex.productId, orderedProduct!.id)
+      ).orderBy((await import("drizzle-orm")).asc(schema.kardex.sequence));
+      assert.deepEqual(orderedEntries.map(({ sequence, balanceQuantity }) => [sequence, balanceQuantity]), [
+        [1, 2],
+        [2, 5],
+      ]);
+      await db.update(schema.kardex).set({ createdAt: new Date("2000-01-01T00:00:00Z") })
+        .where((await import("drizzle-orm")).and(
+          (await import("drizzle-orm")).eq(schema.kardex.productId, orderedProduct!.id),
+          (await import("drizzle-orm")).eq(schema.kardex.sequence, 2),
+        ));
+      await db.update(schema.kardex).set({ createdAt: new Date("2099-01-01T00:00:00Z") })
+        .where((await import("drizzle-orm")).and(
+          (await import("drizzle-orm")).eq(schema.kardex.productId, orderedProduct!.id),
+          (await import("drizzle-orm")).eq(schema.kardex.sequence, 1),
+        ));
+      assert.deepEqual(
+        (await KardexService.getProductHistory(orderedProduct!.id, companyA.id))
+          .map(({ sequence }) => sequence),
+        [2, 1]
+      );
+      await Promise.all([
+        MovementsService.create(createOrderedEntry(1), companyA.id, userA.id),
+        MovementsService.create(createOrderedEntry(1), companyA.id, userA.id),
+      ]);
+      orderedEntries = await db.select().from(schema.kardex).where(
+        (await import("drizzle-orm")).eq(schema.kardex.productId, orderedProduct!.id)
+      ).orderBy((await import("drizzle-orm")).asc(schema.kardex.sequence));
+      assert.deepEqual(orderedEntries.map(({ sequence, balanceQuantity }) => [sequence, balanceQuantity]), [
+        [1, 2],
+        [2, 5],
+        [3, 6],
+        [4, 7],
+      ]);
+      await db.update(schema.kardex).set({ createdAt: new Date("2098-01-01T00:00:00Z") })
+        .where((await import("drizzle-orm")).and(
+          (await import("drizzle-orm")).eq(schema.kardex.productId, orderedProduct!.id),
+          (await import("drizzle-orm")).eq(schema.kardex.sequence, 3),
+        ));
+      await db.update(schema.kardex).set({ createdAt: new Date("2001-01-01T00:00:00Z") })
+        .where((await import("drizzle-orm")).and(
+          (await import("drizzle-orm")).eq(schema.kardex.productId, orderedProduct!.id),
+          (await import("drizzle-orm")).eq(schema.kardex.sequence, 4),
+        ));
+      assert.deepEqual(
+        (await KardexService.getProductHistory(orderedProduct!.id, companyA.id))
+          .map(({ sequence }) => sequence),
+        [4, 3, 2, 1]
+      );
+
+      const [costProduct] = await db.insert(schema.products).values({
+        name: `Cost cents ${marker}`, sku: `cost-cents-${marker}`, companyId: companyA.id,
+      }).returning();
+      const [costVariant] = await db.insert(schema.productVariants).values({
+        name: `Cost cents variant ${marker}`, sku: `cost-cents-variant-${marker}`,
+        companyId: companyA.id, productId: costProduct!.id,
+      }).returning();
+      const createCostEntry = (quantity: number, unitCostCents?: number) => createMovementSchema.parse({
+        type: MovementType.ENTRY,
+        reason: MovementReason.PURCHASE,
+        warehouseDestinationId: warehouseA.id,
+        items: [{
+          productId: costProduct!.id,
+          variantId: costVariant!.id,
+          quantity,
+          unitCostCents,
+        }],
+      });
+      await MovementsService.create(createCostEntry(2, 1.5), companyA.id, userA.id);
+      await MovementsService.create(createCostEntry(1), companyA.id, userA.id);
+      const costEntries = await db.select().from(schema.kardex).where(
+        (await import("drizzle-orm")).eq(schema.kardex.productId, costProduct!.id)
+      ).orderBy((await import("drizzle-orm")).asc(schema.kardex.sequence));
+      assert.deepEqual(costEntries.map(({ unitCostCents, totalCostCents, balanceValueCents }) => [
+        unitCostCents,
+        totalCostCents,
+        balanceValueCents,
+      ]), [
+        [150, 300, 300],
+        [0, 0, 300],
+      ]);
+      await MovementsService.create(createMovementSchema.parse({
+        type: MovementType.EXIT,
+        reason: MovementReason.SALE,
+        warehouseOriginId: warehouseA.id,
+        items: [{
+          productId: costProduct!.id,
+          variantId: costVariant!.id,
+          quantity: 1,
+          unitCostCents: 1.5,
+        }],
+      }), companyA.id, userA.id);
+      const [exitEntry] = await db.select().from(schema.kardex).where(
+        (await import("drizzle-orm")).and(
+          (await import("drizzle-orm")).eq(schema.kardex.productId, costProduct!.id),
+          (await import("drizzle-orm")).eq(schema.kardex.warehouseId, warehouseA.id),
+        )
+      ).orderBy((await import("drizzle-orm")).desc(schema.kardex.sequence)).limit(1);
+      assert.deepEqual(
+        [exitEntry?.unitCostCents, exitEntry?.totalCostCents, exitEntry?.balanceValueCents],
+        [150, 150, 150]
+      );
+      const costTransfer = await MovementsService.create(createMovementSchema.parse({
+        type: MovementType.TRANSFER,
+        reason: MovementReason.MANUAL,
+        warehouseOriginId: warehouseA.id,
+        warehouseDestinationId: warehouseA2.id,
+        items: [{
+          productId: costProduct!.id,
+          variantId: costVariant!.id,
+          quantity: 1,
+          unitCostCents: 1.5,
+        }],
+      }), companyA.id, userA.id);
+      const transferEntries = await KardexService.getMovementHistory(costTransfer.id, companyA.id);
+      assert.deepEqual(
+        transferEntries.map(({ unitCostCents, totalCostCents, balanceValueCents }) => [
+          unitCostCents,
+          totalCostCents,
+          balanceValueCents,
+        ]).sort((a, b) => a[2]! - b[2]!),
+        [[150, 150, 0], [150, 150, 150]]
+      );
+      await db.update(schema.stock).set({ quantity: 4 }).where(
+        (await import("drizzle-orm")).eq(schema.stock.productId, costProduct!.id)
+      );
+      const diagnosticMovementCount = await countCompanyMovements();
+      const firstDiagnosticPage = await KardexService.getDiagnostics(companyA.id, {
+        page: 1,
+        perPage: 1,
+      });
+      const secondDiagnosticPage = await KardexService.getDiagnostics(companyA.id, {
+        page: 2,
+        perPage: 1,
+      });
+      assert.ok(firstDiagnosticPage.pageCount >= 2);
+      assert.ok(
+        (secondDiagnosticPage.data as Array<{ code: string }>).some(
+          (entry) => entry.code === "stock_kardex_quantity"
+        )
+      );
+      const [stockAfterDiagnostics] = await db.select({ quantity: schema.stock.quantity })
+        .from(schema.stock)
+        .where((await import("drizzle-orm")).eq(schema.stock.productId, costProduct!.id));
+      assert.equal(stockAfterDiagnostics?.quantity, 4);
+      assert.equal(await countCompanyMovements(), diagnosticMovementCount);
+      await assert.rejects(ProductsService.delete(costProduct!.id, companyA.id));
+      await assert.rejects(ProductVariantsService.delete(costVariant!.id, companyA.id));
+      await assert.rejects(WarehousesService.delete(warehouseA.id, companyA.id));
 
       const zeroBaselineMovements = await countCompanyMovements();
       await StocksService.adjust(
@@ -363,6 +573,12 @@ test(
 
       const stockMovementCount = await countCompanyMovements();
       const stockKardexCount = await countCompanyKardex();
+      const [stockSequenceBefore] = await db.select({ sequence: schema.stock.kardexSequence })
+        .from(schema.stock)
+        .where((await import("drizzle-orm")).and(
+          (await import("drizzle-orm")).eq(schema.stock.productId, productA.id),
+          (await import("drizzle-orm")).eq(schema.stock.warehouseId, warehouseA.id),
+        ));
       await StocksService.adjust(adjustInput(12), companyA.id, userA.id);
       assert.equal(await stockQuantity(warehouseA.id), 12);
       assert.equal(await countCompanyMovements(), stockMovementCount + 1);
@@ -372,8 +588,9 @@ test(
           (await import("drizzle-orm")).eq(schema.kardex.productId, productA.id),
           (await import("drizzle-orm")).eq(schema.kardex.warehouseId, warehouseA.id),
         )
-      );
+      ).orderBy((await import("drizzle-orm")).desc(schema.kardex.sequence)).limit(1);
       assert.equal(increaseEntry?.balanceQuantity, 12);
+      assert.equal(increaseEntry?.sequence, (stockSequenceBefore?.sequence ?? 0) + 1);
       await StocksService.adjust(adjustInput(8), companyA.id, userA.id);
       assert.equal(await stockQuantity(warehouseA.id), 8);
       const [decreaseEntry] = await db.select().from(schema.kardex).where(
@@ -381,10 +598,16 @@ test(
           (await import("drizzle-orm")).eq(schema.kardex.productId, productA.id),
           (await import("drizzle-orm")).eq(schema.kardex.warehouseId, warehouseA.id),
         )
-      ).orderBy((await import("drizzle-orm")).desc(schema.kardex.createdAt)).limit(1);
+      ).orderBy((await import("drizzle-orm")).desc(schema.kardex.sequence)).limit(1);
       assert.equal(decreaseEntry?.balanceQuantity, 8);
       const afterDeltaMovements = await countCompanyMovements();
       const afterDeltaKardex = await countCompanyKardex();
+      const [sequenceBeforeRollback] = await db.select({ sequence: schema.stock.kardexSequence })
+        .from(schema.stock)
+        .where((await import("drizzle-orm")).and(
+          (await import("drizzle-orm")).eq(schema.stock.productId, productA.id),
+          (await import("drizzle-orm")).eq(schema.stock.warehouseId, warehouseA.id),
+        ));
       await StocksService.adjust(adjustInput(8), companyA.id, userA.id);
       assert.equal(await countCompanyMovements(), afterDeltaMovements);
       assert.equal(await countCompanyKardex(), afterDeltaKardex);
@@ -409,6 +632,13 @@ test(
         await client.query("DROP FUNCTION reject_kardex_for_test()");
       }
       assert.equal(await stockQuantity(warehouseA.id), 8);
+      const [sequenceAfterRollback] = await db.select({ sequence: schema.stock.kardexSequence })
+        .from(schema.stock)
+        .where((await import("drizzle-orm")).and(
+          (await import("drizzle-orm")).eq(schema.stock.productId, productA.id),
+          (await import("drizzle-orm")).eq(schema.stock.warehouseId, warehouseA.id),
+        ));
+      assert.equal(sequenceAfterRollback?.sequence, sequenceBeforeRollback?.sequence);
       assert.equal(await countCompanyMovements(), afterDeltaMovements);
       assert.equal(await countCompanyKardex(), afterDeltaKardex);
       assert.equal((await db.select().from(schema.movementItems).where(
@@ -617,13 +847,14 @@ test(
       assert.equal(movementDetail.items[0]?.productName, null);
       assert.equal(movementDetail.items[0]?.variantName, null);
       assert.equal(movementDetail.items[0]?.lotNumber, null);
-      const movementsQuery = await movementsSearchParamsCache.parse({});
+      const movementsQuery = await movementsSearchParamsCache.parse({ perPage: "100" });
       const movementList = await MovementsService.getAll(movementsQuery, companyA.id);
       const visibleMovement = movementList.data.find((movement) => movement.id === movementA.id);
       assert.ok(visibleMovement);
       assert.equal(visibleMovement.warehouseOriginName, null);
       assert.equal(visibleMovement.responsibleUserEmail, null);
       const stockDetail = await StocksService.getById(crossStock.id, companyA.id);
+      assert.equal("kardexSequence" in stockDetail, false);
       assert.equal(stockDetail.productName, null);
       assert.equal(stockDetail.variantName, null);
       assert.equal(stockDetail.warehouseName, null);

@@ -1,0 +1,76 @@
+## Purpose
+
+Esta capacidad define un kardex ordenable de forma estable y protege la continuidad de los saldos e historial frente a cambios o eliminación de entidades relacionadas.
+
+## ADDED Requirements
+
+### Requirement: Orden total y saldos consecutivos
+El sistema MUST mantener una secuencia monotónica persistida por clave de inventario (empresa, producto, variante y almacén). La asignación/incremento MUST ocurrir en la sección serializada que actualiza el saldo y en la misma transacción que registra el evento kardex. Para eventos con secuencia de una misma clave, el cálculo del balance y su historial MUST usarla como orden de verdad; `createdAt` y UUID MUST NOT sustituirla. La secuencia MUST NOT interpretarse como orden global entre claves distintas.
+
+#### Scenario: Varias partidas de la misma clave en una transacción
+- **WHEN** una transacción procesa varias partidas que modifican la misma clave de inventario
+- **THEN** cada evento MUST recibir secuencia estrictamente creciente en el orden serializado de actualización y cada balance MUST partir del balance del evento anterior
+
+#### Scenario: Transacciones concurrentes con timestamps distintos
+- **WHEN** transacciones concurrentes modifican la misma clave y su orden por `createdAt` difiere del orden serializado en que actualizan el saldo
+- **THEN** kardex y balances MUST seguir la secuencia monotónica asignada durante las actualizaciones serializadas, independientemente de timestamps o UUID
+
+#### Scenario: Lecturas repetidas
+- **WHEN** se consulta el historial sin cambios de datos
+- **THEN** el sistema MUST devolver los eventos en el mismo orden total
+
+#### Scenario: Vista que combina varias claves
+- **WHEN** una consulta combina eventos de productos, variantes o almacenes distintos
+- **THEN** cada evento MUST conservar e identificar su secuencia por clave, y la presentación MUST NOT afirmar que dichas secuencias comparan el orden global entre claves
+
+#### Scenario: Historial anterior sin secuencia
+- **WHEN** se despliega la secuencia para eventos nuevos y hay registros históricos sin número de secuencia
+- **THEN** el sistema MUST dejar esos registros sin orden inventado ni recomputación de saldos y MUST limitarse a diagnóstico/plan de migración sujeto a aprobación explícita
+
+#### Scenario: Historial mixto antes y después del despliegue
+- **WHEN** una consulta incluye registros históricos sin secuencia y eventos nuevos con secuencia
+- **THEN** el sistema MUST identificar los registros sin secuencia como históricos no ordenados por el nuevo criterio y MUST NOT presentarlos como si compartieran una secuencia reconstruida
+
+### Requirement: Valores en céntimos sin imponer valoración
+El sistema MUST conservar importes en céntimos y exigir coherencia aritmética del importe registrado por cada evento y balance asociado. La especificación MUST NOT imponer FIFO, costo promedio u otra política de valoración no acordada.
+
+#### Scenario: Movimiento con importe conocido
+- **WHEN** una partida se registra con costo unitario en céntimos
+- **THEN** el importe total del evento MUST ser cantidad por costo unitario y el balance de valor MUST ser consistente con el evento según el criterio de valoración vigente
+
+#### Scenario: No existe costo provisto
+- **WHEN** una operación no incluye costo
+- **THEN** el historial MUST representar esa ausencia según el comportamiento explícito del dominio y MUST NOT inferir un método contable
+
+#### Scenario: Costo positivo con historial legado sin secuencia
+- **WHEN** se intenta registrar un evento con costo positivo para una clave que tiene historial sin secuencia
+- **THEN** el sistema MUST rechazar el evento sin modificar saldos hasta que exista un saldo monetario inicial aprobado
+
+### Requirement: Preservar historial referenciado
+El sistema MUST impedir que la eliminación de producto, variante, almacén o lote referenciado destruya movimientos o registros kardex. Cuando corresponda, MUST ofrecer desactivación o denegar eliminación física y conservar identificadores y asociaciones históricas.
+
+#### Scenario: Eliminar entidad referenciada
+- **WHEN** se solicita eliminar una entidad con movimientos, stock o registros kardex asociados
+- **THEN** el sistema MUST preservar el historial, rechazando el borrado destructivo o usando una estrategia no destructiva
+
+#### Scenario: Desactivar entidad con historial
+- **WHEN** se desactiva una entidad usada en registros previos
+- **THEN** las consultas históricas MUST seguir mostrando esos registros con su trazabilidad disponible
+
+### Requirement: Diagnóstico histórico no destructivo
+La detección de divergencias entre stock, lotes y kardex MUST ser de solo lectura y no modificar los datos. La reconciliación y creación de movimientos compensatorios quedan fuera de esta capacidad y MUST requerir una decisión y aprobación explícitas en un cambio posterior.
+
+#### Scenario: Se detecta discrepancia
+- **WHEN** una revisión encuentra saldos históricos divergentes
+- **THEN** el sistema MUST informar la discrepancia sin reescribir registros ni saldos
+
+#### Scenario: Diagnóstico sin reconciliación
+- **WHEN** el diagnóstico informa una discrepancia
+- **THEN** el sistema MUST conservar stock, lotes, movimientos e historial sin cambios
+
+### Requirement: Acceso al historial
+El sistema MUST aplicar separación por empresa y autorización en servidor a lecturas y operaciones de historial, según `validar-aislamiento-multiempresa` y `asegurar-acceso-y-membresias`.
+
+#### Scenario: Consulta de historial ajeno
+- **WHEN** se consulta un kardex asociado a una empresa distinta de la activa
+- **THEN** el sistema MUST denegar la consulta sin revelar registros

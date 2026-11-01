@@ -7,7 +7,9 @@ import {
   getTableColumns,
   gte,
   inArray,
+  isNull,
   lte,
+  sql,
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
@@ -22,6 +24,7 @@ import {
   movements,
   products,
   productVariants,
+  stock,
   users,
   warehouses,
 } from "@/server/db/schema";
@@ -30,6 +33,112 @@ type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 const responsibleMembership = alias(memberships, "kardex_responsible_membership");
 
 export abstract class KardexService {
+  static async getDiagnostics(
+    companyId: string,
+    { page, perPage }: { page: number; perPage: number }
+  ) {
+    const offset = (page - 1) * perPage;
+    const result = await db.execute(sql`
+      WITH inventory AS (
+        SELECT
+          s.company_id,
+          s.product_id,
+          s.variant_id,
+          s.warehouse_id,
+          s.quantity AS stock_quantity,
+          p.has_lots,
+          (
+            SELECT k.balance_quantity
+            FROM kardex k
+            WHERE k.company_id = s.company_id
+              AND k.product_id = s.product_id
+              AND k.variant_id = s.variant_id
+              AND k.warehouse_id = s.warehouse_id
+              AND k.sequence IS NOT NULL
+            ORDER BY k.sequence DESC
+            LIMIT 1
+          ) AS kardex_quantity,
+          (
+            SELECT COALESCE(SUM(l.current_quantity), 0)::integer
+            FROM lots l
+            WHERE l.company_id = s.company_id
+              AND l.product_id = s.product_id
+              AND l.variant_id = s.variant_id
+              AND l.warehouse_id = s.warehouse_id
+          ) AS lot_quantity
+        FROM stock s
+        INNER JOIN products p
+          ON p.id = s.product_id AND p.company_id = s.company_id
+        WHERE s.company_id = ${companyId}
+      ), diagnostics AS (
+        SELECT
+          'legacy_kardex_sequence'::text AS code,
+          k.company_id,
+          k.product_id,
+          k.variant_id,
+          k.warehouse_id,
+          k.id AS kardex_id,
+          NULL::integer AS stock_quantity,
+          NULL::integer AS kardex_quantity,
+          NULL::integer AS lot_quantity
+        FROM kardex k
+        WHERE k.company_id = ${companyId} AND k.sequence IS NULL
+
+        UNION ALL
+
+        SELECT
+          'stock_kardex_quantity',
+          i.company_id,
+          i.product_id,
+          i.variant_id,
+          i.warehouse_id,
+          NULL::uuid,
+          i.stock_quantity,
+          i.kardex_quantity,
+          NULL::integer
+        FROM inventory i
+        WHERE i.kardex_quantity IS NOT NULL
+          AND i.stock_quantity <> i.kardex_quantity
+
+        UNION ALL
+
+        SELECT
+          'stock_lots_quantity',
+          i.company_id,
+          i.product_id,
+          i.variant_id,
+          i.warehouse_id,
+          NULL::uuid,
+          i.stock_quantity,
+          NULL::integer,
+          i.lot_quantity
+        FROM inventory i
+        WHERE i.has_lots AND i.stock_quantity <> i.lot_quantity
+      ), total AS (
+        SELECT COUNT(*)::integer AS value FROM diagnostics
+      ), page_rows AS (
+        SELECT *
+        FROM diagnostics
+        ORDER BY code, product_id, variant_id, warehouse_id, kardex_id
+        LIMIT ${perPage} OFFSET ${offset}
+      )
+      SELECT
+        total.value AS total,
+        COALESCE((SELECT json_agg(page_rows) FROM page_rows), '[]'::json) AS data
+      FROM total
+    `);
+
+    const row = result.rows[0] as
+      | { total: number; data: unknown[] }
+      | undefined;
+    return {
+      data: row?.data ?? [],
+      page,
+      perPage,
+      pageCount: Math.ceil((row?.total ?? 0) / perPage),
+    };
+  }
+
   static async getAll(input: GetKardexSchema, companyId: string) {
     const offset = (input.page - 1) * input.perPage;
 
@@ -107,7 +216,10 @@ export abstract class KardexService {
 
     const columns = getTableColumns(kardex);
 
-    const orderBy =
+    const isDefaultHistorySort =
+      input.sort.length === 0 ||
+      (input.sort.length === 1 && String(input.sort[0]?.id) === "createdAt");
+    const requestedOrderBy =
       input.sort.length > 0
         ? input.sort
             .map((item) => {
@@ -121,6 +233,16 @@ export abstract class KardexService {
             })
             .filter((v) => v !== null)
         : [desc(kardex.createdAt)];
+    const orderBy = isDefaultHistorySort
+      ? [
+          asc(kardex.productId),
+          asc(kardex.variantId),
+          asc(kardex.warehouseId),
+          sql`${kardex.sequence} ${input.sort[0]?.desc === false ? sql`ASC` : sql`DESC`} NULLS LAST`,
+          desc(kardex.createdAt),
+          desc(kardex.id),
+        ]
+      : requestedOrderBy;
 
     return db.transaction(async (tx) => {
       const data = await tx
@@ -295,18 +417,42 @@ export abstract class KardexService {
       previousBalanceQuantity?: number;
     }
   ) {
+    const inventoryKey = and(
+      eq(kardex.companyId, companyId),
+      eq(kardex.productId, productId),
+      eq(kardex.variantId, variantId),
+      eq(kardex.warehouseId, warehouseId)
+    );
+    const [legacyEntry] = await tx
+      .select({ id: kardex.id })
+      .from(kardex)
+      .where(and(inventoryKey, isNull(kardex.sequence)))
+      .limit(1);
+    if (legacyEntry && unitCostCents > 0) {
+      throw new ServiceError(
+        "No se puede registrar un costo positivo mientras exista historial kardex sin secuencia y saldo monetario inicial aprobado"
+      );
+    }
+
+    const [stockRow] = await tx
+      .update(stock)
+      .set({ kardexSequence: sql`${stock.kardexSequence} + 1` })
+      .where(
+        and(
+          eq(stock.companyId, companyId),
+          eq(stock.productId, productId),
+          eq(stock.variantId, variantId),
+          eq(stock.warehouseId, warehouseId)
+        )
+      )
+      .returning({ sequence: stock.kardexSequence });
+    if (!stockRow) throw new ServiceError("Stock no encontrado");
+
     const [lastEntry] = await tx
       .select()
       .from(kardex)
-      .where(
-        and(
-          eq(kardex.companyId, companyId),
-          eq(kardex.productId, productId),
-          eq(kardex.variantId, variantId),
-          eq(kardex.warehouseId, warehouseId)
-        )
-      )
-      .orderBy(desc(kardex.createdAt))
+      .where(and(inventoryKey, sql`${kardex.sequence} IS NOT NULL`))
+      .orderBy(desc(kardex.sequence))
       .limit(1);
 
     const previousQuantity =
@@ -314,7 +460,7 @@ export abstract class KardexService {
 
     const previousBalanceValue = lastEntry?.balanceValueCents ?? 0;
 
-    if (!lastEntry && previousQuantity > 0 && unitCostCents > 0) {
+    if (!legacyEntry && !lastEntry && previousQuantity > 0 && unitCostCents > 0) {
       throw new ServiceError(
         "No se puede calcular el valor del movimiento sin un saldo monetario kardex previo"
       );
@@ -350,6 +496,7 @@ export abstract class KardexService {
         lotId: lotId ?? null,
         type,
         reason,
+        sequence: stockRow.sequence,
         entryQuantity,
         exitQuantity,
         balanceQuantity,
@@ -393,7 +540,13 @@ export abstract class KardexService {
       .where(
         and(eq(kardex.productId, productId), eq(kardex.companyId, companyId))
       )
-      .orderBy(desc(kardex.createdAt));
+      .orderBy(
+        asc(kardex.variantId),
+        asc(kardex.warehouseId),
+        sql`${kardex.sequence} DESC NULLS LAST`,
+        desc(kardex.createdAt),
+        desc(kardex.id)
+      );
   }
 
   static async getWarehouseHistory(warehouseId: string, companyId: string) {
@@ -424,7 +577,13 @@ export abstract class KardexService {
           eq(kardex.companyId, companyId)
         )
       )
-      .orderBy(desc(kardex.createdAt));
+      .orderBy(
+        asc(kardex.productId),
+        asc(kardex.variantId),
+        sql`${kardex.sequence} DESC NULLS LAST`,
+        desc(kardex.createdAt),
+        desc(kardex.id)
+      );
   }
 
   static async getMovementHistory(movementId: string, companyId: string) {
@@ -458,6 +617,13 @@ export abstract class KardexService {
       .where(
         and(eq(kardex.movementId, movementId), eq(kardex.companyId, companyId))
       )
-      .orderBy(asc(kardex.createdAt));
+      .orderBy(
+        asc(kardex.productId),
+        asc(kardex.variantId),
+        asc(kardex.warehouseId),
+        sql`${kardex.sequence} DESC NULLS LAST`,
+        desc(kardex.createdAt),
+        desc(kardex.id)
+      );
   }
 }

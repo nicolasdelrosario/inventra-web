@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   AnyPgColumn,
   boolean,
@@ -505,18 +506,19 @@ export const stock = pgTable(
 
     productId: uuid("product_id")
       .notNull()
-      .references(() => products.id, { onDelete: "cascade" }),
+      .references(() => products.id, { onDelete: "restrict" }),
 
     variantId: uuid("variant_id")
       .notNull()
-      .references(() => productVariants.id, { onDelete: "cascade" }),
+      .references(() => productVariants.id, { onDelete: "restrict" }),
 
     warehouseId: uuid("warehouse_id")
       .notNull()
-      .references(() => warehouses.id, { onDelete: "cascade" }),
+      .references(() => warehouses.id, { onDelete: "restrict" }),
 
     quantity: integer("quantity").notNull().default(0),
     reservedQuantity: integer("reserved_quantity").notNull().default(0),
+    kardexSequence: integer("kardex_sequence").notNull().default(0),
 
     ...timestamps,
   },
@@ -547,15 +549,15 @@ export const lots = pgTable(
 
     productId: uuid("product_id")
       .notNull()
-      .references(() => products.id, { onDelete: "cascade" }),
+      .references(() => products.id, { onDelete: "restrict" }),
 
     variantId: uuid("variant_id")
       .notNull()
-      .references(() => productVariants.id, { onDelete: "cascade" }),
+      .references(() => productVariants.id, { onDelete: "restrict" }),
 
     warehouseId: uuid("warehouse_id")
       .notNull()
-      .references(() => warehouses.id, { onDelete: "cascade" }),
+      .references(() => warehouses.id, { onDelete: "restrict" }),
 
     lotNumber: text("lot_number").notNull(),
 
@@ -597,18 +599,17 @@ export const movements = pgTable(
 
     type: movementTypeEnum("type").notNull(),
     reason: movementReasonEnum("reason").notNull(),
-
     referenceNumber: text("reference_number"),
     notes: text("notes"),
 
     warehouseOriginId: uuid("warehouse_origin_id").references(
       () => warehouses.id,
-      { onDelete: "set null" }
+      { onDelete: "restrict" }
     ),
 
     warehouseDestinationId: uuid("warehouse_destination_id").references(
       () => warehouses.id,
-      { onDelete: "set null" }
+      { onDelete: "restrict" }
     ),
 
     responsibleUserId: uuid("responsible_user_id").references(() => users.id, {
@@ -647,18 +648,18 @@ export const movementItems = pgTable(
 
     movementId: uuid("movement_id")
       .notNull()
-      .references(() => movements.id, { onDelete: "cascade" }),
+      .references(() => movements.id, { onDelete: "restrict" }),
 
     productId: uuid("product_id")
       .notNull()
-      .references(() => products.id, { onDelete: "cascade" }),
+      .references(() => products.id, { onDelete: "restrict" }),
 
     variantId: uuid("variant_id")
       .notNull()
-      .references(() => productVariants.id, { onDelete: "cascade" }),
+      .references(() => productVariants.id, { onDelete: "restrict" }),
 
     lotId: uuid("lot_id").references(() => lots.id, {
-      onDelete: "set null",
+      onDelete: "restrict",
     }),
 
     quantity: integer("quantity").notNull(),
@@ -689,30 +690,31 @@ export const kardex = pgTable(
 
     movementId: uuid("movement_id")
       .notNull()
-      .references(() => movements.id, { onDelete: "cascade" }),
+      .references(() => movements.id, { onDelete: "restrict" }),
 
     movementItemId: uuid("movement_item_id")
       .notNull()
-      .references(() => movementItems.id, { onDelete: "cascade" }),
+      .references(() => movementItems.id, { onDelete: "restrict" }),
 
     productId: uuid("product_id")
       .notNull()
-      .references(() => products.id, { onDelete: "cascade" }),
+      .references(() => products.id, { onDelete: "restrict" }),
 
     variantId: uuid("variant_id")
       .notNull()
-      .references(() => productVariants.id, { onDelete: "cascade" }),
+      .references(() => productVariants.id, { onDelete: "restrict" }),
 
     warehouseId: uuid("warehouse_id")
       .notNull()
-      .references(() => warehouses.id, { onDelete: "cascade" }),
+      .references(() => warehouses.id, { onDelete: "restrict" }),
 
     lotId: uuid("lot_id").references(() => lots.id, {
-      onDelete: "set null",
+      onDelete: "restrict",
     }),
 
     type: movementTypeEnum("type").notNull(),
     reason: movementReasonEnum("reason").notNull(),
+    sequence: integer("sequence"),
 
     entryQuantity: integer("entry_quantity").notNull().default(0),
     exitQuantity: integer("exit_quantity").notNull().default(0),
@@ -740,6 +742,9 @@ export const kardex = pgTable(
       t.createdAt
     ),
     index("kardex_movement_item_idx").on(t.movementItemId),
+    uniqueIndex("kardex_inventory_sequence_unique_idx")
+      .on(t.companyId, t.productId, t.variantId, t.warehouseId, t.sequence)
+      .where(sql`${t.sequence} IS NOT NULL`),
   ]
 );
 
