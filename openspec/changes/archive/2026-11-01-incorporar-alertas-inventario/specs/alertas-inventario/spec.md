@@ -1,0 +1,57 @@
+## Purpose
+
+Hace visibles a cada empresa las condiciones de stock y vencimiento de lotes que requieren atención, mediante alertas y notificaciones internas deduplicadas.
+
+## ADDED Requirements
+
+### Requirement: Detección de condiciones de inventario
+
+El sistema SHALL identificar stock bajo cuando la suma de `stock.quantity` del producto entre todas sus variantes y almacenes de la empresa sea menor que `products.minStock`. SHALL identificar lotes con existencias positivas como vencidos si su fecha es anterior al día actual o como próximos a vencer si su fecha está entre hoy y los próximos 30 días, inclusive. Los datos SHALL estar aislados por empresa.
+
+#### Scenario: Stock bajo en su empresa
+
+- **WHEN** una consulta detecta que el stock agregado de un producto es menor que `products.minStock`
+- **THEN** el sistema SHALL mostrar la condición solo a usuarios autorizados de esa empresa
+
+#### Scenario: Lote vencido o próximo a vencer
+
+- **WHEN** un lote de la empresa venció antes de hoy o vencerá entre hoy y los próximos 30 días inclusive
+- **THEN** el sistema SHALL mostrar una alerta asociada al producto, lote y almacén correspondientes
+
+#### Scenario: Aislamiento entre empresas
+
+- **WHEN** una empresa consulta alertas mientras existe una condición en otra empresa
+- **THEN** el sistema SHALL excluir la alerta y todos sus datos de la respuesta
+
+#### Scenario: Usuario sin permiso de alertas
+
+- **WHEN** un usuario sin permiso de lectura de alertas consulta condiciones de inventario
+- **THEN** el servidor SHALL denegar la operación sin exponer sus detalles
+
+### Requirement: Notificaciones internas de alertas
+
+El sistema SHALL permitir consultar notificaciones internas de alertas y marcarlas como leídas por usuario, sin enviar mensajes a servicios externos. Una misma condición SHALL producir como máximo una alerta activa por empresa. El recálculo SHALL actualizar o resolver alertas activas y SHALL crear una nueva alerta si la condición reaparece después de resolverse; el estado de lectura por usuario SHALL persistir al recalcular.
+
+#### Scenario: Marcar como leída
+
+- **WHEN** un usuario autorizado marca una notificación de su empresa como leída
+- **THEN** el sistema SHALL persistir la lectura solo para ese usuario, sin alterar el inventario
+
+#### Scenario: Recálculo idempotente
+
+- **WHEN** se recalcula una condición que ya tiene una alerta activa
+- **THEN** el sistema SHALL conservar una sola alerta activa para esa condición
+
+#### Scenario: Usuario sin acceso a notificación ajena
+
+- **WHEN** un usuario intenta consultar o modificar una notificación de otra empresa
+- **THEN** el servidor SHALL denegar la operación sin exponer su contenido
+
+### Requirement: Reconciliación al consultar superficies
+
+El sistema SHALL reconciliar alertas al abrir las superficies de alertas, notificaciones o dashboard. No SHALL requerir un job programado ni un proveedor externo.
+
+#### Scenario: Recalcular al abrir alertas
+
+- **WHEN** un usuario autorizado abre alertas, notificaciones o dashboard
+- **THEN** el sistema SHALL reconciliar las condiciones observadas para su empresa; cambios de inventario concurrentes se reflejarán en la siguiente consulta

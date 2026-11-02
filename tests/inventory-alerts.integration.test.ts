@@ -1,0 +1,334 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import test from "node:test";
+
+import { eq } from "drizzle-orm";
+
+const databaseUrl = process.env.TEST_DATABASE_URL;
+
+test(
+  "inventory alerts reconcile idempotently with tenant and per-user read isolation",
+  {
+    skip: !databaseUrl
+      ? "Set TEST_DATABASE_URL to a disposable loopback tenant_test PostgreSQL database"
+      : false,
+  },
+  async () => {
+    const target = new URL(databaseUrl!);
+    assert.ok(["127.0.0.1", "localhost", "::1"].includes(target.hostname));
+    assert.equal(target.pathname, "/tenant_test");
+    assert.equal(process.env.INTEGRATION_ALLOW_SCHEMA_RESET, "1");
+    Object.assign(process.env, {
+      NODE_ENV: "test",
+      DATABASE_URL: databaseUrl,
+      JWT_SECRET: "inventory-alert-test-secret-never-use-in-production",
+      COOKIE_SECURE: "false",
+      NEXT_PUBLIC_API_URL: "http://localhost:3000",
+    });
+
+    const { Client } = await import("pg");
+    const client = new Client({ connectionString: databaseUrl });
+    await client.connect();
+    let integrationDb: { $client: { end: () => Promise<void> } } | undefined;
+    try {
+      const tables = await client.query(
+        "select table_name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'"
+      );
+      if (tables.rowCount === 0) {
+        const schema = execFileSync(
+          "./node_modules/.bin/drizzle-kit",
+          [
+            "export",
+            "--dialect",
+            "postgresql",
+            "--schema",
+            "./src/server/db/schema.ts",
+          ],
+          {
+            encoding: "utf8",
+            env: { ...process.env, DATABASE_URL: databaseUrl },
+          }
+        );
+        await client.query(schema);
+      } else {
+        const names = new Set(
+          tables.rows.map((row: { table_name: string }) => row.table_name)
+        );
+        assert.ok(
+          names.has("inventory_alerts") && names.has("inventory_alert_reads"),
+          "Test DB must use the current schema; this test never applies migrations"
+        );
+      }
+
+      const [{ db }, schema, { InventoryAlertsService }] = await Promise.all([
+        import("../src/server/db/index"),
+        import("../src/server/db/schema"),
+        import("../src/models/inventory-alerts/mvc/service"),
+      ]);
+      integrationDb = db;
+      const marker = randomUUID();
+      const [company, otherCompany] = await Promise.all([
+        db
+          .insert(schema.companies)
+          .values({ name: `Alert test ${marker}`, country: "PE" })
+          .returning()
+          .then((rows) => rows[0]),
+        db
+          .insert(schema.companies)
+          .values({ name: `Alert other ${marker}`, country: "PE" })
+          .returning()
+          .then((rows) => rows[0]),
+      ]);
+      const users = await db
+        .insert(schema.users)
+        .values([
+          {
+            name: "Alert",
+            paternalLastName: "User",
+            maternalLastName: "One",
+            email: `alert-one-${marker}@example.test`,
+            password: "unused-test-password",
+          },
+          {
+            name: "Alert",
+            paternalLastName: "User",
+            maternalLastName: "Two",
+            email: `alert-two-${marker}@example.test`,
+            password: "unused-test-password",
+          },
+        ])
+        .returning();
+      if (!company || !otherCompany || users.length !== 2)
+        throw new Error("Failed to create inventory-alert fixtures");
+
+      const [warehouseA, warehouseB] = await db
+        .insert(schema.warehouses)
+        .values([
+          { companyId: company.id, name: `Warehouse A ${marker}` },
+          { companyId: company.id, name: `Warehouse B ${marker}` },
+        ])
+        .returning();
+      const [product] = await db
+        .insert(schema.products)
+        .values({
+          companyId: company.id,
+          name: `Low product ${marker}`,
+          sku: `alert-${marker}`,
+          minStock: 5,
+        })
+        .returning();
+      const [otherProduct] = await db
+        .insert(schema.products)
+        .values({
+          companyId: otherCompany.id,
+          name: `Other low product ${marker}`,
+          sku: `other-alert-${marker}`,
+          minStock: 10,
+        })
+        .returning();
+      if (!warehouseA || !warehouseB || !product || !otherProduct)
+        throw new Error("Failed to create inventory-alert products/warehouses");
+      const [variant, otherVariant] = await db
+        .insert(schema.productVariants)
+        .values([
+          {
+            companyId: company.id,
+            productId: product.id,
+            name: `Variant ${marker}`,
+            sku: `variant-alert-${marker}`,
+          },
+          {
+            companyId: otherCompany.id,
+            productId: otherProduct.id,
+            name: `Other variant ${marker}`,
+            sku: `other-variant-alert-${marker}`,
+          },
+        ])
+        .returning();
+      if (!variant || !otherVariant)
+        throw new Error("Failed to create inventory-alert variants");
+
+      const stockRows = await db
+        .insert(schema.stock)
+        .values([
+          {
+            companyId: company.id,
+            productId: product.id,
+            variantId: variant.id,
+            warehouseId: warehouseA.id,
+            quantity: 2,
+          },
+          {
+            companyId: company.id,
+            productId: product.id,
+            variantId: variant.id,
+            warehouseId: warehouseB.id,
+            quantity: 2,
+          },
+          {
+            companyId: otherCompany.id,
+            productId: otherProduct.id,
+            variantId: otherVariant.id,
+            warehouseId: (
+              await db
+                .insert(schema.warehouses)
+                .values({
+                  companyId: otherCompany.id,
+                  name: `Other warehouse ${marker}`,
+                })
+                .returning()
+            )[0]!.id,
+            quantity: 0,
+          },
+        ])
+        .returning();
+      assert.equal(stockRows.length, 3);
+
+      const now = new Date();
+      const utcToday = Date.UTC(
+        now.getUTCFullYear(),
+        now.getUTCMonth(),
+        now.getUTCDate()
+      );
+      const expirationDate = new Date(utcToday + 30 * 24 * 60 * 60 * 1000);
+      const [expiringLot] = await db
+        .insert(schema.lots)
+        .values({
+          companyId: company.id,
+          productId: product.id,
+          variantId: variant.id,
+          warehouseId: warehouseA.id,
+          lotNumber: `expiring-${marker}`,
+          expirationDate,
+          initialQuantity: 3,
+          currentQuantity: 3,
+        })
+        .returning();
+      if (!expiringLot) throw new Error("Failed to create expiry fixture");
+
+      const alerts = await InventoryAlertsService.list(
+        company.id,
+        users[0]!.id
+      );
+      assert.deepEqual(alerts.map((alert) => alert.type).sort(), [
+        "lot_expiring",
+        "stock_low",
+      ]);
+      assert.ok(alerts.every((alert) => !alert.productName.includes("Other")));
+      const lowStockAlert = alerts.find((alert) => alert.type === "stock_low")!;
+      const expiringAlert = alerts.find(
+        (alert) => alert.type === "lot_expiring"
+      )!;
+      assert.equal(lowStockAlert.quantity, 4);
+      assert.equal(expiringAlert.lotId, expiringLot.id);
+
+      await Promise.all(
+        Array.from({ length: 4 }, () =>
+          InventoryAlertsService.list(company.id, users[0]!.id)
+        )
+      );
+      assert.equal(
+        await db
+          .select({ id: schema.inventoryAlerts.id })
+          .from(schema.inventoryAlerts)
+          .where(eq(schema.inventoryAlerts.companyId, company.id))
+          .then((rows) => rows.length),
+        2
+      );
+
+      await InventoryAlertsService.markRead(
+        lowStockAlert.id,
+        company.id,
+        users[0]!.id
+      );
+      const userOneAlerts = await InventoryAlertsService.list(
+        company.id,
+        users[0]!.id
+      );
+      const userTwoAlerts = await InventoryAlertsService.list(
+        company.id,
+        users[1]!.id
+      );
+      assert.equal(
+        userOneAlerts.find((alert) => alert.id === lowStockAlert.id)?.isRead,
+        true
+      );
+      assert.equal(
+        userTwoAlerts.find((alert) => alert.id === lowStockAlert.id)?.isRead,
+        false
+      );
+      assert.deepEqual(
+        await db
+          .select({ quantity: schema.stock.quantity })
+          .from(schema.stock)
+          .where(eq(schema.stock.companyId, company.id))
+          .then((rows) => rows.map((row) => row.quantity).sort()),
+        [2, 2],
+        "Reading notifications never changes inventory"
+      );
+      await assert.rejects(
+        InventoryAlertsService.markRead(
+          lowStockAlert.id,
+          otherCompany.id,
+          users[0]!.id
+        ),
+        /Notificación no encontrada/
+      );
+      await assert.rejects(
+        db.insert(schema.inventoryAlertReads).values({
+          companyId: otherCompany.id,
+          alertId: lowStockAlert.id,
+          userId: users[0]!.id,
+        })
+      );
+
+      await db
+        .update(schema.stock)
+        .set({ quantity: 3 })
+        .where(eq(schema.stock.id, stockRows[0]!.id));
+      await db
+        .update(schema.stock)
+        .set({ quantity: 2 })
+        .where(eq(schema.stock.id, stockRows[1]!.id));
+      await db
+        .update(schema.lots)
+        .set({ currentQuantity: 0 })
+        .where(eq(schema.lots.id, expiringLot.id));
+      assert.equal(
+        (await InventoryAlertsService.list(company.id, users[0]!.id)).length,
+        0
+      );
+      assert.equal(
+        await db
+          .select({ id: schema.inventoryAlerts.id })
+          .from(schema.inventoryAlerts)
+          .where(eq(schema.inventoryAlerts.companyId, company.id))
+          .then((rows) => rows.length),
+        2,
+        "Resolving conditions keeps their records for the next recurrence"
+      );
+
+      await db
+        .update(schema.stock)
+        .set({ quantity: 1 })
+        .where(eq(schema.stock.id, stockRows[1]!.id));
+      await db
+        .update(schema.lots)
+        .set({ currentQuantity: 3 })
+        .where(eq(schema.lots.id, expiringLot.id));
+      const recurringAlerts = await InventoryAlertsService.list(
+        company.id,
+        users[0]!.id
+      );
+      assert.equal(recurringAlerts.length, 2);
+      assert.equal(
+        recurringAlerts.find((alert) => alert.id === lowStockAlert.id)?.isRead,
+        false
+      );
+    } finally {
+      await integrationDb?.$client.end();
+      await client.end();
+    }
+  }
+);

@@ -70,6 +70,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     // Alerts
     Permission.READ_ALERT,
     Permission.MANAGE_ALERT,
+    Permission.READ_NOTIFICATIONS,
 
     // Reports
     Permission.VIEW_REPORTS,
@@ -133,6 +134,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
 
     // Alerts
     Permission.READ_ALERT,
+    Permission.READ_NOTIFICATIONS,
 
     // Attachments
     Permission.UPLOAD_ATTACHMENT,
@@ -151,6 +153,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     Permission.READ_MOVEMENT,
     Permission.READ_ORDER,
     Permission.READ_ALERT,
+    Permission.READ_NOTIFICATIONS,
     Permission.VIEW_REPORTS,
     Permission.READ_COMPANY_SETTINGS,
   ],

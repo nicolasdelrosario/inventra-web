@@ -7,6 +7,7 @@ import {
   LogOutIcon,
   SparklesIcon,
 } from "lucide-react";
+import Link from "next/link";
 
 import { TypographyMuted, TypographySmall } from "@/components/typography";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -110,9 +111,11 @@ export function SidebarUser({ member }: Props) {
                 <BadgeCheckIcon />
                 Cuenta
               </DropdownMenuItem>
-              <DropdownMenuItem>
-                <BellIcon />
-                Notificaciones
+              <DropdownMenuItem asChild>
+                <Link href="/dashboard/configuracion/notificaciones">
+                  <BellIcon />
+                  Notificaciones
+                </Link>
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />

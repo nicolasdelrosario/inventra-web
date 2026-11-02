@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   AnyPgColumn,
   boolean,
+  foreignKey,
   index,
   integer,
   pgEnum,
@@ -587,6 +588,74 @@ export const lots = pgTable(
 
 export type Lot = typeof lots.$inferSelect;
 export type NewLot = typeof lots.$inferInsert;
+
+export const inventoryAlerts = pgTable(
+  "inventory_alerts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: uuid("company_id")
+      .notNull()
+      .references(() => companies.id, { onDelete: "cascade" }),
+    conditionKey: text("condition_key").notNull(),
+    type: text("type").notNull(),
+    productId: uuid("product_id").references(() => products.id, {
+      onDelete: "cascade",
+    }),
+    lotId: uuid("lot_id").references(() => lots.id, { onDelete: "cascade" }),
+    quantity: integer("quantity"),
+    minStock: integer("min_stock"),
+    isActive: boolean("is_active").notNull().default(true),
+    lastTriggeredAt: timestamp("last_triggered_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("inventory_alerts_company_condition_unique_idx").on(
+      t.companyId,
+      t.conditionKey
+    ),
+    unique("inventory_alerts_id_company_unique").on(t.id, t.companyId),
+    index("inventory_alerts_company_active_idx").on(t.companyId, t.isActive),
+    index("inventory_alerts_product_idx").on(t.productId),
+    index("inventory_alerts_lot_idx").on(t.lotId),
+  ]
+);
+
+export type InventoryAlert = typeof inventoryAlerts.$inferSelect;
+export type NewInventoryAlert = typeof inventoryAlerts.$inferInsert;
+
+export const inventoryAlertReads = pgTable(
+  "inventory_alert_reads",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: uuid("company_id")
+      .notNull()
+      .references(() => companies.id, { onDelete: "cascade" }),
+    alertId: uuid("alert_id").notNull(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    readAt: timestamp("read_at", { withTimezone: true }).defaultNow().notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.alertId, t.companyId],
+      foreignColumns: [inventoryAlerts.id, inventoryAlerts.companyId],
+      name: "inventory_alert_reads_alert_company_fk",
+    }).onDelete("cascade"),
+    uniqueIndex("inventory_alert_reads_alert_user_unique_idx").on(
+      t.alertId,
+      t.userId
+    ),
+    index("inventory_alert_reads_company_user_idx").on(t.companyId, t.userId),
+  ]
+);
+
+export type InventoryAlertRead = typeof inventoryAlertReads.$inferSelect;
+export type NewInventoryAlertRead = typeof inventoryAlertReads.$inferInsert;
 
 export const movements = pgTable(
   "movements",
