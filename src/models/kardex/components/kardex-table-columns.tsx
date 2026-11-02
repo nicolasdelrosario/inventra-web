@@ -100,14 +100,14 @@ export function getKardexTableColumns({
 
     {
       id: "type",
-      accessorKey: "type",
+      accessorFn: (row) => movementTypeConfig[row.type].label,
 
       header: ({ column }) => (
         <DataTableColumnHeader column={column} label="Tipo" />
       ),
 
-      cell: ({ cell }) => {
-        const value = cell.getValue<MovementType>();
+      cell: ({ row }) => {
+        const value = row.original.type;
 
         const config = movementTypeConfig[value];
 
@@ -129,14 +129,14 @@ export function getKardexTableColumns({
 
     {
       id: "reason",
-      accessorKey: "reason",
+      accessorFn: (row) => MOVEMENT_REASON_LABEL[row.reason] ?? "—",
 
       header: ({ column }) => (
         <DataTableColumnHeader column={column} label="Motivo" />
       ),
 
-      cell: ({ cell }) => {
-        const value = cell.getValue<MovementReason>();
+      cell: ({ row }) => {
+        const value = row.original.reason;
 
         return MOVEMENT_REASON_LABEL[value] ?? "—";
       },

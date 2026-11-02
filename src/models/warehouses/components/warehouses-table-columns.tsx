@@ -143,7 +143,10 @@ export function getWarehousesTableColumns({
 
     {
       id: "responsibleUserId",
-      accessorKey: "responsibleUserId",
+      accessorFn: (row) =>
+        row.responsibleUserName
+          ? `${row.responsibleUserName} ${row.responsibleUserLastName ?? ""}`.trim()
+          : null,
       header: ({ column }) => (
         <DataTableColumnHeader column={column} label="Responsable" />
       ),

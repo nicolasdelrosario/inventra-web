@@ -30,8 +30,8 @@ export const productsSearchParamsCache = createSearchParamsCache({
   hasLots: parseAsStringEnum(["true", "false"]),
   createdAt: parseAsArrayOf(parseAsInteger).withDefault([]),
   isActive: parseAsStringEnum(["true", "false"]).withDefault("true"),
-  costPriceCents: parseAsArrayOf(parseAsInteger).withDefault([]),
-  salePriceCents: parseAsArrayOf(parseAsInteger).withDefault([]),
+  costPriceCents: parseAsArrayOf(parseAsString).withDefault([]),
+  salePriceCents: parseAsArrayOf(parseAsString).withDefault([]),
   // advanced filters
   categoryId: parseAsArrayOf(parseAsString).withDefault([]),
   unitOfMeasureId: parseAsArrayOf(parseAsString).withDefault([]),

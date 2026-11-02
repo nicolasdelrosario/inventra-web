@@ -36,6 +36,7 @@ export abstract class ProductSuppliersService {
       table: productSuppliers,
       filters: input.filters,
       joinOperator: input.joinOperator,
+      relatedColumns: { supplierName: suppliers.name },
     });
 
     const where = advancedTable
@@ -116,7 +117,13 @@ export abstract class ProductSuppliersService {
           supplierName: suppliers.name,
         })
         .from(productSuppliers)
-        .leftJoin(suppliers, and(eq(productSuppliers.supplierId, suppliers.id), eq(suppliers.companyId, companyId)))
+        .leftJoin(
+          suppliers,
+          and(
+            eq(productSuppliers.supplierId, suppliers.id),
+            eq(suppliers.companyId, companyId)
+          )
+        )
         .where(where)
         .orderBy(...orderBy)
         .limit(input.perPage)
@@ -125,6 +132,13 @@ export abstract class ProductSuppliersService {
       const total = await tx
         .select({ count: count() })
         .from(productSuppliers)
+        .leftJoin(
+          suppliers,
+          and(
+            eq(productSuppliers.supplierId, suppliers.id),
+            eq(suppliers.companyId, companyId)
+          )
+        )
         .where(where)
         .then((res) => res[0]?.count ?? 0);
 
@@ -141,12 +155,27 @@ export abstract class ProductSuppliersService {
     companyId: string
   ) {
     const [created] = await db.transaction(async (tx) => {
-      const [product] = await tx.select({ id: products.id }).from(products)
-        .where(and(eq(products.id, productId), eq(products.companyId, companyId)));
-      const [supplier] = await tx.select({ id: suppliers.id }).from(suppliers)
-        .where(and(eq(suppliers.id, data.supplierId), eq(suppliers.companyId, companyId)));
-      if (!product || !supplier) throw new ServiceError("Producto o proveedor no encontrado");
-      return tx.insert(productSuppliers).values({ ...data, productId, companyId }).returning();
+      const [product] = await tx
+        .select({ id: products.id })
+        .from(products)
+        .where(
+          and(eq(products.id, productId), eq(products.companyId, companyId))
+        );
+      const [supplier] = await tx
+        .select({ id: suppliers.id })
+        .from(suppliers)
+        .where(
+          and(
+            eq(suppliers.id, data.supplierId),
+            eq(suppliers.companyId, companyId)
+          )
+        );
+      if (!product || !supplier)
+        throw new ServiceError("Producto o proveedor no encontrado");
+      return tx
+        .insert(productSuppliers)
+        .values({ ...data, productId, companyId })
+        .returning();
     });
 
     if (!created) throw new ServiceError("Error al agregar proveedor");

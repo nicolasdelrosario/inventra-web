@@ -116,12 +116,12 @@ export function getMovementsTableColumns({
 
     {
       id: "type",
-      accessorKey: "type",
+      accessorFn: (row) => movementTypeConfig[row.type].label,
       header: ({ column }) => (
         <DataTableColumnHeader column={column} label="Tipo" />
       ),
-      cell: ({ cell }) => {
-        const value = cell.getValue<MovementType>();
+      cell: ({ row }) => {
+        const value = row.original.type;
         const config = movementTypeConfig[value];
         const Icon = config.icon;
 
@@ -143,12 +143,12 @@ export function getMovementsTableColumns({
 
     {
       id: "reason",
-      accessorKey: "reason",
+      accessorFn: (row) => MOVEMENT_REASON_LABEL[row.reason] ?? "—",
       header: ({ column }) => (
         <DataTableColumnHeader column={column} label="Motivo" />
       ),
-      cell: ({ cell }) => {
-        const value = cell.getValue<MovementReason>();
+      cell: ({ row }) => {
+        const value = row.original.reason;
 
         return (
           <span className="text-sm">{MOVEMENT_REASON_LABEL[value] ?? "—"}</span>
@@ -233,7 +233,10 @@ export function getMovementsTableColumns({
 
     {
       id: "responsibleUserId",
-      accessorKey: "responsibleUserId",
+      accessorFn: (row) =>
+        row.responsibleUserName
+          ? `${row.responsibleUserName} ${row.responsibleUserLastName ?? ""}`.trim()
+          : null,
       header: ({ column }) => (
         <DataTableColumnHeader column={column} label="Responsable" />
       ),

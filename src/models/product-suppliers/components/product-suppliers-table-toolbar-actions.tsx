@@ -1,10 +1,8 @@
 "use client";
 
 import type { Table } from "@tanstack/react-table";
-import { Download } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import { exportTableToCSV } from "@/lib/export";
+import { TableExportActions } from "@/components/data-table/table-export-actions";
 import { CreateProductSupplierSheet } from "@/models/product-suppliers/components/create-product-supplier-sheet";
 import { DeleteProductSuppliersDialog } from "@/models/product-suppliers/components/delete-product-suppliers-dialog";
 import { ProductSuppliersService } from "@/models/product-suppliers/mvc/service";
@@ -36,19 +34,7 @@ export function ProductSuppliersTableToolbarActions({
 
       <CreateProductSupplierSheet productId={productId} />
 
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() =>
-          exportTableToCSV(table, {
-            filename: "proveedores-del-producto",
-            excludeColumns: ["select", "actions"],
-          })
-        }
-      >
-        <Download className="size-4" />
-        Exportar
-      </Button>
+      <TableExportActions table={table} resource="productSuppliers" filename="proveedores-del-producto" scopeId={productId} />
     </div>
   );
 }

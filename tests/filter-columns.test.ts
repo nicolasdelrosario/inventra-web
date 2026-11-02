@@ -1,0 +1,158 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { PgDialect } from "drizzle-orm/pg-core";
+
+import { filterColumns } from "../src/lib/filter-columns";
+import { lotsSearchParamsCache } from "../src/models/lots/schemas";
+import { productVariantsSearchParamsCache } from "../src/models/product-variants/schemas";
+import { productsSearchParamsCache } from "../src/models/products/schemas";
+import { stockSearchParamsCache } from "../src/models/stocks/schemas";
+import { categories, products } from "../src/server/db/schema";
+
+function range(id: "minStock" | "costPriceCents", values: string[]) {
+  const condition = filterColumns({
+    table: products,
+    filters: [
+      {
+        id,
+        value: values,
+        variant: "range",
+        operator: "isBetween",
+        filterId: "test",
+      },
+    ],
+    joinOperator: "and",
+  });
+  assert.ok(condition);
+  return new PgDialect().sqlToQuery(condition);
+}
+
+test("numeric ranges use inclusive bounds, including partial ranges", () => {
+  const both = range("minStock", ["2", "9"]);
+  assert.match(both.sql, />=/);
+  assert.match(both.sql, /<=/);
+  assert.deepEqual(both.params, [2, 9]);
+  const lower = range("minStock", ["2", ""]);
+  assert.match(lower.sql, />=/);
+  assert.deepEqual(lower.params, [2]);
+  const upper = range("minStock", ["", "9"]);
+  assert.match(upper.sql, /<=/);
+  assert.deepEqual(upper.params, [9]);
+});
+
+test("monetary range parses decimals into cents and rejects invalid input", () => {
+  assert.deepEqual(
+    range("costPriceCents", ["1.25", "3,50"]).params,
+    [125, 350]
+  );
+  assert.throws(
+    () => range("costPriceCents", ["not a number", ""]),
+    /inválido/
+  );
+  assert.throws(() => range("minStock", ["Infinity", ""]), /inválido/);
+  assert.throws(() => range("minStock", ["1", "2", "3"]), /inválido/);
+});
+
+test("numeric equality and inequality convert monetary inputs to cents", () => {
+  for (const operator of ["eq", "ne"] as const) {
+    const condition = filterColumns({
+      table: products,
+      filters: [
+        {
+          id: "costPriceCents",
+          value: "1.25",
+          variant: "number",
+          operator,
+          filterId: "test",
+        },
+      ],
+      joinOperator: "and",
+    });
+    assert.ok(condition);
+    assert.deepEqual(new PgDialect().sqlToQuery(condition).params, [125]);
+  }
+});
+
+test("unsupported advanced filter columns are rejected explicitly", () => {
+  assert.throws(
+    () =>
+      filterColumns({
+        table: products,
+        filters: [
+          {
+            id: "constructor" as "name",
+            value: "x",
+            variant: "text",
+            operator: "iLike",
+            filterId: "test",
+          },
+        ],
+        joinOperator: "and",
+      }),
+    /Campo de filtro no admitido/
+  );
+});
+
+test("declared related filter maps to its joined column", () => {
+  const condition = filterColumns({
+    table: products,
+    filters: [
+      {
+        id: "categoryName" as "name",
+        value: "food",
+        variant: "text",
+        operator: "iLike",
+        filterId: "test",
+      },
+    ],
+    joinOperator: "and",
+    relatedColumns: { categoryName: categories.name },
+  });
+  assert.ok(condition);
+  const query = new PgDialect().sqlToQuery(condition);
+  assert.match(query.sql, /"categories"\."name" ilike/i);
+  assert.deepEqual(query.params, ["%food%"]);
+});
+
+test("related filter allowlist ignores inherited properties", () => {
+  assert.throws(
+    () =>
+      filterColumns({
+        table: products,
+        filters: [
+          {
+            id: "secret" as "name",
+            value: "x",
+            variant: "text",
+            operator: "iLike",
+            filterId: "test",
+          },
+        ],
+        joinOperator: "and",
+        relatedColumns: Object.create({ secret: categories.name }),
+      }),
+    /Campo de filtro no admitido/
+  );
+});
+
+test("basic price range parsers preserve decimals and missing endpoints", async () => {
+  for (const cache of [
+    productsSearchParamsCache,
+    productVariantsSearchParamsCache,
+  ]) {
+    const parsed = await cache.parse({
+      costPriceCents: ",3.50",
+      salePriceCents: "0,1.25",
+    });
+    assert.deepEqual(parsed.costPriceCents, ["", "3.50"]);
+    assert.deepEqual(parsed.salePriceCents, ["0", "1.25"]);
+  }
+});
+
+test("basic quantity range parsers retain a zero and an absent lower bound", async () => {
+  const stock = await stockSearchParamsCache.parse({ quantity: ",0" });
+  const lots = await lotsSearchParamsCache.parse({ currentQuantity: ",0" });
+  assert.deepEqual(stock.quantity, ["", "0"]);
+  assert.deepEqual(lots.currentQuantity, ["", "0"]);
+});

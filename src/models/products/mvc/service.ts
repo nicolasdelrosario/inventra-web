@@ -13,13 +13,13 @@ import {
 
 import { TagEntityType } from "@/core/constants";
 import { ServiceError } from "@/core/errors";
-import { filterColumns } from "@/lib/filter-columns";
-import { solesToCents } from "@/lib/money";
+import { filterColumns, parseNumericFilter } from "@/lib/filter-columns";
 import {
   CreateProductSchema,
   GetProductsSchema,
   UpdateProductSchema,
 } from "@/models/products/schemas";
+import { filterEntityTags } from "@/models/taggings/filter";
 import { db } from "@/server/db";
 import {
   categories,
@@ -50,6 +50,12 @@ export abstract class ProductsService {
       table: products,
       filters: input.filters,
       joinOperator: input.joinOperator,
+      resolveFilter: (filter) =>
+        filterEntityTags(filter, products.id, TagEntityType.PRODUCT, companyId),
+      relatedColumns: {
+        categoryName: categories.name,
+        unitOfMeasureName: unitsOfMeasure.name,
+      },
     });
 
     const where = advancedTable
@@ -82,13 +88,13 @@ export abstract class ProductsService {
                 input.costPriceCents[0]
                   ? gte(
                       products.costPriceCents,
-                      solesToCents(input.costPriceCents[0])
+                      parseNumericFilter(input.costPriceCents[0], true)
                     )
                   : undefined,
                 input.costPriceCents[1]
                   ? lte(
                       products.costPriceCents,
-                      solesToCents(input.costPriceCents[1])
+                      parseNumericFilter(input.costPriceCents[1], true)
                     )
                   : undefined
               )
@@ -99,13 +105,13 @@ export abstract class ProductsService {
                 input.salePriceCents[0]
                   ? gte(
                       products.salePriceCents,
-                      solesToCents(input.salePriceCents[0])
+                      parseNumericFilter(input.salePriceCents[0], true)
                     )
                   : undefined,
                 input.salePriceCents[1]
                   ? lte(
                       products.salePriceCents,
-                      solesToCents(input.salePriceCents[1])
+                      parseNumericFilter(input.salePriceCents[1], true)
                     )
                   : undefined
               )
@@ -211,6 +217,20 @@ export abstract class ProductsService {
       const total = await tx
         .select({ count: count() })
         .from(products)
+        .leftJoin(
+          categories,
+          and(
+            eq(products.categoryId, categories.id),
+            eq(categories.companyId, companyId)
+          )
+        )
+        .leftJoin(
+          unitsOfMeasure,
+          and(
+            eq(products.unitOfMeasureId, unitsOfMeasure.id),
+            eq(unitsOfMeasure.companyId, companyId)
+          )
+        )
         .where(where)
         .then((res) => res[0]?.count ?? 0);
 

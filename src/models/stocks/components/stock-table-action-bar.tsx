@@ -52,7 +52,7 @@ export function StockTableActionBar({ table }: Props) {
       <ActionBarGroup>
         <ActionBarItem onClick={onExport}>
           <Download />
-          Exportar
+          Exportar selección visible
         </ActionBarItem>
       </ActionBarGroup>
     </ActionBar>

@@ -1,0 +1,324 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import test from "node:test";
+
+const databaseUrl = process.env.TEST_DATABASE_URL;
+
+test(
+  "tag and related filters preserve tenant scope and pagination counts",
+  {
+    skip: !databaseUrl
+      ? "Set TEST_DATABASE_URL to a disposable loopback tenant_test PostgreSQL database"
+      : false,
+  },
+  async () => {
+    const target = new URL(databaseUrl!);
+    assert.ok(["127.0.0.1", "localhost", "::1"].includes(target.hostname));
+    assert.equal(target.pathname, "/tenant_test");
+    assert.equal(process.env.INTEGRATION_ALLOW_SCHEMA_RESET, "1");
+    Object.assign(process.env, {
+      NODE_ENV: "test",
+      DATABASE_URL: databaseUrl,
+      JWT_SECRET: "filter-integration-test-secret",
+      COOKIE_SECURE: "false",
+      NEXT_PUBLIC_API_URL: "http://localhost:3000",
+    });
+    const { Client } = await import("pg");
+    const client = new Client({ connectionString: databaseUrl });
+    await client.connect();
+    let integrationDb: { $client: { end: () => Promise<void> } } | undefined;
+    try {
+      const tables = await client.query(
+        "select table_name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'"
+      );
+      if (tables.rowCount === 0) {
+        const ddl = execFileSync(
+          "./node_modules/.bin/drizzle-kit",
+          [
+            "export",
+            "--dialect",
+            "postgresql",
+            "--schema",
+            "./src/server/db/schema.ts",
+          ],
+          {
+            encoding: "utf8",
+            env: { ...process.env, DATABASE_URL: databaseUrl },
+          }
+        );
+        await client.query(ddl);
+      } else {
+        assert.ok(
+          tables.rows.some(
+            (row: { table_name: string }) => row.table_name === "taggings"
+          )
+        );
+      }
+      const [
+        { db },
+        schema,
+        { ProductsService },
+        { CategoriesService },
+        { productsSearchParamsCache },
+        { categoriesSearchParamsCache },
+        { StocksService },
+        { stockSearchParamsCache },
+        { TagEntityType },
+      ] = await Promise.all([
+        import("../src/server/db"),
+        import("../src/server/db/schema"),
+        import("../src/models/products/mvc/service"),
+        import("../src/models/categories/mvc/service"),
+        import("../src/models/products/schemas"),
+        import("../src/models/categories/schemas"),
+        import("../src/models/stocks/mvc/service"),
+        import("../src/models/stocks/schemas"),
+        import("../src/core/constants"),
+      ]);
+      integrationDb = db;
+      const marker = randomUUID();
+      const [a, b] = await db
+        .insert(schema.companies)
+        .values([
+          { name: `a ${marker}`, country: "PE" },
+          { name: `b ${marker}`, country: "PE" },
+        ])
+        .returning();
+      assert.ok(a && b);
+      const [categoryA, categoryB] = await db
+        .insert(schema.categories)
+        .values([
+          { companyId: a.id, name: `Food ${marker}` },
+          { companyId: b.id, name: `Food ${marker}` },
+        ])
+        .returning();
+      assert.ok(categoryA && categoryB);
+      const [productA, productB] = await db
+        .insert(schema.products)
+        .values([
+          {
+            companyId: a.id,
+            name: `a ${marker}`,
+            sku: `a-${marker}`,
+            categoryId: categoryA.id,
+            costPriceCents: 125,
+          },
+          {
+            companyId: b.id,
+            name: `b ${marker}`,
+            sku: `b-${marker}`,
+            categoryId: categoryB.id,
+          },
+        ])
+        .returning();
+      const [tagA, tagA2, tagB] = await db
+        .insert(schema.tags)
+        .values([
+          { companyId: a.id, name: `a ${marker}`, color: "#ffffff" },
+          { companyId: a.id, name: `a2 ${marker}`, color: "#ffffff" },
+          { companyId: b.id, name: `b ${marker}`, color: "#ffffff" },
+        ])
+        .returning();
+      assert.ok(productA && productB && tagA && tagA2 && tagB);
+      await db.insert(schema.taggings).values([
+        {
+          companyId: a.id,
+          entityType: TagEntityType.PRODUCT,
+          entityId: productA.id,
+          tagId: tagA.id,
+        },
+        {
+          companyId: a.id,
+          entityType: TagEntityType.PRODUCT,
+          entityId: productA.id,
+          tagId: tagA2.id,
+        },
+        {
+          companyId: b.id,
+          entityType: TagEntityType.PRODUCT,
+          entityId: productB.id,
+          tagId: tagB.id,
+        },
+      ]);
+      const basic = await productsSearchParamsCache.parse({
+        tagIds: `${tagA.id},${tagA2.id}`,
+        perPage: "1",
+      });
+      const basicResult = await ProductsService.getAll(basic, a.id);
+      assert.deepEqual(
+        basicResult.data.map((row) => row.id),
+        [productA.id]
+      );
+      assert.equal(basicResult.pageCount, 1);
+      const foreign = await productsSearchParamsCache.parse({
+        tagIds: tagB.id,
+      });
+      assert.equal(
+        (await ProductsService.getAll(foreign, a.id)).data.length,
+        0
+      );
+      const advanced = await productsSearchParamsCache.parse({
+        filterFlag: "advancedFilters",
+        perPage: "1",
+        filters: JSON.stringify([
+          {
+            id: "categoryName",
+            variant: "text",
+            operator: "iLike",
+            value: marker,
+            filterId: "1",
+          },
+          {
+            id: "tagsIds",
+            variant: "multiSelect",
+            operator: "inArray",
+            value: [tagA.id, tagA2.id],
+            filterId: "2",
+          },
+        ]),
+      });
+      const advancedResult = await ProductsService.getAll(advanced, a.id);
+      assert.deepEqual(
+        advancedResult.data.map((row) => row.id),
+        [productA.id]
+      );
+      assert.equal(advancedResult.pageCount, 1);
+      for (const [operator, value, expected] of [
+        ["inArray", [tagB.id], 0],
+        ["notInArray", [tagB.id], 1],
+        ["notInArray", [tagA.id], 0],
+        ["isEmpty", "", 0],
+        ["isNotEmpty", "", 1],
+      ] as const) {
+        const tagFilter = await productsSearchParamsCache.parse({
+          filterFlag: "advancedFilters",
+          filters: JSON.stringify([
+            {
+              id: "tagIds",
+              variant: "multiSelect",
+              operator,
+              value,
+              filterId: "tag",
+            },
+          ]),
+        });
+        assert.equal(
+          (await ProductsService.getAll(tagFilter, a.id)).data.length,
+          expected
+        );
+      }
+      for (const [bounds, expected] of [
+        ["1.25,1.25", 1],
+        [",1.24", 0],
+        ["1.26,", 0],
+        ["0,1.25", 1],
+      ] as const) {
+        const range = await productsSearchParamsCache.parse({
+          costPriceCents: bounds,
+        });
+        assert.equal(
+          (await ProductsService.getAll(range, a.id)).data.length,
+          expected
+        );
+      }
+      const invalid = await productsSearchParamsCache.parse({
+        costPriceCents: "oops,",
+      });
+      await assert.rejects(ProductsService.getAll(invalid, a.id), /inválido/);
+      const [child] = await db
+        .insert(schema.categories)
+        .values({
+          companyId: a.id,
+          name: `child ${marker}`,
+          parentId: categoryA.id,
+        })
+        .returning();
+      assert.ok(child);
+      const parentFilter = await categoriesSearchParamsCache.parse({
+        parentName: marker,
+        perPage: "1",
+      });
+      const categories = await CategoriesService.getAll(parentFilter, a.id);
+      assert.deepEqual(
+        categories.data.map((row) => row.id),
+        [child.id]
+      );
+      assert.equal(categories.pageCount, 1);
+      await db.insert(schema.taggings).values({
+        companyId: a.id,
+        entityType: TagEntityType.CATEGORY,
+        entityId: child.id,
+        tagId: tagA.id,
+      });
+      const taggedCategories = await categoriesSearchParamsCache.parse({
+        tagIds: tagA.id,
+      });
+      assert.deepEqual(
+        (await CategoriesService.getAll(taggedCategories, a.id)).data.map(
+          (row) => row.id
+        ),
+        [child.id]
+      );
+      const advancedTags = await categoriesSearchParamsCache.parse({
+        filterFlag: "advancedFilters",
+        filters: JSON.stringify([
+          {
+            id: "tagsIds",
+            variant: "multiSelect",
+            operator: "inArray",
+            value: [tagA.id],
+            filterId: "tag",
+          },
+        ]),
+      });
+      assert.deepEqual(
+        (await CategoriesService.getAll(advancedTags, a.id)).data.map(
+          (row) => row.id
+        ),
+        [child.id]
+      );
+      const [variant] = await db
+        .insert(schema.productVariants)
+        .values({
+          companyId: a.id,
+          productId: productA.id,
+          name: `variant ${marker}`,
+          sku: `v-${marker}`,
+        })
+        .returning();
+      const [warehouse] = await db
+        .insert(schema.warehouses)
+        .values({ companyId: a.id, name: `warehouse ${marker}` })
+        .returning();
+      assert.ok(variant && warehouse);
+      await db.insert(schema.stock).values({
+        companyId: a.id,
+        productId: productA.id,
+        variantId: variant.id,
+        warehouseId: warehouse.id,
+        quantity: 0,
+      });
+      const stockInput = await stockSearchParamsCache.parse({
+        perPage: "1",
+        filters: JSON.stringify([
+          {
+            id: "productName",
+            variant: "text",
+            operator: "iLike",
+            value: marker,
+            filterId: "stock",
+          },
+        ]),
+        quantity: ",0",
+      });
+      const stockResult = await StocksService.getAll(stockInput, a.id);
+      assert.equal(stockResult.data.length, 1);
+      assert.equal(stockResult.pageCount, 1);
+      assert.equal(stockResult.data[0]?.productId, productA.id);
+    } finally {
+      await integrationDb?.$client.end();
+      await client.end();
+    }
+  }
+);

@@ -1,10 +1,8 @@
 "use client";
 
 import type { Table } from "@tanstack/react-table";
-import { Download } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import { exportTableToCSV } from "@/lib/export";
+import { TableExportActions } from "@/components/data-table/table-export-actions";
 import { CreateMemberSheet } from "@/models/memberships/components/create-member-sheet";
 import { DeleteMembersDialog } from "@/models/memberships/components/delete-members-dialog";
 import { MembershipsService } from "@/models/memberships/mvc/service";
@@ -28,19 +26,7 @@ export function MembersTableToolbarActions({ table }: Props) {
         />
       )}
       <CreateMemberSheet />
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() =>
-          exportTableToCSV(table, {
-            filename: "usuarios",
-            excludeColumns: ["select", "actions"],
-          })
-        }
-      >
-        <Download />
-        Exportar
-      </Button>
+      <TableExportActions table={table} resource="members" filename="memberships" />
     </div>
   );
 }

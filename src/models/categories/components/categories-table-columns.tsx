@@ -134,8 +134,8 @@ export function getCategoriesTableColumns({
     },
 
     {
-      id: "tagsIds",
-      accessorKey: "tagsIds",
+      id: "tagIds",
+      accessorFn: (row) => row.tags,
       header: ({ column }) => (
         <DataTableColumnHeader column={column} label="Etiquetas" />
       ),

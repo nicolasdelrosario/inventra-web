@@ -30,7 +30,10 @@ import {
 } from "@/server/db/schema";
 
 type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
-const responsibleMembership = alias(memberships, "kardex_responsible_membership");
+const responsibleMembership = alias(
+  memberships,
+  "kardex_responsible_membership"
+);
 
 export abstract class KardexService {
   static async getDiagnostics(
@@ -150,6 +153,16 @@ export abstract class KardexService {
       table: kardex,
       filters: input.filters,
       joinOperator: input.joinOperator,
+      relatedColumns: {
+        movementReferenceNumber: movements.referenceNumber,
+        movementNotes: movements.notes,
+        productName: products.name,
+        variantName: productVariants.name,
+        warehouseName: warehouses.name,
+        lotNumber: lots.lotNumber,
+        responsibleUserName: users.name,
+        responsibleUserLastName: users.paternalLastName,
+      },
     });
 
     const where = advancedTable
@@ -265,11 +278,17 @@ export abstract class KardexService {
         .from(kardex)
         .leftJoin(
           movements,
-          and(eq(kardex.movementId, movements.id), eq(movements.companyId, companyId))
+          and(
+            eq(kardex.movementId, movements.id),
+            eq(movements.companyId, companyId)
+          )
         )
         .leftJoin(
           products,
-          and(eq(kardex.productId, products.id), eq(products.companyId, companyId))
+          and(
+            eq(kardex.productId, products.id),
+            eq(products.companyId, companyId)
+          )
         )
         .leftJoin(
           productVariants,
@@ -281,7 +300,10 @@ export abstract class KardexService {
         )
         .leftJoin(
           warehouses,
-          and(eq(kardex.warehouseId, warehouses.id), eq(warehouses.companyId, companyId))
+          and(
+            eq(kardex.warehouseId, warehouses.id),
+            eq(warehouses.companyId, companyId)
+          )
         )
         .leftJoin(
           lots,
@@ -310,6 +332,52 @@ export abstract class KardexService {
           count: count(),
         })
         .from(kardex)
+        .leftJoin(
+          movements,
+          and(
+            eq(kardex.movementId, movements.id),
+            eq(movements.companyId, companyId)
+          )
+        )
+        .leftJoin(
+          products,
+          and(
+            eq(kardex.productId, products.id),
+            eq(products.companyId, companyId)
+          )
+        )
+        .leftJoin(
+          productVariants,
+          and(
+            eq(kardex.variantId, productVariants.id),
+            eq(productVariants.companyId, companyId),
+            eq(productVariants.productId, kardex.productId)
+          )
+        )
+        .leftJoin(
+          warehouses,
+          and(
+            eq(kardex.warehouseId, warehouses.id),
+            eq(warehouses.companyId, companyId)
+          )
+        )
+        .leftJoin(
+          lots,
+          and(
+            eq(kardex.lotId, lots.id),
+            eq(lots.companyId, companyId),
+            eq(lots.productId, kardex.productId),
+            eq(lots.variantId, kardex.variantId)
+          )
+        )
+        .leftJoin(
+          responsibleMembership,
+          and(
+            eq(movements.responsibleUserId, responsibleMembership.userId),
+            eq(responsibleMembership.companyId, companyId)
+          )
+        )
+        .leftJoin(users, eq(responsibleMembership.userId, users.id))
         .where(where)
         .then((res) => res[0]?.count ?? 0);
 
@@ -341,11 +409,17 @@ export abstract class KardexService {
       .from(kardex)
       .leftJoin(
         movements,
-        and(eq(kardex.movementId, movements.id), eq(movements.companyId, companyId))
+        and(
+          eq(kardex.movementId, movements.id),
+          eq(movements.companyId, companyId)
+        )
       )
       .leftJoin(
         products,
-        and(eq(kardex.productId, products.id), eq(products.companyId, companyId))
+        and(
+          eq(kardex.productId, products.id),
+          eq(products.companyId, companyId)
+        )
       )
       .leftJoin(
         productVariants,
@@ -357,7 +431,10 @@ export abstract class KardexService {
       )
       .leftJoin(
         warehouses,
-        and(eq(kardex.warehouseId, warehouses.id), eq(warehouses.companyId, companyId))
+        and(
+          eq(kardex.warehouseId, warehouses.id),
+          eq(warehouses.companyId, companyId)
+        )
       )
       .leftJoin(
         lots,
@@ -460,7 +537,12 @@ export abstract class KardexService {
 
     const previousBalanceValue = lastEntry?.balanceValueCents ?? 0;
 
-    if (!legacyEntry && !lastEntry && previousQuantity > 0 && unitCostCents > 0) {
+    if (
+      !legacyEntry &&
+      !lastEntry &&
+      previousQuantity > 0 &&
+      unitCostCents > 0
+    ) {
       throw new ServiceError(
         "No se puede calcular el valor del movimiento sin un saldo monetario kardex previo"
       );
@@ -523,7 +605,10 @@ export abstract class KardexService {
       .from(kardex)
       .leftJoin(
         movements,
-        and(eq(kardex.movementId, movements.id), eq(movements.companyId, companyId))
+        and(
+          eq(kardex.movementId, movements.id),
+          eq(movements.companyId, companyId)
+        )
       )
       .leftJoin(
         productVariants,
@@ -535,7 +620,10 @@ export abstract class KardexService {
       )
       .leftJoin(
         warehouses,
-        and(eq(kardex.warehouseId, warehouses.id), eq(warehouses.companyId, companyId))
+        and(
+          eq(kardex.warehouseId, warehouses.id),
+          eq(warehouses.companyId, companyId)
+        )
       )
       .where(
         and(eq(kardex.productId, productId), eq(kardex.companyId, companyId))
@@ -561,7 +649,10 @@ export abstract class KardexService {
       .from(kardex)
       .leftJoin(
         products,
-        and(eq(kardex.productId, products.id), eq(products.companyId, companyId))
+        and(
+          eq(kardex.productId, products.id),
+          eq(products.companyId, companyId)
+        )
       )
       .leftJoin(
         productVariants,
@@ -600,7 +691,10 @@ export abstract class KardexService {
       .from(kardex)
       .leftJoin(
         products,
-        and(eq(kardex.productId, products.id), eq(products.companyId, companyId))
+        and(
+          eq(kardex.productId, products.id),
+          eq(products.companyId, companyId)
+        )
       )
       .leftJoin(
         productVariants,
@@ -612,7 +706,10 @@ export abstract class KardexService {
       )
       .leftJoin(
         warehouses,
-        and(eq(kardex.warehouseId, warehouses.id), eq(warehouses.companyId, companyId))
+        and(
+          eq(kardex.warehouseId, warehouses.id),
+          eq(warehouses.companyId, companyId)
+        )
       )
       .where(
         and(eq(kardex.movementId, movementId), eq(kardex.companyId, companyId))

@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { FeatureFlagsProvider } from "@/app/(protected)/dashboard/components/providers/feature-flags-provider";
@@ -7,6 +8,7 @@ import { verifySession } from "@/lib/dal";
 import { getValidFilters } from "@/lib/data-table";
 import { Permission } from "@/lib/rbac/permissions";
 import { hasPermission } from "@/lib/rbac/roles";
+import { canonicalTagFilterUrl } from "@/lib/tag-filter-params";
 import { CategoriesService } from "@/models/categories/mvc/service";
 import { ProductsTable } from "@/models/products/components/products-table";
 import { ProductsService } from "@/models/products/mvc/service";
@@ -41,7 +43,13 @@ export default function Page(props: Props) {
 }
 
 async function ProductsTableToggle({ searchParams }: Props) {
-  const search = productsSearchParamsCache.parse(await searchParams);
+  const params = await searchParams;
+  const canonicalUrl = canonicalTagFilterUrl(
+    "/dashboard/inventario/productos",
+    params
+  );
+  if (canonicalUrl) redirect(canonicalUrl);
+  const search = productsSearchParamsCache.parse(params);
   const validFilters = getValidFilters(search.filters);
   const session = await verifySession(Permission.READ_PRODUCT);
 

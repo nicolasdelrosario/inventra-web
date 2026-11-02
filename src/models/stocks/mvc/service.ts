@@ -12,7 +12,7 @@ import {
 
 import { MovementReason, MovementType } from "@/core/constants";
 import { ServiceError } from "@/core/errors";
-import { filterColumns } from "@/lib/filter-columns";
+import { filterColumns, parseNumericFilter } from "@/lib/filter-columns";
 import { MovementsService } from "@/models/movements/mvc/service";
 import {
   AdjustStockSchema,
@@ -79,6 +79,12 @@ export abstract class StocksService {
       table: stock,
       filters: input.filters,
       joinOperator: input.joinOperator,
+      relatedColumns: {
+        productName: products.name,
+        productSku: products.sku,
+        variantName: productVariants.name,
+        warehouseName: warehouses.name,
+      },
     });
 
     const where = and(
@@ -100,10 +106,16 @@ export abstract class StocksService {
       input.quantity.length > 0
         ? and(
             input.quantity[0]
-              ? gte(stock.quantity, input.quantity[0])
+              ? gte(
+                  stock.quantity,
+                  parseNumericFilter(input.quantity[0], false)
+                )
               : undefined,
             input.quantity[1]
-              ? lte(stock.quantity, input.quantity[1])
+              ? lte(
+                  stock.quantity,
+                  parseNumericFilter(input.quantity[1], false)
+                )
               : undefined
           )
         : undefined,
@@ -111,10 +123,16 @@ export abstract class StocksService {
       input.reservedQuantity.length > 0
         ? and(
             input.reservedQuantity[0]
-              ? gte(stock.reservedQuantity, input.reservedQuantity[0])
+              ? gte(
+                  stock.reservedQuantity,
+                  parseNumericFilter(input.reservedQuantity[0], false)
+                )
               : undefined,
             input.reservedQuantity[1]
-              ? lte(stock.reservedQuantity, input.reservedQuantity[1])
+              ? lte(
+                  stock.reservedQuantity,
+                  parseNumericFilter(input.reservedQuantity[1], false)
+                )
               : undefined
           )
         : undefined
@@ -151,7 +169,10 @@ export abstract class StocksService {
         .from(stock)
         .leftJoin(
           products,
-          and(eq(stock.productId, products.id), eq(products.companyId, companyId))
+          and(
+            eq(stock.productId, products.id),
+            eq(products.companyId, companyId)
+          )
         )
         .leftJoin(
           productVariants,
@@ -176,6 +197,28 @@ export abstract class StocksService {
       const total = await tx
         .select({ count: count() })
         .from(stock)
+        .leftJoin(
+          products,
+          and(
+            eq(stock.productId, products.id),
+            eq(products.companyId, companyId)
+          )
+        )
+        .leftJoin(
+          productVariants,
+          and(
+            eq(stock.variantId, productVariants.id),
+            eq(productVariants.companyId, companyId),
+            eq(productVariants.productId, stock.productId)
+          )
+        )
+        .leftJoin(
+          warehouses,
+          and(
+            eq(stock.warehouseId, warehouses.id),
+            eq(warehouses.companyId, companyId)
+          )
+        )
         .where(where)
         .then((res) => res[0]?.count ?? 0);
 
@@ -265,7 +308,7 @@ export abstract class StocksService {
             stock.variantId,
             stock.warehouseId,
           ],
-        })
+        });
       const [current] = await tx
         .select()
         .from(stock)
@@ -283,7 +326,9 @@ export abstract class StocksService {
         throw new ServiceError("El stock reservado supera el stock disponible");
       }
       if (data.reservedQuantity > data.quantity) {
-        throw new ServiceError("El stock reservado no puede superar la cantidad");
+        throw new ServiceError(
+          "El stock reservado no puede superar la cantidad"
+        );
       }
 
       const delta = data.quantity - current.quantity;
@@ -326,7 +371,8 @@ export abstract class StocksService {
     companyId: string,
     userId: string
   ) {
-    const { productId, variantId, fromWarehouseId, toWarehouseId, quantity } = data;
+    const { productId, variantId, fromWarehouseId, toWarehouseId, quantity } =
+      data;
     return MovementsService.create(
       {
         type: MovementType.TRANSFER,

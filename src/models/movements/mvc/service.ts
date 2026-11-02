@@ -58,6 +58,13 @@ export abstract class MovementsService {
       table: movements,
       filters: input.filters,
       joinOperator: input.joinOperator,
+      relatedColumns: {
+        warehouseOriginName: warehouseOrigin.name,
+        warehouseDestinationName: warehouseDestination.name,
+        responsibleUserName: users.name,
+        responsibleUserLastName: users.paternalLastName,
+        responsibleUserEmail: users.email,
+      },
     });
 
     const where = advancedTable
@@ -189,6 +196,28 @@ export abstract class MovementsService {
           count: count(),
         })
         .from(movements)
+        .leftJoin(
+          warehouseOrigin,
+          and(
+            eq(movements.warehouseOriginId, warehouseOrigin.id),
+            eq(warehouseOrigin.companyId, companyId)
+          )
+        )
+        .leftJoin(
+          warehouseDestination,
+          and(
+            eq(movements.warehouseDestinationId, warehouseDestination.id),
+            eq(warehouseDestination.companyId, companyId)
+          )
+        )
+        .leftJoin(
+          responsibleMembership,
+          and(
+            eq(movements.responsibleUserId, responsibleMembership.userId),
+            eq(responsibleMembership.companyId, companyId)
+          )
+        )
+        .leftJoin(users, eq(responsibleMembership.userId, users.id))
         .where(where)
         .then((res) => res[0]?.count ?? 0);
 
@@ -268,7 +297,12 @@ export abstract class MovementsService {
           eq(lots.variantId, movementItems.variantId)
         )
       )
-      .where(and(eq(movementItems.movementId, id), eq(movementItems.companyId, companyId)));
+      .where(
+        and(
+          eq(movementItems.movementId, id),
+          eq(movementItems.companyId, companyId)
+        )
+      );
 
     return {
       ...movement,
@@ -292,264 +326,286 @@ export abstract class MovementsService {
     companyId: string,
     userId: string
   ) {
-      const warehouseIds = [data.warehouseOriginId, data.warehouseDestinationId].filter(
-        (id): id is string => Boolean(id)
-      );
-      const ownedWarehouses = warehouseIds.length
-        ? await tx.select({ id: warehouses.id }).from(warehouses).where(and(
-            eq(warehouses.companyId, companyId), inArray(warehouses.id, warehouseIds)
-          ))
-        : [];
-      if (ownedWarehouses.length !== new Set(warehouseIds).size) {
-        throw new ServiceError("Almacén no encontrado");
-      }
+    const warehouseIds = [
+      data.warehouseOriginId,
+      data.warehouseDestinationId,
+    ].filter((id): id is string => Boolean(id));
+    const ownedWarehouses = warehouseIds.length
+      ? await tx
+          .select({ id: warehouses.id })
+          .from(warehouses)
+          .where(
+            and(
+              eq(warehouses.companyId, companyId),
+              inArray(warehouses.id, warehouseIds)
+            )
+          )
+      : [];
+    if (ownedWarehouses.length !== new Set(warehouseIds).size) {
+      throw new ServiceError("Almacén no encontrado");
+    }
 
-      for (const item of data.items) {
-        const [variant] = await tx.select({ id: productVariants.id, hasLots: products.hasLots })
-          .from(productVariants)
-          .innerJoin(products, and(eq(productVariants.productId, products.id), eq(products.companyId, companyId)))
-          .where(and(
+    for (const item of data.items) {
+      const [variant] = await tx
+        .select({ id: productVariants.id, hasLots: products.hasLots })
+        .from(productVariants)
+        .innerJoin(
+          products,
+          and(
+            eq(productVariants.productId, products.id),
+            eq(products.companyId, companyId)
+          )
+        )
+        .where(
+          and(
             eq(productVariants.id, item.variantId),
             eq(productVariants.productId, item.productId),
             eq(productVariants.companyId, companyId)
-          ));
-        if (!variant) throw new ServiceError("Producto o variante no encontrado");
-        if (variant.hasLots && !item.lotId) {
-          throw new ServiceError("Debe especificar un lote para este producto");
-        }
-        if (item.lotId) {
-          const expectedWarehouseId =
-            data.type === MovementType.ENTRY
-              ? data.warehouseDestinationId
-              : data.warehouseOriginId;
-          const [lot] = await tx.select({ id: lots.id }).from(lots)
-            .where(and(
+          )
+        );
+      if (!variant) throw new ServiceError("Producto o variante no encontrado");
+      if (variant.hasLots && !item.lotId) {
+        throw new ServiceError("Debe especificar un lote para este producto");
+      }
+      if (item.lotId) {
+        const expectedWarehouseId =
+          data.type === MovementType.ENTRY
+            ? data.warehouseDestinationId
+            : data.warehouseOriginId;
+        const [lot] = await tx
+          .select({ id: lots.id })
+          .from(lots)
+          .where(
+            and(
               eq(lots.id, item.lotId),
               eq(lots.companyId, companyId),
               eq(lots.productId, item.productId),
               eq(lots.variantId, item.variantId),
-              expectedWarehouseId ? eq(lots.warehouseId, expectedWarehouseId) : undefined
-            ));
-          if (!lot) throw new ServiceError("Lote no encontrado");
-        }
-      }
-
-      const stockKeys = data.items.flatMap((item) =>
-        (data.type === MovementType.ENTRY
-          ? [data.warehouseDestinationId!]
-          : data.type === MovementType.EXIT
-            ? [data.warehouseOriginId!]
-            : [data.warehouseOriginId!, data.warehouseDestinationId!]
-        ).map((warehouseId) => ({
-          productId: item.productId,
-          variantId: item.variantId,
-          warehouseId,
-        }))
-      );
-      const orderedStockKeys = [
-        ...new Map(
-          stockKeys.map((key) => [
-            `${key.productId}:${key.variantId}:${key.warehouseId}`,
-            key,
-          ])
-        ).values(),
-      ].sort((a, b) =>
-        `${a.productId}:${a.variantId}:${a.warehouseId}`.localeCompare(
-          `${b.productId}:${b.variantId}:${b.warehouseId}`
-        )
-      );
-      for (const key of orderedStockKeys) {
-        await tx
-          .insert(stock)
-          .values({ companyId, ...key, quantity: 0 })
-          .onConflictDoNothing({
-            target: [
-              stock.companyId,
-              stock.productId,
-              stock.variantId,
-              stock.warehouseId,
-            ],
-          });
-        await tx
-          .select({ id: stock.id })
-          .from(stock)
-          .where(
-            and(
-              eq(stock.companyId, companyId),
-              eq(stock.productId, key.productId),
-              eq(stock.variantId, key.variantId),
-              eq(stock.warehouseId, key.warehouseId)
+              expectedWarehouseId
+                ? eq(lots.warehouseId, expectedWarehouseId)
+                : undefined
             )
-          )
-          .for("update");
+          );
+        if (!lot) throw new ServiceError("Lote no encontrado");
       }
+    }
 
-      const [movement] = await tx
-        .insert(movements)
+    const stockKeys = data.items.flatMap((item) =>
+      (data.type === MovementType.ENTRY
+        ? [data.warehouseDestinationId!]
+        : data.type === MovementType.EXIT
+          ? [data.warehouseOriginId!]
+          : [data.warehouseOriginId!, data.warehouseDestinationId!]
+      ).map((warehouseId) => ({
+        productId: item.productId,
+        variantId: item.variantId,
+        warehouseId,
+      }))
+    );
+    const orderedStockKeys = [
+      ...new Map(
+        stockKeys.map((key) => [
+          `${key.productId}:${key.variantId}:${key.warehouseId}`,
+          key,
+        ])
+      ).values(),
+    ].sort((a, b) =>
+      `${a.productId}:${a.variantId}:${a.warehouseId}`.localeCompare(
+        `${b.productId}:${b.variantId}:${b.warehouseId}`
+      )
+    );
+    for (const key of orderedStockKeys) {
+      await tx
+        .insert(stock)
+        .values({ companyId, ...key, quantity: 0 })
+        .onConflictDoNothing({
+          target: [
+            stock.companyId,
+            stock.productId,
+            stock.variantId,
+            stock.warehouseId,
+          ],
+        });
+      await tx
+        .select({ id: stock.id })
+        .from(stock)
+        .where(
+          and(
+            eq(stock.companyId, companyId),
+            eq(stock.productId, key.productId),
+            eq(stock.variantId, key.variantId),
+            eq(stock.warehouseId, key.warehouseId)
+          )
+        )
+        .for("update");
+    }
+
+    const [movement] = await tx
+      .insert(movements)
+      .values({
+        companyId,
+        responsibleUserId: userId,
+        type: data.type,
+        reason: data.reason,
+        referenceNumber: data.referenceNumber,
+        notes: data.notes,
+        warehouseOriginId: data.warehouseOriginId,
+        warehouseDestinationId: data.warehouseDestinationId,
+      })
+      .returning();
+
+    if (!movement) {
+      throw new ServiceError("Error al crear movimiento");
+    }
+
+    for (const item of data.items) {
+      const unitCostCents =
+        item.unitCostCents != null ? solesToCents(item.unitCostCents) : 0;
+
+      const [movementItem] = await tx
+        .insert(movementItems)
         .values({
           companyId,
-          responsibleUserId: userId,
-          type: data.type,
-          reason: data.reason,
-          referenceNumber: data.referenceNumber,
-          notes: data.notes,
-          warehouseOriginId: data.warehouseOriginId,
-          warehouseDestinationId: data.warehouseDestinationId,
+          movementId: movement.id,
+          productId: item.productId,
+          variantId: item.variantId,
+          lotId: item.lotId,
+          quantity: item.quantity,
+          unitCostCents,
         })
         .returning();
 
-      if (!movement) {
-        throw new ServiceError("Error al crear movimiento");
+      if (!movementItem) {
+        throw new ServiceError("Error al crear item de movimiento");
       }
 
-      for (const item of data.items) {
-        const unitCostCents =
-          item.unitCostCents != null ? solesToCents(item.unitCostCents) : 0;
+      if (movement.type === MovementType.ENTRY) {
+        const stockBefore = await this.updateStockAndLot(
+          tx,
+          companyId,
+          item.productId,
+          item.variantId,
+          movement.warehouseDestinationId!,
+          item.quantity,
+          item.lotId ?? null,
+          "increase"
+        );
 
-        const [movementItem] = await tx
-          .insert(movementItems)
-          .values({
-            companyId,
-            movementId: movement.id,
-            productId: item.productId,
-            variantId: item.variantId,
-            lotId: item.lotId,
-            quantity: item.quantity,
-            unitCostCents,
-          })
-          .returning();
-
-        if (!movementItem) {
-          throw new ServiceError("Error al crear item de movimiento");
-        }
-
-        if (movement.type === MovementType.ENTRY) {
-          const stockBefore = await this.updateStockAndLot(
-            tx,
-            companyId,
-            item.productId,
-            item.variantId,
-            movement.warehouseDestinationId!,
-            item.quantity,
-            item.lotId ?? null,
-            "increase"
-          );
-
-          await KardexService.createEntry(tx, {
-            companyId,
-            movementId: movement.id,
-            movementItemId: movementItem.id,
-            productId: item.productId,
-            variantId: item.variantId,
-            warehouseId: movement.warehouseDestinationId!,
-            lotId: item.lotId,
-            type: movement.type,
-            reason: movement.reason,
-            quantity: item.quantity,
-            previousBalanceQuantity: stockBefore,
-            unitCostCents,
-            isEntry: true,
-          });
-        }
-
-        if (movement.type === MovementType.EXIT) {
-          const stockBefore = await this.updateStockAndLot(
-            tx,
-            companyId,
-            item.productId,
-            item.variantId,
-            movement.warehouseOriginId!,
-            item.quantity,
-            item.lotId ?? null,
-            "decrease"
-          );
-
-          await KardexService.createEntry(tx, {
-            companyId,
-            movementId: movement.id,
-            movementItemId: movementItem.id,
-            productId: item.productId,
-            variantId: item.variantId,
-            warehouseId: movement.warehouseOriginId!,
-            lotId: item.lotId,
-            type: movement.type,
-            reason: movement.reason,
-            quantity: item.quantity,
-            previousBalanceQuantity: stockBefore,
-            unitCostCents,
-            isEntry: false,
-          });
-        }
-
-        if (movement.type === MovementType.TRANSFER) {
-          const destinationLotId = item.lotId
-            ? await this.getOrCreateDestinationLot(
-                tx,
-                item.lotId,
-                companyId,
-                item.productId,
-                item.variantId,
-                movement.warehouseDestinationId!
-              )
-            : null;
-
-          const originStockBefore = await this.updateStockAndLot(
-            tx,
-            companyId,
-            item.productId,
-            item.variantId,
-            movement.warehouseOriginId!,
-            item.quantity,
-            item.lotId ?? null,
-            "decrease"
-          );
-
-          const destinationStockBefore = await this.updateStockAndLot(
-            tx,
-            companyId,
-            item.productId,
-            item.variantId,
-            movement.warehouseDestinationId!,
-            item.quantity,
-            destinationLotId,
-            "increase"
-          );
-
-          await KardexService.createEntry(tx, {
-            companyId,
-            movementId: movement.id,
-            movementItemId: movementItem.id,
-            productId: item.productId,
-            variantId: item.variantId,
-            warehouseId: movement.warehouseOriginId!,
-            lotId: item.lotId,
-            type: movement.type,
-            reason: movement.reason,
-            quantity: item.quantity,
-            previousBalanceQuantity: originStockBefore,
-            unitCostCents,
-            isEntry: false,
-          });
-
-          await KardexService.createEntry(tx, {
-            companyId,
-            movementId: movement.id,
-            movementItemId: movementItem.id,
-            productId: item.productId,
-            variantId: item.variantId,
-            warehouseId: movement.warehouseDestinationId!,
-            lotId: destinationLotId,
-            type: movement.type,
-            reason: movement.reason,
-            quantity: item.quantity,
-            previousBalanceQuantity: destinationStockBefore,
-            unitCostCents,
-            isEntry: true,
-          });
-        }
+        await KardexService.createEntry(tx, {
+          companyId,
+          movementId: movement.id,
+          movementItemId: movementItem.id,
+          productId: item.productId,
+          variantId: item.variantId,
+          warehouseId: movement.warehouseDestinationId!,
+          lotId: item.lotId,
+          type: movement.type,
+          reason: movement.reason,
+          quantity: item.quantity,
+          previousBalanceQuantity: stockBefore,
+          unitCostCents,
+          isEntry: true,
+        });
       }
 
-      return movement;
+      if (movement.type === MovementType.EXIT) {
+        const stockBefore = await this.updateStockAndLot(
+          tx,
+          companyId,
+          item.productId,
+          item.variantId,
+          movement.warehouseOriginId!,
+          item.quantity,
+          item.lotId ?? null,
+          "decrease"
+        );
+
+        await KardexService.createEntry(tx, {
+          companyId,
+          movementId: movement.id,
+          movementItemId: movementItem.id,
+          productId: item.productId,
+          variantId: item.variantId,
+          warehouseId: movement.warehouseOriginId!,
+          lotId: item.lotId,
+          type: movement.type,
+          reason: movement.reason,
+          quantity: item.quantity,
+          previousBalanceQuantity: stockBefore,
+          unitCostCents,
+          isEntry: false,
+        });
+      }
+
+      if (movement.type === MovementType.TRANSFER) {
+        const destinationLotId = item.lotId
+          ? await this.getOrCreateDestinationLot(
+              tx,
+              item.lotId,
+              companyId,
+              item.productId,
+              item.variantId,
+              movement.warehouseDestinationId!
+            )
+          : null;
+
+        const originStockBefore = await this.updateStockAndLot(
+          tx,
+          companyId,
+          item.productId,
+          item.variantId,
+          movement.warehouseOriginId!,
+          item.quantity,
+          item.lotId ?? null,
+          "decrease"
+        );
+
+        const destinationStockBefore = await this.updateStockAndLot(
+          tx,
+          companyId,
+          item.productId,
+          item.variantId,
+          movement.warehouseDestinationId!,
+          item.quantity,
+          destinationLotId,
+          "increase"
+        );
+
+        await KardexService.createEntry(tx, {
+          companyId,
+          movementId: movement.id,
+          movementItemId: movementItem.id,
+          productId: item.productId,
+          variantId: item.variantId,
+          warehouseId: movement.warehouseOriginId!,
+          lotId: item.lotId,
+          type: movement.type,
+          reason: movement.reason,
+          quantity: item.quantity,
+          previousBalanceQuantity: originStockBefore,
+          unitCostCents,
+          isEntry: false,
+        });
+
+        await KardexService.createEntry(tx, {
+          companyId,
+          movementId: movement.id,
+          movementItemId: movementItem.id,
+          productId: item.productId,
+          variantId: item.variantId,
+          warehouseId: movement.warehouseDestinationId!,
+          lotId: destinationLotId,
+          type: movement.type,
+          reason: movement.reason,
+          quantity: item.quantity,
+          previousBalanceQuantity: destinationStockBefore,
+          unitCostCents,
+          isEntry: true,
+        });
+      }
+    }
+
+    return movement;
   }
 
   private static async updateStockAndLot(

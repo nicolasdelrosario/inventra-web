@@ -1,10 +1,8 @@
 "use client";
 
 import type { Table } from "@tanstack/react-table";
-import { Download } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import { exportTableToCSV } from "@/lib/export";
+import { TableExportActions } from "@/components/data-table/table-export-actions";
 import { CreateTagSheet } from "@/models/tags/components/create-tag-sheet";
 import { DeleteTagsDialog } from "@/models/tags/components/delete-tags-dialog";
 import { TagsService } from "@/models/tags/mvc/service";
@@ -30,19 +28,7 @@ export function TagsTableToolbarActions({ table }: Props) {
 
       <CreateTagSheet />
 
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() =>
-          exportTableToCSV(table, {
-            filename: "etiquetas",
-            excludeColumns: ["select", "actions"],
-          })
-        }
-      >
-        <Download className="size-4" />
-        Exportar
-      </Button>
+      <TableExportActions table={table} resource="tags" filename="tags" />
     </div>
   );
 }

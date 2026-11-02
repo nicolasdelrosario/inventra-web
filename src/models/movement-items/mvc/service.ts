@@ -36,6 +36,11 @@ export abstract class MovementItemsService {
       table: movementItems,
       filters: input.filters,
       joinOperator: input.joinOperator,
+      relatedColumns: {
+        productName: products.name,
+        variantName: productVariants.name,
+        lotNumber: lots.lotNumber,
+      },
     });
 
     const where = advancedTable
@@ -145,6 +150,30 @@ export abstract class MovementItemsService {
       const total = await tx
         .select({ count: count() })
         .from(movementItems)
+        .leftJoin(
+          products,
+          and(
+            eq(movementItems.productId, products.id),
+            eq(products.companyId, companyId)
+          )
+        )
+        .leftJoin(
+          productVariants,
+          and(
+            eq(movementItems.variantId, productVariants.id),
+            eq(productVariants.companyId, companyId),
+            eq(productVariants.productId, movementItems.productId)
+          )
+        )
+        .leftJoin(
+          lots,
+          and(
+            eq(movementItems.lotId, lots.id),
+            eq(lots.companyId, companyId),
+            eq(lots.productId, movementItems.productId),
+            eq(lots.variantId, movementItems.variantId)
+          )
+        )
         .where(where)
         .then((res) => res[0]?.count ?? 0);
 

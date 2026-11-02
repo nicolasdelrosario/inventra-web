@@ -1,10 +1,8 @@
 "use client";
 
 import type { Table } from "@tanstack/react-table";
-import { Download } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import { exportTableToCSV } from "@/lib/export";
+import { TableExportActions } from "@/components/data-table/table-export-actions";
 import { CreateMovementSheet } from "@/models/movements/components/create-movement-sheet";
 import { MovementsService } from "@/models/movements/mvc/service";
 
@@ -20,19 +18,7 @@ export function MovementsTableToolbarActions({ table }: Props) {
     <div className="flex items-center gap-2">
       <CreateMovementSheet />
 
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() =>
-          exportTableToCSV(table, {
-            filename: "movimientos",
-            excludeColumns: ["select", "actions"],
-          })
-        }
-      >
-        <Download className="size-4" />
-        Exportar
-      </Button>
+      <TableExportActions table={table} resource="movements" filename="movements" />
     </div>
   );
 }

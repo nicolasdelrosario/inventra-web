@@ -1,10 +1,8 @@
 "use client";
 
 import type { Table } from "@tanstack/react-table";
-import { Download } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import { exportTableToCSV } from "@/lib/export";
+import { TableExportActions } from "@/components/data-table/table-export-actions";
 import { ProductOptionsService } from "@/models/product-options/mvc/service";
 import { CreateProductVariantSheet } from "@/models/product-variants/components/create-product-variant-sheet";
 import { DeleteProductVariantsDialog } from "@/models/product-variants/components/delete-product-variants-dialog";
@@ -51,19 +49,7 @@ export function ProductVariantsTableToolbarActions({
         options={options}
       />
       <CreateProductVariantSheet productId={productId} />
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() =>
-          exportTableToCSV(table, {
-            filename: "variantes-del-producto",
-            excludeColumns: ["select", "actions"],
-          })
-        }
-      >
-        <Download className="size-4" />
-        Exportar
-      </Button>
+      <TableExportActions table={table} resource="variants" filename="variantes-del-producto" scopeId={productId} />
     </div>
   );
 }

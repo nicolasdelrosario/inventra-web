@@ -12,8 +12,7 @@ import {
 } from "drizzle-orm";
 
 import { ServiceError } from "@/core/errors";
-import { filterColumns } from "@/lib/filter-columns";
-import { solesToCents } from "@/lib/money";
+import { filterColumns, parseNumericFilter } from "@/lib/filter-columns";
 import {
   BulkCreateProductVariantsSchema,
   CreateProductVariantSchema,
@@ -124,13 +123,13 @@ export abstract class ProductVariantsService {
                 input.costPriceCents[0]
                   ? gte(
                       productVariants.costPriceCents,
-                      solesToCents(input.costPriceCents[0])
+                      parseNumericFilter(input.costPriceCents[0], true)
                     )
                   : undefined,
                 input.costPriceCents[1]
                   ? lte(
                       productVariants.costPriceCents,
-                      solesToCents(input.costPriceCents[1])
+                      parseNumericFilter(input.costPriceCents[1], true)
                     )
                   : undefined
               )
@@ -141,13 +140,13 @@ export abstract class ProductVariantsService {
                 input.salePriceCents[0]
                   ? gte(
                       productVariants.salePriceCents,
-                      solesToCents(input.salePriceCents[0])
+                      parseNumericFilter(input.salePriceCents[0], true)
                     )
                   : undefined,
                 input.salePriceCents[1]
                   ? lte(
                       productVariants.salePriceCents,
-                      solesToCents(input.salePriceCents[1])
+                      parseNumericFilter(input.salePriceCents[1], true)
                     )
                   : undefined
               )

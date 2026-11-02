@@ -59,7 +59,7 @@ export function SuppliersTableActionBar({ table }: Props) {
       <ActionBarGroup>
         <ActionBarItem onClick={onExport}>
           <Download />
-          Exportar
+          Exportar selección visible
         </ActionBarItem>
 
         {rows.length > 0 && (

@@ -1,10 +1,8 @@
 "use client";
 
 import type { Table } from "@tanstack/react-table";
-import { Download } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import { exportTableToCSV } from "@/lib/export";
+import { TableExportActions } from "@/components/data-table/table-export-actions";
 import { CreateCategorySheet } from "@/models/categories/components/create-category-sheet";
 import { DeleteCategoriesDialog } from "@/models/categories/components/delete-categories-dialog";
 import { CategoriesService } from "@/models/categories/mvc/service";
@@ -30,19 +28,7 @@ export function CategoriesTableToolbarActions({ table }: Props) {
 
       <CreateCategorySheet />
 
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() =>
-          exportTableToCSV(table, {
-            filename: "categorias",
-            excludeColumns: ["select", "actions"],
-          })
-        }
-      >
-        <Download className="size-4" />
-        Exportar
-      </Button>
+      <TableExportActions table={table} resource="categories" filename="categories" />
     </div>
   );
 }

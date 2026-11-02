@@ -3,6 +3,7 @@ import {
   and,
   type AnyColumn,
   eq,
+  getTableColumns,
   gt,
   gte,
   ilike,
@@ -22,19 +23,42 @@ import { solesToCents } from "@/lib/money";
 import { isEmpty } from "@/server/db/utils";
 import type { ExtendedColumnFilter, JoinOperator } from "@/types/data-table";
 
+export function parseNumericFilter(
+  value: string,
+  isPriceColumn: boolean
+): number {
+  const normalized = value.trim().replace(",", ".");
+  if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(normalized)) {
+    throw new Error("Valor numérico de filtro inválido");
+  }
+  const number = Number(normalized);
+  if (!Number.isFinite(number))
+    throw new Error("Valor numérico de filtro inválido");
+  return isPriceColumn ? solesToCents(number) : number;
+}
+
 export function filterColumns<T extends Table>({
   table,
   filters,
   joinOperator,
+  resolveFilter,
+  relatedColumns,
 }: {
   table: T;
   filters: ExtendedColumnFilter<T>[];
   joinOperator: JoinOperator;
+  resolveFilter?: (filter: ExtendedColumnFilter<T>) => SQL | undefined;
+  relatedColumns?: Record<string, AnyColumn>;
 }): SQL | undefined {
   const joinFn = joinOperator === "and" ? and : or;
 
   const conditions = filters.map((filter) => {
-    const column = getColumn(table, filter.id);
+    const resolved = resolveFilter?.(filter);
+    if (resolved) return resolved;
+    const column =
+      relatedColumns && Object.hasOwn(relatedColumns, filter.id)
+        ? relatedColumns[filter.id]!
+        : getColumn(table, filter.id);
 
     switch (filter.operator) {
       case "iLike":
@@ -48,6 +72,18 @@ export function filterColumns<T extends Table>({
           : undefined;
 
       case "eq":
+        if (
+          (filter.variant === "number" || filter.variant === "range") &&
+          typeof filter.value === "string"
+        ) {
+          return eq(
+            column,
+            parseNumericFilter(
+              filter.value,
+              filter.id.toLowerCase().includes("price")
+            )
+          );
+        }
         if (column.dataType === "boolean" && typeof filter.value === "string") {
           return eq(column, filter.value === "true");
         }
@@ -61,6 +97,18 @@ export function filterColumns<T extends Table>({
         return eq(column, filter.value);
 
       case "ne":
+        if (
+          (filter.variant === "number" || filter.variant === "range") &&
+          typeof filter.value === "string"
+        ) {
+          return ne(
+            column,
+            parseNumericFilter(
+              filter.value,
+              filter.id.toLowerCase().includes("price")
+            )
+          );
+        }
         if (column.dataType === "boolean" && typeof filter.value === "string") {
           return ne(column, filter.value === "true");
         }
@@ -91,10 +139,7 @@ export function filterColumns<T extends Table>({
           typeof filter.value === "string"
         ) {
           const isPriceColumn = filter.id.toLowerCase().includes("price");
-          return lt(
-            column,
-            isPriceColumn ? solesToCents(filter.value) : Number(filter.value)
-          );
+          return lt(column, parseNumericFilter(filter.value, isPriceColumn));
         }
         return filter.variant === "date" && typeof filter.value === "string"
           ? lt(
@@ -113,10 +158,7 @@ export function filterColumns<T extends Table>({
           typeof filter.value === "string"
         ) {
           const isPriceColumn = filter.id.toLowerCase().includes("price");
-          return lte(
-            column,
-            isPriceColumn ? solesToCents(filter.value) : Number(filter.value)
-          );
+          return lte(column, parseNumericFilter(filter.value, isPriceColumn));
         }
         return filter.variant === "date" && typeof filter.value === "string"
           ? lte(
@@ -135,10 +177,7 @@ export function filterColumns<T extends Table>({
           typeof filter.value === "string"
         ) {
           const isPriceColumn = filter.id.toLowerCase().includes("price");
-          return gt(
-            column,
-            isPriceColumn ? solesToCents(filter.value) : Number(filter.value)
-          );
+          return gt(column, parseNumericFilter(filter.value, isPriceColumn));
         }
         return filter.variant === "date" && typeof filter.value === "string"
           ? gt(
@@ -157,10 +196,7 @@ export function filterColumns<T extends Table>({
           typeof filter.value === "string"
         ) {
           const isPriceColumn = filter.id.toLowerCase().includes("price");
-          return gte(
-            column,
-            isPriceColumn ? solesToCents(filter.value) : Number(filter.value)
-          );
+          return gte(column, parseNumericFilter(filter.value, isPriceColumn));
         }
         return filter.variant === "date" && typeof filter.value === "string"
           ? gte(
@@ -174,6 +210,12 @@ export function filterColumns<T extends Table>({
           : undefined;
 
       case "isBetween":
+        if (
+          (filter.variant === "number" || filter.variant === "range") &&
+          (!Array.isArray(filter.value) || filter.value.length !== 2)
+        ) {
+          throw new Error("Rango numérico de filtro inválido");
+        }
         if (
           (filter.variant === "date" || filter.variant === "dateRange") &&
           Array.isArray(filter.value) &&
@@ -212,15 +254,11 @@ export function filterColumns<T extends Table>({
 
           const firstValue =
             filter.value[0] && filter.value[0].trim() !== ""
-              ? isPriceColumn
-                ? solesToCents(filter.value[0])
-                : Number(filter.value[0])
+              ? parseNumericFilter(filter.value[0], isPriceColumn)
               : null;
           const secondValue =
             filter.value[1] && filter.value[1].trim() !== ""
-              ? isPriceColumn
-                ? solesToCents(filter.value[1])
-                : Number(filter.value[1])
+              ? parseNumericFilter(filter.value[1], isPriceColumn)
               : null;
 
           if (firstValue === null && secondValue === null) {
@@ -228,11 +266,11 @@ export function filterColumns<T extends Table>({
           }
 
           if (firstValue !== null && secondValue === null) {
-            return eq(column, firstValue);
+            return gte(column, firstValue);
           }
 
           if (firstValue === null && secondValue !== null) {
-            return eq(column, secondValue);
+            return lte(column, secondValue);
           }
 
           return and(
@@ -303,5 +341,8 @@ export function getColumn<T extends Table>(
   table: T,
   columnKey: keyof T
 ): AnyColumn {
-  return table[columnKey] as AnyColumn;
+  const columns = getTableColumns(table);
+  if (!Object.hasOwn(columns, columnKey))
+    throw new Error(`Campo de filtro no admitido: ${String(columnKey)}`);
+  return columns[columnKey as string]!;
 }

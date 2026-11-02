@@ -1,10 +1,8 @@
 "use client";
 
 import type { Table } from "@tanstack/react-table";
-import { Download } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import { exportTableToCSV } from "@/lib/export";
+import { TableExportActions } from "@/components/data-table/table-export-actions";
 import { CreateProductSheet } from "@/models/products/components/create-product-sheet";
 import { DeleteProductsDialog } from "@/models/products/components/delete-products-dialog";
 import { ProductsService } from "@/models/products/mvc/service";
@@ -30,19 +28,7 @@ export function ProductsTableToolbarActions({ table }: Props) {
 
       <CreateProductSheet />
 
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() =>
-          exportTableToCSV(table, {
-            filename: "productos",
-            excludeColumns: ["select", "actions"],
-          })
-        }
-      >
-        <Download className="size-4" />
-        Exportar
-      </Button>
+      <TableExportActions table={table} resource="products" filename="products" />
     </div>
   );
 }

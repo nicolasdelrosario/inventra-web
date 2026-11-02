@@ -94,5 +94,5 @@ async function MovementItemsTableWrapper({ params, searchParams }: Props) {
     LotsService.get(session.companyId),
   ]);
 
-  return <MovementItemsTable promises={promises} />;
+  return <MovementItemsTable promises={promises} movementId={movementId} />;
 }

@@ -1,10 +1,8 @@
 "use client";
 
 import type { Table } from "@tanstack/react-table";
-import { Download } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import { exportTableToCSV } from "@/lib/export";
+import { TableExportActions } from "@/components/data-table/table-export-actions";
 import { CreateLotSheet } from "@/models/lots/components/create-lot-sheet";
 import { DeleteLotsDialog } from "@/models/lots/components/delete-lots-dialog";
 import { LotsService } from "@/models/lots/mvc/service";
@@ -30,19 +28,7 @@ export function LotsTableToolbarActions({ table }: Props) {
 
       <CreateLotSheet />
 
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() =>
-          exportTableToCSV(table, {
-            filename: "lotes",
-            excludeColumns: ["select", "actions"],
-          })
-        }
-      >
-        <Download className="size-4" />
-        Exportar
-      </Button>
+      <TableExportActions table={table} resource="lots" filename="lots" />
     </div>
   );
 }

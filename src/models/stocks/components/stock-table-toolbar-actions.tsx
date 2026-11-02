@@ -1,11 +1,11 @@
 "use client";
 
 import type { Table } from "@tanstack/react-table";
-import { ArrowRightLeft, Download, SlidersHorizontal } from "lucide-react";
+import { ArrowRightLeft, SlidersHorizontal } from "lucide-react";
 import * as React from "react";
 
+import { TableExportActions } from "@/components/data-table/table-export-actions";
 import { Button } from "@/components/ui/button";
-import { exportTableToCSV } from "@/lib/export";
 import { AdjustStockSheet } from "@/models/stocks/components/adjust-stock-sheet";
 import { TransferStockSheet } from "@/models/stocks/components/transfer-stock-sheet";
 import type { StocksService } from "@/models/stocks/mvc/service";
@@ -47,19 +47,7 @@ export function StockTableToolbarActions({ table }: Props) {
         <ArrowRightLeft className="size-4" />
         Transferir stock
       </Button>
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() =>
-          exportTableToCSV(table, {
-            filename: "stock",
-            excludeColumns: ["select", "actions"],
-          })
-        }
-      >
-        <Download className="size-4" />
-        Exportar
-      </Button>
+      <TableExportActions table={table} resource="stocks" filename="stocks" />
     </div>
   );
 }

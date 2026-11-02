@@ -1,10 +1,8 @@
 "use client";
 
 import type { Table } from "@tanstack/react-table";
-import { Download } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import { exportTableToCSV } from "@/lib/export";
+import { TableExportActions } from "@/components/data-table/table-export-actions";
 import { CreateUnitOfMeasureSheet } from "@/models/units-of-measure/components/create-unit-of-measure-sheet";
 import { DeleteUnitsOfMeasureDialog } from "@/models/units-of-measure/components/delete-units-of-measure-dialog";
 import { UnitsOfMeasureService } from "@/models/units-of-measure/mvc/service";
@@ -30,19 +28,7 @@ export function UnitsOfMeasureTableToolbarActions({ table }: Props) {
 
       <CreateUnitOfMeasureSheet />
 
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() =>
-          exportTableToCSV(table, {
-            filename: "unidades-de-medida",
-            excludeColumns: ["select", "actions"],
-          })
-        }
-      >
-        <Download className="size-4" />
-        Exportar
-      </Button>
+      <TableExportActions table={table} resource="units" filename="units-of-measure" />
     </div>
   );
 }

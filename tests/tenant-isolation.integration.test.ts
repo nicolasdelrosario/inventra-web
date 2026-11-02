@@ -890,6 +890,22 @@ test(
       assert.equal((await StocksService.getAll(stockQuery, companyA.id)).data.some((row) => row.id === stockB.id), false);
       const kardexQuery = await kardexSearchParamsCache.parse({});
       assert.equal((await KardexService.getAll(kardexQuery, companyA.id)).data.some((entry) => entry.id === kardexB.id), false);
+
+      const advancedNameFilter = (id: string, value: string) => ({
+        perPage: "1", filterFlag: "advancedFilters",
+        filters: JSON.stringify([{ id, value, variant: "text", operator: "iLike", filterId: "related" }]),
+      });
+      const otherName = productB.name;
+      const itemAdvanced = await movementItemsSearchParamsCache.parse(advancedNameFilter("productName", otherName));
+      assert.equal((await MovementItemsService.getByMovement(movementA.id, itemAdvanced, companyA.id)).data.length, 0);
+      const supplierAdvanced = await productSuppliersSearchParamsCache.parse(advancedNameFilter("supplierName", supplierB.name));
+      assert.equal((await ProductSuppliersService.getByProduct(productA.id, supplierAdvanced, companyA.id)).data.length, 0);
+      const stockAdvanced = await stockSearchParamsCache.parse(advancedNameFilter("productName", otherName));
+      assert.equal((await StocksService.getAll(stockAdvanced, companyA.id)).data.length, 0);
+      const kardexAdvanced = await kardexSearchParamsCache.parse(advancedNameFilter("productName", otherName));
+      assert.equal((await KardexService.getAll(kardexAdvanced, companyA.id)).data.length, 0);
+      const movementsAdvanced = await movementsSearchParamsCache.parse(advancedNameFilter("warehouseOriginName", warehouseB.name));
+      assert.equal((await MovementsService.getAll(movementsAdvanced, companyA.id)).data.length, 0);
     } finally {
       await integrationDb?.$client.end();
       await client.end();

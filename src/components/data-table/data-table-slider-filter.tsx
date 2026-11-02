@@ -32,21 +32,6 @@ function getIsValidRange(value: unknown): value is RangeValue {
   );
 }
 
-function parseValuesAsNumbers(value: unknown): RangeValue | undefined {
-  if (
-    Array.isArray(value) &&
-    value.length === 2 &&
-    value.every(
-      (v) =>
-        (typeof v === "string" || typeof v === "number") && !Number.isNaN(v)
-    )
-  ) {
-    return [Number(value[0]), Number(value[1])];
-  }
-
-  return undefined;
-}
-
 interface DataTableSliderFilterProps<TData> {
   column: Column<TData, unknown>;
   title?: string;
@@ -58,7 +43,9 @@ export function DataTableSliderFilter<TData>({
 }: DataTableSliderFilterProps<TData>) {
   const id = React.useId();
 
-  const columnFilterValue = parseValuesAsNumbers(column.getFilterValue());
+  const value = column.getFilterValue();
+  const columnFilterValue =
+    Array.isArray(value) && value.length === 2 ? value : undefined;
 
   const defaultRange = column.columnDef.meta?.range;
   const unit = column.columnDef.meta?.unit;
@@ -95,31 +82,54 @@ export function DataTableSliderFilter<TData>({
   }, [column, defaultRange]);
 
   const range = React.useMemo((): RangeValue => {
-    return columnFilterValue ?? [min, max];
+    if (!columnFilterValue) return [min, max];
+    const [from, to] = columnFilterValue;
+    const lower = from === "" ? min : Number(from);
+    const upper = to === "" ? max : Number(to);
+    return [
+      Number.isFinite(lower) ? lower : min,
+      Number.isFinite(upper) ? upper : max,
+    ];
   }, [columnFilterValue, min, max]);
 
   const formatValue = React.useCallback((value: number) => {
-    return value.toLocaleString(undefined, { maximumFractionDigits: 0 });
+    return value.toLocaleString(undefined, { maximumFractionDigits: 2 });
   }, []);
 
   const onFromInputChange = React.useCallback(
     (event: React.ChangeEvent<HTMLInputElement>) => {
+      if (event.target.value === "") {
+        const upper = columnFilterValue?.[1] ?? "";
+        column.setFilterValue(upper === "" ? undefined : ["", upper]);
+        return;
+      }
       const numValue = Number(event.target.value);
-      if (!Number.isNaN(numValue) && numValue >= min && numValue <= range[1]) {
-        column.setFilterValue([numValue, range[1]]);
+      if (!Number.isNaN(numValue) && numValue >= min && numValue <= max) {
+        column.setFilterValue([
+          event.target.value,
+          columnFilterValue?.[1] ?? "",
+        ]);
       }
     },
-    [column, min, range]
+    [column, columnFilterValue, min, max]
   );
 
   const onToInputChange = React.useCallback(
     (event: React.ChangeEvent<HTMLInputElement>) => {
+      if (event.target.value === "") {
+        const lower = columnFilterValue?.[0] ?? "";
+        column.setFilterValue(lower === "" ? undefined : [lower, ""]);
+        return;
+      }
       const numValue = Number(event.target.value);
-      if (!Number.isNaN(numValue) && numValue <= max && numValue >= range[0]) {
-        column.setFilterValue([range[0], numValue]);
+      if (!Number.isNaN(numValue) && numValue <= max && numValue >= min) {
+        column.setFilterValue([
+          columnFilterValue?.[0] ?? "",
+          event.target.value,
+        ]);
       }
     },
-    [column, max, range]
+    [column, columnFilterValue, max, min]
   );
 
   const onSliderValueChange = React.useCallback(
@@ -169,8 +179,13 @@ export function DataTableSliderFilter<TData>({
                 orientation="vertical"
                 className="mx-0.5 data-[orientation=vertical]:h-4"
               />
-              {formatValue(columnFilterValue[0])} -{" "}
-              {formatValue(columnFilterValue[1])}
+              {columnFilterValue[0] === ""
+                ? "…"
+                : formatValue(Number(columnFilterValue[0]))}{" "}
+              -{" "}
+              {columnFilterValue[1] === ""
+                ? "…"
+                : formatValue(Number(columnFilterValue[1]))}
               {unit ? ` ${unit}` : ""}
             </>
           ) : null}
@@ -192,11 +207,11 @@ export function DataTableSliderFilter<TData>({
                 aria-valuemin={min}
                 aria-valuemax={max}
                 inputMode="numeric"
-                pattern="[0-9]*"
+                step="any"
                 placeholder={min.toString()}
                 min={min}
                 max={max}
-                value={range[0]?.toString()}
+                value={columnFilterValue?.[0] ?? ""}
                 onChange={onFromInputChange}
                 className={cn("h-8 w-24", unit && "pr-8")}
               />
@@ -216,11 +231,11 @@ export function DataTableSliderFilter<TData>({
                 aria-valuemin={min}
                 aria-valuemax={max}
                 inputMode="numeric"
-                pattern="[0-9]*"
+                step="any"
                 placeholder={max.toString()}
                 min={min}
                 max={max}
-                value={range[1]?.toString()}
+                value={columnFilterValue?.[1] ?? ""}
                 onChange={onToInputChange}
                 className={cn("h-8 w-24", unit && "pr-8")}
               />

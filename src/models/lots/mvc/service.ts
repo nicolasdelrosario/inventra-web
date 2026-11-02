@@ -12,7 +12,7 @@ import {
 } from "drizzle-orm";
 
 import { ServiceError } from "@/core/errors";
-import { filterColumns } from "@/lib/filter-columns";
+import { filterColumns, parseNumericFilter } from "@/lib/filter-columns";
 import {
   CreateLotSchema,
   GetLotsSchema,
@@ -44,6 +44,11 @@ export abstract class LotsService {
       table: lots,
       filters: input.filters,
       joinOperator: input.joinOperator,
+      relatedColumns: {
+        productName: products.name,
+        variantName: productVariants.name,
+        warehouseName: warehouses.name,
+      },
     });
 
     const where = advancedTable
@@ -86,10 +91,16 @@ export abstract class LotsService {
           input.initialQuantity.length > 0
             ? and(
                 input.initialQuantity[0]
-                  ? gte(lots.initialQuantity, input.initialQuantity[0])
+                  ? gte(
+                      lots.initialQuantity,
+                      parseNumericFilter(input.initialQuantity[0], false)
+                    )
                   : undefined,
                 input.initialQuantity[1]
-                  ? lte(lots.initialQuantity, input.initialQuantity[1])
+                  ? lte(
+                      lots.initialQuantity,
+                      parseNumericFilter(input.initialQuantity[1], false)
+                    )
                   : undefined
               )
             : undefined,
@@ -97,10 +108,16 @@ export abstract class LotsService {
           input.currentQuantity.length > 0
             ? and(
                 input.currentQuantity[0]
-                  ? gte(lots.currentQuantity, input.currentQuantity[0])
+                  ? gte(
+                      lots.currentQuantity,
+                      parseNumericFilter(input.currentQuantity[0], false)
+                    )
                   : undefined,
                 input.currentQuantity[1]
-                  ? lte(lots.currentQuantity, input.currentQuantity[1])
+                  ? lte(
+                      lots.currentQuantity,
+                      parseNumericFilter(input.currentQuantity[1], false)
+                    )
                   : undefined
               )
             : undefined,
@@ -173,6 +190,25 @@ export abstract class LotsService {
     const total = await db
       .select({ count: count() })
       .from(lots)
+      .innerJoin(
+        products,
+        and(eq(lots.productId, products.id), eq(products.companyId, companyId))
+      )
+      .innerJoin(
+        productVariants,
+        and(
+          eq(lots.variantId, productVariants.id),
+          eq(productVariants.companyId, companyId),
+          eq(productVariants.productId, lots.productId)
+        )
+      )
+      .innerJoin(
+        warehouses,
+        and(
+          eq(lots.warehouseId, warehouses.id),
+          eq(warehouses.companyId, companyId)
+        )
+      )
       .where(where)
       .then((res) => res[0]?.count ?? 0);
 
@@ -301,8 +337,14 @@ export abstract class LotsService {
         .from(kardex)
         .where(eq(kardex.lotId, id))
         .limit(1);
-      if (existing.currentQuantity > 0 || movementReference || kardexReference) {
-        throw new ServiceError("No se puede eliminar un lote con saldo o historial");
+      if (
+        existing.currentQuantity > 0 ||
+        movementReference ||
+        kardexReference
+      ) {
+        throw new ServiceError(
+          "No se puede eliminar un lote con saldo o historial"
+        );
       }
 
       return tx

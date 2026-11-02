@@ -9,6 +9,7 @@ import { DataTableFilterList } from "@/components/data-table/data-table-filter-l
 import { DataTableFilterMenu } from "@/components/data-table/data-table-filter-menu";
 import { DataTableSortList } from "@/components/data-table/data-table-sort-list";
 import { DataTableToolbar } from "@/components/data-table/data-table-toolbar";
+import { TableExportActions } from "@/components/data-table/table-export-actions";
 import { useDataTable } from "@/hooks/use-data-table";
 import { getKardexTableColumns } from "@/models/kardex/components/kardex-table-columns";
 import { KardexService } from "@/models/kardex/mvc/service";
@@ -57,6 +58,7 @@ export function KardexTable({ promises }: Props) {
     <DataTable table={table}>
       {enableAdvancedFilter ? (
         <DataTableAdvancedToolbar table={table}>
+          <TableExportActions table={table} resource="kardex" filename="kardex" />
           <DataTableSortList table={table} align="start" />
 
           {filterFlag === "advancedFilters" ? (
@@ -78,6 +80,7 @@ export function KardexTable({ promises }: Props) {
         </DataTableAdvancedToolbar>
       ) : (
         <DataTableToolbar table={table}>
+          <TableExportActions table={table} resource="kardex" filename="kardex" />
           <DataTableSortList table={table} align="end" />
         </DataTableToolbar>
       )}

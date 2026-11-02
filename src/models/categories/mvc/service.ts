@@ -20,6 +20,7 @@ import {
   GetCategoriesSchema,
   UpdateCategorySchema,
 } from "@/models/categories/schemas";
+import { filterEntityTags } from "@/models/taggings/filter";
 import { db } from "@/server/db";
 import { categories, taggings, tags } from "@/server/db/schema";
 
@@ -46,6 +47,14 @@ export abstract class CategoriesService {
       table: categories,
       filters: input.filters,
       joinOperator: input.joinOperator,
+      resolveFilter: (filter) =>
+        filterEntityTags(
+          filter,
+          categories.id,
+          TagEntityType.CATEGORY,
+          companyId
+        ),
+      relatedColumns: { parentName: parentCategory.name },
     });
 
     const where = advancedTable
@@ -150,6 +159,13 @@ export abstract class CategoriesService {
       const total = await tx
         .select({ count: count() })
         .from(categories)
+        .leftJoin(
+          parentCategory,
+          and(
+            eq(categories.parentId, parentCategory.id),
+            eq(parentCategory.companyId, companyId)
+          )
+        )
         .where(where)
         .then((res) => res[0]?.count ?? 0);
 

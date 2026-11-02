@@ -54,7 +54,7 @@ export function MovementsTableActionBar({ table }: Props) {
       <ActionBarGroup>
         <ActionBarItem onClick={onExport}>
           <Download />
-          Exportar
+          Exportar selección visible
         </ActionBarItem>
       </ActionBarGroup>
     </ActionBar>

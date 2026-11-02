@@ -75,11 +75,15 @@ export const getFiltersStateParser = <TData>(
 
         if (!result.success) return null;
 
-        if (validKeys && result.data.some((item) => !validKeys.has(item.id))) {
+        const filters = result.data.map((item) =>
+          item.id === "tagsIds" ? { ...item, id: "tagIds" } : item
+        );
+
+        if (validKeys && filters.some((item) => !validKeys.has(item.id))) {
           return null;
         }
 
-        return result.data as ExtendedColumnFilter<TData>[];
+        return filters as ExtendedColumnFilter<TData>[];
       } catch {
         return null;
       }

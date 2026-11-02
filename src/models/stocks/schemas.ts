@@ -19,8 +19,8 @@ export const stockSearchParamsCache = createSearchParamsCache({
       desc: true,
     },
   ]),
-  quantity: parseAsArrayOf(parseAsInteger).withDefault([]),
-  reservedQuantity: parseAsArrayOf(parseAsInteger).withDefault([]),
+  quantity: parseAsArrayOf(parseAsString).withDefault([]),
+  reservedQuantity: parseAsArrayOf(parseAsString).withDefault([]),
   // advanced filters
   productId: parseAsArrayOf(parseAsString).withDefault([]),
   variantId: parseAsArrayOf(parseAsString).withDefault([]),

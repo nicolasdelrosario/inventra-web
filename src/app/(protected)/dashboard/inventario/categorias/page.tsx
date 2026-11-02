@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { FeatureFlagsProvider } from "@/app/(protected)/dashboard/components/providers/feature-flags-provider";
@@ -7,6 +8,7 @@ import { verifySession } from "@/lib/dal";
 import { getValidFilters } from "@/lib/data-table";
 import { Permission } from "@/lib/rbac/permissions";
 import { hasPermission } from "@/lib/rbac/roles";
+import { canonicalTagFilterUrl } from "@/lib/tag-filter-params";
 import { CategoriesTable } from "@/models/categories/components/categories-table";
 import { CategoriesService } from "@/models/categories/mvc/service";
 import { categoriesSearchParamsCache } from "@/models/categories/schemas";
@@ -39,7 +41,13 @@ export default function Page(props: Props) {
 }
 
 async function CategoriesTableWrapper({ searchParams }: Props) {
-  const search = categoriesSearchParamsCache.parse(await searchParams);
+  const params = await searchParams;
+  const canonicalUrl = canonicalTagFilterUrl(
+    "/dashboard/inventario/categorias",
+    params
+  );
+  if (canonicalUrl) redirect(canonicalUrl);
+  const search = categoriesSearchParamsCache.parse(params);
   const validFilters = getValidFilters(search.filters);
   const session = await verifySession(Permission.READ_CATEGORY);
 

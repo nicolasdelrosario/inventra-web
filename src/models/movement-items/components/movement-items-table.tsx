@@ -9,6 +9,7 @@ import { DataTableFilterList } from "@/components/data-table/data-table-filter-l
 import { DataTableFilterMenu } from "@/components/data-table/data-table-filter-menu";
 import { DataTableSortList } from "@/components/data-table/data-table-sort-list";
 import { DataTableToolbar } from "@/components/data-table/data-table-toolbar";
+import { TableExportActions } from "@/components/data-table/table-export-actions";
 import { TypographySmall } from "@/components/typography";
 import { useDataTable } from "@/hooks/use-data-table";
 import { LotsService } from "@/models/lots/mvc/service";
@@ -26,9 +27,10 @@ type Lots = Awaited<ReturnType<typeof LotsService.get>>;
 type Props = {
   promises: Promise<[MovementItems, Products, Lots]>;
   queryKeys?: Partial<QueryKeys>;
+  movementId: string;
 };
 
-export function MovementItemsTable({ promises, queryKeys }: Props) {
+export function MovementItemsTable({ promises, queryKeys, movementId }: Props) {
   const { enableAdvancedFilter, filterFlag } = useFeatureFlags();
   const [{ data, pageCount }, products, lots] = use(promises);
 
@@ -61,6 +63,12 @@ export function MovementItemsTable({ promises, queryKeys }: Props) {
       <DataTable table={table}>
         {enableAdvancedFilter ? (
           <DataTableAdvancedToolbar table={table}>
+            <TableExportActions
+              table={table}
+              resource="movementItems"
+              filename="partidas-movimiento"
+              scopeId={movementId}
+            />
             <DataTableSortList table={table} align="start" />
             {filterFlag === "advancedFilters" ? (
               <DataTableFilterList
@@ -81,6 +89,12 @@ export function MovementItemsTable({ promises, queryKeys }: Props) {
           </DataTableAdvancedToolbar>
         ) : (
           <DataTableToolbar table={table}>
+            <TableExportActions
+              table={table}
+              resource="movementItems"
+              filename="partidas-movimiento"
+              scopeId={movementId}
+            />
             <DataTableSortList table={table} align="end" />
           </DataTableToolbar>
         )}

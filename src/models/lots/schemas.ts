@@ -26,8 +26,8 @@ export const lotsSearchParamsCache = createSearchParamsCache({
   lotNumber: parseAsString.withDefault(""),
   manufactureDate: parseAsArrayOf(parseAsInteger).withDefault([]),
   expirationDate: parseAsArrayOf(parseAsInteger).withDefault([]),
-  initialQuantity: parseAsArrayOf(parseAsInteger).withDefault([]),
-  currentQuantity: parseAsArrayOf(parseAsInteger).withDefault([]),
+  initialQuantity: parseAsArrayOf(parseAsString).withDefault([]),
+  currentQuantity: parseAsArrayOf(parseAsString).withDefault([]),
   // advanced filters
   productId: parseAsArrayOf(parseAsString).withDefault([]),
   variantId: parseAsArrayOf(parseAsString).withDefault([]),
@@ -66,7 +66,6 @@ export const createLotSchema = z
     expirationDate: z.iso.datetime().nullable().meta({
       description: "Fecha de expiración (ISO string)",
     }),
-
   })
   .transform((data) => ({
     ...data,
@@ -89,7 +88,6 @@ export const createLotSchema = z
         path: ["expirationDate"],
       });
     }
-
   });
 
 export const updateLotSchema = z
@@ -170,7 +168,6 @@ export const createLotFormSchema = z
     expirationDate: z.date().nullable().meta({
       description: "Fecha de expiración",
     }),
-
   })
   .superRefine((data, ctx) => {
     if (
@@ -184,7 +181,6 @@ export const createLotFormSchema = z
         path: ["expirationDate"],
       });
     }
-
   });
 
 export const updateLotFormSchema = z
