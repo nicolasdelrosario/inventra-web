@@ -1,5 +1,6 @@
 import { Elysia, t } from "elysia";
 import { ReasonPhrases, StatusCodes } from "http-status-codes";
+import { after } from "next/server";
 
 import { errorHandler } from "@/app/api/[[...slugs]]/error-handler";
 import { env } from "@/env.mjs";
@@ -10,6 +11,7 @@ import {
   registerSchema,
   resetPasswordSchema,
 } from "@/models/auth/schemas";
+import { trustedClientIp } from "@/models/auth/trusted-client-ip";
 import { authPlugin } from "@/server/plugins/auth";
 
 const COOKIE_OPTIONS = {
@@ -152,10 +154,23 @@ export const authController = new Elysia({
   .post(
     "/forgot-password",
     async (ctx) => {
-      await AuthService.forgotPassword(ctx.body.email);
+      let deliver: (() => Promise<void>) | undefined;
+      try {
+        deliver = await AuthService.forgotPassword(
+          ctx.body.email,
+          trustedClientIp(ctx.request)
+        );
+      } catch {
+        console.error("password_recovery_request_failed");
+      }
+      try {
+        after(async () => deliver?.());
+      } catch {
+        console.error("password_recovery_request_failed");
+      }
 
       return ctx.status(StatusCodes.OK, {
-        message: "Si el correo existe, se ha enviado un enlace de recuperación",
+        message: "Si corresponde, recibirás un enlace de recuperación",
       });
     },
     {
@@ -171,7 +186,7 @@ export const authController = new Elysia({
   .post(
     "/reset-password",
     async (ctx) => {
-      await AuthService.resetPassword(ctx.body);
+      await AuthService.resetPassword(ctx.body, trustedClientIp(ctx.request));
 
       return ctx.status(StatusCodes.OK, {
         message: "Contraseña actualizada exitosamente",

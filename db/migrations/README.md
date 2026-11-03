@@ -12,6 +12,33 @@ validators that accept legacy or revoked JWTs. If the security check cannot be
 preserved, stop the rollout and fix forward instead of reverting the validators.
 Legacy JWTs without the new claim require explicit reauthentication.
 
+## Password recovery rate limits
+
+`20261102_password_recovery_rate_events.sql` must be reviewed and applied once
+to the shared PostgreSQL database before deploying the recovery limiter. It is
+additive and contains only HMAC keys and event timestamps. It was verified in
+disposable local databases and applied to the recreated local development database;
+this does not imply a production rollout. Application rollback must leave the table and
+indexes in place while any instance can still use the limiter; drop them only
+after all such code is removed and a separate rollback is approved.
+
+Before enabling the recovery endpoints, configure `TRUSTED_PROXY_IP_HEADER`
+to the single-valued header set by the ingress. The ingress must strip a
+client-supplied value and overwrite it with one canonical IP literal, and the
+network must block direct access to the application origin. The app cannot
+verify the real proxy or peer address under the current Next/Elysia adapter;
+this remains a deployment prerequisite and has not been verified here. Do not
+fall back to `X-Forwarded-For` unless the ingress explicitly normalizes and
+sets that exact configured header. Set `APP_URL` to the canonical public app
+origin; do not derive recovery links from request Host. Configure SMTP secrets
+only in the deployment environment.
+
+Recovery email delivery is best-effort through Next.js `after()`. A local HTTP
+test does not prove that a production host keeps post-response work alive; the
+chosen host must support Next's request context and `waitUntil` lifecycle for
+this callback. Verify this on the actual hosting platform before enabling the
+recovery endpoint, and do not claim successful delivery in the public response.
+
 ## Audit events
 `20261102_audit_events.sql` is an additive schema change for the audit event
 store. Review and apply it once to the target PostgreSQL database before

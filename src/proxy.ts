@@ -2,7 +2,10 @@ import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 
 import { Routes } from "@/core/routes";
+import { env } from "@/env.mjs";
 import { decodeJwtPayload } from "@/lib/jwt";
+
+const secureCookies = env.NODE_ENV === "production";
 
 const PUBLIC_ROUTES = [
   Routes.home.path,
@@ -21,6 +24,79 @@ const WORKSPACE_ROUTES = [
 export function proxy(request: NextRequest) {
   const token = request.cookies.get("session")?.value;
   const { pathname } = request.nextUrl;
+  const isRecoveryPage =
+    pathname === Routes.forgotPassword.path ||
+    pathname === Routes.resetPassword.path ||
+    pathname === `${Routes.resetPassword.path}/submit`;
+  const next = () => {
+    const response = NextResponse.next();
+    if (pathname === Routes.resetPassword.path) {
+      response.headers.set("Referrer-Policy", "no-referrer");
+      response.headers.set("Cache-Control", "no-store");
+      response.headers.set("X-Robots-Tag", "noindex, nofollow");
+    }
+    return response;
+  };
+
+  if (
+    pathname === Routes.resetPassword.path &&
+    request.nextUrl.searchParams.has("token")
+  ) {
+    const values = request.nextUrl.searchParams.getAll("token");
+    if (values.length === 1 && values[0]) {
+      const cleanUrl = request.nextUrl.clone();
+      cleanUrl.search = "?recovery=1";
+      const response = NextResponse.redirect(cleanUrl);
+      response.cookies.set("recovery_reset_token", values[0], {
+        httpOnly: true,
+        secure: secureCookies || request.nextUrl.protocol === "https:",
+        sameSite: "lax",
+        path: Routes.resetPassword.path,
+        maxAge: 60 * 60,
+      });
+      response.headers.set("Referrer-Policy", "no-referrer");
+      response.headers.set("Cache-Control", "no-store");
+      response.headers.set("X-Robots-Tag", "noindex, nofollow");
+      return response;
+    }
+    const cleanUrl = request.nextUrl.clone();
+    cleanUrl.search = "";
+    const response = NextResponse.redirect(cleanUrl);
+    if (request.cookies.has("recovery_reset_token")) {
+      response.cookies.set("recovery_reset_token", "", {
+        httpOnly: true,
+        secure: secureCookies || request.nextUrl.protocol === "https:",
+        sameSite: "lax",
+        path: Routes.resetPassword.path,
+        maxAge: 0,
+      });
+    }
+    response.headers.set("Referrer-Policy", "no-referrer");
+    response.headers.set("Cache-Control", "no-store");
+    response.headers.set("X-Robots-Tag", "noindex, nofollow");
+    return response;
+  }
+
+  if (pathname === Routes.resetPassword.path) {
+    const markers = request.nextUrl.searchParams.getAll("recovery");
+    if (markers.length === 1 && markers[0] === "1") return next();
+    if (request.nextUrl.search || request.cookies.has("recovery_reset_token")) {
+      const cleanUrl = request.nextUrl.clone();
+      cleanUrl.search = "";
+      const response = NextResponse.redirect(cleanUrl);
+      response.cookies.set("recovery_reset_token", "", {
+        httpOnly: true,
+        secure: secureCookies || request.nextUrl.protocol === "https:",
+        sameSite: "lax",
+        path: Routes.resetPassword.path,
+        maxAge: 0,
+      });
+      response.headers.set("Referrer-Policy", "no-referrer");
+      response.headers.set("Cache-Control", "no-store");
+      response.headers.set("X-Robots-Tag", "noindex, nofollow");
+      return response;
+    }
+  }
 
   const isPublic = PUBLIC_ROUTES.some((path) =>
     path === "/" ? pathname === "/" : pathname.startsWith(path)
@@ -30,12 +106,14 @@ export function proxy(request: NextRequest) {
   );
 
   if (!token) {
-    if (isPublic || isWorkspaceRoute) return NextResponse.next();
+    if (isPublic || isWorkspaceRoute) return next();
     return NextResponse.redirect(new URL(Routes.login.path, request.url));
   }
 
   const payload = decodeJwtPayload(token);
   const hasCompany = typeof payload?.companyId === "string";
+
+  if (isRecoveryPage) return next();
 
   if (isPublic) {
     return NextResponse.redirect(new URL(Routes.dashboard.path, request.url));
@@ -51,7 +129,7 @@ export function proxy(request: NextRequest) {
     );
   }
 
-  return NextResponse.next();
+  return next();
 }
 
 export const config = {

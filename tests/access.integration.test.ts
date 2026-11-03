@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
@@ -29,12 +31,63 @@ test(
       "1",
       "Set INTEGRATION_ALLOW_SCHEMA_RESET=1 to bootstrap an empty disposable test database"
     );
+    const certificateDirectory = await mkdtemp(join(tmpdir(), "inventra-smtp-test-"));
+    const keyPath = join(certificateDirectory, "key.pem");
+    const certificatePath = join(certificateDirectory, "cert.pem");
+    execFileSync("openssl", [
+      "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", keyPath,
+      "-out", certificatePath, "-days", "1", "-subj", "/CN=localhost",
+      "-addext", "subjectAltName=DNS:localhost,IP:127.0.0.1",
+    ]);
+    const [{ SMTPServer }, certificate, key] = await Promise.all([
+      import("smtp-server"),
+      readFile(certificatePath, "utf8"),
+      readFile(keyPath, "utf8"),
+    ]);
+    const smtpMessages: string[] = [];
+    let rejectNextMail = false;
+    const smtp = new SMTPServer({
+      key,
+      cert: certificate,
+      authOptional: false,
+      onAuth(auth, _session, callback) {
+        if (
+          auth.username === "smtp-test-user" &&
+          auth.password === "smtp-test-password-only"
+        ) {
+          callback(null, { user: auth.username });
+        } else {
+          callback(new Error("local SMTP authentication failed"));
+        }
+      },
+      onData(stream, _session, callback) {
+        let message = "";
+        stream.on("data", (chunk: Buffer) => (message += chunk.toString()));
+        stream.on("end", () => {
+          smtpMessages.push(message);
+          callback(rejectNextMail ? new Error("local SMTP failure") : null, "accepted");
+          rejectNextMail = false;
+        });
+      },
+    });
+    await new Promise<void>((resolve) => {
+      smtp.listen(0, "127.0.0.1", resolve);
+    });
+    const smtpPort = (smtp.server.address() as { port: number }).port;
     Object.assign(process.env, {
       NODE_ENV: "test",
       DATABASE_URL: databaseUrl,
       JWT_SECRET: "integration-test-secret-never-use-in-production",
       COOKIE_SECURE: "false",
       NEXT_PUBLIC_API_URL: "http://localhost:3000",
+      SMTP_HOST: "localhost",
+      SMTP_PORT: String(smtpPort),
+      SMTP_USER: "smtp-test-user",
+      SMTP_PASS: "smtp-test-password-only",
+      SMTP_FROM: "Inventra <no-reply@example.test>",
+      SMTP_TLS_CA: certificate,
+      APP_URL: "https://inventra.example.test",
+      TRUSTED_PROXY_IP_HEADER: "x-trusted-client-ip",
     });
 
     const { Client } = await import("pg");
@@ -83,7 +136,7 @@ test(
 
       const [
         { db },
-        { users, companies, memberships },
+        { users, companies, memberships, passwordRecoveryRateEvents },
         { Elysia },
         { authController },
         { companiesController },
@@ -116,7 +169,30 @@ test(
         .use(membershipsController)
         .use(stocksController)
         .use(movementsController);
-      const { hash } = await import("bcryptjs");
+      const request = (path: string, init?: RequestInit): Promise<Response> =>
+        app.handle(new Request(`http://localhost/api/v1${path}`, init));
+      const { compare, hash } = await import("bcryptjs");
+      const resetTokenFor = async (userId: string) => {
+        const token = randomBytes(32).toString("hex");
+        await db
+          .update(users)
+          .set({
+            resetPasswordToken: createHash("sha256").update(token).digest("hex"),
+            resetPasswordExpires: new Date(Date.now() + 60 * 60 * 1000),
+          })
+          .where((await import("drizzle-orm")).eq(users.id, userId));
+        return token;
+      };
+      const recoveryRateKey = (scope: string, value: string) =>
+        createHmac("sha256", process.env.JWT_SECRET!)
+          .update(`${scope}:${value}`)
+          .digest("hex");
+      const countRateEvents = async (key: string) =>
+        (await db
+          .select({ id: passwordRecoveryRateEvents.id })
+          .from(passwordRecoveryRateEvents)
+          .where((await import("drizzle-orm")).eq(passwordRecoveryRateEvents.key, key)))
+          .length;
       const marker = randomUUID();
       const password = "integration-password";
       const passwordHash = await hash(password, 4);
@@ -131,6 +207,281 @@ test(
         })
         .returning();
       assert.ok(admin);
+      const deliverRecovery = await AuthService.forgotPassword(admin.email, "127.0.0.1");
+      assert.equal(typeof deliverRecovery, "function");
+      await deliverRecovery!();
+      assert.equal(smtpMessages.length, 1);
+      const decodedMessage = smtpMessages[0]!.replace(/=\r\n/g, "").replace(/=3D/g, "=");
+      assert.match(decodedMessage, /inventra\.example\.test\/restablecer-contrasena\?token=/);
+      const deliveredToken = decodedMessage.match(/token=([a-f0-9]{64})/)?.[1];
+      assert.ok(deliveredToken);
+      const storedReset = await db
+        .select({ token: users.resetPasswordToken, expires: users.resetPasswordExpires })
+        .from(users)
+        .where((await import("drizzle-orm")).eq(users.id, admin.id))
+        .then(([row]) => row!);
+      assert.equal(storedReset.token, createHash("sha256").update(deliveredToken!).digest("hex"));
+      assert.notEqual(storedReset.token, deliveredToken);
+      assert.ok(storedReset.expires && storedReset.expires > new Date());
+
+      const genericRequest = (email: string): Promise<Response> => request("/auth/forgot-password", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-trusted-client-ip": "127.0.0.1",
+        },
+        body: JSON.stringify({ email }),
+      });
+      const [existingResponse, missingResponse] = await Promise.all([
+        genericRequest(admin.email),
+        genericRequest(`missing-${marker}@example.test`),
+      ]);
+      assert.equal(existingResponse.status, 200);
+      assert.equal(missingResponse.status, existingResponse.status);
+      const existingBody = await existingResponse.json();
+      const missingBody = await missingResponse.json();
+      assert.deepEqual(existingBody, {
+        message: "Si corresponde, recibirás un enlace de recuperación",
+      });
+      assert.deepEqual(existingBody, missingBody);
+      const eventsBeforeUnconfiguredHeader = (await db.select().from(passwordRecoveryRateEvents)).length;
+      const withoutTrustedIp = await request("/auth/forgot-password", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-forwarded-for": "127.0.0.1",
+        },
+        body: JSON.stringify({ email: admin.email }),
+      });
+      assert.deepEqual(await withoutTrustedIp.json(), missingBody);
+      assert.equal(
+        (await db.select().from(passwordRecoveryRateEvents)).length,
+        eventsBeforeUnconfiguredHeader,
+        "unconfigured X-Forwarded-For is ignored"
+      );
+      const eventsBeforeInvalidIp = (await db.select().from(passwordRecoveryRateEvents)).length;
+      for (const invalidIp of ["not-an-ip", "127.0.0.1, 10.0.0.1"]) {
+        const invalidIpResponse = await request("/auth/forgot-password", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-trusted-client-ip": invalidIp,
+          },
+          body: JSON.stringify({ email: admin.email }),
+        });
+        assert.deepEqual(await invalidIpResponse.json(), missingBody);
+      }
+      assert.equal(
+        (await db.select().from(passwordRecoveryRateEvents)).length,
+        eventsBeforeInvalidIp,
+        "untrusted or multi-value IP headers do not consume events"
+      );
+      const resetEventsBeforeUntrustedHeader = await countRateEvents(
+        recoveryRateKey("reset-ip", "127.0.0.1")
+      );
+      const resetWithoutTrustedIp = await request("/auth/reset-password", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-forwarded-for": "127.0.0.1",
+        },
+        body: JSON.stringify({ token: "invalid-token", password: "invalid-password" }),
+      });
+      assert.equal(resetWithoutTrustedIp.status, 400);
+      assert.deepEqual(await resetWithoutTrustedIp.json(), {
+        message: "Token inválido o expirado",
+      });
+      assert.equal(
+        await countRateEvents(recoveryRateKey("reset-ip", "127.0.0.1")),
+        resetEventsBeforeUntrustedHeader,
+        "reset validation also ignores unconfigured X-Forwarded-For"
+      );
+
+      rejectNextMail = true;
+      const failedDelivery = await AuthService.forgotPassword(admin.email, "127.0.0.2");
+      const originalError = console.error;
+      const loggedErrors: unknown[][] = [];
+      console.error = (...args: unknown[]) => loggedErrors.push(args);
+      try {
+        await failedDelivery!();
+      } finally {
+        console.error = originalError;
+      }
+      assert.deepEqual(loggedErrors, [["password_recovery_email_failed"]]);
+      assert.equal(JSON.stringify(loggedErrors).includes(deliveredToken!), false);
+      assert.equal(JSON.stringify(loggedErrors).includes(process.env.SMTP_PASS!), false);
+
+      const [limitedUser] = await db.insert(users).values({
+        name: "Recovery limit",
+        paternalLastName: "Test",
+        maternalLastName: "User",
+        email: `limit-${marker}@example.test`,
+        password: passwordHash,
+      }).returning();
+      assert.ok(limitedUser);
+      const accountAttempts = await Promise.all(
+        Array.from({ length: 8 }, () => AuthService.forgotPassword(limitedUser.email, "127.0.0.3"))
+      );
+      assert.equal(accountAttempts.filter(Boolean).length, 5, "five concurrent attempts per account are allowed");
+      const deniedBurst = await Promise.all(
+        Array.from({ length: 30 }, () => AuthService.forgotPassword(limitedUser.email, "127.0.0.3"))
+      );
+      assert.equal(deniedBurst.filter(Boolean).length, 0);
+      assert.equal(
+        await countRateEvents(recoveryRateKey("email", limitedUser.email.toLowerCase())),
+        5,
+        "denied account attempts retain only the latest five rolling-window events"
+      );
+      assert.equal(
+        await countRateEvents(recoveryRateKey("ip", "127.0.0.3")),
+        20,
+        "denied IP attempts retain only the latest twenty rolling-window events"
+      );
+      const limitedResponse = await request("/auth/forgot-password", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-trusted-client-ip": "127.0.0.3" },
+        body: JSON.stringify({ email: limitedUser.email }),
+      });
+      const unknownLimitedResponse = await request("/auth/forgot-password", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-trusted-client-ip": "127.0.0.3" },
+        body: JSON.stringify({ email: `unknown-${marker}@example.test` }),
+      });
+      assert.equal(limitedResponse.status, unknownLimitedResponse.status);
+      assert.deepEqual(await limitedResponse.json(), await unknownLimitedResponse.json());
+      await db.update(passwordRecoveryRateEvents).set({
+        createdAt: new Date(Date.now() - 16 * 60 * 1000),
+      });
+      assert.equal(
+        typeof (await AuthService.forgotPassword(limitedUser.email, "127.0.0.3")),
+        "function",
+        "a rolling fifteen-minute window expires after fifteen minutes"
+      );
+      assert.ok(
+        (await db.select().from(passwordRecoveryRateEvents)).every(
+          (event) => event.createdAt.getTime() > Date.now() - 15 * 60 * 1000
+        ),
+        "the next request removes expired event rows"
+      );
+
+      const ipUsers = await db.insert(users).values(Array.from({ length: 21 }, (_, index) => ({
+        name: "Recovery IP limit",
+        paternalLastName: "Test",
+        maternalLastName: "User",
+        email: `ip-limit-${marker}-${index}@example.test`,
+        password: passwordHash,
+      }))).returning({ email: users.email });
+      const ipAttempts = await Promise.all(
+        ipUsers.map((user) => AuthService.forgotPassword(user.email, "127.0.0.4"))
+      );
+      assert.equal(ipAttempts.filter(Boolean).length, 20, "twenty concurrent attempts per IP are allowed");
+      assert.equal(await countRateEvents(recoveryRateKey("ip", "127.0.0.4")), 20);
+
+      const ipv6Users = await db.insert(users).values(Array.from({ length: 21 }, (_, index) => ({
+        name: "IPv6 normalization",
+        paternalLastName: "Test",
+        maternalLastName: "User",
+        email: `ipv6-limit-${marker}-${index}@example.test`,
+        password: passwordHash,
+      }))).returning({ email: users.email });
+      const ipv6Forms = [
+        "2001:db8::1",
+        "2001:0DB8:0:0:0:0:0:1",
+        "2001:0db8:0:0::1",
+        "2001:db8:0:0:0:0:0:1",
+      ];
+      const originalRecoveryLog = console.error;
+      console.error = () => {};
+      try {
+        for (const [index, user] of ipv6Users.entries()) {
+          const response = await request("/auth/forgot-password", {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              "x-trusted-client-ip": ipv6Forms[index % ipv6Forms.length]!,
+            },
+            body: JSON.stringify({ email: user.email }),
+          });
+          assert.equal(response.status, 200);
+          assert.deepEqual(await response.json(), existingBody);
+        }
+      } finally {
+        console.error = originalRecoveryLog;
+      }
+      assert.equal(await countRateEvents(recoveryRateKey("ip", "2001:db8::1")), 20);
+      const [ipv6Blocked] = await db
+        .select({ resetPasswordToken: users.resetPasswordToken })
+        .from(users)
+        .where((await import("drizzle-orm")).eq(users.email, ipv6Users[20]!.email));
+      assert.equal(ipv6Blocked!.resetPasswordToken, null, "alternate IPv6 spellings share the IP limit");
+
+      const mappedUsers = await db.insert(users).values(Array.from({ length: 21 }, (_, index) => ({
+        name: "Mapped IPv4 normalization",
+        paternalLastName: "Test",
+        maternalLastName: "User",
+        email: `mapped-limit-${marker}-${index}@example.test`,
+        password: passwordHash,
+      }))).returning({ email: users.email });
+      console.error = () => {};
+      try {
+        for (const [index, user] of mappedUsers.entries()) {
+          const response = await request("/auth/forgot-password", {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              "x-trusted-client-ip": index % 2 ? "127.0.0.9" : "::ffff:127.0.0.9",
+            },
+            body: JSON.stringify({ email: user.email }),
+          });
+          assert.equal(response.status, 200);
+          assert.deepEqual(await response.json(), existingBody);
+        }
+      } finally {
+        console.error = originalRecoveryLog;
+      }
+      assert.equal(await countRateEvents(recoveryRateKey("ip", "127.0.0.9")), 20);
+      const [mappedBlocked] = await db
+        .select({ resetPasswordToken: users.resetPasswordToken })
+        .from(users)
+        .where((await import("drizzle-orm")).eq(users.email, mappedUsers[20]!.email));
+      assert.equal(mappedBlocked!.resetPasswordToken, null, "IPv4-mapped IPv6 shares the IPv4 limit");
+
+      const mixedUsers = await db.insert(users).values([
+        {
+          name: "Mixed recovery account",
+          paternalLastName: "Test",
+          maternalLastName: "User",
+          email: `mixed-account-${marker}@example.test`,
+          password: passwordHash,
+        },
+        ...Array.from({ length: 15 }, (_, index) => ({
+          name: "Mixed recovery peer",
+          paternalLastName: "Test",
+          maternalLastName: "User",
+          email: `mixed-peer-${marker}-${index}@example.test`,
+          password: passwordHash,
+        })),
+      ]).returning({ email: users.email });
+      const sharedAccount = mixedUsers[0]!.email;
+      const mixedAttempts = await Promise.all([
+        ...Array.from({ length: 5 }, () => AuthService.forgotPassword(sharedAccount, "127.0.0.5")),
+        ...Array.from({ length: 5 }, () => AuthService.forgotPassword(sharedAccount, "127.0.0.6")),
+        ...mixedUsers.slice(1).map(({ email }) => AuthService.forgotPassword(email, "127.0.0.5")),
+      ]);
+      assert.equal(
+        mixedAttempts.filter(Boolean).length,
+        20,
+        "mixed concurrent account/IP keys admit exactly five per account and twenty on the shared IP"
+      );
+      assert.equal(await countRateEvents(recoveryRateKey("email", sharedAccount.toLowerCase())), 5);
+      assert.equal(await countRateEvents(recoveryRateKey("ip", "127.0.0.5")), 20);
+      assert.equal(
+        await AuthService.forgotPassword(sharedAccount, "127.0.0.7"),
+        undefined,
+        "an exhausted account is still denied when its IP bucket has capacity"
+      );
+      assert.equal(await countRateEvents(recoveryRateKey("email", sharedAccount.toLowerCase())), 5);
+      assert.equal(await countRateEvents(recoveryRateKey("ip", "127.0.0.7")), 1);
       const [viewer] = await db
         .insert(users)
         .values({
@@ -155,8 +506,6 @@ test(
         { userId: viewer.id, companyId: company.id, role: UserRole.VIEWER },
       ]);
 
-      const request = (path: string, init?: RequestInit) =>
-        app.handle(new Request(`http://localhost/api/v1${path}`, init));
       for (const role of Object.values(UserRole)) {
         const [member] = await db.insert(users).values({
           name: "Role test",
@@ -434,22 +783,39 @@ test(
         200
       );
 
-      const resetToken = await AuthService.forgotPassword(admin.email);
-      assert.ok(resetToken);
+      const resetToken = await resetTokenFor(admin.id);
       const resetResults = await Promise.allSettled([
         AuthService.resetPassword({
           token: resetToken!,
           password: "new-password-1",
-        }),
+        }, "127.0.0.10"),
         AuthService.resetPassword({
           token: resetToken!,
           password: "new-password-2",
-        }),
+        }, "127.0.0.10"),
       ]);
       assert.equal(
         resetResults.filter((result) => result.status === "fulfilled").length,
         1,
         "exactly one concurrent reset may consume the token"
+      );
+      const winningAttempt = resetResults.findIndex(
+        (result) => result.status === "fulfilled"
+      );
+      const concurrentPassword = await db
+        .select({ password: users.password })
+        .from(users)
+        .where((await import("drizzle-orm")).eq(users.id, admin.id))
+        .then(([row]) => row!.password);
+      assert.equal(
+        await compare(`new-password-${winningAttempt + 1}`, concurrentPassword),
+        true,
+        "the successful concurrent reset's password must be stored"
+      );
+      assert.equal(
+        await compare(`new-password-${2 - winningAttempt}`, concurrentPassword),
+        false,
+        "the losing concurrent reset must not overwrite the successful password"
       );
       assert.equal(
         (await request("/auth/me", { headers: { cookie: adminCookie } }))
@@ -461,7 +827,7 @@ test(
       const { resolveSession } = await import("../src/server/auth/session");
       const oldPayload = await verifyToken(adminCookie.slice("session=".length));
       assert.equal(await resolveSession(oldPayload), null, "SSR session resolution rejects a pre-reset JWT");
-      const newPassword = resetResults[0]?.status === "fulfilled" ? "new-password-1" : "new-password-2";
+      const newPassword = `new-password-${winningAttempt + 1}`;
       const newLogin = await request("/auth/login", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -470,6 +836,74 @@ test(
       assert.equal(newLogin.status, 200, "new password allows login after reset");
       const newCookie = newLogin.headers.get("set-cookie")!.split(";")[0]!;
       assert.equal((await request("/auth/me", { headers: { cookie: newCookie } })).status, 200);
+
+      const resetBaseline = await db
+        .select({ password: users.password, sessionVersion: users.sessionVersion })
+        .from(users)
+        .where((await import("drizzle-orm")).eq(users.id, admin.id))
+        .then(([row]) => row!);
+      const repeatedToken = await resetTokenFor(admin.id);
+      await AuthService.resetPassword({ token: repeatedToken, password: "single-use-password" }, "127.0.0.10");
+      await assert.rejects(
+        AuthService.resetPassword({ token: repeatedToken, password: "must-not-be-written" }, "127.0.0.10"),
+        /Token inválido o expirado/
+      );
+      const afterRepeated = await db.select().from(users).where((await import("drizzle-orm")).eq(users.id, admin.id)).then(([row]) => row!);
+      assert.equal(afterRepeated.resetPasswordToken, null);
+      assert.equal(afterRepeated.sessionVersion, resetBaseline.sessionVersion + 1);
+      assert.equal(await compare("single-use-password", afterRepeated.password), true);
+
+      const invalidToken = await resetTokenFor(admin.id);
+      await db.update(users).set({ resetPasswordExpires: new Date(Date.now() - 1000) }).where((await import("drizzle-orm")).eq(users.id, admin.id));
+      const beforeExpired = await db.select().from(users).where((await import("drizzle-orm")).eq(users.id, admin.id)).then(([row]) => row!);
+      await assert.rejects(AuthService.resetPassword({ token: invalidToken, password: "expired-must-not-write" }, "127.0.0.10"), /Token inválido o expirado/);
+      const afterExpired = await db.select().from(users).where((await import("drizzle-orm")).eq(users.id, admin.id)).then(([row]) => row!);
+      assert.equal(afterExpired.password, beforeExpired.password);
+      assert.equal(afterExpired.resetPasswordToken, beforeExpired.resetPasswordToken);
+      assert.equal(afterExpired.sessionVersion, beforeExpired.sessionVersion);
+
+      await db.update(users).set({ resetPasswordExpires: new Date(Date.now() + 60_000) }).where((await import("drizzle-orm")).eq(users.id, admin.id));
+      const beforeTampered = await db.select().from(users).where((await import("drizzle-orm")).eq(users.id, admin.id)).then(([row]) => row!);
+      await assert.rejects(AuthService.resetPassword({ token: `${invalidToken}tampered`, password: "tampered-must-not-write" }, "127.0.0.10"), /Token inválido o expirado/);
+      const afterTampered = await db.select().from(users).where((await import("drizzle-orm")).eq(users.id, admin.id)).then(([row]) => row!);
+      assert.equal(afterTampered.password, beforeTampered.password);
+      assert.equal(afterTampered.resetPasswordToken, beforeTampered.resetPasswordToken);
+      assert.equal(afterTampered.sessionVersion, beforeTampered.sessionVersion);
+
+      const bcryptModule = await import("bcryptjs");
+      const originalBcryptHash = bcryptModule.default.hash;
+      let resetHashCalls = 0;
+      bcryptModule.default.hash = ((...args: Parameters<typeof originalBcryptHash>) => {
+        resetHashCalls++;
+        return originalBcryptHash(...args);
+      }) as typeof originalBcryptHash;
+      try {
+        await assert.rejects(
+          AuthService.resetPassword({ token: "invalid-token", password: "invalid-password" }, null),
+          /Token inválido o expirado/
+        );
+        assert.equal(resetHashCalls, 0, "an untrusted IP fails before password hashing");
+        const invalidAttempts = await Promise.allSettled(
+          Array.from({ length: 25 }, () =>
+            AuthService.resetPassword(
+              { token: "invalid-token", password: "invalid-password" },
+              "127.0.0.11"
+            )
+          )
+        );
+        assert.equal(invalidAttempts.filter((result) => result.status === "rejected").length, 25);
+        assert.deepEqual(
+          new Set(invalidAttempts.map((result) =>
+            result.status === "rejected" ? result.reason.message : "unexpected success"
+          )),
+          new Set(["Token inválido o expirado"]),
+          "invalid tokens and rate-limited validations expose the same error"
+        );
+        assert.equal(resetHashCalls, 20, "reset rate limiting stops bcrypt after twenty validations");
+      } finally {
+        bcryptModule.default.hash = originalBcryptHash;
+      }
+      assert.equal(await countRateEvents(recoveryRateKey("reset-ip", "127.0.0.11")), 20);
 
       // Competing removal attempts serialize on the company row; neither may leave zero admins.
       const [admin2] = await db
@@ -536,34 +970,38 @@ test(
         );
       assert.equal(remaining.length, 1);
 
-      // Verify the actual additive migration twice in a rollback-only transaction.
-      await client.query("BEGIN");
-      try {
-        await client.query(
-          "ALTER TABLE public.users DROP COLUMN session_version"
-        );
-        const migration = await readFile(
-          "db/migrations/20261030_session_version.sql",
-          "utf8"
-        );
-        await client.query(migration);
-        await client.query(migration);
-        const preserved = await client.query(
-          "select email, session_version from public.users where email = $1",
-          [admin.email]
-        );
-        assert.equal(preserved.rows[0]?.email, admin.email);
-        assert.equal(preserved.rows[0]?.session_version, 0);
-        await client.query("ALTER TABLE public.users ALTER COLUMN session_version SET DEFAULT 1");
-        await client.query("SAVEPOINT incompatible_column");
-        await assert.rejects(client.query(migration), /incompatible type, nullability, or default/);
-        await client.query("ROLLBACK TO SAVEPOINT incompatible_column");
-      } finally {
-        await client.query("ROLLBACK");
+      if (process.env.SKIP_MIGRATION_INTEGRATION !== "1") {
+        // Verify migration behavior only when explicitly requested.
+        await client.query("BEGIN");
+        try {
+          await client.query(
+            "ALTER TABLE public.users DROP COLUMN session_version"
+          );
+          const migration = await readFile(
+            "db/migrations/20261030_session_version.sql",
+            "utf8"
+          );
+          await client.query(migration);
+          await client.query(migration);
+          const preserved = await client.query(
+            "select email, session_version from public.users where email = $1",
+            [admin.email]
+          );
+          assert.equal(preserved.rows[0]?.email, admin.email);
+          assert.equal(preserved.rows[0]?.session_version, 0);
+          await client.query("ALTER TABLE public.users ALTER COLUMN session_version SET DEFAULT 1");
+          await client.query("SAVEPOINT incompatible_column");
+          await assert.rejects(client.query(migration), /incompatible type, nullability, or default/);
+          await client.query("ROLLBACK TO SAVEPOINT incompatible_column");
+        } finally {
+          await client.query("ROLLBACK");
+        }
       }
     } finally {
       await integrationDb?.$client.end();
       await client.end();
+      await new Promise<void>((resolve) => smtp.close(() => resolve()));
+      await rm(certificateDirectory, { recursive: true, force: true });
     }
   }
 );

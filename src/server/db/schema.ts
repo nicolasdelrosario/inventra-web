@@ -73,6 +73,19 @@ export const users = pgTable("users", {
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
 
+export const passwordRecoveryRateEvents = pgTable(
+  "password_recovery_rate_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    key: text("key").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("password_recovery_rate_events_created_idx").on(table.createdAt),
+    index("password_recovery_rate_events_key_created_idx").on(table.key, table.createdAt),
+  ]
+);
+
 export const companies = pgTable("companies", {
   id: uuid("id").primaryKey().defaultRandom(),
 

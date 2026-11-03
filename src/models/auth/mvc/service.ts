@@ -1,16 +1,85 @@
+import { createHmac } from "node:crypto";
+
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
-import { and, eq, gt, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, sql } from "drizzle-orm";
 
 import { ServiceError } from "@/core/errors";
 import { Session } from "@/core/session";
+import { env } from "@/env.mjs";
+import { sendRecoveryEmail } from "@/models/auth/recovery-email";
 import {
   LoginSchema,
   RegisterSchema,
   ResetPasswordSchema,
 } from "@/models/auth/schemas";
 import { db } from "@/server/db";
-import { companies, memberships, users } from "@/server/db/schema";
+import {
+  companies,
+  memberships,
+  passwordRecoveryRateEvents,
+  users,
+} from "@/server/db/schema";
+
+const RECOVERY_WINDOW_MS = 15 * 60 * 1000;
+
+export class RecoveryRateLimitError extends ServiceError {
+  constructor() {
+    super("Token inválido o expirado");
+  }
+}
+
+function recoveryKey(scope: "email" | "ip" | "reset-ip", value: string) {
+  return createHmac("sha256", env.JWT_SECRET)
+    .update(`${scope}:${value}`)
+    .digest("hex");
+}
+
+async function consumeRecoveryLimits(
+  limits: { key: string; limit: number }[]
+) {
+  return db.transaction(async (tx) => {
+    const ordered = [...limits].sort((left, right) =>
+      left.key < right.key ? -1 : left.key > right.key ? 1 : 0
+    );
+    for (const { key } of ordered)
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${key}))`);
+
+    const [{ now: rawNow }] = (await tx.execute(
+      sql`SELECT clock_timestamp() AS now`
+    )).rows as [{ now: Date | string }];
+    const now = rawNow instanceof Date ? rawNow : new Date(rawNow);
+    const cutoff = new Date(now.getTime() - RECOVERY_WINDOW_MS);
+    const keys = ordered.map(({ key }) => key);
+    await tx
+      .delete(passwordRecoveryRateEvents)
+      .where(sql`${passwordRecoveryRateEvents.createdAt} <= ${cutoff}`);
+    const counts = await tx
+      .select({
+        key: passwordRecoveryRateEvents.key,
+        count: sql<number>`count(*)::int`,
+      })
+      .from(passwordRecoveryRateEvents)
+      .where(
+        and(
+          inArray(passwordRecoveryRateEvents.key, keys),
+          gt(passwordRecoveryRateEvents.createdAt, cutoff)
+        )
+      )
+      .groupBy(passwordRecoveryRateEvents.key);
+    const countByKey = new Map(counts.map(({ key, count }) => [key, count]));
+    const allowed = ordered.every(({ key, limit }) => (countByKey.get(key) ?? 0) < limit);
+
+    const belowLimit = ordered.filter(
+      ({ key, limit }) => (countByKey.get(key) ?? 0) < limit
+    );
+    if (belowLimit.length)
+      await tx.insert(passwordRecoveryRateEvents).values(
+        belowLimit.map(({ key }) => ({ key, createdAt: now }))
+      );
+    return allowed;
+  });
+}
 
 export abstract class AuthService {
   static async register(data: RegisterSchema) {
@@ -143,36 +212,53 @@ export abstract class AuthService {
       );
   }
 
-  static async forgotPassword(email: string) {
-    const [user] = await db
-      .select()
-      .from(users)
-      .where(eq(users.email, email))
-      .limit(1);
-
-    if (!user) {
-      // We won't reveal if email exists
-      return;
-    }
-
+  static async forgotPassword(email: string, ip: string | null) {
+    if (!ip) return;
+    const accountEmail = email.trim();
+    const normalizedEmail = accountEmail.toLowerCase();
+    const allowed = await consumeRecoveryLimits([
+      { key: recoveryKey("email", normalizedEmail), limit: 5 },
+      { key: recoveryKey("ip", ip), limit: 20 },
+    ]);
     const token = crypto.randomBytes(32).toString("hex");
     const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
     const expires = new Date(Date.now() + 3600000);
 
-    await db
+    const [user] = allowed
+      ? await db
       .update(users)
       .set({
         resetPasswordToken: tokenHash,
         resetPasswordExpires: expires,
       })
-      .where(eq(users.id, user.id));
+      .where(eq(users.email, accountEmail))
+      .returning({ email: users.email })
+      : [];
 
-    // Here we would send an email with the token
-    // For now, we'll just return it so it can be used during testing
-    return token;
+    if (!user) return;
+    return async () => {
+      try {
+        await sendRecoveryEmail(user.email, token);
+      } catch {
+        console.error("password_recovery_email_failed");
+      }
+    };
   }
 
-  static async resetPassword(data: ResetPasswordSchema) {
+  static async resetPassword(data: ResetPasswordSchema, ip: string | null) {
+    const invalidToken = () => new ServiceError("Token inválido o expirado");
+    if (!ip) throw invalidToken();
+    let allowed: boolean;
+    try {
+      allowed = await consumeRecoveryLimits([
+        { key: recoveryKey("reset-ip", ip), limit: 20 },
+      ]);
+    } catch {
+      console.error("password_recovery_limit_failed");
+      throw new RecoveryRateLimitError();
+    }
+    if (!allowed) throw new RecoveryRateLimitError();
+
     const tokenHash = crypto
       .createHash("sha256")
       .update(data.token)
@@ -196,6 +282,6 @@ export abstract class AuthService {
       )
       .returning({ id: users.id });
 
-    if (!user) throw new ServiceError("Token inválido o expirado");
+    if (!user) throw invalidToken();
   }
 }
