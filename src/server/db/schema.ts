@@ -210,7 +210,7 @@ export const suppliers = pgTable(
 
     ...timestamps,
   },
-  (t) => [index("suppliers_company_idx").on(t.companyId)]
+  (t) => [index("suppliers_company_idx").on(t.companyId), unique("suppliers_company_id_id_unique_idx").on(t.companyId, t.id)]
 );
 
 export type Supplier = typeof suppliers.$inferSelect;
@@ -761,6 +761,7 @@ export const movements = pgTable(
     index("movements_reason_idx").on(t.reason),
     index("movements_created_at_idx").on(t.createdAt),
     index("movements_company_created_at_idx").on(t.companyId, t.createdAt),
+    unique("movements_company_id_id_unique_idx").on(t.companyId, t.id),
     index("movements_user_idx").on(t.responsibleUserId),
     index("movements_origin_idx").on(t.warehouseOriginId),
     index("movements_destination_idx").on(t.warehouseDestinationId),
@@ -927,6 +928,7 @@ export const purchaseOrders = pgTable(
     index("purchase_orders_warehouse_idx").on(t.warehouseId),
     index("purchase_orders_status_idx").on(t.status),
     index("purchase_orders_created_by_idx").on(t.createdById),
+    unique("purchase_orders_company_id_id_unique_idx").on(t.companyId, t.id),
     uniqueIndex("purchase_orders_number_company_unique").on(
       t.number,
       t.companyId
@@ -1026,6 +1028,51 @@ export const purchaseOrderReceiptItems = pgTable(
 );
 export type PurchaseOrderReceiptItem =
   typeof purchaseOrderReceiptItems.$inferSelect;
+
+export const attachments = pgTable("attachments", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  companyId: uuid("company_id").notNull().references(() => companies.id, { onDelete: "restrict" }),
+  productId: uuid("product_id"),
+  supplierId: uuid("supplier_id"),
+  movementId: uuid("movement_id"),
+  purchaseOrderId: uuid("purchase_order_id"),
+  bucketName: text("bucket_name").notNull(),
+  objectKey: text("object_key").notNull(),
+  fileName: text("file_name").notNull(),
+  mimeType: text("mime_type").notNull(),
+  sizeBytes: integer("size_bytes").notNull(),
+  status: text("status").notNull().default("pending"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  unique("attachments_bucket_object_unique").on(t.bucketName, t.objectKey),
+  index("attachments_company_created_at_idx").on(t.companyId, t.createdAt),
+  check("attachments_exactly_one_owner_check", sql`num_nonnulls(${t.productId}, ${t.supplierId}, ${t.movementId}, ${t.purchaseOrderId}) = 1`),
+  check("attachments_bucket_name_check", sql`${t.bucketName} = btrim(${t.bucketName}) AND ${t.bucketName} <> ''`),
+  check("attachments_mime_type_check", sql`${t.mimeType} IN ('application/pdf', 'image/png', 'image/jpeg')`),
+  check("attachments_size_bytes_check", sql`${t.sizeBytes} BETWEEN 1 AND 10485760`),
+  check("attachments_status_check", sql`${t.status} IN ('pending', 'ready')`),
+  foreignKey({ name: "attachments_product_tenant_fk", columns: [t.companyId, t.productId], foreignColumns: [products.companyId, products.id] }).onDelete("restrict"),
+  foreignKey({ name: "attachments_supplier_tenant_fk", columns: [t.companyId, t.supplierId], foreignColumns: [suppliers.companyId, suppliers.id] }).onDelete("restrict"),
+  foreignKey({ name: "attachments_movement_tenant_fk", columns: [t.companyId, t.movementId], foreignColumns: [movements.companyId, movements.id] }).onDelete("restrict"),
+  foreignKey({ name: "attachments_purchase_order_tenant_fk", columns: [t.companyId, t.purchaseOrderId], foreignColumns: [purchaseOrders.companyId, purchaseOrders.id] }).onDelete("restrict"),
+]);
+export type Attachment = typeof attachments.$inferSelect;
+export type NewAttachment = typeof attachments.$inferInsert;
+
+export const attachmentObjectCleanupQueue = pgTable("attachment_object_cleanup_queue", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  bucketName: text("bucket_name").notNull(),
+  objectKey: text("object_key").notNull(),
+  availableAt: timestamp("available_at", { withTimezone: true }).defaultNow().notNull(),
+  attempts: integer("attempts").notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  unique("attachment_cleanup_bucket_object_unique").on(t.bucketName, t.objectKey),
+  index("attachment_object_cleanup_due_idx").on(t.availableAt, t.id),
+  check("attachment_cleanup_bucket_name_check", sql`${t.bucketName} = btrim(${t.bucketName}) AND ${t.bucketName} <> ''`),
+  check("attachment_cleanup_attempts_check", sql`${t.attempts} >= 0`),
+]);
 
 export const auditEvents = pgTable("audit_events", {
   id: uuid("id").primaryKey().defaultRandom(),

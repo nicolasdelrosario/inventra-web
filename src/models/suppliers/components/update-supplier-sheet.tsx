@@ -15,6 +15,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
+import { EntityAttachments } from "@/models/attachments/components/entity-attachments";
 import { SupplierForm } from "@/models/suppliers/components/supplier-form";
 import { useUpdateSupplierForm } from "@/models/suppliers/forms";
 import type { SuppliersService } from "@/models/suppliers/mvc/service";
@@ -26,9 +27,10 @@ type Supplier = Suppliers["data"][number];
 
 type Props = React.ComponentPropsWithRef<typeof Sheet> & {
   supplier: Supplier | null;
+  canWriteAttachments?: boolean;
 };
 
-export function UpdateSupplierSheet({ supplier, ...props }: Props) {
+export function UpdateSupplierSheet({ supplier, canWriteAttachments = false, ...props }: Props) {
   const { mutateAsync, isPending } = useUpdateSupplier();
 
   const router = useRouter();
@@ -94,6 +96,14 @@ export function UpdateSupplierSheet({ supplier, ...props }: Props) {
             </Button>
           </SheetFooter>
         </SupplierForm>
+        {supplier && (
+          <EntityAttachments
+            entityType="supplier"
+            entityId={supplier.id}
+            canUpload={canWriteAttachments}
+            canDelete={canWriteAttachments}
+          />
+        )}
       </SheetContent>
     </Sheet>
   );

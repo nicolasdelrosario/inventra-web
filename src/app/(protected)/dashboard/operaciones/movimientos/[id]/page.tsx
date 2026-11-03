@@ -10,6 +10,8 @@ import { Shell } from "@/components/shell";
 import { verifySession } from "@/lib/dal";
 import { getValidFilters } from "@/lib/data-table";
 import { Permission } from "@/lib/rbac/permissions";
+import { hasPermission } from "@/lib/rbac/roles";
+import { EntityAttachments } from "@/models/attachments/components/entity-attachments";
 import { LotsService } from "@/models/lots/mvc/service";
 import { MovementItemsTable } from "@/models/movement-items/components/movement-items-table";
 import { MovementItemsService } from "@/models/movement-items/mvc/service";
@@ -75,7 +77,18 @@ async function MovementInfoCardWrapper({ params }: Pick<Props, "params">) {
     movementId,
     session.companyId
   );
-  return <MovementInfoCard movement={movement} />;
+  const canWriteAttachments = hasPermission(session.role, Permission.CREATE_MOVEMENT);
+  return (
+    <>
+      <MovementInfoCard movement={movement} />
+      <EntityAttachments
+        entityType="movement"
+        entityId={movementId}
+        canUpload={canWriteAttachments}
+        canDelete={canWriteAttachments}
+      />
+    </>
+  );
 }
 
 async function MovementItemsTableWrapper({ params, searchParams }: Props) {

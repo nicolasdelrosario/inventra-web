@@ -1,6 +1,19 @@
 import { createEnv } from "@t3-oss/env-nextjs";
 import { z } from "zod";
 
+export function isValidS3Endpoint(value) {
+  try {
+    const endpoint = new URL(value);
+    const host = endpoint.hostname.replace(/^\[|\]$/g, "");
+    const loopback = host === "localhost" || host.endsWith(".localhost") || host === "::1" ||
+      /^127(?:\.\d{1,3}){3}$/.test(host);
+    return !endpoint.username && !endpoint.password && endpoint.pathname === "/" &&
+      !endpoint.search && !endpoint.hash && (endpoint.protocol === "https:" || (loopback && endpoint.protocol === "http:"));
+  } catch {
+    return false;
+  }
+}
+
 export const env = createEnv({
   /*
    * Serverside Environment variables, not available on the client.
@@ -19,6 +32,14 @@ export const env = createEnv({
     SMTP_TLS_CA: z.string().optional(),
     APP_URL: z.url().optional(),
     TRUSTED_PROXY_IP_HEADER: z.string().regex(/^[a-z0-9-]+$/i).optional(),
+    S3_BUCKET: z.string().trim().min(1).optional(),
+    // Keep retired buckets accessible while their metadata or durable cleanup tombstones remain.
+    S3_ALLOWED_BUCKETS: z.string().optional(),
+    S3_REGION: z.string().trim().min(1).optional(),
+    S3_ENDPOINT: z.url().refine(isValidS3Endpoint,
+      "S3_ENDPOINT must be HTTPS, or HTTP on loopback, without credentials, path, query, or fragment").optional(),
+    S3_ACCESS_KEY_ID: z.string().min(1).optional(),
+    S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
   },
   /*
    * Environment variables available on the client (and server).
@@ -47,6 +68,12 @@ export const env = createEnv({
     SMTP_TLS_CA: process.env.SMTP_TLS_CA,
     APP_URL: process.env.APP_URL,
     TRUSTED_PROXY_IP_HEADER: process.env.TRUSTED_PROXY_IP_HEADER,
+    S3_BUCKET: process.env.S3_BUCKET,
+    S3_ALLOWED_BUCKETS: process.env.S3_ALLOWED_BUCKETS,
+    S3_REGION: process.env.S3_REGION,
+    S3_ENDPOINT: process.env.S3_ENDPOINT,
+    S3_ACCESS_KEY_ID: process.env.S3_ACCESS_KEY_ID,
+    S3_SECRET_ACCESS_KEY: process.env.S3_SECRET_ACCESS_KEY,
 
     NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
   },

@@ -10,6 +10,8 @@ import { Shell } from "@/components/shell";
 import { verifySession } from "@/lib/dal";
 import { getValidFilters } from "@/lib/data-table";
 import { Permission } from "@/lib/rbac/permissions";
+import { hasPermission } from "@/lib/rbac/roles";
+import { EntityAttachments } from "@/models/attachments/components/entity-attachments";
 import { ProductOptionsTable } from "@/models/product-options/components/product-options-table";
 import { ProductOptionsService } from "@/models/product-options/mvc/service";
 import { productOptionsSearchParamsCache } from "@/models/product-options/schemas";
@@ -110,7 +112,17 @@ async function ProductInfoCardWrapper({ params }: Pick<Props, "params">) {
 
   const product = await ProductsService.getById(productId, session.companyId);
 
-  return <ProductInfoCard product={product} />;
+  return (
+    <>
+      <ProductInfoCard product={product} />
+      <EntityAttachments
+        entityType="product"
+        entityId={productId}
+        canUpload={hasPermission(session.role, Permission.UPDATE_PRODUCT)}
+        canDelete={hasPermission(session.role, Permission.UPDATE_PRODUCT)}
+      />
+    </>
+  );
 }
 
 async function ProductSuppliersTableWrapper({ params, searchParams }: Props) {

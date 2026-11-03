@@ -11,6 +11,7 @@ import { ServiceError } from "@/core/errors";
 import { verifySession } from "@/lib/dal";
 import { Permission } from "@/lib/rbac/permissions";
 import { hasPermission } from "@/lib/rbac/roles";
+import { EntityAttachments } from "@/models/attachments/components/entity-attachments";
 import { PurchaseOrderActions } from "@/models/purchase-orders/components/purchase-order-actions";
 import { PurchaseOrderForm } from "@/models/purchase-orders/components/purchase-order-form";
 import { PurchaseOrdersService } from "@/models/purchase-orders/mvc/service";
@@ -106,6 +107,12 @@ export default async function PurchaseOrderDetailPage({ params }: Props) {
             </tbody>
           </table>
         </section>
+        <EntityAttachments
+          entityType="purchaseOrder"
+          entityId={order.id}
+          canUpload={hasPermission(session.role, Permission.UPDATE_ORDER)}
+          canDelete={hasPermission(session.role, Permission.UPDATE_ORDER)}
+        />
         {canEdit && options && (
           <PurchaseOrderForm
             options={options}

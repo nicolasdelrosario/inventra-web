@@ -6,6 +6,7 @@ import { Shell } from "@/components/shell";
 import { verifySession } from "@/lib/dal";
 import { getValidFilters } from "@/lib/data-table";
 import { Permission } from "@/lib/rbac/permissions";
+import { hasPermission } from "@/lib/rbac/roles";
 import { SuppliersTable } from "@/models/suppliers/components/suppliers-table";
 import { SuppliersService } from "@/models/suppliers/mvc/service";
 import { suppliersSearchParamsCache } from "@/models/suppliers/schemas";
@@ -51,5 +52,10 @@ async function SuppliersTableWrapper({ searchParams }: Props) {
     ),
   ]);
 
-  return <SuppliersTable promises={promises} />;
+  return (
+    <SuppliersTable
+      promises={promises}
+      canWriteAttachments={hasPermission(session.role, Permission.UPDATE_SUPPLIER)}
+    />
+  );
 }

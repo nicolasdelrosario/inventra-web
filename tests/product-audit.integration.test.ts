@@ -55,6 +55,7 @@ test("product creation and audit event roll back together in PostgreSQL", {
     assert.equal((await client.query("select count(*)::int as count from audit_events where company_id=$1 and entity_id=$2", [company.id, foreignProduct.id])).rows[0].count, 0);
     assert.equal((await client.query("select name from products where id=$1", [foreignProduct.id])).rows[0].name, "Audit product");
 
+    await db.insert(schema.attachments).values({ companyId: company.id, productId: product.id, bucketName: "test", objectKey: `${marker}/file`, fileName: "file.pdf", mimeType: "application/pdf", sizeBytes: 1, status: "ready" });
 
     const [tag] = await db.insert(schema.tags).values({ companyId: company.id, name: "Audit tag", color: "#ffffff" }).returning();
     assert.ok(tag);
@@ -84,6 +85,10 @@ test("product creation and audit event roll back together in PostgreSQL", {
     assert.equal(changedCustomValue.after_data.customFieldValuesTouched, true);
     assert.equal(JSON.stringify(changedCustomValue).includes("changed-custom-value"), false);
     assert.equal((await db.select().from(schema.productCustomFieldValues).where((await import("drizzle-orm")).eq(schema.productCustomFieldValues.productId, product.id))).length, 1);
+    assert.equal((await db.select().from(schema.attachments).where((await import("drizzle-orm")).eq(schema.attachments.productId, product.id))).length, 1);
+    await assert.rejects(ProductsService.delete(product.id, company.id, user.id));
+    await db.delete(schema.attachments).where((await import("drizzle-orm")).eq(schema.attachments.productId, product.id));
+
     await client.query(`CREATE FUNCTION reject_product_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'audit unavailable'; END $$`);
     await client.query("CREATE TRIGGER reject_product_audit BEFORE INSERT ON audit_events FOR EACH ROW EXECUTE FUNCTION reject_product_audit()");
     await assert.rejects(ProductsService.update(product.id, { ...input, tagIds: [], customFieldValues: { [customField.id]: "rollback-secret" } }, company.id, user.id));
@@ -113,6 +118,7 @@ test("product creation and audit event roll back together in PostgreSQL", {
     if (appDb) {
       await client.query("DROP TRIGGER IF EXISTS reject_product_audit ON audit_events");
       await client.query("DROP FUNCTION IF EXISTS reject_product_audit()");
+      await client.query("DELETE FROM attachments WHERE company_id IN (SELECT id FROM companies WHERE name=$1)", [marker]);
       await client.query("DELETE FROM audit_events WHERE company_id IN (SELECT id FROM companies WHERE name LIKE $1)", [`${marker}%`]);
       await client.query("DELETE FROM companies WHERE name LIKE $1", [`${marker}%`]);
       await client.query("DELETE FROM users WHERE email=$1", [`${marker}@example.test`]);

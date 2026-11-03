@@ -1,6 +1,7 @@
 import { node } from "@elysiajs/node";
 import { Elysia } from "elysia";
 
+import { attachmentsController } from "@/models/attachments/mvc/controller";
 import { authController } from "@/models/auth/mvc/controller";
 import { categoriesController } from "@/models/categories/mvc/controller";
 import { companiesController } from "@/models/companies/mvc/controller";
@@ -30,6 +31,7 @@ const app = new Elysia({
   .use(openapiPlugin)
   .use(authPlugin)
   .use(authController)
+  .use(attachmentsController)
   .use(companiesController)
   .use(customFieldsController)
   .use(membershipsController)
