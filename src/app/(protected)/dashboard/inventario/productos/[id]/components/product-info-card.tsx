@@ -30,6 +30,13 @@ export function ProductInfoCard({ product }: Props) {
         <InfoRow label="Stock mínimo" value={product.minStock} />
         <InfoRow label="Stock máximo" value={product.maxStock} />
       </Card>
+      {product.customFieldValues.length > 0 && (
+        <Card title="Campos personalizados">
+          {product.customFieldValues.map((field) => (
+            <InfoRow key={field.id} label={field.name} value={field.value === false ? "No" : field.value === true ? "Sí" : field.value} />
+          ))}
+        </Card>
+      )}
     </div>
   );
 }

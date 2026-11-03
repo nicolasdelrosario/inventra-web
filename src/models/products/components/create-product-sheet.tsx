@@ -25,6 +25,7 @@ import type { CreateProductSchema } from "@/models/products/schemas";
 
 export function CreateProductSheet() {
   const [open, setOpen] = React.useState(false);
+  const [formReset, setFormReset] = React.useState(0);
   const { mutateAsync, isPending } = useCreateProduct();
   const router = useRouter();
 
@@ -67,7 +68,7 @@ export function CreateProductSheet() {
   });
 
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
+    <Sheet open={open} onOpenChange={(next) => { if (next && !open) setFormReset((value) => value + 1); setOpen(next); }}>
       <SheetTrigger asChild>
         <Button variant="outline" size="sm">
           <Plus />
@@ -81,7 +82,7 @@ export function CreateProductSheet() {
             Completa los datos para crear un nuevo producto
           </SheetDescription>
         </SheetHeader>
-        <ProductForm form={form}>
+        <ProductForm form={form} resetKey={`create-${formReset}`}>
           <SheetFooter className="gap-2 pt-2 sm:space-x-0">
             <SheetClose asChild>
               <Button type="button" variant="outline">

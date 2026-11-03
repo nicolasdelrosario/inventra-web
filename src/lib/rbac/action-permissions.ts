@@ -95,7 +95,6 @@ const ROLE_ACTION_PERMISSIONS: Record<UserRole, ActionPermission[]> = {
     ActionPermission.EDIT_SUPPLIER,
     ActionPermission.EXPORT_REPORT,
     ActionPermission.VIEW_AUDIT,
-    ActionPermission.MANAGE_CUSTOM_FIELDS,
     ActionPermission.MANAGE_ALERTS,
     ActionPermission.UPLOAD_ATTACHMENT,
     ActionPermission.DELETE_ATTACHMENT,

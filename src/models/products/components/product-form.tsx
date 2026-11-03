@@ -19,18 +19,33 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { useRBACContext } from "@/models/auth/components/rbac-context";
 import { useCategories } from "@/models/categories/queries";
+import { CustomFieldDefinitions } from "@/models/custom-fields/components/custom-field-definitions";
+import { ProductCustomFields } from "@/models/custom-fields/components/product-custom-fields";
+import { useProductCustomFieldDefinitions } from "@/models/custom-fields/queries";
+import { validateCustomFieldValue } from "@/models/custom-fields/validation";
 import type { ProductForm } from "@/models/products/forms";
 import { useUnitsOfMeasure } from "@/models/units-of-measure/queries";
 
 type Props = {
   form: ProductForm;
   children: React.ReactNode;
+  resetKey: string | number;
 };
 
-export function ProductForm({ form, children }: Props) {
+export function ProductForm({ form, children, resetKey }: Props) {
   const { data: categories } = useCategories();
   const { data: units } = useUnitsOfMeasure();
+  const { data: definitions = [] } = useProductCustomFieldDefinitions();
+  const { session } = useRBACContext();
+  const customValues = (form.getFieldValue("customFieldValues") ?? {}) as Record<string, string | number | boolean | null>;
+  const setCustomValues = form.setFieldValue as unknown as (name: string, value: Record<string, string | number | boolean | null>) => void;
+  const customValueErrors = Object.fromEntries(definitions.flatMap((field) => {
+    const value = customValues[field.id];
+    if (value === undefined || value === null || validateCustomFieldValue(field.fieldType, value).success) return [];
+    return [[field.id, `Ingresa un valor válido de tipo ${field.fieldType}`]];
+  }));
 
   return (
     <form
@@ -42,6 +57,14 @@ export function ProductForm({ form, children }: Props) {
       className="flex flex-col gap-4 overflow-y-auto px-4"
     >
       <FieldGroup>
+        <ProductCustomFields
+          resetKey={resetKey}
+          definitions={definitions.map((field) => ({ id: field.id, name: field.name, type: field.fieldType as "text" | "number" | "date" | "boolean" }))}
+          values={Object.fromEntries(Object.entries(customValues).map(([id, value]) => [id, value ?? undefined]))}
+          onChange={(id, value) => setCustomValues("customFieldValues", { ...customValues, [id]: value ?? null })}
+          errors={customValueErrors}
+        />
+        {session?.role && ["admin", "super_admin"].includes(session.role) && <CustomFieldDefinitions />}
         <form.Field name="name">
           {(field) => {
             const hasError = field.state.meta.errors.length > 0;

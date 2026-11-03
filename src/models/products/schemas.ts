@@ -9,6 +9,7 @@ import * as z from "zod";
 
 import { flagConfig } from "@/config/flag";
 import { getFiltersStateParser, getSortingStateParser } from "@/lib/parsers";
+import { productCustomFieldValuesSchema } from "@/models/custom-fields/schemas";
 import { type Product } from "@/server/db/schema";
 
 export const productsSearchParamsCache = createSearchParamsCache({
@@ -41,6 +42,7 @@ export const productsSearchParamsCache = createSearchParamsCache({
 });
 
 export const createProductSchema = z.object({
+  customFieldValues: productCustomFieldValuesSchema.optional(),
   name: z.string().min(1, { error: "Nombre es requerido" }).trim().meta({
     description: "Nombre del producto",
   }),
@@ -128,6 +130,7 @@ export const createProductSchema = z.object({
 });
 
 export const updateProductSchema = z.object({
+  customFieldValues: productCustomFieldValuesSchema.optional(),
   name: z.string().min(1, { error: "Nombre es requerido" }).trim().meta({
     description: "Nombre del producto",
   }),

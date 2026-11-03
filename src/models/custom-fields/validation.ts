@@ -1,0 +1,51 @@
+import * as z from "zod";
+
+export const customFieldTypeSchema = z.enum(["text", "number", "date", "boolean"]);
+
+export const customFieldDefinitionSchema = z
+  .object({
+    name: z.string().trim().min(1).max(100),
+    entity: z.literal("product"),
+    type: customFieldTypeSchema,
+  })
+  .strict();
+
+const dateValueSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(0);
+  date.setUTCFullYear(year!, month! - 1, day!);
+  date.setUTCHours(0, 0, 0, 0);
+  return (
+    year! > 0 &&
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month! - 1 &&
+    date.getUTCDate() === day
+  );
+});
+
+export const customFieldValueSchemas = {
+  text: z.string(),
+  number: z.number().finite(),
+  date: dateValueSchema,
+  boolean: z.boolean(),
+} satisfies Record<z.infer<typeof customFieldTypeSchema>, z.ZodType>;
+
+export function validateCustomFieldValue(
+  type: z.infer<typeof customFieldTypeSchema>,
+  value: unknown
+) {
+  return value === undefined
+    ? { success: true as const, data: undefined }
+    : customFieldValueSchemas[type].safeParse(value);
+}
+
+export function canChangeCustomFieldType(
+  current: z.infer<typeof customFieldTypeSchema>,
+  next: z.infer<typeof customFieldTypeSchema>
+) {
+  return current === next;
+}
+
+export function canDeleteCustomField(hasValues: boolean) {
+  return !hasValues;
+}

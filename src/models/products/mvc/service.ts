@@ -14,6 +14,7 @@ import {
 import { TagEntityType } from "@/core/constants";
 import { ServiceError } from "@/core/errors";
 import { filterColumns, parseNumericFilter } from "@/lib/filter-columns";
+import { CustomFieldsService } from "@/models/custom-fields/mvc/service";
 import {
   CreateProductSchema,
   GetProductsSchema,
@@ -23,6 +24,7 @@ import { filterEntityTags } from "@/models/taggings/filter";
 import { db } from "@/server/db";
 import {
   categories,
+  productCustomFieldValues,
   products,
   taggings,
   tags,
@@ -266,8 +268,21 @@ export abstract class ProductsService {
         {}
       );
 
+      const customValues = productIds.length
+        ? await tx.select().from(productCustomFieldValues).where(
+            and(eq(productCustomFieldValues.companyId, companyId), inArray(productCustomFieldValues.productId, productIds))
+          )
+        : [];
       return {
-        data: data.map((p) => ({ ...p, tags: tagsByProduct[p.id] ?? [] })),
+        data: data.map((p) => ({
+          ...p,
+          tags: tagsByProduct[p.id] ?? [],
+          customFieldValues: customValues.filter((value) => value.productId === p.id).map((value) => ({
+            id: value.definitionId,
+            type: value.fieldType,
+            value: value.textValue ?? value.numberValue ?? value.dateValue ?? value.booleanValue,
+          })),
+        })),
         pageCount: Math.ceil(total / input.perPage),
       };
     });
@@ -319,11 +334,12 @@ export abstract class ProductsService {
         )
       );
 
-    return { ...product, tags: tagsData };
+    const customFieldValues = await CustomFieldsService.getProductValues(id, companyId);
+    return { ...product, tags: tagsData, customFieldValues };
   }
 
   static async create(data: CreateProductSchema, companyId: string) {
-    const { tagIds, ...values } = data;
+    const { tagIds, customFieldValues, ...values } = data;
 
     const created = await db.transaction(async (tx) => {
       const tagIdsToSet = tagIds ?? [];
@@ -386,6 +402,7 @@ export abstract class ProductsService {
         .returning();
 
       if (!product) throw new ServiceError("Error al crear producto");
+      await CustomFieldsService.saveProductValues(tx, product.id, companyId, customFieldValues);
 
       await tx
         .delete(taggings)
@@ -417,7 +434,7 @@ export abstract class ProductsService {
     data: UpdateProductSchema,
     companyId: string
   ) {
-    const { tagIds, ...values } = data;
+    const { tagIds, customFieldValues, ...values } = data;
 
     const updated = await db.transaction(async (tx) => {
       const tagIdsToSet = tagIds ?? [];
@@ -478,6 +495,7 @@ export abstract class ProductsService {
         .returning();
 
       if (!product) throw new ServiceError("Producto no encontrado");
+      await CustomFieldsService.saveProductValues(tx, id, companyId, customFieldValues);
 
       await tx
         .delete(taggings)

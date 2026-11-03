@@ -2,6 +2,9 @@ import { sql } from "drizzle-orm";
 import {
   AnyPgColumn,
   boolean,
+  check,
+  date,
+  doublePrecision,
   foreignKey,
   index,
   integer,
@@ -301,6 +304,7 @@ export const products = pgTable(
     index("products_category_idx").on(t.categoryId),
     index("products_unit_of_measure_idx").on(t.unitOfMeasureId),
     uniqueIndex("products_sku_company_unique_idx").on(t.sku, t.companyId),
+    unique("products_company_id_id_unique_idx").on(t.companyId, t.id),
     uniqueIndex("products_barcode_company_unique_idx").on(
       t.barcode,
       t.companyId
@@ -310,6 +314,56 @@ export const products = pgTable(
 
 export type Product = typeof products.$inferSelect;
 export type NewProduct = typeof products.$inferInsert;
+
+export const productCustomFieldDefinitions = pgTable(
+  "product_custom_field_definitions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: uuid("company_id").notNull().references(() => companies.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    fieldType: text("field_type").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("product_custom_field_definitions_company_idx").on(t.companyId),
+    unique("product_custom_field_definitions_company_id_id_type_unique").on(t.companyId, t.id, t.fieldType),
+    check("product_custom_field_definitions_name_check", sql`${t.name} = btrim(${t.name}) AND char_length(${t.name}) BETWEEN 1 AND 100`),
+    check("product_custom_field_definitions_type_check", sql`${t.fieldType} IN ('text', 'number', 'date', 'boolean')`),
+  ]
+);
+
+export const productCustomFieldValues = pgTable(
+  "product_custom_field_values",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: uuid("company_id").notNull(),
+    productId: uuid("product_id").notNull(),
+    definitionId: uuid("definition_id").notNull(),
+    fieldType: text("field_type").notNull(),
+    textValue: text("text_value"),
+    numberValue: doublePrecision("number_value"),
+    dateValue: date("date_value", { mode: "string" }),
+    booleanValue: boolean("boolean_value"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("product_custom_field_values_company_idx").on(t.companyId),
+    index("product_custom_field_values_company_definition_idx").on(t.companyId, t.definitionId),
+    unique("product_custom_field_values_product_definition_unique").on(t.productId, t.definitionId),
+    check("product_custom_field_values_type_check", sql`${t.fieldType} IN ('text', 'number', 'date', 'boolean')`),
+    check("product_custom_field_values_date_range_check", sql`${t.dateValue} IS NULL OR ${t.dateValue} BETWEEN DATE '0001-01-01' AND DATE '9999-12-31'`),
+    check("product_custom_field_values_exactly_one_typed_value", sql`(
+      (${t.fieldType} = 'text' AND ${t.textValue} IS NOT NULL AND ${t.numberValue} IS NULL AND ${t.dateValue} IS NULL AND ${t.booleanValue} IS NULL)
+      OR (${t.fieldType} = 'number' AND ${t.textValue} IS NULL AND ${t.numberValue} IS NOT NULL AND ${t.numberValue} > '-Infinity'::double precision AND ${t.numberValue} < 'Infinity'::double precision AND ${t.dateValue} IS NULL AND ${t.booleanValue} IS NULL)
+      OR (${t.fieldType} = 'date' AND ${t.textValue} IS NULL AND ${t.numberValue} IS NULL AND ${t.dateValue} IS NOT NULL AND ${t.booleanValue} IS NULL)
+      OR (${t.fieldType} = 'boolean' AND ${t.textValue} IS NULL AND ${t.numberValue} IS NULL AND ${t.dateValue} IS NULL AND ${t.booleanValue} IS NOT NULL)
+    )`),
+    foreignKey({ name: "product_custom_field_values_product_tenant_fk", columns: [t.companyId, t.productId], foreignColumns: [products.companyId, products.id] }).onDelete("cascade"),
+    foreignKey({ name: "product_custom_field_values_definition_type_tenant_fk", columns: [t.companyId, t.definitionId, t.fieldType], foreignColumns: [productCustomFieldDefinitions.companyId, productCustomFieldDefinitions.id, productCustomFieldDefinitions.fieldType] }).onDelete("restrict"),
+  ]
+);
 
 export const productOptions = pgTable(
   "product_options",

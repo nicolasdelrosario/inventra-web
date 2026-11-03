@@ -80,9 +80,6 @@ export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     Permission.UPLOAD_ATTACHMENT,
     Permission.DELETE_ATTACHMENT,
 
-    // Custom fields
-    Permission.MANAGE_CUSTOM_FIELDS,
-
     // Users — read-only
     Permission.READ_USER,
 

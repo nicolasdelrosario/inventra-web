@@ -30,6 +30,7 @@ type Props = React.ComponentPropsWithRef<typeof Sheet> & {
 };
 
 export function UpdateProductSheet({ product, ...props }: Props) {
+  const [formReset, setFormReset] = React.useState(0);
   const { mutateAsync, isPending } = useUpdateProduct();
   const router = useRouter();
 
@@ -53,6 +54,7 @@ export function UpdateProductSheet({ product, ...props }: Props) {
         : 0,
       isActive: product?.isActive ?? true,
       tagIds: product?.tags.map((tag) => tag.id) ?? [],
+      customFieldValues: Object.fromEntries((product?.customFieldValues ?? []).map((field) => [field.id, field.value])),
     },
     onSubmit: async (data: UpdateProductSchema) => {
       if (!product) return;
@@ -81,7 +83,7 @@ export function UpdateProductSheet({ product, ...props }: Props) {
   });
 
   return (
-    <Sheet {...props}>
+    <Sheet {...props} onOpenChange={(next) => { if (next && !props.open) setFormReset((value) => value + 1); props.onOpenChange?.(next); }}>
       <SheetContent className="flex flex-col gap-6 sm:max-w-md">
         <SheetHeader className="text-left">
           <SheetTitle>Editar producto</SheetTitle>
@@ -89,7 +91,7 @@ export function UpdateProductSheet({ product, ...props }: Props) {
             Actualiza el producto y guarda los cambios
           </SheetDescription>
         </SheetHeader>
-        <ProductForm form={form}>
+        <ProductForm form={form} resetKey={`${product?.id ?? "none"}-${formReset}`}>
           <SheetFooter className="gap-2 pt-2 sm:space-x-0">
             <SheetClose asChild>
               <Button type="button" variant="outline" disabled={isPending}>
