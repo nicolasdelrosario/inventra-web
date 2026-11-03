@@ -1,0 +1,75 @@
+## Purpose
+
+Definir el contrato verificable de autorización, sesiones y membresías seguras para proteger las operaciones de cuenta y de cada empresa.
+
+## ADDED Requirements
+
+### Requirement: Autorización de servidor según permisos
+El sistema MUST aplicar autorización en servidor a cada operación protegida usando la matriz vigente de roles y permisos, denegar por defecto cuando no exista permiso y no inferir autorizaciones de la interfaz cliente.
+
+#### Scenario: Usuario sin permiso intenta una operación
+- **WHEN** una sesión autenticada sin el permiso correspondiente solicita una operación protegida
+- **THEN** el servidor la rechaza sin ejecutar cambios ni revelar datos protegidos
+
+### Requirement: Respuestas sin secretos
+El sistema MUST limitar las respuestas de autenticación y membresías a los campos necesarios y MUST NOT exponer hashes de contraseña, tokens de recuperación ni otros secretos de autenticación.
+
+#### Scenario: Crear o actualizar una membresía
+- **WHEN** una operación de membresía finaliza
+- **THEN** la respuesta contiene solo datos permitidos de perfil y membresía, nunca hashes ni tokens
+
+### Requirement: Separación entre perfil y membresía
+El sistema MUST tratar la membresía (rol y estado dentro de una empresa) separadamente del perfil global de la cuenta; una operación de membresía MUST NOT cambiar contraseña, nombre o datos globales salvo mediante una operación de perfil expresamente autorizada.
+
+#### Scenario: Cambiar rol o estado de membresía
+- **WHEN** un administrador cambia el rol o estado de una persona en una empresa
+- **THEN** solo cambia esa membresía y el perfil global permanece intacto
+
+### Requirement: Validación de sesión y alcance
+El sistema MUST validar en cada solicitud autenticada de API y SSR que la cuenta está activa y que la versión de sesión del JWT coincide con la versión vigente persistida. Las operaciones de cuenta que no requieren empresa activa —incluidos onboarding/crear empresa, listar empresas propias, seleccionar empresa y logout— MUST aceptar una cuenta válida sin membresía activa. Las operaciones del espacio de trabajo MUST además validar desde la base de datos empresa activa, membresía activa y rol vigente. La versión de sesión MUST NOT sustituir estas lecturas de empresa, membresía o rol.
+
+#### Scenario: Cuenta sin empresa completa onboarding
+- **WHEN** una cuenta autenticada y activa aún no tiene membresía activa
+- **THEN** puede crear una empresa y listar las empresas propias, pero no acceder a operaciones de workspace o inventario
+
+#### Scenario: Selección entre varias empresas
+- **WHEN** una cuenta autenticada tiene varias membresías
+- **THEN** puede listar empresas con membresía y empresa activas y seleccionar solo una de ellas, sin requerir rol de workspace para listar o seleccionar
+
+#### Scenario: Cuenta desactivada
+- **WHEN** la cuenta se desactiva y presenta un JWT todavía vigente
+- **THEN** se rechazan tanto las operaciones de cuenta como las de workspace, incluidos onboarding y listado de empresas
+
+#### Scenario: Membresía revocada con JWT todavía vigente
+- **WHEN** una membresía se desactiva o elimina y se presenta su JWT anterior en una operación de workspace
+- **THEN** API y páginas protegidas rechazan el acceso a esa empresa, aunque el acceso de cuenta sin empresa siga disponible si la cuenta permanece activa
+
+#### Scenario: JWT previo a un restablecimiento de contraseña
+- **WHEN** se presenta en API o SSR un JWT emitido antes de que el usuario restableciera su contraseña
+- **THEN** el servidor lo rechaza por versión de sesión obsoleta, mientras un inicio de sesión posterior emite la versión vigente y permite el acceso sujeto a membresía y rol actuales
+
+### Requirement: Protección frente a cambios de privilegios críticos
+El sistema MUST contar como administradores únicamente las membresías activas ADMIN o SUPER_ADMIN de cuentas activas en la empresa activa. MUST NOT permitir eliminar, desactivar o degradar una de esas membresías si el resultado deja cero administradores activos. ADMIN y SUPER_ADMIN son equivalentes para este conteo; esto MUST NOT redefinir la matriz vigente ni crear un superusuario global. La comprobación MUST ocurrir en una transacción que bloquee la fila de la empresa y relea al actor tras adquirir el bloqueo. Al conceder o cambiar rol, el sistema MUST comparar conjuntos efectivos de permisos, no orden de roles, y MUST NOT conceder permisos que el actor no tenga actualmente en la empresa activa.
+
+#### Scenario: Intento de remover el último administrador
+- **WHEN** se solicita cambiar el rol, desactivar o eliminar la última membresía administradora activa de una cuenta activa
+- **THEN** se rechaza el cambio que dejaría cero membresías ADMIN/SUPER_ADMIN activas en esa empresa
+
+#### Scenario: Concesión de permisos
+- **WHEN** se crea una membresía o se cambia su rol y el conjunto efectivo resultante contiene un permiso que el actor no tiene en la empresa activa
+- **THEN** se rechaza el cambio, independientemente del nombre u orden del rol
+
+#### Scenario: Permisos por operación de membresía
+- **WHEN** se crea una membresía mediante `POST CREATE_USER`, se modifica producto-proveedor, variante/opción o se hace PATCH de rol/estado
+- **THEN** se exige respectivamente el conjunto actual de permisos para creación de usuario, `READ_PRODUCT` o `UPDATE_PRODUCT`, `VARIANT`, o los permisos correspondientes únicamente a cada cambio efectivo; no se agrega mutación de permisos/roles
+
+#### Scenario: PATCH de membresía no edita perfil global
+- **WHEN** se actualiza una membresía mediante PATCH
+- **THEN** solo se aceptan rol y estado; campos de perfil global quedan fuera de esta API y de este cambio
+
+### Requirement: Sesiones tras restablecimiento de contraseña
+El sistema MUST invalidar las sesiones autenticadas existentes tras un restablecimiento exitoso de contraseña, o aplicar otro mecanismo de revocación explícitamente documentado y verificable.
+
+#### Scenario: Contraseña restablecida
+- **WHEN** se completa un cambio de contraseña mediante recuperación
+- **THEN** las sesiones previas ya no autorizan solicitudes protegidas

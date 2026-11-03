@@ -1,4 +1,10 @@
-## ADDED Requirements
+# Access and Membership Specification
+
+## Purpose
+
+Definir el contrato verificable de autorización, sesiones y membresías seguras para proteger las operaciones de cuenta y de cada empresa.
+
+## Requirements
 
 ### Requirement: Autorización de servidor según permisos
 El sistema MUST aplicar autorización en servidor a cada operación protegida usando la matriz vigente de roles y permisos, denegar por defecto cuando no exista permiso y no inferir autorizaciones de la interfaz cliente.
