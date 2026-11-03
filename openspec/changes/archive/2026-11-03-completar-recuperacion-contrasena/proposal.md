@@ -27,4 +27,4 @@ Ninguna.
 
 ## Impact
 
-`src/models/auth/mvc/controller.ts`, `src/models/auth/mvc/service.ts`, páginas de auth, proxy, configuración de entorno, `src/server/db/schema.ts`, integración SMTP y pruebas. El esquema de eventos PostgreSQL de rate limiting y la migración de `sessionVersion` se verificaron en bases desechables y se aplicaron a la base de desarrollo local autorizada. Su despliegue en producción requiere coordinación independiente. No usar Host como origen, no confiar en IP sin proxy explícito ni acceder a bases de datos remotas durante el cambio.
+`src/models/auth/mvc/controller.ts`, `src/models/auth/mvc/service.ts`, páginas de auth, proxy, configuración de entorno, `src/server/db/schema.ts`, integración SMTP y pruebas. El esquema de eventos PostgreSQL de rate limiting y la migración de `sessionVersion` se verificaron en bases locales desechables. Su despliegue en producción requiere coordinación independiente. No usar Host como origen, no confiar en IP sin proxy explícito ni acceder a bases de datos remotas durante el cambio.

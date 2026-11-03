@@ -17,8 +17,8 @@ Legacy JWTs without the new claim require explicit reauthentication.
 `20261102_password_recovery_rate_events.sql` must be reviewed and applied once
 to the shared PostgreSQL database before deploying the recovery limiter. It is
 additive and contains only HMAC keys and event timestamps. It was verified in
-disposable local databases and applied to the recreated local development database;
-this does not imply a production rollout. Application rollback must leave the table and
+disposable local databases; this does not imply a production rollout. Application
+rollback must leave the table and
 indexes in place while any instance can still use the limiter; drop them only
 after all such code is removed and a separate rollback is approved.
 
@@ -40,11 +40,12 @@ this callback. Verify this on the actual hosting platform before enabling the
 recovery endpoint, and do not claim successful delivery in the public response.
 
 ## Audit events
+
 `20261102_audit_events.sql` is an additive schema change for the audit event
 store. Review and apply it once to the target PostgreSQL database before
 deploying application code that writes or reads `public.audit_events`. The
-migration was tested on disposable local databases and applied to the recreated
-local development database; it has not been applied to a production database.
+migration was tested on disposable local databases; production rollout requires
+separate coordination.
 
 The runtime application role must not own the table. Grant it only `SELECT` and
 `INSERT` on `public.audit_events`; revoke `UPDATE`, `DELETE`, and `TRUNCATE`.
@@ -58,3 +59,13 @@ events in place and retain the restricted grants; do not drop the table or
 revoke `SELECT`/`INSERT` while any running or rollback-capable version can use
 it. Removing the storage requires a separate approved data-retention and
 rollback plan.
+
+## Fresh local development databases
+
+For an explicitly authorized empty local database, the Drizzle schema at commit
+`4ed7a54` can serve as the baseline before applying the recovery, product custom
+fields, private attachments and audit SQL files dated `20261102` once. That
+baseline already includes `users.session_version`; its idempotent migration may
+also be applied. The SQL files are applied manually and do not establish a
+Drizzle migration history. Do not reapply them over the current schema or reset
+or migrate another environment without separate approval.
