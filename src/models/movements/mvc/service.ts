@@ -16,6 +16,7 @@ import { MovementType } from "@/core/constants";
 import { ServiceError } from "@/core/errors";
 import { filterColumns } from "@/lib/filter-columns";
 import { solesToCents } from "@/lib/money";
+import { writeAuditEvent } from "@/models/audit/mvc/service";
 import { KardexService } from "@/models/kardex/mvc/service";
 import {
   CreateMovementSchema,
@@ -320,6 +321,7 @@ export abstract class MovementsService {
     );
   }
 
+  /** Internal only: callers must validate session, permissions, and tenant; derived effects do not require CREATE_MOVEMENT. */
   static async createInTransaction(
     tx: DbTransaction,
     data: CreateMovementSchema,
@@ -604,6 +606,17 @@ export abstract class MovementsService {
         });
       }
     }
+
+    await writeAuditEvent({
+      tx,
+      companyId,
+      actor: { type: "user", id: userId },
+      action: "create",
+      entityType: "movements",
+      entityId: movement.id,
+      before: null,
+      after: { ...movement, items: data.items },
+    });
 
     return movement;
   }

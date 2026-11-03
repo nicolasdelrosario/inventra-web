@@ -49,7 +49,8 @@ export const productsController = new Elysia({
 
       const product = await ProductsService.create(
         ctx.body,
-        ctx.session.companyId
+        ctx.session.companyId,
+        ctx.session.userId
       );
 
       return ctx.status(StatusCodes.CREATED, product);
@@ -75,7 +76,8 @@ export const productsController = new Elysia({
       const product = await ProductsService.update(
         ctx.params.id,
         ctx.body,
-        ctx.session.companyId
+        ctx.session.companyId,
+        ctx.session.userId
       );
 
       return ctx.status(StatusCodes.OK, product);
@@ -99,7 +101,7 @@ export const productsController = new Elysia({
           message: ReasonPhrases.UNAUTHORIZED,
         });
 
-      await ProductsService.delete(ctx.params.id, ctx.session.companyId);
+      await ProductsService.delete(ctx.params.id, ctx.session.companyId, ctx.session.userId);
 
       return ctx.status(StatusCodes.NO_CONTENT);
     },

@@ -23,6 +23,7 @@ import {
 } from "@/lib/rbac/membership-policy";
 import { Permission } from "@/lib/rbac/permissions";
 import { ROLE_PERMISSIONS } from "@/lib/rbac/roles";
+import { writeAuditEvent } from "@/models/audit/mvc/service";
 import {
   CreateMemberSchema,
   GetMembersSchema,
@@ -335,11 +336,25 @@ export abstract class MembershipsService {
         .limit(1);
       if (existing)
         throw new ServiceError("El usuario ya pertenece a la empresa");
-      await tx.insert(memberships).values({
-        userId: user.id,
+      const [membership] = await tx
+        .insert(memberships)
+        .values({
+          userId: user.id,
+          companyId,
+          role: data.role,
+          isActive: data.isActive,
+        })
+        .returning();
+      if (!membership) throw new ServiceError("Error al crear la membresía");
+      await writeAuditEvent({
+        tx,
         companyId,
-        role: data.role,
-        isActive: data.isActive,
+        actor: { type: "user", id: actor.userId },
+        action: "create",
+        entityType: "memberships",
+        entityId: membership.id,
+        before: null,
+        after: membership,
       });
       return { ...safeUser(user), role: data.role, isActive: data.isActive };
     });
@@ -355,7 +370,11 @@ export abstract class MembershipsService {
       const actorRole = await lockAndValidateActor(tx, companyId, actor);
       requireActorPermission(actorRole, Permission.UPDATE_USER);
       const [target] = await tx
-        .select({ role: memberships.role, isActive: memberships.isActive })
+        .select({
+          id: memberships.id,
+          role: memberships.role,
+          isActive: memberships.isActive,
+        })
         .from(memberships)
         .where(
           and(
@@ -365,6 +384,13 @@ export abstract class MembershipsService {
         )
         .for("update");
       if (!target) throw new ServiceError("Membresía no encontrada");
+      const before = {
+        id: target.id,
+        userId,
+        companyId,
+        role: target.role,
+        isActive: target.isActive,
+      };
       if (data.role !== undefined && data.role !== target.role) {
         requireActorPermission(actorRole, Permission.CHANGE_USER_ROLE);
         if (!canGrantRole(actorRole, data.role))
@@ -405,6 +431,16 @@ export abstract class MembershipsService {
         .returning();
       const [user] = await tx.select().from(users).where(eq(users.id, userId));
       if (!membership || !user) throw new ServiceError("Miembro no encontrado");
+      await writeAuditEvent({
+        tx,
+        companyId,
+        actor: { type: "user", id: actor.userId },
+        action: "update",
+        entityType: "memberships",
+        entityId: membership.id,
+        before,
+        after: membership,
+      });
       return {
         ...safeUser(user),
         role: membership.role,
@@ -422,7 +458,11 @@ export abstract class MembershipsService {
       const role = await lockAndValidateActor(tx, companyId, actor);
       requireActorPermission(role, Permission.DELETE_USER);
       const [target] = await tx
-        .select({ role: memberships.role, isActive: memberships.isActive })
+        .select({
+          id: memberships.id,
+          role: memberships.role,
+          isActive: memberships.isActive,
+        })
         .from(memberships)
         .where(
           and(
@@ -455,6 +495,22 @@ export abstract class MembershipsService {
         )
         .returning();
       if (!deleted) throw new ServiceError("Miembro no encontrado");
+      await writeAuditEvent({
+        tx,
+        companyId,
+        actor: { type: "user", id: actor.userId },
+        action: "delete",
+        entityType: "memberships",
+        entityId: deleted.id,
+        before: {
+          id: deleted.id,
+          userId: deleted.userId,
+          companyId: deleted.companyId,
+          role: deleted.role,
+          isActive: deleted.isActive,
+        },
+        after: null,
+      });
     });
   }
 }

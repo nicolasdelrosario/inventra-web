@@ -74,7 +74,8 @@ export const companiesController = new Elysia({
 
       const company = await CompaniesService.update(
         ctx.session.companyId,
-        ctx.body
+        ctx.body,
+        ctx.session.userId
       );
       return ctx.status(StatusCodes.OK, company);
     },

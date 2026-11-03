@@ -178,7 +178,7 @@ test(
         name: "Cross tenant", sku: `cross-${marker}`, categoryId: categoryB.id, unitOfMeasureId: unitA.id,
         hasVariants: false, hasLots: false, minStock: 0, maxStock: 1, costPriceCents: 1, salePriceCents: 1,
         isActive: true, tagIds: [tagB.id],
-      }), companyA.id), /Referencia no encontrada/);
+      }), companyA.id, userB.id), /Referencia no encontrada/);
       assert.equal((await db.select().from(schema.products).where((await import("drizzle-orm")).eq(schema.products.companyId, companyA.id))).length, productCountBefore.length);
 
       await assert.rejects(CategoriesService.create(createCategorySchema.parse({
@@ -544,7 +544,7 @@ test(
         .where((await import("drizzle-orm")).eq(schema.stock.productId, costProduct!.id));
       assert.equal(stockAfterDiagnostics?.quantity, 4);
       assert.equal(await countCompanyMovements(), diagnosticMovementCount);
-      await assert.rejects(ProductsService.delete(costProduct!.id, companyA.id));
+      await assert.rejects(ProductsService.delete(costProduct!.id, companyA.id, userA.id));
       await assert.rejects(ProductVariantsService.delete(costVariant!.id, companyA.id));
       await assert.rejects(WarehousesService.delete(warehouseA.id, companyA.id));
 

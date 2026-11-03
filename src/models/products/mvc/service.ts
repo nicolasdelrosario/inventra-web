@@ -14,6 +14,8 @@ import {
 import { TagEntityType } from "@/core/constants";
 import { ServiceError } from "@/core/errors";
 import { filterColumns, parseNumericFilter } from "@/lib/filter-columns";
+import { writeAuditEvent } from "@/models/audit/mvc/service";
+import { changedAuditFields } from "@/models/audit/redaction";
 import { CustomFieldsService } from "@/models/custom-fields/mvc/service";
 import {
   CreateProductSchema,
@@ -30,6 +32,9 @@ import {
   tags,
   unitsOfMeasure,
 } from "@/server/db/schema";
+
+type Product = typeof products.$inferSelect;
+type ProductTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 export abstract class ProductsService {
   static async get(companyId: string) {
@@ -338,7 +343,22 @@ export abstract class ProductsService {
     return { ...product, tags: tagsData, customFieldValues };
   }
 
-  static async create(data: CreateProductSchema, companyId: string) {
+  private static async auditSnapshot(tx: ProductTransaction, product: Product) {
+    const [tagRows, customFieldRows] = await Promise.all([
+      tx.select({ id: taggings.tagId }).from(taggings).where(and(
+        eq(taggings.companyId, product.companyId),
+        eq(taggings.entityId, product.id),
+        eq(taggings.entityType, TagEntityType.PRODUCT)
+      )),
+      tx.select({ id: productCustomFieldValues.definitionId }).from(productCustomFieldValues).where(and(
+        eq(productCustomFieldValues.companyId, product.companyId),
+        eq(productCustomFieldValues.productId, product.id)
+      )),
+    ]);
+    return { ...product, tagIds: tagRows.map(({ id }) => id), customFieldIds: customFieldRows.map(({ id }) => id) };
+  }
+
+  static async create(data: CreateProductSchema, companyId: string, userId: string) {
     const { tagIds, customFieldValues, ...values } = data;
 
     const created = await db.transaction(async (tx) => {
@@ -423,6 +443,20 @@ export abstract class ProductsService {
           }))
         );
 
+      await writeAuditEvent({
+        tx,
+        companyId,
+        actor: { type: "user", id: userId },
+        action: "create",
+        entityType: "products",
+        entityId: product.id,
+        before: null,
+        after: {
+          ...(await this.auditSnapshot(tx, product)),
+          customFieldValuesTouched: Object.values(customFieldValues ?? {}).some((value) => value !== undefined),
+        },
+      });
+
       return product;
     });
 
@@ -432,7 +466,8 @@ export abstract class ProductsService {
   static async update(
     id: string,
     data: UpdateProductSchema,
-    companyId: string
+    companyId: string,
+    userId: string
   ) {
     const { tagIds, customFieldValues, ...values } = data;
 
@@ -488,6 +523,14 @@ export abstract class ProductsService {
       )
         throw new ServiceError("Referencia no encontrada");
 
+      const [before] = await tx
+        .select()
+        .from(products)
+        .where(and(eq(products.id, id), eq(products.companyId, companyId)))
+        .for("update");
+      if (!before) throw new ServiceError("Producto no encontrado");
+      const auditBefore = await this.auditSnapshot(tx, before);
+
       const [product] = await tx
         .update(products)
         .set(values)
@@ -516,20 +559,53 @@ export abstract class ProductsService {
           }))
         );
 
+      await writeAuditEvent({
+        tx,
+        companyId,
+        actor: { type: "user", id: userId },
+        action: "update",
+        entityType: "products",
+        entityId: product.id,
+        before: auditBefore,
+        after: {
+          ...(await this.auditSnapshot(tx, product)),
+          changedFields: changedAuditFields("products", before, product),
+          customFieldValuesTouched: Object.values(customFieldValues ?? {}).some((value) => value !== undefined),
+        },
+      });
+
       return product;
     });
 
     return updated;
   }
 
-  static async delete(id: string, companyId: string) {
-    const [deleted] = await db
-      .delete(products)
-      .where(and(eq(products.id, id), eq(products.companyId, companyId)))
-      .returning();
+  static async delete(id: string, companyId: string, userId: string) {
+    return db.transaction(async (tx) => {
+      const [before] = await tx
+        .select()
+        .from(products)
+        .where(and(eq(products.id, id), eq(products.companyId, companyId)))
+        .for("update");
+      if (!before) throw new ServiceError("Producto no encontrado");
+      const auditBefore = await this.auditSnapshot(tx, before);
+      const [deleted] = await tx
+        .delete(products)
+        .where(and(eq(products.id, id), eq(products.companyId, companyId)))
+        .returning();
 
-    if (!deleted) throw new ServiceError("Producto no encontrado");
-
-    return deleted;
+      if (!deleted) throw new ServiceError("Producto no encontrado");
+      await writeAuditEvent({
+        tx,
+        companyId,
+        actor: { type: "user", id: userId },
+        action: "delete",
+        entityType: "products",
+        entityId: deleted.id,
+        before: auditBefore,
+        after: null,
+      });
+      return deleted;
+    });
   }
 }

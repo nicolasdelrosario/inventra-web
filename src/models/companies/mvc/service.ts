@@ -3,6 +3,8 @@ import { z } from "zod";
 
 import { UserRole } from "@/core/constants";
 import { ServiceError } from "@/core/errors";
+import { writeAuditEvent } from "@/models/audit/mvc/service";
+import { changedAuditFields } from "@/models/audit/redaction";
 import {
   createCompanySchema,
   updateCompanySchema,
@@ -45,11 +47,36 @@ export abstract class CompaniesService {
 
       if (!company) throw new ServiceError("Error al crear la empresa");
 
-      await tx.insert(memberships).values({
-        userId,
+      const [membership] = await tx
+        .insert(memberships)
+        .values({
+          userId,
+          companyId: company.id,
+          role: UserRole.ADMIN,
+          isActive: true,
+        })
+        .returning();
+
+      await writeAuditEvent({
+        tx,
         companyId: company.id,
-        role: UserRole.ADMIN,
-        isActive: true,
+        actor: { type: "user", id: userId },
+        action: "create",
+        entityType: "companies",
+        entityId: company.id,
+        before: null,
+        after: company,
+      });
+      if (!membership) throw new ServiceError("Error al crear la membresía");
+      await writeAuditEvent({
+        tx,
+        companyId: company.id,
+        actor: { type: "user", id: userId },
+        action: "create",
+        entityType: "memberships",
+        entityId: membership.id,
+        before: null,
+        after: membership,
       });
 
       return company;
@@ -58,13 +85,34 @@ export abstract class CompaniesService {
 
   static async update(
     companyId: string,
-    data: z.infer<typeof updateCompanySchema>
+    data: z.infer<typeof updateCompanySchema>,
+    userId: string
   ) {
-    const [updated] = await db
-      .update(companies)
-      .set(data)
-      .where(eq(companies.id, companyId))
-      .returning();
+    const [updated] = await db.transaction(async (tx) => {
+      const [before] = await tx
+        .select()
+        .from(companies)
+        .where(eq(companies.id, companyId))
+        .for("update");
+      if (!before) throw new ServiceError("Empresa no encontrada");
+      const [company] = await tx
+        .update(companies)
+        .set(data)
+        .where(eq(companies.id, companyId))
+        .returning();
+      if (!company) throw new ServiceError("Empresa no encontrada");
+      await writeAuditEvent({
+        tx,
+        companyId,
+        actor: { type: "user", id: userId },
+        action: "update",
+        entityType: "companies",
+        entityId: company.id,
+        before,
+        after: { ...company, changedFields: changedAuditFields("companies", before, company) },
+      });
+      return [company];
+    });
 
     if (!updated) throw new ServiceError("Empresa no encontrada");
 

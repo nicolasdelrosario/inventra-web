@@ -1,0 +1,123 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import test from "node:test";
+
+const databaseUrl = process.env.TEST_PRODUCT_AUDIT_DATABASE_URL;
+
+test("product creation and audit event roll back together in PostgreSQL", {
+  skip: !databaseUrl ? "Set TEST_PRODUCT_AUDIT_DATABASE_URL to an empty disposable loopback PostgreSQL database" : false,
+}, async () => {
+  const url = new URL(databaseUrl!);
+  assert.ok(["127.0.0.1", "localhost", "::1"].includes(url.hostname));
+  assert.equal(url.pathname, "/product_audit_test");
+  assert.equal(process.env.INTEGRATION_ALLOW_SCHEMA_RESET, "1");
+  Object.assign(process.env, {
+    NODE_ENV: "test", DATABASE_URL: databaseUrl, JWT_SECRET: "product-audit-integration-only-secret",
+    NEXT_PUBLIC_API_URL: "http://localhost:3000",
+  });
+
+  const { Client } = await import("pg");
+  const client = new Client({ connectionString: databaseUrl });
+  await client.connect();
+  let appDb: (typeof import("../src/server/db"))["db"] | undefined;
+  const marker = randomUUID();
+  try {
+    const tables = await client.query("select table_name from information_schema.tables where table_schema='public' and table_type='BASE TABLE'");
+    assert.equal(tables.rowCount, 0, "test database must be empty before Drizzle bootstrap");
+    const drizzleSchema = execFileSync("./node_modules/.bin/drizzle-kit", ["export", "--dialect", "postgresql", "--schema", "./src/server/db/schema.ts"], { encoding: "utf8", env: process.env });
+    await client.query(drizzleSchema);
+    const [{ db }, schema, { ProductsService }, { createProductSchema }] = await Promise.all([
+      import("../src/server/db"), import("../src/server/db/schema"),
+      import("../src/models/products/mvc/service"), import("../src/models/products/schemas"),
+    ]);
+    appDb = db;
+    const [company] = await db.insert(schema.companies).values({ name: marker, country: "PE" }).returning();
+    const [user] = await db.insert(schema.users).values({ name: marker, paternalLastName: "Audit", maternalLastName: "Test", email: `${marker}@example.test`, password: "not-a-login" }).returning();
+    assert.ok(company && user);
+
+    const input = createProductSchema.parse({
+      name: "Audit product", sku: `${marker}-sku`, hasVariants: false, hasLots: false,
+      minStock: 0, maxStock: 1, costPriceCents: 1, salePriceCents: 2, isActive: true,
+    });
+    const product = await ProductsService.create(input, company.id, user.id);
+    const events = await client.query("select actor_type, actor_id, action, entity_type, entity_id, before_data, after_data from audit_events where entity_id=$1", [product.id]);
+    assert.deepEqual(events.rows[0], {
+      actor_type: "user", actor_id: user.id, action: "create", entity_type: "products", entity_id: product.id,
+      before_data: null,
+      after_data: { id: product.id, categoryId: null, unitOfMeasureId: null, hasVariants: false, hasLots: false, minStock: 0, maxStock: 1, costPriceCents: 1, salePriceCents: 2, isActive: true, tagIds: [], customFieldIds: [], customFieldValuesTouched: false },
+    });
+
+    const [foreignCompany] = await db.insert(schema.companies).values({ name: `${marker}-foreign`, country: "PE" }).returning();
+    assert.ok(foreignCompany);
+    const foreignProduct = await ProductsService.create({ ...input, sku: `${marker}-foreign-sku` }, foreignCompany.id, user.id);
+    await assert.rejects(ProductsService.update(foreignProduct.id, { ...input, name: "Cross-tenant attempt" }, company.id, user.id), /Producto no encontrado/);
+    assert.equal((await client.query("select count(*)::int as count from audit_events where company_id=$1 and entity_id=$2", [company.id, foreignProduct.id])).rows[0].count, 0);
+    assert.equal((await client.query("select name from products where id=$1", [foreignProduct.id])).rows[0].name, "Audit product");
+
+
+    const [tag] = await db.insert(schema.tags).values({ companyId: company.id, name: "Audit tag", color: "#ffffff" }).returning();
+    assert.ok(tag);
+    await ProductsService.update(product.id, { ...input, tagIds: [tag.id] }, company.id, user.id);
+    const tagOnly = (await client.query("select before_data, after_data from audit_events where entity_id=$1 and action='update'", [product.id])).rows[0];
+    assert.deepEqual(tagOnly.before_data.tagIds, []);
+    assert.deepEqual(tagOnly.after_data.tagIds, [tag.id]);
+    await ProductsService.update(product.id, { ...input, name: "Updated audit product", tagIds: [tag.id] }, company.id, user.id);
+    const textChange = (await client.query("select before_data, after_data from audit_events where entity_id=$1 and action='update' order by created_at desc limit 1", [product.id])).rows[0];
+    assert.deepEqual(textChange.after_data.changedFields, ["name"]);
+    assert.equal(JSON.stringify(textChange).includes("Updated audit product"), false);
+    await ProductsService.update(product.id, { ...input, name: "Updated audit product", tagIds: [tag.id] }, company.id, user.id);
+    const unchangedText = (await client.query("select after_data from audit_events where entity_id=$1 and action='update' order by created_at desc limit 1", [product.id])).rows[0];
+    assert.deepEqual(unchangedText.after_data.changedFields, []);
+
+    const [customField] = await db.insert(schema.productCustomFieldDefinitions).values({ companyId: company.id, name: "Keep me", fieldType: "text" }).returning();
+    assert.ok(customField);
+    await ProductsService.update(product.id, { ...input, tagIds: [tag.id], customFieldValues: { [customField.id]: "sensitive-custom-value" } }, company.id, user.id);
+    const customOnly = (await client.query("select before_data, after_data from audit_events where entity_id=$1 and action='update' and before_data->'customFieldIds'='[]'::jsonb and after_data->'customFieldIds'=$2::jsonb", [product.id, JSON.stringify([customField.id])])).rows[0];
+    assert.deepEqual(customOnly.before_data.customFieldIds, []);
+    assert.deepEqual(customOnly.after_data.customFieldIds, [customField.id]);
+    assert.equal(customOnly.after_data.customFieldValuesTouched, true);
+    assert.equal(JSON.stringify(customOnly).includes("sensitive-custom-value"), false);
+    await ProductsService.update(product.id, { ...input, tagIds: [tag.id], customFieldValues: { [customField.id]: "changed-custom-value" } }, company.id, user.id);
+    const changedCustomValue = (await client.query("select before_data, after_data from audit_events where entity_id=$1 and action='update' and before_data->'customFieldIds'=$2::jsonb and after_data->'customFieldIds'=$2::jsonb", [product.id, JSON.stringify([customField.id])])).rows[0];
+    assert.deepEqual(changedCustomValue.before_data.customFieldIds, changedCustomValue.after_data.customFieldIds);
+    assert.equal(changedCustomValue.after_data.customFieldValuesTouched, true);
+    assert.equal(JSON.stringify(changedCustomValue).includes("changed-custom-value"), false);
+    assert.equal((await db.select().from(schema.productCustomFieldValues).where((await import("drizzle-orm")).eq(schema.productCustomFieldValues.productId, product.id))).length, 1);
+    await client.query(`CREATE FUNCTION reject_product_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'audit unavailable'; END $$`);
+    await client.query("CREATE TRIGGER reject_product_audit BEFORE INSERT ON audit_events FOR EACH ROW EXECUTE FUNCTION reject_product_audit()");
+    await assert.rejects(ProductsService.update(product.id, { ...input, tagIds: [], customFieldValues: { [customField.id]: "rollback-secret" } }, company.id, user.id));
+    assert.equal((await db.select().from(schema.taggings).where((await import("drizzle-orm")).eq(schema.taggings.entityId, product.id))).length, 1);
+    assert.equal((await db.select().from(schema.productCustomFieldValues).where((await import("drizzle-orm")).eq(schema.productCustomFieldValues.productId, product.id)))[0]?.textValue, "changed-custom-value");
+    await assert.rejects(ProductsService.delete(product.id, company.id, user.id));
+    assert.equal((await db.select().from(schema.products).where((await import("drizzle-orm")).eq(schema.products.id, product.id))).length, 1);
+    await assert.rejects(
+      ProductsService.create({ ...input, sku: `${marker}-rollback` }, company.id, user.id),
+      (error) => String((error as Error).cause).includes("audit unavailable")
+    );
+    assert.equal((await client.query("select count(*)::int as count from products where sku=$1", [`${marker}-rollback`])).rows[0].count, 0);
+    await client.query("DROP TRIGGER reject_product_audit ON audit_events");
+    await client.query("DROP FUNCTION reject_product_audit()");
+    await ProductsService.delete(product.id, company.id, user.id);
+    assert.deepEqual((await client.query("select action, actor_id from audit_events where entity_id=$1 order by action", [product.id])).rows, [
+      { action: "create", actor_id: user.id },
+      { action: "delete", actor_id: user.id },
+      { action: "update", actor_id: user.id },
+      { action: "update", actor_id: user.id },
+      { action: "update", actor_id: user.id },
+      { action: "update", actor_id: user.id },
+      { action: "update", actor_id: user.id },
+    ]);
+
+  } finally {
+    if (appDb) {
+      await client.query("DROP TRIGGER IF EXISTS reject_product_audit ON audit_events");
+      await client.query("DROP FUNCTION IF EXISTS reject_product_audit()");
+      await client.query("DELETE FROM audit_events WHERE company_id IN (SELECT id FROM companies WHERE name LIKE $1)", [`${marker}%`]);
+      await client.query("DELETE FROM companies WHERE name LIKE $1", [`${marker}%`]);
+      await client.query("DELETE FROM users WHERE email=$1", [`${marker}@example.test`]);
+      await appDb.$client.end();
+    }
+    await client.end();
+  }
+});

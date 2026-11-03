@@ -8,6 +8,7 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   text,
@@ -1012,3 +1013,22 @@ export const purchaseOrderReceiptItems = pgTable(
 );
 export type PurchaseOrderReceiptItem =
   typeof purchaseOrderReceiptItems.$inferSelect;
+
+export const auditEvents = pgTable("audit_events", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  companyId: uuid("company_id").notNull().references(() => companies.id, { onDelete: "restrict" }),
+  actorType: text("actor_type").notNull(),
+  actorId: uuid("actor_id"),
+  action: text("action").notNull(),
+  entityType: text("entity_type").notNull(),
+  entityId: uuid("entity_id").notNull(),
+  beforeData: jsonb("before_data"),
+  afterData: jsonb("after_data"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  check("audit_events_explicit_actor_check", sql`(${t.actorType} = 'user' AND ${t.actorId} IS NOT NULL) OR (${t.actorType} = 'system' AND ${t.actorId} IS NULL)`),
+  check("audit_events_has_snapshot_check", sql`${t.beforeData} IS NOT NULL OR ${t.afterData} IS NOT NULL`),
+  check("audit_events_action_check", sql`${t.action} IN ('create', 'update', 'delete')`),
+  check("audit_events_entity_type_check", sql`${t.entityType} IN ('products', 'companies', 'memberships', 'movements')`),
+  index("audit_events_company_created_id_idx").on(t.companyId, t.createdAt, t.id),
+]);
