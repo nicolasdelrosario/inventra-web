@@ -1,0 +1,901 @@
+import assert from "node:assert/strict";
+import { execFileSync, spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { copyFile, cp, mkdtemp, rm, symlink } from "node:fs/promises";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import test from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
+
+import { reportFiltersSchema } from "../src/models/reports/schemas";
+
+test("report filters accept only supported reports and valid UUID references", () => {
+  assert.equal(reportFiltersSchema.parse({}).report, "stock");
+  assert.equal(
+    reportFiltersSchema.safeParse({ report: "value" }).success,
+    false
+  );
+  assert.equal(
+    reportFiltersSchema.safeParse({ productId: "not-a-uuid" }).success,
+    false
+  );
+});
+
+test("report date range is inclusive by date and rejects reversed bounds", () => {
+  assert.equal(
+    reportFiltersSchema.safeParse({
+      report: "movements",
+      from: "2026-11-01",
+      to: "2026-11-02",
+    }).success,
+    true
+  );
+  assert.equal(
+    reportFiltersSchema.safeParse({
+      report: "movements",
+      from: "2026-11-02",
+      to: "2026-11-01",
+    }).success,
+    false
+  );
+});
+
+test("low-stock threshold is global, not warehouse-filtered", () => {
+  assert.equal(
+    reportFiltersSchema.safeParse({
+      report: "low-stock",
+      warehouseId: randomUUID(),
+    }).success,
+    false
+  );
+});
+
+const databaseUrl = process.env.TEST_DATABASE_URL;
+
+test(
+  "report queries and HTTP page/export enforce tenant-scoped filters",
+  {
+    skip: !databaseUrl
+      ? "Set TEST_DATABASE_URL to a disposable loopback tenant_test PostgreSQL database"
+      : false,
+  },
+  async () => {
+    const target = new URL(databaseUrl!);
+    assert.ok(["127.0.0.1", "localhost", "::1"].includes(target.hostname));
+    assert.equal(target.pathname, "/tenant_test");
+    assert.equal(process.env.INTEGRATION_ALLOW_SCHEMA_RESET, "1");
+    Object.assign(process.env, {
+      NODE_ENV: "test",
+      DATABASE_URL: databaseUrl,
+      JWT_SECRET: "report-integration-test-secret",
+      COOKIE_SECURE: "false",
+      NEXT_PUBLIC_API_URL: "http://localhost:3000",
+    });
+    const { Client } = await import("pg");
+    const client = new Client({ connectionString: databaseUrl });
+    await client.connect();
+    let integrationDb: { $client: { end: () => Promise<void> } } | undefined;
+    try {
+      const tables = await client.query(
+        "select table_name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'"
+      );
+      if (tables.rowCount === 0) {
+        const ddl = execFileSync(
+          "./node_modules/.bin/drizzle-kit",
+          [
+            "export",
+            "--dialect",
+            "postgresql",
+            "--schema",
+            "./src/server/db/schema.ts",
+          ],
+          {
+            encoding: "utf8",
+            env: { ...process.env, DATABASE_URL: databaseUrl },
+          }
+        );
+        await client.query(ddl);
+      } else {
+        assert.ok(
+          tables.rows.some(
+            (row: { table_name: string }) => row.table_name === "stock"
+          )
+        );
+      }
+      const [
+        { db },
+        schema,
+        { getReportRows, hasAvailableReportReferences },
+        { getDashboardMetrics },
+        { buildCSV },
+        movementConstants,
+      ] = await Promise.all([
+        import("../src/server/db"),
+        import("../src/server/db/schema"),
+        import("../src/models/reports/queries"),
+        import("../src/models/dashboard/queries"),
+        import("../src/lib/export"),
+        import("../src/core/constants"),
+      ]);
+      integrationDb = db;
+      const marker = randomUUID();
+      const [a, b] = await db
+        .insert(schema.companies)
+        .values([
+          { name: `report-a ${marker}`, country: "PE" },
+          { name: `report-b ${marker}`, country: "PE" },
+        ])
+        .returning();
+      assert.ok(a && b);
+      const [category] = await db
+        .insert(schema.categories)
+        .values({ companyId: a.id, name: `category ${marker}` })
+        .returning();
+      const [productA, productB] = await db
+        .insert(schema.products)
+        .values([
+          {
+            companyId: a.id,
+            name: `low ${marker}`,
+            sku: `low-${marker}`,
+            categoryId: category!.id,
+            minStock: 5,
+          },
+          {
+            companyId: b.id,
+            name: `foreign ${marker}`,
+            sku: `foreign-${marker}`,
+            minStock: 10,
+          },
+          {
+            companyId: a.id,
+            name: `inactive ${marker}`,
+            sku: `inactive-${marker}`,
+            minStock: 5,
+            isActive: false,
+          },
+        ])
+        .returning();
+      const [variantA, variantB] = await db
+        .insert(schema.productVariants)
+        .values([
+          {
+            companyId: a.id,
+            productId: productA!.id,
+            name: `variant-a ${marker}`,
+            sku: `va-${marker}`,
+          },
+          {
+            companyId: b.id,
+            productId: productB!.id,
+            name: `variant-b ${marker}`,
+            sku: `vb-${marker}`,
+          },
+        ])
+        .returning();
+      const [warehouseA, warehouseOther, warehouseB] = await db
+        .insert(schema.warehouses)
+        .values([
+          { companyId: a.id, name: `warehouse-a ${marker}` },
+          { companyId: a.id, name: `warehouse-other ${marker}` },
+          { companyId: b.id, name: `warehouse-b ${marker}` },
+        ])
+        .returning();
+      await db.insert(schema.warehouses).values({
+        companyId: a.id,
+        name: `inactive warehouse ${marker}`,
+        isActive: false,
+      });
+      assert.ok(
+        variantA && variantB && warehouseA && warehouseOther && warehouseB
+      );
+      const unavailable = randomUUID();
+      for (const [reference, localId, foreignId] of [
+        ["productId", productA!.id, productB!.id],
+        ["warehouseId", warehouseA.id, warehouseB.id],
+      ] as const) {
+        const accepted = await hasAvailableReportReferences(a.id, {
+          report: "stock",
+          [reference]: localId,
+        });
+        const foreignRejected = await hasAvailableReportReferences(a.id, {
+          report: "stock",
+          [reference]: foreignId,
+        });
+        const nonexistentRejected = await hasAvailableReportReferences(a.id, {
+          report: "stock",
+          [reference]: unavailable,
+        });
+        assert.equal(accepted, true);
+        assert.equal(foreignRejected, false);
+        assert.equal(nonexistentRejected, false);
+        assert.equal(foreignRejected, nonexistentRejected);
+      }
+      await db.insert(schema.stock).values([
+        {
+          companyId: a.id,
+          productId: productA!.id,
+          variantId: variantA.id,
+          warehouseId: warehouseA.id,
+          quantity: 2,
+        },
+        {
+          companyId: a.id,
+          productId: productA!.id,
+          variantId: variantA.id,
+          warehouseId: warehouseOther.id,
+          quantity: 1,
+        },
+        {
+          companyId: b.id,
+          productId: productB!.id,
+          variantId: variantB.id,
+          warehouseId: warehouseB.id,
+          quantity: 1,
+        },
+      ]);
+      const base = { productId: productA!.id };
+      const stockResult = await getReportRows(a.id, {
+        report: "stock",
+        ...base,
+      });
+      const stockRows = stockResult.rows;
+      assert.deepEqual(stockRows.map((row) => row.quantity).sort(), [1, 2]);
+      assert.equal(stockResult.truncated, false);
+      assert.deepEqual(
+        await getDashboardMetrics(a.id, {
+          products: true,
+          warehouses: true,
+          lowStock: true,
+        }),
+        { products: 2, warehouses: 3, lowStock: 1 }
+      );
+      assert.deepEqual(
+        await getDashboardMetrics(b.id, {
+          products: true,
+          warehouses: true,
+          lowStock: true,
+        }),
+        { products: 1, warehouses: 1, lowStock: 1 }
+      );
+      assert.deepEqual(
+        await getDashboardMetrics(a.id, {
+          products: false,
+          warehouses: false,
+          lowStock: false,
+        }),
+        { products: undefined, warehouses: undefined, lowStock: undefined }
+      );
+      const warehouseRows = (await getReportRows(a.id, { report: "warehouse" }))
+        .rows;
+      assert.equal(warehouseRows.length, 2);
+      assert.deepEqual(warehouseRows.map((row) => row.quantity).sort(), [1, 2]);
+      assert.deepEqual(
+        (await getReportRows(a.id, { report: "category" })).rows.map(
+          (row) => row.quantity
+        ),
+        [3]
+      );
+      assert.deepEqual(
+        (await getReportRows(a.id, { report: "low-stock" })).rows,
+        [
+          {
+            productId: productA!.id,
+            product: productA!.name,
+            sku: productA!.sku,
+            minStock: 5,
+            quantity: 3,
+          },
+        ]
+      );
+      assert.deepEqual(
+        (
+          await getReportRows(a.id, {
+            report: "stock",
+            warehouseId: warehouseB.id,
+          })
+        ).rows,
+        []
+      );
+      assert.deepEqual(
+        (
+          await getReportRows(a.id, {
+            report: "stock",
+            productId: productB!.id,
+          })
+        ).rows,
+        []
+      );
+      const records = stockRows as Record<string, unknown>[];
+      const headers = Object.keys(records[0]!);
+      const csv = buildCSV(
+        headers,
+        records.map((row) => headers.map((key) => row[key]))
+      );
+      assert.deepEqual(headers, [
+        "warehouse",
+        "product",
+        "sku",
+        "variant",
+        "quantity",
+      ]);
+      assert.equal(
+        csv,
+        buildCSV(headers, [
+          [warehouseA.name, productA!.name, productA!.sku, variantA.name, 2],
+          [
+            warehouseOther.name,
+            productA!.name,
+            productA!.sku,
+            variantA.name,
+            1,
+          ],
+        ])
+      );
+      assert.ok(csv.includes(warehouseA.name) && csv.includes(productA!.name));
+      assert.ok(!csv.includes(productB!.name));
+
+      const transferDate = new Date("2026-11-02T12:00:00.000Z");
+      const [transfer] = await db
+        .insert(schema.movements)
+        .values({
+          companyId: a.id,
+          type: movementConstants.MovementType.TRANSFER,
+          reason: movementConstants.MovementReason.MANUAL,
+          referenceNumber: `transfer-${marker}`,
+          warehouseOriginId: warehouseA.id,
+          warehouseDestinationId: warehouseOther.id,
+          createdAt: transferDate,
+          updatedAt: transferDate,
+        })
+        .returning();
+      assert.ok(transfer);
+      const [transferItem] = await db
+        .insert(schema.movementItems)
+        .values({
+          companyId: a.id,
+          movementId: transfer.id,
+          productId: productA!.id,
+          variantId: variantA.id,
+          quantity: 4,
+        })
+        .returning();
+      assert.ok(transferItem);
+      await db.insert(schema.kardex).values([
+        {
+          companyId: a.id,
+          movementId: transfer.id,
+          movementItemId: transferItem.id,
+          productId: productA!.id,
+          variantId: variantA.id,
+          warehouseId: warehouseA.id,
+          type: movementConstants.MovementType.TRANSFER,
+          reason: movementConstants.MovementReason.MANUAL,
+          sequence: 1,
+          exitQuantity: 4,
+          balanceQuantity: 0,
+        },
+        {
+          companyId: a.id,
+          movementId: transfer.id,
+          movementItemId: transferItem.id,
+          productId: productA!.id,
+          variantId: variantA.id,
+          warehouseId: warehouseOther.id,
+          type: movementConstants.MovementType.TRANSFER,
+          reason: movementConstants.MovementReason.MANUAL,
+          sequence: 1,
+          entryQuantity: 4,
+          balanceQuantity: 4,
+        },
+      ]);
+      const transferDateFilter = {
+        report: "movements" as const,
+        from: "2026-11-02",
+        to: "2026-11-02",
+      };
+      const transferOrigin = await getReportRows(a.id, {
+        ...transferDateFilter,
+        warehouseId: warehouseA.id,
+      });
+      assert.equal(transferOrigin.rows.length, 1);
+      assert.deepEqual(
+        {
+          type: transferOrigin.rows[0]!.type,
+          direction: transferOrigin.rows[0]!.direction,
+          quantity: transferOrigin.rows[0]!.quantity,
+          warehouse: transferOrigin.rows[0]!.warehouse,
+          origin: transferOrigin.rows[0]!.origin,
+          destination: transferOrigin.rows[0]!.destination,
+        },
+        {
+          type: movementConstants.MovementType.TRANSFER,
+          direction: "Salida",
+          quantity: 4,
+          warehouse: warehouseA.name,
+          origin: warehouseA.name,
+          destination: warehouseOther.name,
+        }
+      );
+      const transferDestination = await getReportRows(a.id, {
+        ...transferDateFilter,
+        warehouseId: warehouseOther.id,
+      });
+      assert.equal(transferDestination.rows.length, 1);
+      assert.equal(transferDestination.rows[0]!.direction, "Entrada");
+      assert.equal(transferDestination.rows[0]!.warehouse, warehouseOther.name);
+      assert.equal(transferDestination.rows[0]!.origin, warehouseA.name);
+      assert.equal(
+        transferDestination.rows[0]!.destination,
+        warehouseOther.name
+      );
+
+      const boundaryMovements = [
+        ["before-start", new Date("2026-11-01T23:59:59.999Z")],
+        ["at-start", new Date("2026-11-02T00:00:00.000Z")],
+        ["before-end", new Date("2026-11-02T23:59:59.999Z")],
+        ["at-exclusive-end", new Date("2026-11-03T00:00:00.000Z")],
+      ] as const;
+      const [boundaryProduct] = await db
+        .insert(schema.products)
+        .values({
+          companyId: a.id,
+          name: `date-boundary ${marker}`,
+          sku: `date-boundary-${marker}`,
+        })
+        .returning();
+      assert.ok(boundaryProduct);
+      const [boundaryVariant] = await db
+        .insert(schema.productVariants)
+        .values({
+          companyId: a.id,
+          productId: boundaryProduct.id,
+          name: `date-boundary ${marker}`,
+          sku: `date-boundary-${marker}`,
+        })
+        .returning();
+      assert.ok(boundaryVariant);
+      for (const [
+        index,
+        [reference, createdAt],
+      ] of boundaryMovements.entries()) {
+        const [movement] = await db
+          .insert(schema.movements)
+          .values({
+            companyId: a.id,
+            type: movementConstants.MovementType.ENTRY,
+            reason: movementConstants.MovementReason.MANUAL,
+            referenceNumber: `${reference}-${marker}`,
+            warehouseDestinationId: warehouseA.id,
+            createdAt,
+            updatedAt: createdAt,
+          })
+          .returning();
+        assert.ok(movement);
+        const [item] = await db
+          .insert(schema.movementItems)
+          .values({
+            companyId: a.id,
+            movementId: movement.id,
+            productId: boundaryProduct.id,
+            variantId: boundaryVariant.id,
+            quantity: 1,
+          })
+          .returning();
+        assert.ok(item);
+        await db.insert(schema.kardex).values({
+          companyId: a.id,
+          movementId: movement.id,
+          movementItemId: item.id,
+          productId: boundaryProduct.id,
+          variantId: boundaryVariant.id,
+          warehouseId: warehouseA.id,
+          type: movementConstants.MovementType.ENTRY,
+          reason: movementConstants.MovementReason.MANUAL,
+          sequence: index + 1,
+          entryQuantity: 1,
+          balanceQuantity: index + 1,
+          createdAt,
+          updatedAt: createdAt,
+        });
+      }
+      const originalTimezone = process.env.TZ;
+      try {
+        process.env.TZ = "America/Los_Angeles";
+        const boundaryRows = await getReportRows(a.id, {
+          report: "movements",
+          from: "2026-11-02",
+          to: "2026-11-02",
+          warehouseId: warehouseA.id,
+          productId: boundaryProduct.id,
+        });
+        assert.deepEqual(
+          boundaryRows.rows
+            .map((row) => row.reference)
+            .filter(
+              (reference) =>
+                typeof reference === "string" &&
+                (reference.startsWith("at-start-") ||
+                  reference.startsWith("before-end-"))
+            )
+            .sort(),
+          [`at-start-${marker}`, `before-end-${marker}`]
+        );
+      } finally {
+        if (originalTimezone === undefined) delete process.env.TZ;
+        else process.env.TZ = originalTimezone;
+      }
+      const movementHeaders = Object.keys(transferDestination.rows[0]!);
+      assert.deepEqual(movementHeaders, [
+        "date",
+        "type",
+        "reason",
+        "reference",
+        "product",
+        "sku",
+        "variant",
+        "warehouse",
+        "direction",
+        "quantity",
+        "origin",
+        "destination",
+      ]);
+      const expectedTransferCsv = buildCSV(movementHeaders, [
+        [
+          transferDate,
+          movementConstants.MovementType.TRANSFER,
+          movementConstants.MovementReason.MANUAL,
+          `transfer-${marker}`,
+          productA!.name,
+          productA!.sku,
+          variantA.name,
+          warehouseOther.name,
+          "Entrada",
+          4,
+          warehouseA.name,
+          warehouseOther.name,
+        ],
+      ]);
+      const transferRecord = transferDestination.rows[0] as Record<
+        string,
+        unknown
+      >;
+      assert.equal(
+        buildCSV(movementHeaders, [
+          movementHeaders.map((key) => transferRecord[key]),
+        ]),
+        expectedTransferCsv
+      );
+      assert.deepEqual(
+        (
+          await getReportRows(a.id, {
+            ...transferDateFilter,
+            warehouseId: warehouseB.id,
+          })
+        ).rows,
+        []
+      );
+
+      for (const [reference, createdAt, count] of [
+        [`cap-1000-${marker}`, new Date("2026-11-03T12:00:00Z"), 1000],
+        [`cap-1001-${marker}`, new Date("2026-11-04T12:00:00Z"), 1001],
+      ] as const) {
+        const [movement] = await db
+          .insert(schema.movements)
+          .values({
+            companyId: a.id,
+            type: movementConstants.MovementType.ENTRY,
+            reason: movementConstants.MovementReason.MANUAL,
+            referenceNumber: reference,
+            warehouseDestinationId: warehouseA.id,
+            createdAt,
+            updatedAt: createdAt,
+          })
+          .returning();
+        assert.ok(movement);
+        const [item] = await db
+          .insert(schema.movementItems)
+          .values({
+            companyId: a.id,
+            movementId: movement.id,
+            productId: productA!.id,
+            variantId: variantA.id,
+            quantity: count,
+          })
+          .returning();
+        assert.ok(item);
+        const entries = Array.from({ length: count }, (_, index) => ({
+          companyId: a.id,
+          movementId: movement.id,
+          movementItemId: item.id,
+          productId: productA!.id,
+          variantId: variantA.id,
+          warehouseId: warehouseA.id,
+          type: movementConstants.MovementType.ENTRY,
+          reason: movementConstants.MovementReason.MANUAL,
+          sequence: index + (reference.startsWith("cap-1000") ? 2 : 1002),
+          entryQuantity: 1,
+          balanceQuantity: index + 1,
+          createdAt,
+          updatedAt: createdAt,
+        }));
+        await db.insert(schema.kardex).values(entries);
+      }
+      const exactLimit = await getReportRows(a.id, {
+        report: "movements",
+        from: "2026-11-03",
+        to: "2026-11-03",
+        warehouseId: warehouseA.id,
+        productId: productA!.id,
+      });
+      assert.equal(exactLimit.rows.length, 1000);
+      assert.equal(exactLimit.truncated, false);
+      assert.equal(exactLimit.limit, 1000);
+      const overLimit = await getReportRows(a.id, {
+        report: "movements",
+        from: "2026-11-04",
+        to: "2026-11-04",
+        warehouseId: warehouseA.id,
+        productId: productA!.id,
+      });
+      assert.equal(overLimit.rows.length, 1000);
+      assert.equal(overLimit.truncated, true);
+      assert.equal(overLimit.limit, 1000);
+      const csvHeaders = Object.keys(overLimit.rows[0]!);
+      const csvRecords = overLimit.rows as Record<string, unknown>[];
+      const limitedCsv = buildCSV(
+        csvHeaders,
+        csvRecords.map((row) => csvHeaders.map((key) => row[key]))
+      );
+      assert.equal(limitedCsv.split("\n").length, 1001);
+      assert.ok(!limitedCsv.includes("Resultado truncado a 1000 filas"));
+
+      const [user] = await db
+        .insert(schema.users)
+        .values({
+          name: `Report user ${marker}`,
+          paternalLastName: "Integration",
+          maternalLastName: "Test",
+          email: `report-${marker}@example.test`,
+          password: "unused-integration-password",
+        })
+        .returning();
+      assert.ok(user);
+      await db.insert(schema.memberships).values({
+        userId: user.id,
+        companyId: a.id,
+        role: movementConstants.UserRole.ADMIN,
+      });
+      const { SignJWT } = await import("jose");
+      const cookieToken = await new SignJWT({
+        userId: user.id,
+        email: user.email,
+        name: user.name,
+        sessionVersion: user.sessionVersion,
+        companyId: a.id,
+        role: movementConstants.UserRole.ADMIN,
+      })
+        .setProtectedHeader({ alg: "HS256" })
+        .setExpirationTime("10m")
+        .sign(new TextEncoder().encode(process.env.JWT_SECRET));
+      const portServer = createServer();
+      await new Promise<void>((resolve, reject) => {
+        portServer.once("error", reject);
+        portServer.listen(0, "127.0.0.1", () => resolve());
+      });
+      const address = portServer.address();
+      assert.ok(address && typeof address !== "string");
+      const port = address.port;
+      await new Promise<void>((resolve, reject) =>
+        portServer.close((error) => (error ? reject(error) : resolve()))
+      );
+      const projectRoot = process.cwd();
+      let tempProject: string | undefined;
+      let server: ReturnType<typeof spawn> | undefined;
+      let serverErrors = "";
+      const origin = `http://127.0.0.1:${port}`;
+      try {
+        tempProject = await mkdtemp(
+          join(tmpdir(), `inventra-report-next-${randomUUID()}-`)
+        );
+        await Promise.all(
+          ["src", "public"].map((directory) =>
+            cp(join(projectRoot, directory), join(tempProject!, directory), {
+              recursive: true,
+            })
+          )
+        );
+        await Promise.all(
+          [
+            "package.json",
+            "tsconfig.json",
+            "next.config.mjs",
+            "postcss.config.mjs",
+          ].map((file) =>
+            copyFile(join(projectRoot, file), join(tempProject!, file))
+          )
+        );
+        await symlink(
+          resolve(projectRoot, "node_modules"),
+          join(tempProject, "node_modules"),
+          "dir"
+        );
+        server = spawn(
+          resolve(tempProject, "node_modules/.bin/next"),
+          [
+            "dev",
+            "--webpack",
+            "--hostname",
+            "127.0.0.1",
+            "--port",
+            String(port),
+          ],
+          {
+            cwd: tempProject,
+            env: { ...process.env, PORT: String(port) },
+            stdio: ["ignore", "ignore", "pipe"],
+          }
+        );
+        server.stderr?.on("data", (chunk: Buffer) => {
+          serverErrors = `${serverErrors}${chunk.toString()}`.slice(-4000);
+        });
+        let ready = false;
+        for (let attempt = 0; attempt < 90; attempt++) {
+          if (server.exitCode !== null)
+            throw new Error(
+              `Next.js server exited with ${server.exitCode}: ${serverErrors}`
+            );
+          try {
+            await fetch(`${origin}/login`);
+            ready = true;
+            break;
+          } catch {
+            await delay(1000);
+          }
+        }
+        assert.ok(ready, "Next.js HTTP server did not become ready");
+        const auth = { cookie: `session=${cookieToken}` };
+        const dashboardPage = await fetch(`${origin}/dashboard`, {
+          headers: auth,
+        });
+        assert.equal(dashboardPage.status, 200);
+        const dashboardHtml = await dashboardPage.text();
+        for (const metric of [
+          "Productos (total)",
+          "Almacenes (total)",
+          "Alertas activas",
+          "Productos con stock bajo",
+        ])
+          assert.ok(
+            dashboardHtml.includes(metric),
+            `Missing dashboard metric: ${metric}`
+          );
+        const reportUrl = `${origin}/dashboard/reportes?report=stock`;
+        const exportUrl = `${origin}/dashboard/reportes/export?report=stock`;
+        const unauthenticatedPage = await fetch(reportUrl, {
+          redirect: "manual",
+        });
+        assert.equal(unauthenticatedPage.status, 307);
+        const unauthenticatedExport = await fetch(exportUrl, {
+          redirect: "manual",
+        });
+        assert.equal(unauthenticatedExport.status, 307);
+        const [viewer] = await db
+          .insert(schema.users)
+          .values({
+            name: `Report viewer ${marker}`,
+            paternalLastName: "Integration",
+            maternalLastName: "Test",
+            email: `report-viewer-${marker}@example.test`,
+            password: "unused-integration-password",
+          })
+          .returning();
+        assert.ok(viewer);
+        await db.insert(schema.memberships).values({
+          userId: viewer.id,
+          companyId: a.id,
+          role: movementConstants.UserRole.VIEWER,
+        });
+        const viewerToken = await new SignJWT({
+          userId: viewer.id,
+          email: viewer.email,
+          name: viewer.name,
+          sessionVersion: viewer.sessionVersion,
+          companyId: a.id,
+          role: movementConstants.UserRole.VIEWER,
+        })
+          .setProtectedHeader({ alg: "HS256" })
+          .setExpirationTime("10m")
+          .sign(new TextEncoder().encode(process.env.JWT_SECRET));
+        const viewerPage = await fetch(reportUrl, {
+          headers: { cookie: `session=${viewerToken}` },
+          redirect: "manual",
+        });
+        const viewerExport = await fetch(exportUrl, {
+          headers: { cookie: `session=${viewerToken}` },
+        });
+        assert.equal(viewerPage.status, 200);
+        assert.equal(viewerExport.status, 403);
+
+        for (const key of ["productId", "warehouseId"] as const) {
+          const foreignId: string =
+            key === "productId" ? productB!.id : warehouseB.id;
+          const values: string[] = [foreignId, unavailable];
+          for (const value of values) {
+            const query = new URLSearchParams({
+              report: "stock",
+              [key]: value,
+            });
+            const pageResponse = await fetch(
+              `${origin}/dashboard/reportes?${query}`,
+              { headers: auth }
+            );
+            const exportResponse = await fetch(
+              `${origin}/dashboard/reportes/export?${query}`,
+              { headers: auth }
+            );
+            const pageText = await pageResponse.text();
+            const exportBody = await exportResponse.json();
+            const pageError = pageText.match(
+              /El producto o almacén seleccionado no está disponible\./
+            )?.[0];
+            assert.equal(pageResponse.status, 200);
+            assert.equal(
+              pageError,
+              "El producto o almacén seleccionado no está disponible."
+            );
+            assert.equal(pageText.includes(productB!.name), false);
+            assert.equal(exportResponse.status, 400);
+            assert.deepEqual(exportBody, {
+              message: "El producto o almacén seleccionado no está disponible",
+            });
+            if (value === foreignId) {
+              assert.equal(pageResponse.status, 200);
+              assert.equal(exportResponse.status, 400);
+            }
+          }
+        }
+
+        const validReferences: ["productId" | "warehouseId", string][] = [
+          ["productId", productA!.id],
+          ["warehouseId", warehouseA.id],
+        ];
+        for (const [key, value] of validReferences) {
+          const query = new URLSearchParams({ report: "stock", [key]: value });
+          const pageResponse = await fetch(`${reportUrl}&${query}`, {
+            headers: auth,
+          });
+          const exportResponse = await fetch(`${exportUrl}&${query}`, {
+            headers: auth,
+          });
+          const pageText = await pageResponse.text();
+          const csvText = await exportResponse.text();
+          assert.equal(pageResponse.status, 200);
+          assert.equal(exportResponse.status, 200);
+          assert.ok(pageText.includes(productA!.name));
+          assert.ok(csvText.includes(productA!.name));
+          assert.equal(pageText.includes(productB!.name), false);
+          assert.equal(csvText.includes(productB!.name), false);
+        }
+      } finally {
+        if (server) {
+          server.kill("SIGTERM");
+          await new Promise<void>((resolve) => {
+            if (server!.exitCode !== null) return resolve();
+            server!.once("exit", () => resolve());
+            setTimeout(() => {
+              server!.kill("SIGKILL");
+              resolve();
+            }, 5000).unref();
+          });
+        }
+        if (tempProject)
+          await rm(tempProject, { recursive: true, force: true });
+      }
+    } finally {
+      await integrationDb?.$client.end();
+      await client.end();
+    }
+  }
+);

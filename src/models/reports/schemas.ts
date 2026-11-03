@@ -1,0 +1,41 @@
+import * as z from "zod";
+
+const optionalFilter = <T extends z.ZodType>(schema: T) =>
+  z.preprocess(
+    (value) =>
+      typeof value === "string" && value.trim() === "" ? undefined : value,
+    schema.optional()
+  );
+
+export const reportFiltersSchema = z
+  .object({
+    report: z
+      .enum(["stock", "movements", "warehouse", "category", "low-stock"])
+      .default("stock"),
+    from: optionalFilter(z.iso.date()),
+    to: optionalFilter(z.iso.date()),
+    productId: optionalFilter(z.uuid()),
+    warehouseId: optionalFilter(z.uuid()),
+  })
+  .superRefine(({ report, from, to, warehouseId }, ctx) => {
+    if (from && to && from > to)
+      ctx.addIssue({
+        code: "custom",
+        message: "La fecha inicial debe ser anterior a la final",
+        path: ["to"],
+      });
+    if (report !== "movements" && (from || to))
+      ctx.addIssue({
+        code: "custom",
+        message: "Las fechas solo aplican al reporte de movimientos",
+        path: ["from"],
+      });
+    if (report === "low-stock" && warehouseId)
+      ctx.addIssue({
+        code: "custom",
+        message: "El stock bajo se calcula por producto en todos los almacenes",
+        path: ["warehouseId"],
+      });
+  });
+
+export type ReportFilters = z.infer<typeof reportFiltersSchema>;

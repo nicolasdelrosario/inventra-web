@@ -1,0 +1,197 @@
+import Link from "next/link";
+
+import { verifySession } from "@/lib/dal";
+import { Permission } from "@/lib/rbac/permissions";
+import { hasPermission } from "@/lib/rbac/roles";
+import {
+  getReportRows,
+  hasAvailableReportReferences,
+} from "@/models/reports/queries";
+import { reportFiltersSchema } from "@/models/reports/schemas";
+
+type Props = {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
+
+const labels = {
+  stock: "Stock actual",
+  movements: "Movimientos",
+  warehouse: "Por almacén",
+  category: "Por categoría",
+  "low-stock": "Stock bajo",
+};
+
+export default async function ReportsPage({ searchParams }: Props) {
+  const session = await verifySession(Permission.VIEW_REPORTS);
+  const params = await searchParams;
+  const parsedFilters = reportFiltersSchema.safeParse({
+    ...params,
+    report: Array.isArray(params.report) ? params.report[0] : params.report,
+    from: Array.isArray(params.from) ? params.from[0] : params.from,
+    to: Array.isArray(params.to) ? params.to[0] : params.to,
+    productId: Array.isArray(params.productId)
+      ? params.productId[0]
+      : params.productId,
+    warehouseId: Array.isArray(params.warehouseId)
+      ? params.warehouseId[0]
+      : params.warehouseId,
+  });
+  if (!parsedFilters.success)
+    return (
+      <main className="mx-auto grid w-full max-w-6xl gap-6 p-4">
+        <h1 className="text-2xl font-bold">Reportes de inventario</h1>
+        <p role="alert">
+          Filtros inválidos. Revisa las fechas y los identificadores.
+        </p>
+      </main>
+    );
+  const filters = parsedFilters.data;
+  if (!(await hasAvailableReportReferences(session.companyId, filters)))
+    return (
+      <main className="mx-auto grid w-full max-w-6xl gap-6 p-4">
+        <h1 className="text-2xl font-bold">Reportes de inventario</h1>
+        <p role="alert">
+          El producto o almacén seleccionado no está disponible.
+        </p>
+      </main>
+    );
+  const result = await getReportRows(session.companyId, filters);
+  const { rows, truncated, limit } = result;
+  const records = rows as Record<string, unknown>[];
+  const columns = records.length ? Object.keys(records[0]!) : [];
+  const exportQuery = new URLSearchParams(
+    Object.entries(filters).filter((entry): entry is [string, string] =>
+      Boolean(entry[1])
+    )
+  ).toString();
+  return (
+    <main className="mx-auto grid w-full max-w-6xl gap-6 p-4">
+      <h1 className="text-2xl font-bold">Reportes de inventario</h1>
+      <form className="flex flex-wrap items-end gap-3">
+        <label>
+          Cambiar reporte
+          <select
+            className="block rounded border p-2"
+            name="report"
+            defaultValue={filters.report}
+          >
+            {Object.entries(labels).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        {filters.productId && (
+          <input type="hidden" name="productId" value={filters.productId} />
+        )}
+        <button className="rounded border px-4 py-2">Ver reporte</button>
+      </form>
+      <p className="text-muted-foreground">
+        Al cambiar de reporte se conserva el producto; las fechas y el almacén
+        se vuelven a seleccionar según corresponda.
+      </p>
+      <form className="flex flex-wrap items-end gap-3">
+        <input type="hidden" name="report" value={filters.report} />
+        {filters.report === "movements" && (
+          <>
+            <label>
+              Desde
+              <input
+                className="block rounded border p-2"
+                type="date"
+                name="from"
+                defaultValue={filters.from}
+              />
+            </label>
+            <label>
+              Hasta
+              <input
+                className="block rounded border p-2"
+                type="date"
+                name="to"
+                defaultValue={filters.to}
+              />
+            </label>
+          </>
+        )}
+        <label>
+          Producto
+          <input
+            className="block rounded border p-2"
+            name="productId"
+            type="text"
+            placeholder="ID UUID"
+            defaultValue={filters.productId}
+          />
+        </label>
+        {filters.report !== "low-stock" && (
+          <label>
+            Almacén
+            <input
+              className="block rounded border p-2"
+              name="warehouseId"
+              type="text"
+              placeholder="ID UUID"
+              defaultValue={filters.warehouseId}
+            />
+          </label>
+        )}
+        <button className="rounded bg-primary px-4 py-2 text-primary-foreground">
+          Filtrar
+        </button>
+      </form>
+      {hasPermission(session.role, Permission.EXPORT_REPORTS) && (
+        <Link
+          className="w-fit rounded border px-4 py-2"
+          href={`/dashboard/reportes/export?${exportQuery}`}
+        >
+          Exportar CSV
+        </Link>
+      )}
+      <p>
+        {labels[filters.report]} · {rows.length} filas
+        {truncated
+          ? ` (mostrando las primeras ${limit}; el resultado está truncado)`
+          : ""}
+      </p>
+      {filters.report === "low-stock" && (
+        <p className="text-muted-foreground">
+          Existencias agregadas de todos los almacenes por producto; se aplica
+          el mínimo global configurado.
+        </p>
+      )}
+      {(filters.report === "stock" ||
+        filters.report === "warehouse" ||
+        filters.report === "category") && (
+        <p className="text-muted-foreground">
+          Existencias desglosadas por variante.
+        </p>
+      )}
+      <div className="overflow-x-auto">
+        <table className="w-full text-left">
+          <thead>
+            <tr>
+              {columns.map((column) => (
+                <th className="border-b p-2" key={column}>
+                  {column}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {records.map((row, index) => (
+              <tr key={index}>
+                {columns.map((column) => (
+                  <td className="border-b p-2" key={column}>
+                    {String(row[column] ?? "—")}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </main>
+  );
+}
