@@ -1,7 +1,8 @@
 ## 1. Revisar comportamiento de sesiones
 
-- [ ] 1.1 Trazar login, SSR/dashboard y validación de cookie; reproducir y cubrir con prueba el caso de cookie revocada sin alterar onboarding sin empresa.
+- [x] 1.1 Cubrir localmente el routing de login y onboarding sin empresa: `tests/proxy-session-routing.test.ts` confirma que una cookie antigua no bloquea login, que las rutas de selección/creación de empresa siguen accesibles sin `companyId` y que dashboard dirige al onboarding.
 - [x] 1.2 Permitir login con cookie antigua sin redirección circular y mantener el rechazo de versiones de sesión previas al reset; cubierto por pruebas de proxy y comparación de versiones.
+- [ ] 1.3 Reproducir y cubrir con PostgreSQL una cookie revocada en SSR/dashboard, verificando el retorno a login sin bucle y sin alterar el onboarding válido sin empresa. `resolveSession` consulta estado/versión de usuario; esta parte no queda demostrada por las pruebas locales del proxy.
 
 ## 2. Cerrar exposiciones y autorización
 
