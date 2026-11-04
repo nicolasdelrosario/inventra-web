@@ -11,6 +11,8 @@ import { flagConfig } from "@/config/flag";
 import { getFiltersStateParser, getSortingStateParser } from "@/lib/parsers";
 import { ProductVariant } from "@/server/db/schema";
 
+const priceCentsSchema = z.number().int().positive().max(2_147_483_647);
+
 export const productVariantsSearchParamsCache = createSearchParamsCache({
   filterFlag: parseAsStringEnum(
     flagConfig.featureFlags.map((flag) => flag.value)
@@ -40,18 +42,12 @@ export const createProductVariantSchema = z.object({
     description: "Nombre del producto",
   }),
 
-  costPriceCents: z
-    .number()
-    .nonnegative({ error: "Precio de costo debe ser mayor a 0" })
-    .positive({ error: "Precio de costo debe ser mayor a 0" })
+  costPriceCents: priceCentsSchema
     .meta({
       description: "Precio de costo del producto",
     }),
 
-  salePriceCents: z
-    .number()
-    .nonnegative({ error: "Precio de venta debe ser mayor a 0" })
-    .positive({ error: "Precio de venta debe ser mayor a 0" })
+  salePriceCents: priceCentsSchema
     .meta({
       description: "Precio de venta del producto",
     }),
@@ -74,18 +70,12 @@ export const updateProductVariantSchema = z.object({
     description: "Nombre del producto",
   }),
 
-  costPriceCents: z
-    .number()
-    .nonnegative({ error: "Precio de costo debe ser mayor a 0" })
-    .positive({ error: "Precio de costo debe ser mayor a 0" })
+  costPriceCents: priceCentsSchema
     .meta({
       description: "Precio de costo del producto",
     }),
 
-  salePriceCents: z
-    .number()
-    .nonnegative({ error: "Precio de venta debe ser mayor a 0" })
-    .positive({ error: "Precio de venta debe ser mayor a 0" })
+  salePriceCents: priceCentsSchema
     .meta({
       description: "Precio de venta del producto",
     }),

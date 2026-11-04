@@ -12,6 +12,10 @@ import { getFiltersStateParser, getSortingStateParser } from "@/lib/parsers";
 import { productCustomFieldValuesSchema } from "@/models/custom-fields/schemas";
 import { type Product } from "@/server/db/schema";
 
+const maxInteger = 2_147_483_647;
+const stockThresholdSchema = z.number().int().min(0).max(maxInteger);
+const priceCentsSchema = z.number().int().positive().max(maxInteger);
+
 export const productsSearchParamsCache = createSearchParamsCache({
   filterFlag: parseAsStringEnum(
     flagConfig.featureFlags.map((flag) => flag.value)
@@ -83,33 +87,23 @@ export const createProductSchema = z.object({
     description: "Indica si el producto tiene lote",
   }),
 
-  minStock: z
-    .number()
-    .nonnegative({ error: "Stock mínimo debe ser mayor o igual a 0" })
+  minStock: stockThresholdSchema
     .meta({
       description: "Stock mínimo del producto",
     }),
 
-  maxStock: z
-    .number()
-    .nonnegative({ error: "Stock máximo debe ser mayor o igual a 0" })
+  maxStock: stockThresholdSchema
     .positive({ error: "Stock máximo debe ser mayor a 0" })
     .meta({
       description: "Stock máximo del producto",
     }),
 
-  costPriceCents: z
-    .number()
-    .nonnegative({ error: "Precio de costo debe ser mayor a 0" })
-    .positive({ error: "Precio de costo debe ser mayor a 0" })
+  costPriceCents: priceCentsSchema
     .meta({
       description: "Precio de costo del producto",
     }),
 
-  salePriceCents: z
-    .number()
-    .nonnegative({ error: "Precio de venta debe ser mayor a 0" })
-    .positive({ error: "Precio de venta debe ser mayor a 0" })
+  salePriceCents: priceCentsSchema
     .meta({
       description: "Precio de venta del producto",
     }),
@@ -171,24 +165,20 @@ export const updateProductSchema = z.object({
     description: "Indica si el producto tiene lote",
   }),
 
-  minStock: z.number().meta({
+  minStock: stockThresholdSchema.meta({
     description: "Stock mínimo del producto",
   }),
 
-  maxStock: z.number().meta({
+  maxStock: stockThresholdSchema.positive().meta({
     description: "Stock máximo del producto",
   }),
 
-  costPriceCents: z
-    .number()
-    .positive({ error: "Precio de costo debe ser mayor a 0" })
+  costPriceCents: priceCentsSchema
     .meta({
       description: "Precio de costo del producto",
     }),
 
-  salePriceCents: z
-    .number()
-    .positive({ error: "Precio de venta debe ser mayor a 0" })
+  salePriceCents: priceCentsSchema
     .meta({
       description: "Precio de venta del producto",
     }),
