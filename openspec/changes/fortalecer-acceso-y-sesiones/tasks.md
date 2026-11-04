@@ -18,4 +18,5 @@
 ## 4. Verificación
 
 - [ ] 4.1 Ejecutar pruebas focalizadas con una base PostgreSQL local desechable y comprobar que el procedimiento de limpieza elimina solo esa base.
-- [ ] 4.2 Ejecutar `pnpm lint` y `pnpm typecheck`; validar manualmente flujos de onboarding sin empresa, revocación y sesión posterior a reset.
+- [x] 4.2 Ejecutar ESLint y `tsc --noEmit` con los binarios instalados; ambos finalizaron correctamente. Corresponden a los scripts `lint` y `typecheck` del `package.json`.
+- [ ] 4.3 Validar manualmente los flujos completos de onboarding sin empresa, revocación y sesión posterior a reset; el routing local ya tiene prueba automatizada, pero falta la validación manual/SSR de sesiones con PostgreSQL.
