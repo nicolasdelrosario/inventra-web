@@ -26,8 +26,10 @@ import { filterEntityTags } from "@/models/taggings/filter";
 import { db } from "@/server/db";
 import {
   categories,
+  lots,
   productCustomFieldValues,
   products,
+  stock,
   taggings,
   tags,
   unitsOfMeasure,
@@ -529,6 +531,28 @@ export abstract class ProductsService {
         .where(and(eq(products.id, id), eq(products.companyId, companyId)))
         .for("update");
       if (!before) throw new ServiceError("Producto no encontrado");
+
+      if (values.hasLots !== undefined && values.hasLots !== before.hasLots) {
+        const [stockRows, lotRows] = await Promise.all([
+          tx
+            .select({ variantId: stock.variantId, warehouseId: stock.warehouseId, quantity: stock.quantity })
+            .from(stock)
+            .where(and(eq(stock.companyId, companyId), eq(stock.productId, id))),
+          tx
+            .select({ variantId: lots.variantId, warehouseId: lots.warehouseId, quantity: lots.currentQuantity })
+            .from(lots)
+            .where(and(eq(lots.companyId, companyId), eq(lots.productId, id))),
+        ]);
+        const balances = new Map<string, number>();
+        for (const row of stockRows)
+          balances.set(`${row.variantId}:${row.warehouseId}`, row.quantity);
+        for (const row of lotRows) {
+          const key = `${row.variantId}:${row.warehouseId}`;
+          balances.set(key, (balances.get(key) ?? 0) - row.quantity);
+        }
+        if ([...balances.values()].some((balance) => balance !== 0))
+          throw new ServiceError("No se puede cambiar el uso de lotes con saldos incompatibles");
+      }
       const auditBefore = await this.auditSnapshot(tx, before);
 
       const [product] = await tx

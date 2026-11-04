@@ -328,6 +328,15 @@ export abstract class MovementsService {
     companyId: string,
     userId: string
   ) {
+    for (const productId of [...new Set(data.items.map((item) => item.productId))].sort()) {
+      const [product] = await tx
+        .select({ id: products.id })
+        .from(products)
+        .where(and(eq(products.id, productId), eq(products.companyId, companyId)))
+        .for("update");
+      if (!product) throw new ServiceError("Producto no encontrado");
+    }
+
     const warehouseIds = [
       data.warehouseOriginId,
       data.warehouseDestinationId,

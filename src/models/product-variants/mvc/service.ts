@@ -39,11 +39,12 @@ export abstract class ProductVariantsService {
       .select({ id: products.id })
       .from(products)
       .where(and(eq(products.id, productId), eq(products.companyId, companyId)))
+      .for("update")
       .limit(1);
     const ids = [...new Set(optionValueIds)];
     const values = ids.length
       ? await tx
-          .select({ id: productOptionValues.id })
+          .select({ id: productOptionValues.id, optionId: productOptionValues.optionId })
           .from(productOptionValues)
           .innerJoin(
             productOptions,
@@ -62,7 +63,8 @@ export abstract class ProductVariantsService {
     if (
       !product ||
       ids.length !== optionValueIds.length ||
-      values.length !== ids.length
+      values.length !== ids.length ||
+      new Set(values.map((value) => value.optionId)).size !== values.length
     )
       throw new ServiceError("Referencia no encontrada");
   }

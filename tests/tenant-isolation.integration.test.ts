@@ -70,7 +70,7 @@ test(
         { MovementItemsService },
         { ProductSuppliersService },
         { KardexService },
-        { createProductSchema },
+        { createProductSchema, updateProductSchema },
         { productsSearchParamsCache },
         { createCategorySchema, categoriesSearchParamsCache },
         { createProductOptionSchema },
@@ -205,6 +205,29 @@ test(
         (await import("drizzle-orm")).eq(schema.variantValues.variantId, variantA.id),
         (await import("drizzle-orm")).eq(schema.variantValues.companyId, companyB.id),
       ))).length, 1);
+
+      const optionA = await ProductOptionsService.create(productA.id, createProductOptionSchema.parse({
+        name: `Option A ${marker}`, values: [`Value A1 ${marker}`, `Value A2 ${marker}`],
+      }), companyA.id);
+      await assert.rejects(ProductVariantsService.create(productA.id, createProductVariantSchema.parse({
+        sku: `duplicate-option-${marker}`, name: "Duplicate option values", costPriceCents: 1,
+        salePriceCents: 1, isActive: true, optionValueIds: optionA.values.map(({ id }) => id),
+      }), companyA.id), /Referencia no encontrada/);
+      await ProductVariantsService.create(productA.id, createProductVariantSchema.parse({
+        sku: `single-option-${marker}`, name: "Single option value", costPriceCents: 1,
+        salePriceCents: 1, isActive: true, optionValueIds: [optionA.values[0]!.id],
+      }), companyA.id);
+      await assert.rejects(ProductOptionsService.update(optionA.id, {
+        name: optionA.name, values: [optionA.values[1]!.value],
+      }, companyA.id), /No se puede eliminar un valor usado por variantes/);
+      await assert.rejects(ProductOptionsService.delete(optionA.id, companyA.id), /No se puede eliminar una opción usada por variantes/);
+
+      await assert.rejects(ProductsService.update(productA.id, updateProductSchema.parse({
+        name: productA.name, sku: productA.sku, hasVariants: false, hasLots: true,
+        minStock: 0, maxStock: 1, costPriceCents: 1, salePriceCents: 1, isActive: true,
+      }), companyA.id, userA.id), /saldos incompatibles/);
+      assert.equal((await ProductsService.getById(productA.id, companyA.id)).hasLots, false);
+
       await assert.rejects(LotsService.create(createLotSchema.parse({
         productId: productA.id, variantId: variantB.id, warehouseId: warehouseA.id, lotNumber: `cross-${marker}`,
         manufactureDate: null, expirationDate: null,

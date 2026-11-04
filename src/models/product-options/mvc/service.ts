@@ -23,6 +23,7 @@ import {
   productOptions,
   productOptionValues,
   products,
+  variantValues,
 } from "@/server/db/schema";
 
 export abstract class ProductOptionsService {
@@ -238,6 +239,19 @@ export abstract class ProductOptionsService {
     const { values, ...optionData } = data;
 
     return db.transaction(async (tx) => {
+      const [option] = await tx
+        .select({ productId: productOptions.productId })
+        .from(productOptions)
+        .where(and(eq(productOptions.id, id), eq(productOptions.companyId, companyId)))
+        .limit(1);
+      if (!option) throw new ServiceError("Opción no encontrada");
+      const [product] = await tx
+        .select({ id: products.id })
+        .from(products)
+        .where(and(eq(products.id, option.productId), eq(products.companyId, companyId)))
+        .for("update");
+      if (!product) throw new ServiceError("Opción no encontrada");
+
       const [updated] = await tx
         .update(productOptions)
         .set(optionData)
@@ -270,6 +284,22 @@ export abstract class ProductOptionsService {
         (v) => !newValuesSet.has(v.value)
       );
       if (valuesToDelete.length > 0) {
+        const [referenced] = await tx
+          .select({ id: variantValues.id })
+          .from(variantValues)
+          .where(
+            and(
+              eq(variantValues.companyId, companyId),
+              inArray(
+                variantValues.optionValueId,
+                valuesToDelete.map((value) => value.id)
+              )
+            )
+          )
+          .limit(1);
+        if (referenced)
+          throw new ServiceError("No se puede eliminar un valor usado por variantes");
+
         await tx.delete(productOptionValues).where(
           inArray(
             productOptionValues.id,
@@ -294,12 +324,51 @@ export abstract class ProductOptionsService {
   }
 
   static async delete(id: string, companyId: string) {
-    const [deleted] = await db
-      .delete(productOptions)
-      .where(
-        and(eq(productOptions.id, id), eq(productOptions.companyId, companyId))
-      )
-      .returning();
+    const [deleted] = await db.transaction(async (tx) => {
+      const [option] = await tx
+        .select({ productId: productOptions.productId })
+        .from(productOptions)
+        .where(and(eq(productOptions.id, id), eq(productOptions.companyId, companyId)))
+        .limit(1);
+      if (!option) return [];
+      const [product] = await tx
+        .select({ id: products.id })
+        .from(products)
+        .where(and(eq(products.id, option.productId), eq(products.companyId, companyId)))
+        .for("update");
+      if (!product) throw new ServiceError("Opción no encontrada");
+
+      const values = await tx
+        .select({ id: productOptionValues.id })
+        .from(productOptionValues)
+        .where(
+          and(
+            eq(productOptionValues.optionId, id),
+            eq(productOptionValues.companyId, companyId)
+          )
+        );
+      if (values.length) {
+        const [referenced] = await tx
+          .select({ id: variantValues.id })
+          .from(variantValues)
+          .where(
+            and(
+              eq(variantValues.companyId, companyId),
+              inArray(variantValues.optionValueId, values.map(({ id }) => id))
+            )
+          )
+          .limit(1);
+        if (referenced)
+          throw new ServiceError("No se puede eliminar una opción usada por variantes");
+      }
+
+      return tx
+        .delete(productOptions)
+        .where(
+          and(eq(productOptions.id, id), eq(productOptions.companyId, companyId))
+        )
+        .returning();
+    });
 
     if (!deleted) throw new ServiceError("Opción no encontrada");
 
