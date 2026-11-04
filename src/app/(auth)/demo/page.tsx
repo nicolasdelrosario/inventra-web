@@ -6,7 +6,6 @@ import Link from "next/link";
 
 import { LoginWaveBackground } from "@/components/wave-background";
 import { Routes } from "@/core/routes";
-import { LoginForm } from "@/models/auth/components/login-form";
 
 const containerVariants: Variants = {
   hidden: { opacity: 0, y: 24 },
@@ -23,11 +22,6 @@ const itemVariants: Variants = {
 };
 
 export default function Page() {
-  const demoCredentials = {
-    email: "inventra@admin.com",
-    password: "KCKpbZtL5x",
-  };
-
   return (
     <div className="relative isolate flex min-h-svh items-center justify-center overflow-hidden bg-background px-4">
       <div className="absolute inset-0 -z-10">
@@ -75,29 +69,13 @@ export default function Page() {
           className="overflow-hidden rounded-2xl border border-border/40 bg-background/75 shadow-2xl backdrop-blur-md dark:border-border/60 dark:bg-background/65"
         >
           <div className="px-7 py-8">
-            <LoginForm defaultValues={demoCredentials} />
+            <h1 className="text-center text-xl font-semibold">Demo no disponible</h1>
+            <p className="mt-3 text-center text-sm text-muted-foreground">
+              El acceso de demostración está temporalmente desactivado.
+            </p>
           </div>
         </motion.div>
 
-        <motion.p
-          variants={itemVariants}
-          className="mt-6 text-center text-xs tracking-widest text-foreground/40"
-        >
-          Al continuar aceptas nuestros{" "}
-          <Link
-            href="#"
-            className="text-foreground/60 underline-offset-4 transition-colors hover:text-foreground hover:underline"
-          >
-            Términos
-          </Link>{" "}
-          y{" "}
-          <Link
-            href="#"
-            className="text-foreground/60 underline-offset-4 transition-colors hover:text-foreground hover:underline"
-          >
-            Privacidad
-          </Link>
-        </motion.p>
       </motion.div>
     </div>
   );

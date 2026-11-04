@@ -5,8 +5,8 @@
 
 ## 2. Cerrar exposiciones y autorización
 
-- [ ] 2.1 Retirar credenciales fijas del contenido público demo y desactivar o aislar el acceso; verificar página sin filtrar credenciales ni tocar la cuenta actual.
-- [ ] 2.2 Alinear permisos, navegación y página de auditoría con acceso exclusivo de administradores; verificar que Manager no accede ni recibe un error de página y que administradores conservan acceso.
+- [x] 2.1 Retirar credenciales fijas del contenido público demo y desactivar o aislar el acceso; verificar página sin filtrar credenciales ni tocar la cuenta actual.
+- [x] 2.2 Alinear permisos, navegación y página de auditoría con acceso exclusivo de administradores; verificar que Manager no accede ni recibe un error de página y que administradores conservan acceso.
 
 ## 3. Resolver políticas pendientes
 

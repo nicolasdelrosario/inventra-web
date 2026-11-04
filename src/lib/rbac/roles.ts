@@ -86,8 +86,6 @@ export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     // Config empresa — read-only
     Permission.READ_COMPANY_SETTINGS,
 
-    // Audit
-    Permission.READ_AUDIT,
   ],
 
   // Clerk: Daily operations (stock, orders, receipts); NO configuration changes

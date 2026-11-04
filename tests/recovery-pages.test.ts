@@ -127,7 +127,8 @@ test("recovery token is stripped before rendering and recovery paths bypass cook
       headers: { cookie: "session=malformed" },
     })
   );
-  assert.equal(otherPublic.status, 307);
+  assert.equal(otherPublic.status, 200);
+  assert.equal(otherPublic.headers.get("location"), null);
 });
 
 test("recovery base URL enforces HTTPS except explicit non-production loopback", () => {

@@ -175,7 +175,7 @@ export const NAVIGATION_CONFIG: NavigationItem[] = [
     href: Routes.audit.path,
     icon: ClipboardCheck,
     permission: Permission.READ_AUDIT,
-    badge: "Encargado+",
+    badge: "Administrador",
   },
 
   // Configuration

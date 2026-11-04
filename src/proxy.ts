@@ -116,6 +116,7 @@ export function proxy(request: NextRequest) {
   if (isRecoveryPage) return next();
 
   if (isPublic) {
+    if (pathname === Routes.login.path) return next();
     return NextResponse.redirect(new URL(Routes.dashboard.path, request.url));
   }
 
