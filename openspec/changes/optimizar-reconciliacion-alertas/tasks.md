@@ -6,7 +6,7 @@
 ## 2. Optimización
 
 - [ ] 2.1 Sustituir consultas individuales por condición por lecturas/escrituras agrupadas o por conjuntos, conservando el bloqueo transaccional y verificando las pruebas de la tarea 1.
-- [ ] 2.2 Confirmar que las tres superficies siguen reconciliando en la lectura y que el dashboard muestra el total reconciliado solo para roles autorizados; verificar pruebas focalizadas del dashboard.
+- [x] 2.2 Confirmar que las tres superficies siguen reconciliando en la lectura y que el dashboard muestra el total reconciliado solo para roles autorizados; verificar pruebas focalizadas del dashboard. `dashboard`, `alertas` y `configuracion/notificaciones` llaman `InventoryAlertsService.list`; `list` ejecuta `reconcile` antes de consultar alertas activas. El dashboard condiciona la lectura a `READ_ALERT` y `getVisibleAlertCount` cuenta esa lista solo cuando está autorizada; prueba DB-free en `tests/dashboard-alert-count.test.ts`.
 - [ ] 2.3 Ejecutar comparación con datos deterministas de volumen documentado; registrar número de candidatos y consultas antes/después y duración observada sin convertirla en objetivo no medido.
 
 ## 3. Verificación

@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { verifySession } from "@/lib/dal";
 import { Permission } from "@/lib/rbac/permissions";
 import { hasPermission } from "@/lib/rbac/roles";
+import { getVisibleAlertCount } from "@/models/dashboard/alert-count";
 import { getDashboardMetrics } from "@/models/dashboard/queries";
 import { InventoryAlertList } from "@/models/inventory-alerts/components/inventory-alert-list";
 import { InventoryAlertsService } from "@/models/inventory-alerts/mvc/service";
@@ -25,7 +26,7 @@ export default async function Page() {
   const cards = [
     ["Productos (total)", metrics.products],
     ["Almacenes (total)", metrics.warehouses],
-    ["Alertas activas", visible.alerts ? alerts.length : undefined],
+    ["Alertas activas", getVisibleAlertCount(alerts, visible.alerts)],
     ["Productos con stock bajo", metrics.lowStock],
   ].filter((card): card is [string, number] => card[1] !== undefined);
 
