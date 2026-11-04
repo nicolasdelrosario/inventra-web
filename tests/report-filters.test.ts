@@ -106,7 +106,7 @@ test(
       const [
         { db },
         schema,
-        { getReportRows, hasAvailableReportReferences },
+        { getReportFilterOptions, getReportRows, hasAvailableReportReferences },
         { getDashboardMetrics },
         { buildCSV },
         movementConstants,
@@ -190,6 +190,11 @@ test(
       assert.ok(
         variantA && variantB && warehouseA && warehouseOther && warehouseB
       );
+      const filterOptions = await getReportFilterOptions(a.id);
+      assert.ok(filterOptions.products.some(({ id }) => id === productA!.id));
+      assert.ok(filterOptions.warehouses.some(({ id }) => id === warehouseA.id));
+      assert.equal(filterOptions.products.some(({ id }) => id === productB!.id), false);
+      assert.equal(filterOptions.warehouses.some(({ id }) => id === warehouseB.id), false);
       const unavailable = randomUUID();
       for (const [reference, localId, foreignId] of [
         ["productId", productA!.id, productB!.id],

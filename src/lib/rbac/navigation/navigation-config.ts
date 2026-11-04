@@ -205,14 +205,6 @@ export const NAVIGATION_CONFIG: NavigationItem[] = [
       },
 
       {
-        id: "inventory-settings",
-        label: "Inventario",
-        href: Routes.inventorySettings.path,
-        icon: Boxes,
-        permission: Permission.MANAGE_COMPANY_SETTINGS,
-      },
-
-      {
         id: "tags",
         label: "Etiquetas",
         href: Routes.tags.path,

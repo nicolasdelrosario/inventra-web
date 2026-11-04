@@ -162,15 +162,7 @@ Roles disponibles:
 
 * Viewer
 
-Permite:
-
-* Invitar usuarios
-
-* Asignar roles
-
-* Cambiar permisos
-
-* Activar / desactivar usuarios
+La plataforma ofrece roles predefinidos; los permisos se determinan por rol y no se configuran individualmente.
 
 Un usuario puede pertenecer a varias empresas.
 

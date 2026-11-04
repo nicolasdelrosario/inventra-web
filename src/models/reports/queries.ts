@@ -38,6 +38,22 @@ type MovementReportRow = {
 };
 type BoundedRows<T> = { rows: T[]; truncated: boolean; limit: number };
 
+export async function getReportFilterOptions(companyId: string) {
+  const [productOptions, warehouseOptions] = await Promise.all([
+    db
+      .select({ id: products.id, name: products.name, sku: products.sku })
+      .from(products)
+      .where(eq(products.companyId, companyId))
+      .orderBy(asc(products.name)),
+    db
+      .select({ id: warehouses.id, name: warehouses.name })
+      .from(warehouses)
+      .where(eq(warehouses.companyId, companyId))
+      .orderBy(asc(warehouses.name)),
+  ]);
+  return { products: productOptions, warehouses: warehouseOptions };
+}
+
 export async function hasAvailableReportReferences(
   companyId: string,
   filters: ReportFilters

@@ -74,25 +74,6 @@ export default function Page() {
           </div>
         </motion.div>
 
-        <motion.p
-          variants={itemVariants}
-          className="mt-6 text-center text-xs tracking-widest text-foreground/40"
-        >
-          Al continuar aceptas nuestros{" "}
-          <Link
-            href="#"
-            className="text-foreground/60 underline-offset-4 transition-colors hover:text-foreground hover:underline"
-          >
-            Términos
-          </Link>{" "}
-          y{" "}
-          <Link
-            href="#"
-            className="text-foreground/60 underline-offset-4 transition-colors hover:text-foreground hover:underline"
-          >
-            Privacidad
-          </Link>
-        </motion.p>
       </motion.div>
     </div>
   );

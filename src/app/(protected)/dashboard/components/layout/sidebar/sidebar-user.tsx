@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  BadgeCheckIcon,
   BellIcon,
   ChevronsUpDownIcon,
   LogOutIcon,
@@ -107,10 +106,6 @@ export function SidebarUser({ member }: Props) {
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuItem>
-                <BadgeCheckIcon />
-                Cuenta
-              </DropdownMenuItem>
               <DropdownMenuItem asChild>
                 <Link href="/dashboard/configuracion/notificaciones">
                   <BellIcon />

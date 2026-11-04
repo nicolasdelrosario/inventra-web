@@ -4,6 +4,7 @@ import { verifySession } from "@/lib/dal";
 import { Permission } from "@/lib/rbac/permissions";
 import { hasPermission } from "@/lib/rbac/roles";
 import {
+  getReportFilterOptions,
   getReportRows,
   hasAvailableReportReferences,
 } from "@/models/reports/queries";
@@ -53,8 +54,9 @@ export default async function ReportsPage({ searchParams }: Props) {
         <p role="alert">
           El producto o almacén seleccionado no está disponible.
         </p>
-      </main>
-    );
+        </main>
+      );
+  const options = await getReportFilterOptions(session.companyId);
   const result = await getReportRows(session.companyId, filters);
   const { rows, truncated, limit } = result;
   const records = rows as Record<string, unknown>[];
@@ -117,24 +119,34 @@ export default async function ReportsPage({ searchParams }: Props) {
         )}
         <label>
           Producto
-          <input
+          <select
             className="block rounded border p-2"
             name="productId"
-            type="text"
-            placeholder="ID UUID"
             defaultValue={filters.productId}
-          />
+          >
+            <option value="">Todos los productos</option>
+            {options.products.map((product) => (
+              <option key={product.id} value={product.id}>
+                {product.name} ({product.sku})
+              </option>
+            ))}
+          </select>
         </label>
         {filters.report !== "low-stock" && (
           <label>
             Almacén
-            <input
+            <select
               className="block rounded border p-2"
               name="warehouseId"
-              type="text"
-              placeholder="ID UUID"
               defaultValue={filters.warehouseId}
-            />
+            >
+              <option value="">Todos los almacenes</option>
+              {options.warehouses.map((warehouse) => (
+                <option key={warehouse.id} value={warehouse.id}>
+                  {warehouse.name}
+                </option>
+              ))}
+            </select>
           </label>
         )}
         <button className="rounded bg-primary px-4 py-2 text-primary-foreground">
