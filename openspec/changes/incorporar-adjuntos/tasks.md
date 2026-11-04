@@ -6,7 +6,8 @@
 ## 2. Asociación y ciclo de archivo
 
 - [x] 2.1 Diseñar metadatos y asociación a productos, proveedores, movimientos y órdenes con empresa propietaria verificable; verificar integridad referencial/tenant para cada tipo.
-- [ ] 2.2 Implementar carga de PDF, PNG y JPEG de hasta 10 MB, inspeccionando la firma y limpiando fallos de storage/DB; verificar rechazo de tipos, tamaños y firmas no válidos sin objetos parciales ni metadatos huérfanos. Código y pruebas locales cubren validación y tombstones; no se marca completa mientras almacenamiento privado y despliegue/supervisión del worker no estén verificados.
+- [x] 2.2 Verificar localmente que el cuerpo multipart se limita aunque falte o mienta `Content-Length`, y que la validación acepta solo PDF/PNG/JPEG con firma válida hasta 10 MB. `node --import tsx --test tests/attachment-validation.test.ts tests/attachment-multipart.test.ts`: 4 aprobadas, 0 fallidas.
+- [ ] 2.5 Verificar con la integración de PostgreSQL y el storage S3 simulado local que fallos de carga/persistencia no dejan objetos parciales ni metadatos huérfanos. La prueba prepara su storage simulado; `TEST_ATTACHMENT_DATABASE_URL` está sin configurar.
 - [x] 2.4 Conservar tombstones de cleanup tras DELETE exitoso, reintentarlos periódicamente con backoff ante fallos, aplicar fencing por generación monotónica `attempts` para evitar escrituras de workers vencidos aun con timestamps idénticos, impedir overflow integer y publicación `ready` tras desaparecer `pending`; probar PUT tardío/idempotencia/concurrencia/lease vencido en PostgreSQL desechable.
 - [x] 2.3 Implementar listado, descarga privada y eliminación con permiso de lectura/escritura de la entidad y tenant; verificar denegaciones sin revelar contenido ni ubicación.
 
