@@ -14,5 +14,6 @@
 
 ## 3. Verificación
 
-- [ ] 3.1 Ejecutar pruebas focalizadas de navegación, filtros y autorización disponibles; verificar explícitamente rechazo de valores de tenant ajeno.
-- [x] 3.2 Ejecutar ESLint y `tsc --noEmit` con las herramientas instaladas; ambos finalizan correctamente. `pnpm exec` no se usa porque intenta instalar dependencias y falla por scripts bloqueados.
+- [x] 3.1 Ejecutar las pruebas focalizadas locales de navegación, filtros y autorización disponibles. `node --import tsx --test tests/audit-role-access.test.ts tests/proxy-session-routing.test.ts tests/report-filters.test.ts`: 6 aprobadas, 1 omitida por falta de `TEST_DATABASE_URL`, 0 fallidas.
+- [ ] 3.2 Verificar explícitamente con PostgreSQL desechable que filtros con IDs de otro tenant se rechazan sin revelar datos; la integración tenant-scoped está omitida mientras no haya `TEST_DATABASE_URL`.
+- [x] 3.3 Ejecutar ESLint y `tsc --noEmit` con las herramientas instaladas; ambos finalizan correctamente. `pnpm exec` no se usa porque intenta instalar dependencias y falla por scripts bloqueados.
