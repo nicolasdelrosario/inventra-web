@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, not, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 
 import { ServiceError } from "@/core/errors";
 import { getInventoryAlertConditions } from "@/models/inventory-alerts/queries";
@@ -11,6 +11,8 @@ import {
   warehouses,
 } from "@/server/db/schema";
 
+const RECONCILIATION_BATCH_SIZE = 500;
+
 export abstract class InventoryAlertsService {
   static async reconcile(companyId: string, now = new Date()) {
     await db.transaction(async (tx) => {
@@ -19,11 +21,23 @@ export abstract class InventoryAlertsService {
         sql`SELECT pg_advisory_xact_lock(hashtext(${companyId}))`
       );
       const conditions = await getInventoryAlertConditions(companyId, now, tx);
-      const conditionKeys = conditions.map(
-        (condition) => condition.conditionKey
-      );
+      const existing = await tx
+        .select({
+          id: inventoryAlerts.id,
+          conditionKey: inventoryAlerts.conditionKey,
+          isActive: inventoryAlerts.isActive,
+        })
+        .from(inventoryAlerts)
+        .where(eq(inventoryAlerts.companyId, companyId));
+      const activeConditions = new Set(conditions.map(({ conditionKey }) => conditionKey));
+      const toResolve = existing
+        .filter((alert) => alert.isActive && !activeConditions.has(alert.conditionKey))
+        .map(({ id }) => id);
+      const reactivatedIds = existing
+        .filter((alert) => !alert.isActive && activeConditions.has(alert.conditionKey))
+        .map(({ id }) => id);
 
-      if (conditionKeys.length) {
+      for (let index = 0; index < toResolve.length; index += RECONCILIATION_BATCH_SIZE) {
         await tx
           .update(inventoryAlerts)
           .set({ isActive: false, resolvedAt: now, updatedAt: now })
@@ -31,61 +45,41 @@ export abstract class InventoryAlertsService {
             and(
               eq(inventoryAlerts.companyId, companyId),
               eq(inventoryAlerts.isActive, true),
-              not(inArray(inventoryAlerts.conditionKey, conditionKeys))
-            )
-          );
-      } else {
-        await tx
-          .update(inventoryAlerts)
-          .set({ isActive: false, resolvedAt: now, updatedAt: now })
-          .where(
-            and(
-              eq(inventoryAlerts.companyId, companyId),
-              eq(inventoryAlerts.isActive, true)
+              inArray(inventoryAlerts.id, toResolve.slice(index, index + RECONCILIATION_BATCH_SIZE))
             )
           );
       }
 
-      for (const condition of conditions) {
-        const [existing] = await tx
-          .select({
-            id: inventoryAlerts.id,
-            isActive: inventoryAlerts.isActive,
-          })
-          .from(inventoryAlerts)
-          .where(
-            and(
-              eq(inventoryAlerts.companyId, companyId),
-              eq(inventoryAlerts.conditionKey, condition.conditionKey)
-            )
-          );
+      for (let index = 0; index < reactivatedIds.length; index += RECONCILIATION_BATCH_SIZE) {
+        await tx
+          .delete(inventoryAlertReads)
+          .where(inArray(inventoryAlertReads.alertId, reactivatedIds.slice(index, index + RECONCILIATION_BATCH_SIZE)));
+      }
 
-        if (!existing) {
-          await tx.insert(inventoryAlerts).values({
+      for (let index = 0; index < conditions.length; index += RECONCILIATION_BATCH_SIZE) {
+        const batch = conditions.slice(index, index + RECONCILIATION_BATCH_SIZE);
+        await tx
+          .insert(inventoryAlerts)
+          .values(batch.map((condition) => ({
             companyId,
             ...condition,
             isActive: true,
             lastTriggeredAt: now,
-          });
-          continue;
-        }
-
-        if (!existing.isActive) {
-          await tx
-            .delete(inventoryAlertReads)
-            .where(eq(inventoryAlertReads.alertId, existing.id));
-        }
-
-        await tx
-          .update(inventoryAlerts)
-          .set({
-            ...condition,
-            isActive: true,
-            lastTriggeredAt: existing.isActive ? undefined : now,
-            resolvedAt: null,
-            updatedAt: now,
+          })))
+          .onConflictDoUpdate({
+            target: [inventoryAlerts.companyId, inventoryAlerts.conditionKey],
+            set: {
+              type: sql`excluded.type`,
+              productId: sql`excluded.product_id`,
+              lotId: sql`excluded.lot_id`,
+              quantity: sql`excluded.quantity`,
+              minStock: sql`excluded.min_stock`,
+              isActive: true,
+              lastTriggeredAt: sql`CASE WHEN ${inventoryAlerts.isActive} THEN ${inventoryAlerts.lastTriggeredAt} ELSE ${now} END`,
+              resolvedAt: null,
+              updatedAt: now,
+            },
           })
-          .where(eq(inventoryAlerts.id, existing.id));
       }
     });
   }

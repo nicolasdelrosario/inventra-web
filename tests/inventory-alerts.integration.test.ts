@@ -216,6 +216,12 @@ test(
         "stock_low",
       ]);
       assert.ok(alerts.every((alert) => !alert.productName.includes("Other")));
+      const otherTenantAlerts = await InventoryAlertsService.list(
+        otherCompany.id,
+        users[0]!.id
+      );
+      assert.ok(otherTenantAlerts.length > 0);
+      assert.ok(otherTenantAlerts.every((alert) => alert.productId === otherProduct.id));
       const lowStockAlert = alerts.find((alert) => alert.type === "stock_low")!;
       const expiringAlert = alerts.find(
         (alert) => alert.type === "lot_expiring"

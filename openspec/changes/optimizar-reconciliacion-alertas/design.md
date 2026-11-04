@@ -11,7 +11,7 @@
 ## Decisions
 
 - Consolidar la lectura de alertas existentes de la empresa y hacer operaciones de persistencia por conjuntos o lotes en vez de select/insert/update por cada condición. Mantener el bloqueo y el límite transaccional actuales hasta que una alternativa demuestre la misma serialización e integridad. Alternativa descartada: eliminar el bloqueo para paralelizar, pues permitiría carreras en la reconciliación.
-- Conservar la lectura por usuario como una consulta posterior filtrada conjuntamente por empresa y usuario. La reconciliación compartida no debe borrar ni mover lecturas personales; solo al reactivar una condición resuelta debe aplicarse exactamente la política actual de reinicio de lectura.
+- Conservar la lectura por usuario como una consulta posterior filtrada conjuntamente por empresa y usuario. La reconciliación compartida no debe borrar ni mover lecturas personales; al reactivar una condición resuelta elimina sus lecturas para que vuelva a mostrarse como no leída, conforme a la implementación vigente.
 - Mantener los filtros de empresa en las lecturas, actualizaciones, inserciones y resolución; revisar restricciones únicas existentes como defensa ante concurrencia. No ampliar el ámbito del tenant para optimizar consultas.
 - Medir comparación antes/después con fixture o conjunto determinista documentado de productos activos/inactivos, stock y lotes, y registrar número de candidatos, consultas y volumen. Informar resultados observados; no establecer umbrales temporales sin medición representativa.
 - Hacer que el dashboard consuma el resultado consistente de la reconciliación que ya usa para mostrar alertas; conservar la omisión del conteo para roles sin permiso. No añadir una reconciliación separada para la métrica.

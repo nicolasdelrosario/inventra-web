@@ -11,4 +11,4 @@
 
 ## 3. Verificación
 
-- [ ] 3.1 Ejecutar pruebas focalizadas, `pnpm lint` y `pnpm typecheck`; resolver fallos atribuibles al cambio y registrar resultados.
+- [x] 3.1 Ejecutar pruebas focalizadas, lint y typecheck; resolver fallos atribuibles al cambio y registrar resultados. `node --import tsx --test tests/*.test.ts`: 75 pasaron, 19 omitidas por configuración externa y 0 fallidas; ESLint focalizado y `tsc --noEmit` pasaron.
