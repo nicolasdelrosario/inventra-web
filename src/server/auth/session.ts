@@ -1,6 +1,10 @@
 import { and, eq } from "drizzle-orm";
 
-import { Session, sessionSchema } from "@/core/session";
+import {
+  isSessionVersionCurrent,
+  Session,
+  sessionSchema,
+} from "@/core/session";
 import { db } from "@/server/db";
 import { companies, memberships, users } from "@/server/db/schema";
 
@@ -20,7 +24,10 @@ export async function resolveSession(payload: unknown): Promise<Session | null> 
     .where(eq(users.id, parsed.data.userId))
     .limit(1);
 
-  if (!user?.isActive || user.sessionVersion !== parsed.data.sessionVersion)
+  if (
+    !user?.isActive ||
+    !isSessionVersionCurrent(parsed.data.sessionVersion, user.sessionVersion)
+  )
     return null;
 
   const session: Session = {

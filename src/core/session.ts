@@ -18,3 +18,7 @@ export const authSessionSchema = sessionSchema.extend({
 
 export type Session = z.infer<typeof sessionSchema>;
 export type AuthSession = z.infer<typeof authSessionSchema>;
+
+export function isSessionVersionCurrent(tokenVersion: number, currentVersion: number) {
+  return tokenVersion === currentVersion;
+}

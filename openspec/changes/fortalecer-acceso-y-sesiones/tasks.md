@@ -1,7 +1,7 @@
 ## 1. Revisar comportamiento de sesiones
 
 - [ ] 1.1 Trazar login, SSR/dashboard y validación de cookie; reproducir y cubrir con prueba el caso de cookie revocada sin alterar onboarding sin empresa.
-- [ ] 1.2 Corregir la transición para JWT inválido/revocado y verificar que no hay bucle y que JWT previo a reset sigue rechazado.
+- [x] 1.2 Permitir login con cookie antigua sin redirección circular y mantener el rechazo de versiones de sesión previas al reset; cubierto por pruebas de proxy y comparación de versiones.
 
 ## 2. Cerrar exposiciones y autorización
 
