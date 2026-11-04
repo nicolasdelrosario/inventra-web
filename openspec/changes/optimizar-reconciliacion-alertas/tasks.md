@@ -1,7 +1,8 @@
 ## 1. Comportamiento y cobertura
 
-- [ ] 1.1 Añadir o ajustar pruebas de reglas y reconciliación para condiciones nuevas, persistentes, resueltas y reaparecidas; verificar idempotencia, unicidad activa y política de lectura por usuario.
+- [x] 1.1 Verificar las reglas puras de stock bajo y vencimiento con `tests/inventory-alert-rules.test.ts`: límites estrictos, cero, fechas UTC, inclusión del día 30 y acceso por roles autorizado. Resultado: 3 aprobadas, 0 fallidas.
 - [ ] 1.2 Añadir pruebas de aislamiento con dos tenants y de lecturas concurrentes; verificar que la reconciliación se serializa por empresa y que ninguna operación modifica alertas de otro tenant.
+- [ ] 1.3 Añadir pruebas PostgreSQL de reconciliación para condiciones nuevas, persistentes, resueltas y reaparecidas; verificar idempotencia, unicidad activa y persistencia del estado de lectura por usuario.
 
 ## 2. Optimización
 
