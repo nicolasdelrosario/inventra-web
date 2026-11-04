@@ -19,4 +19,5 @@
 
 - [ ] 4.1 Ejecutar pruebas focalizadas con una base PostgreSQL local desechable y comprobar que el procedimiento de limpieza elimina solo esa base.
 - [x] 4.2 Ejecutar ESLint y `tsc --noEmit` con los binarios instalados; ambos finalizaron correctamente. Corresponden a los scripts `lint` y `typecheck` del `package.json`.
-- [ ] 4.3 Validar manualmente los flujos completos de onboarding sin empresa, revocación y sesión posterior a reset; el routing local ya tiene prueba automatizada, pero falta la validación manual/SSR de sesiones con PostgreSQL.
+- [x] 4.3 Verificar localmente las rutas de recuperación, el traspaso HttpOnly del token, el bypass de redirecciones por cookies obsoletas, la protección noindex/no-store y el rechazo de POST cross-origin. `node --import tsx --test tests/recovery-pages.test.ts`: 4 aprobadas, 0 fallidas.
+- [ ] 4.4 Validar manualmente los flujos completos de onboarding sin empresa, revocación y sesión posterior a reset; el routing de onboarding tiene prueba local, pero la revocación SSR y la invalidación real tras reset requieren PostgreSQL en 1.3/4.1.
