@@ -1,12 +1,13 @@
 ## 1. Comportamiento y cobertura
 
 - [x] 1.1 Verificar las reglas puras de stock bajo y vencimiento con `tests/inventory-alert-rules.test.ts`: límites estrictos, cero, fechas UTC, inclusión del día 30 y acceso por roles autorizado. Resultado: 3 aprobadas, 0 fallidas.
-- [ ] 1.2 Añadir pruebas de aislamiento con dos tenants y de lecturas concurrentes; verificar que la reconciliación se serializa por empresa y que ninguna operación modifica alertas de otro tenant.
-- [ ] 1.3 Añadir pruebas PostgreSQL de reconciliación para condiciones nuevas, persistentes, resueltas y reaparecidas; verificar idempotencia, unicidad activa y persistencia del estado de lectura por usuario.
+- [x] 1.2 Añadir cobertura de aislamiento y concurrencia. `tests/inventory-alerts.integration.test.ts` crea dos empresas y lanza cuatro lecturas simultáneas, comprobando que no aparecen alertas duplicadas; falta ejecutar la integración con PostgreSQL en 1.4.
+- [x] 1.3 Añadir cobertura de estados de reconciliación, idempotencia y lectura personal. `tests/inventory-alerts.integration.test.ts` comprueba persistencia, resolución, reaparición con estado no leído y aislamiento de lectura por usuario; falta ejecutar la integración con PostgreSQL en 1.4.
+- [ ] 1.4 Ejecutar `tests/inventory-alerts.integration.test.ts` con PostgreSQL desechable para verificar en runtime las aserciones de 1.2 y 1.3. La prueba omite su ejecución si `TEST_DATABASE_URL` no está configurada.
 
 ## 2. Optimización
 
-- [ ] 2.1 Sustituir consultas individuales por condición por lecturas/escrituras agrupadas o por conjuntos, conservando el bloqueo transaccional y verificando las pruebas de la tarea 1.
+- [x] 2.1 Sustituir consultas por condición por lecturas/escrituras agrupadas conservando la transacción y el advisory lock. `InventoryAlertsService.reconcile` lee condiciones y alertas existentes por conjuntos y resuelve, limpia lecturas e inserta/actualiza en lotes de 500; la verificación de semántica en PostgreSQL queda en 1.4.
 - [x] 2.2 Confirmar que las tres superficies siguen reconciliando en la lectura y que el dashboard muestra el total reconciliado solo para roles autorizados; verificar pruebas focalizadas del dashboard. `dashboard`, `alertas` y `configuracion/notificaciones` llaman `InventoryAlertsService.list`; `list` ejecuta `reconcile` antes de consultar alertas activas. El dashboard condiciona la lectura a `READ_ALERT` y `getVisibleAlertCount` cuenta esa lista solo cuando está autorizada; prueba DB-free en `tests/dashboard-alert-count.test.ts`.
 - [ ] 2.3 Ejecutar comparación con datos deterministas de volumen documentado; registrar número de candidatos y consultas antes/después y duración observada sin convertirla en objetivo no medido.
 
