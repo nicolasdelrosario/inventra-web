@@ -8,7 +8,7 @@ import {
   getReportRows,
   hasAvailableReportReferences,
 } from "@/models/reports/queries";
-import { reportFiltersSchema } from "@/models/reports/schemas";
+import { parseReportFilters } from "@/models/reports/schemas";
 
 type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -25,18 +25,7 @@ const labels = {
 export default async function ReportsPage({ searchParams }: Props) {
   const session = await verifySession(Permission.VIEW_REPORTS);
   const params = await searchParams;
-  const parsedFilters = reportFiltersSchema.safeParse({
-    ...params,
-    report: Array.isArray(params.report) ? params.report[0] : params.report,
-    from: Array.isArray(params.from) ? params.from[0] : params.from,
-    to: Array.isArray(params.to) ? params.to[0] : params.to,
-    productId: Array.isArray(params.productId)
-      ? params.productId[0]
-      : params.productId,
-    warehouseId: Array.isArray(params.warehouseId)
-      ? params.warehouseId[0]
-      : params.warehouseId,
-  });
+  const parsedFilters = parseReportFilters(params);
   if (!parsedFilters.success)
     return (
       <main className="mx-auto grid w-full max-w-6xl gap-6 p-4">

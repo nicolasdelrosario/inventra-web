@@ -8,18 +8,20 @@ import {
   getReportRows,
   hasAvailableReportReferences,
 } from "@/models/reports/queries";
-import { reportFiltersSchema } from "@/models/reports/schemas";
+import { parseReportFilters } from "@/models/reports/schemas";
 
 export async function GET(request: NextRequest) {
   const session = await getSession();
   if (!session?.companyId)
     return NextResponse.json({ message: "No autenticado" }, { status: 401 });
-  if (!session.role || !hasPermission(session.role, Permission.EXPORT_REPORTS))
+  if (
+    !session.role ||
+    !hasPermission(session.role, Permission.VIEW_REPORTS) ||
+    !hasPermission(session.role, Permission.EXPORT_REPORTS)
+  )
     return NextResponse.json({ message: "No autorizado" }, { status: 403 });
 
-  const parsed = reportFiltersSchema.safeParse(
-    Object.fromEntries(request.nextUrl.searchParams)
-  );
+  const parsed = parseReportFilters(request.nextUrl.searchParams);
   if (!parsed.success)
     return NextResponse.json({ message: "Filtros inválidos" }, { status: 400 });
 

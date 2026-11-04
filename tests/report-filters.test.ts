@@ -8,7 +8,34 @@ import { join, resolve } from "node:path";
 import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 
-import { reportFiltersSchema } from "../src/models/reports/schemas";
+import {
+  parseReportFilters,
+  reportFiltersSchema,
+} from "../src/models/reports/schemas";
+
+test("report page and export use the first repeated value consistently", () => {
+  const query = new URLSearchParams([
+    ["report", "stock"],
+    ["report", "movements"],
+    ["productId", "00000000-0000-4000-8000-000000000001"],
+    ["productId", "00000000-0000-4000-8000-000000000002"],
+  ]);
+  const fromRoute = parseReportFilters(query);
+  const fromPage = parseReportFilters({
+    report: ["stock", "movements"],
+    productId: [
+      "00000000-0000-4000-8000-000000000001",
+      "00000000-0000-4000-8000-000000000002",
+    ],
+  });
+
+  assert.deepEqual(fromRoute, fromPage);
+  assert.equal(fromRoute.success && fromRoute.data.report, "stock");
+  assert.equal(
+    fromRoute.success && fromRoute.data.productId,
+    "00000000-0000-4000-8000-000000000001"
+  );
+});
 
 test("report filters accept only supported reports and valid UUID references", () => {
   assert.equal(reportFiltersSchema.parse({}).report, "stock");

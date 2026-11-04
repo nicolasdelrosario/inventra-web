@@ -38,4 +38,24 @@ export const reportFiltersSchema = z
       });
   });
 
+type ReportSearchParams = Record<string, string | string[] | undefined>;
+
+export function parseReportFilters(
+  params: URLSearchParams | ReportSearchParams
+) {
+  const first = (key: keyof ReportSearchParams) => {
+    if (params instanceof URLSearchParams) return params.get(key) ?? undefined;
+    const value = params[key];
+    return Array.isArray(value) ? value[0] : value;
+  };
+
+  return reportFiltersSchema.safeParse({
+    report: first("report"),
+    from: first("from"),
+    to: first("to"),
+    productId: first("productId"),
+    warehouseId: first("warehouseId"),
+  });
+}
+
 export type ReportFilters = z.infer<typeof reportFiltersSchema>;
