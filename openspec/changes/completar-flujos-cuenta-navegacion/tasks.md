@@ -9,7 +9,7 @@
 ## 2. Navegación y filtros aprobados
 
 - [x] 2.1 Retirar u ocultar enlaces y controles de cuenta/configuración sin destino funcional aprobado; verificar navegación por roles y ausencia de destinos 404/no-op.
-- [ ] 2.2 Implementar selectores para los filtros aprobados de producto y almacén con opciones del tenant activo y validar cada valor también en consultas y exportaciones; verificar intento con ID de otro tenant no revela datos.
+- [x] 2.2 Implementar selectores legibles de producto y almacén y validar sus referencias en servidor para consulta y exportación. Revisado: la página obtiene opciones mediante `getReportFilterOptions(session.companyId)`; las consultas limitan opciones y referencias por `companyId`; la ruta CSV repite autorización y validación de referencias. La ejecución del caso con ID ajeno queda separada en 3.2.
 - [x] 2.3 Mantener roles predefinidos, corregir promesas no acordadas del README y verificar con prueba RBAC y revisión de enlaces.
 
 ## 3. Verificación
