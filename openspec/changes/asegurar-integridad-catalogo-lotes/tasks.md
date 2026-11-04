@@ -12,4 +12,5 @@
 ## 3. Persistencia y verificación
 
 - [x] 3.1 No se requieren cambios de esquema: las referencias se protegen transaccionalmente en los servicios y las validaciones usan los límites del tipo ya persistido; no se añadió backfill.
-- [ ] 3.2 Ejecutar pruebas focalizadas de dominio y concurrencia, `pnpm typecheck` y `pnpm lint`; resolver fallos sin modificar datos de producción.
+- [x] 3.2 Ejecutar las verificaciones locales disponibles: `tests/catalog-integer-validation.test.ts` pasó (2/2); ESLint y `tsc --noEmit` finalizaron correctamente.
+- [ ] 3.3 Ejecutar pruebas de integración de dominio y concurrencia con PostgreSQL local desechable; resolver fallos sin modificar datos de producción.
