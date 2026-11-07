@@ -228,6 +228,42 @@ test(
       }), companyA.id, userA.id), /saldos incompatibles/);
       assert.equal((await ProductsService.getById(productA.id, companyA.id)).hasLots, false);
 
+      const [raceProduct] = await db.insert(schema.products).values({
+        name: `Lots race ${marker}`, sku: `lots-race-${marker}`, companyId: companyA.id,
+      }).returning();
+      const [raceVariant] = await db.insert(schema.productVariants).values({
+        name: `Lots race variant ${marker}`, sku: `lots-race-variant-${marker}`,
+        companyId: companyA.id, productId: raceProduct!.id,
+      }).returning();
+      const concurrentConfig = ProductsService.update(raceProduct!.id, updateProductSchema.parse({
+        name: raceProduct!.name, sku: raceProduct!.sku, hasVariants: false, hasLots: true,
+        minStock: 0, maxStock: 1, costPriceCents: 1, salePriceCents: 1, isActive: true,
+      }), companyA.id, userA.id);
+      const concurrentEntry = MovementsService.create(createMovementSchema.parse({
+        type: MovementType.ENTRY, reason: MovementReason.PURCHASE,
+        warehouseDestinationId: warehouseA.id,
+        items: [{ productId: raceProduct!.id, variantId: raceVariant!.id, quantity: 1 }],
+      }), companyA.id, userA.id);
+      const [configRace, movementRace] = await Promise.allSettled([
+        concurrentConfig,
+        concurrentEntry,
+      ]);
+      const configWon = configRace.status === "fulfilled";
+      const movementWon = movementRace.status === "fulfilled";
+      assert.notEqual(configWon, movementWon, "the product lock must serialize the configuration and movement");
+      const [raceProductAfter] = await db.select({ hasLots: schema.products.hasLots })
+        .from(schema.products).where((await import("drizzle-orm")).eq(schema.products.id, raceProduct!.id));
+      const [raceStockAfter] = await db.select({ quantity: schema.stock.quantity })
+        .from(schema.stock).where((await import("drizzle-orm")).and(
+          (await import("drizzle-orm")).eq(schema.stock.productId, raceProduct!.id),
+          (await import("drizzle-orm")).eq(schema.stock.warehouseId, warehouseA.id),
+        ));
+      const raceLotsAfter = await db.select().from(schema.lots)
+        .where((await import("drizzle-orm")).eq(schema.lots.productId, raceProduct!.id));
+      assert.equal(raceProductAfter?.hasLots, configWon);
+      assert.equal(raceStockAfter?.quantity ?? 0, movementWon ? 1 : 0);
+      assert.equal(raceLotsAfter.length, 0);
+
       await assert.rejects(LotsService.create(createLotSchema.parse({
         productId: productA.id, variantId: variantB.id, warehouseId: warehouseA.id, lotNumber: `cross-${marker}`,
         manufactureDate: null, expirationDate: null,
