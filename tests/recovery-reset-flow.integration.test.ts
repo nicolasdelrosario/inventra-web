@@ -179,6 +179,50 @@ test(
           emailExpired,
         ]
       );
+      const { hash } = await import("bcryptjs");
+      await client.query(
+        "update users set password=$1 where email in ($2, $3)",
+        [await hash("before-reset-password", 4), emailOne, emailExpired]
+      );
+      const [company] = (await client.query(
+        "insert into companies (name, country) values ($1, 'PE') returning id",
+        [`Session revocation ${marker}`]
+      )).rows;
+      const [user] = (await client.query(
+        "select id from users where email=$1",
+        [emailOne]
+      )).rows;
+      await client.query(
+        "insert into memberships (user_id, company_id, role) values ($1, $2, 'admin')",
+        [user.id, company.id]
+      );
+      const login = async (email: string) => {
+        const response = await fetch(`${baseUrl}/api/v1/auth/login`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ email, password: "before-reset-password" }),
+        });
+        assert.equal(response.status, 200);
+        const cookie = response.headers
+          .getSetCookie()
+          .find((value) => value.startsWith("session="));
+        assert.ok(cookie, "successful login sets an authenticated session cookie");
+        return cookie.split(";", 1)[0]!;
+      };
+      const onboardingCookie = await login(emailExpired);
+      for (const path of ["/seleccionar-empresa", "/crear-empresa"]) {
+        const response = await fetch(`${baseUrl}${path}`, {
+          headers: { cookie: onboardingCookie },
+          redirect: "manual",
+        });
+        assert.equal(response.status, 200, `${path} stays available without a company`);
+      }
+      const sessionCookie = await login(emailOne);
+      const dashboardBeforeReset = await fetch(`${baseUrl}/dashboard`, {
+        headers: { cookie: sessionCookie },
+        redirect: "manual",
+      });
+      assert.equal(dashboardBeforeReset.status, 200);
       let messageIndex = 0;
       const requestResetLink = async (email: string, ip: string) => {
         const response = await fetch(`${baseUrl}/api/v1/auth/forgot-password`, {
@@ -264,6 +308,21 @@ test(
         "127.0.0.21"
       );
       assert.equal(successfulReset.status, 200);
+      const revokedDashboard = await fetch(`${baseUrl}/dashboard`, {
+        headers: { cookie: sessionCookie },
+        redirect: "manual",
+      });
+      assert.equal(revokedDashboard.status, 307);
+      assert.equal(
+        new URL(revokedDashboard.headers.get("location")!, baseUrl).pathname,
+        "/iniciar-sesion"
+      );
+      const staleLoginPage = await fetch(`${baseUrl}/iniciar-sesion`, {
+        headers: { cookie: sessionCookie },
+        redirect: "manual",
+      });
+      assert.equal(staleLoginPage.status, 200);
+      assert.equal(staleLoginPage.headers.get("location"), null);
       assert.match(
         successfulReset.headers.get("set-cookie") ?? "",
         /Max-Age=0/
@@ -312,12 +371,15 @@ test(
       assert.equal(expiredReset.status, 400);
       assert.match(expiredReset.headers.get("set-cookie") ?? "", /Max-Age=0/);
       assert.equal(
-        (
-          await client.query("select password from users where email=$1", [
-            emailExpired,
-          ])
-        ).rows[0].password,
-        "before-reset-password"
+        await compare(
+          "before-reset-password",
+          (
+            await client.query("select password from users where email=$1", [
+              emailExpired,
+            ])
+          ).rows[0].password
+        ),
+        true
       );
     } finally {
       if (next && next.exitCode === null && next.signalCode === null) {
