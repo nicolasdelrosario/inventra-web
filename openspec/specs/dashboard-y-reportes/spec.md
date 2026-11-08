@@ -6,7 +6,7 @@ Ofrece una vista resumida y reportes exportables del inventario a partir de dato
 
 ### Requirement: Dashboard de inventario
 
-El sistema SHALL presentar el total de productos y almacenes del tenant (incluidos los inactivos), el conteo de alertas activas y la cantidad de productos activos cuyo stock está por debajo del mínimo global configurado, usando exclusivamente datos del tenant activo. La fórmula y semántica de valoración del inventario quedan pendientes de acuerdo y esa métrica SHALL omitirse mientras tanto.
+El sistema SHALL presentar el total de productos y almacenes del tenant (incluidos los inactivos), el conteo de alertas activas reconciliadas para la lectura y la cantidad de productos activos cuyo stock está por debajo del mínimo global configurado, usando exclusivamente datos del tenant activo. El conteo de alertas SHALL respetar los permisos de lectura; si el usuario no tiene permiso, el dashboard SHALL omitir esa métrica. La fórmula y semántica de valoración del inventario quedan pendientes de acuerdo y esa métrica SHALL omitirse mientras tanto.
 
 #### Scenario: Métrica dentro del tenant
 
@@ -16,7 +16,7 @@ El sistema SHALL presentar el total de productos y almacenes del tenant (incluid
 #### Scenario: Métricas acordadas del dashboard
 
 - **WHEN** un usuario autorizado consulta el dashboard de su empresa
-- **THEN** el sistema SHALL mostrar los totales de productos y almacenes (incluidos los inactivos), alertas activas y productos activos por debajo de su mínimo global configurado
+- **THEN** el sistema SHALL mostrar los totales de productos y almacenes (incluidos los inactivos), alertas activas reconciliadas y productos activos por debajo de su mínimo global configurado
 
 #### Scenario: Conteos totales incluyen registros inactivos
 
@@ -32,6 +32,16 @@ El sistema SHALL presentar el total de productos y almacenes del tenant (incluid
 
 - **WHEN** se consulta el dashboard antes de acordar la fórmula de valor del inventario
 - **THEN** el sistema SHALL omitir esa métrica y no SHALL presentar un cálculo arbitrario como valor oficial
+
+#### Scenario: Usuario sin permiso de alertas
+
+- **WHEN** un usuario consulta el dashboard sin permiso para leer alertas
+- **THEN** el sistema SHALL omitir la métrica de alertas y SHALL mantener las demás métricas dentro del tenant activo
+
+#### Scenario: Alertas de otro tenant
+
+- **WHEN** el dashboard del tenant activo se consulta mientras otro tenant tiene alertas activas
+- **THEN** el conteo SHALL incluir exclusivamente las alertas activas reconciliadas del tenant activo
 
 ### Requirement: Reportes de inventario filtrables
 
