@@ -4,6 +4,7 @@ export const loginSchema = z.object({
   email: z
     .email({ error: "Email inválido" })
     .trim()
+    .toLowerCase()
     .meta({ description: "Correo electrónico del usuario" }),
   password: z
     .string()
@@ -31,6 +32,7 @@ export const registerSchema = z.object({
   email: z
     .email({ error: "Email inválido" })
     .trim()
+    .toLowerCase()
     .meta({ description: "Correo electrónico del usuario" }),
   password: z
     .string()
@@ -43,6 +45,7 @@ export const forgotPasswordSchema = z.object({
   email: z
     .email({ error: "Email inválido" })
     .trim()
+    .toLowerCase()
     .meta({ description: "Correo electrónico del usuario" }),
 });
 

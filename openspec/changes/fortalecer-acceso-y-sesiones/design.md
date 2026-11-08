@@ -4,17 +4,19 @@ Ver `proposal.md` y la delta de `acceso-y-membresias`. La especificación princi
 
 ## Goals / Non-Goals
 
-**Goals:** Hacer coherentes las transiciones de rutas con la validación del servidor; eliminar la divulgación de credenciales demo; preparar decisiones seguras y verificables sobre cuota e identidad.
+**Goals:** Hacer coherentes las transiciones de rutas con la validación del servidor; eliminar la divulgación de credenciales demo; aplicar la política aprobada de email y cuotas compartidas.
 
-**Non-Goals:** Cambiar permisos o definir niveles/ventanas numéricas de cuota sin aprobación; normalizar ni fusionar datos de email sin inventario y plan aprobados; probar contra bases compartidas o reales.
+**Non-Goals:** Cambiar permisos, abrir registro público, fusionar cuentas, imponer unicidad normalizada antes de auditar colisiones, confiar en headers arbitrarios de IP, o probar contra bases compartidas o reales.
 
 ## Decisions
 
 - Usar el mismo criterio de validez de sesión para SSR y API; una sesión inválida debe limpiar/ignorar cookie y no volver al dashboard como autenticada. Alternativa descartada: confiar en la mera presencia del JWT, que reproduce el bucle.
 - Mantener la lectura de auditoría restringida a administradores conforme al spec existente, sin reinterpretar `Manager` como administrador.
-- No fijar ahora límites de tasa: quedan pendientes la política de valores, ventana y dimensión de agrupación; la implementación deberá usar mecanismo compartido, no estado aislado por proceso.
+- Política aprobada: login 5 fallos por email normalizado+IP y 50 por IP por ventana móvil de 15 minutos; registro (si se habilita) 5 intentos/IP/hora. Login correcto no reinicia contadores, rechazo no extiende ventana y las respuestas 429 llevan `Retry-After` sin revelar existencia. Se reutiliza PostgreSQL y locks transaccionales para coordinar instancias.
 - Demo: la solución debe retirar credenciales fijas del contenido público y desactivar o aislar el acceso hasta confirmar la naturaleza de la cuenta y los datos. No se presume que la cuenta publicada sea real ni se debe intentar autenticarla durante pruebas.
-- Email: decisión pendiente sobre canonicalización/case identity, índice/constraint y flujo de resolución de colisiones existentes. No aplicar conversión destructiva ni migración automática.
+- Email: case-insensitive; normalizar nuevas altas y búsquedas. Hasta que llegue la copia anonimizada, no crear constraint ni migración de colisiones. Búsquedas ambiguas fallan genéricamente sin mutar cuentas.
+- IP: solo usar la fuente definida por `TRUSTED_PROXY_IP_HEADER` cuando el despliegue la configure; no leer `X-Forwarded-For` ni inventar una IP. Sin origen confiable, las cuotas por IP no pueden aplicarse; documentar este límite y no declarar el despliegue listo.
+- Acceso cerrado: retirar el endpoint público de registro; el control de registro queda especificado para una eventual habilitación, no implementado como flujo activo.
 - Ejecutar pruebas integradas solo con base local desechable, creada para la prueba y destruible al terminar; nunca apuntar a producción ni a una base compartida.
 
 ## Risks / Trade-offs
@@ -30,6 +32,5 @@ Primero inspeccionar los flujos y probar en DB local desechable. Desplegar cambi
 
 ## Open Questions
 
-- ¿Qué límites, ventanas, clave(s) de agrupación, duración de bloqueo y respuestas se aprueban para login y registro?
-- ¿El email será identidad insensible a mayúsculas y qué procedimiento aprobado resolverá colisiones preexistentes antes de imponer unicidad normalizada?
-- ¿Debe demo quedar desactivada públicamente o habilitarse posteriormente mediante acceso aislado con datos sintéticos? Confirmar antes de cualquier uso de la cuenta actual.
+- ¿Qué procedimiento resolverá colisiones encontradas en la copia local antes de imponer unicidad normalizada?
+- ¿Qué proveedor/proxy confiable se configurará para entregar IP al servidor?

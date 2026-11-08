@@ -41,15 +41,23 @@ El sistema MUST limitar la consulta de auditoría a los roles administradores de
 - **THEN** el sistema permite consultar sus eventos conforme a la especificación vigente
 
 ### Requirement: Protección contra abuso de autenticación
-El sistema MUST aplicar controles compartidos y coordinados ante intentos repetidos de login y registro. La política de umbrales, ventanas, claves de agrupación, almacenamiento y respuesta observable MUST quedar aprobada antes de implementación; hasta entonces no se prescriben valores numéricos.
+El sistema MUST aplicar controles compartidos y coordinados ante intentos repetidos de login y registro si este se habilita. El login MUST permitir como máximo 5 fallos por email normalizado e IP y 50 fallos por IP dentro de ventanas móviles de 15 minutos. El registro MUST permitir como máximo 5 intentos por IP dentro de una ventana móvil de una hora si se habilita. Un login correcto MUST NOT reiniciar contadores; solicitudes rechazadas por cuota MUST NOT extender ventanas. Al superar límites, el sistema MUST responder 429 con `Retry-After` y un mensaje que no revele si existe la cuenta. Los contadores MUST almacenarse de forma compartida y coordinarse entre instancias. El sistema MUST NOT confiar en headers de IP no configurados explícitamente como origen confiable.
 
 #### Scenario: Intentos repetidos de autenticación
-- **WHEN** una cuenta o origen supera la política aprobada de intentos de autenticación
-- **THEN** las rutas de login aplican el control compartido correspondiente sin exponer si una cuenta existe
+- **WHEN** una cuenta+IP supera 5 fallos o una IP supera 50 fallos en 15 minutos
+- **THEN** el login responde 429 con `Retry-After`, sin revelar si la cuenta existe y sin extender la ventana por la solicitud rechazada
 
 #### Scenario: Registro repetido
-- **WHEN** se solicitan registros a una frecuencia que excede la política aprobada
+- **WHEN** el registro está habilitado y una IP supera 5 intentos en una hora
 - **THEN** el sistema limita coordinadamente esas solicitudes sin crear cuentas duplicadas ni filtrar información de cuentas existentes
+
+#### Scenario: Login correcto no reinicia fallos
+- **WHEN** un login correcto ocurre después de fallos previos para la misma identidad e IP
+- **THEN** el contador de fallos permanece y sigue limitando intentos posteriores dentro de la ventana
+
+#### Scenario: Registro público cerrado
+- **WHEN** una persona no autenticada solicita crear una cuenta públicamente
+- **THEN** el sistema rechaza la solicitud porque el registro público permanece deshabilitado
 
 ### Requirement: Acceso público a demostración sin credenciales expuestas
 El sistema MUST NOT publicar credenciales fijas de una cuenta de demostración ni permitir que la página pública las revele. El acceso demo público MUST permanecer desactivado o aislado de forma segura hasta que se apruebe un mecanismo que no exponga credenciales ni datos de usuarios reales.
@@ -59,12 +67,16 @@ El sistema MUST NOT publicar credenciales fijas de una cuenta de demostración n
 - **THEN** no recibe credenciales fijas, y la página comunica que el acceso no está disponible o presenta únicamente un mecanismo seguro aprobado
 
 ### Requirement: Identidad de email y duplicados
-El sistema MUST aplicar una única política aprobada de identidad de email en creación, inicio de sesión y recuperación, incluyendo el tratamiento de diferencias de mayúsculas. Antes de implementar normalización o restricciones nuevas, MUST decidirse cómo resolver los registros existentes que colisionen; no se MUST eliminar ni fusionar cuentas automáticamente.
+El sistema MUST tratar emails sin distinguir mayúsculas y aplicar normalización consistente en creación, inicio de sesión y recuperación. Antes de implementar restricciones persistentes de unicidad normalizada, MUST auditarse la copia local anonimizada aprobada; no se MUST eliminar ni fusionar cuentas automáticamente. Si una consulta de identidad encuentra varias cuentas que colisionan, el sistema MUST rechazar la operación ambigua sin elegir ni modificar una cuenta arbitrariamente.
 
 #### Scenario: Emails que solo difieren en mayúsculas
 - **WHEN** se intenta crear o autenticar una cuenta con un email que difiere solo en mayúsculas respecto de otro registro
-- **THEN** se aplica la política de identidad aprobada consistentemente en esos flujos
+- **THEN** se busca la identidad sin distinguir mayúsculas en esos flujos y las nuevas cuentas guardan el email normalizado
 
 #### Scenario: Duplicados preexistentes
 - **WHEN** se detectan cuentas preexistentes que colisionarían bajo la política elegida
 - **THEN** no se ejecuta migración destructiva ni fusión automática y el caso se resuelve según un plan aprobado antes del despliegue
+
+#### Scenario: Identidad ambigua por colisión existente
+- **WHEN** login o recuperación encuentra más de una cuenta para el mismo email normalizado
+- **THEN** la operación falla de forma genérica y no selecciona, modifica ni fusiona cuentas

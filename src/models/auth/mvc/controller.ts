@@ -8,7 +8,6 @@ import { AuthService } from "@/models/auth/mvc/service";
 import {
   forgotPasswordSchema,
   loginSchema,
-  registerSchema,
   resetPasswordSchema,
 } from "@/models/auth/schemas";
 import { trustedClientIp } from "@/models/auth/trusted-client-ip";
@@ -30,34 +29,12 @@ export const authController = new Elysia({
   .use(authPlugin)
 
   .post(
-    "/create-account",
-    async (ctx) => {
-      const user = await AuthService.register(ctx.body);
-
-      if (!user)
-        return ctx.status(StatusCodes.BAD_REQUEST, {
-          message: ReasonPhrases.BAD_REQUEST,
-        });
-
-      return ctx.status(StatusCodes.CREATED, {
-        userId: user.userId,
-        email: user.email,
-        name: user.name,
-      });
-    },
-    {
-      body: registerSchema,
-      detail: {
-        summary: "Crear cuenta",
-        description: "Registra un nuevo usuario en el sistema.",
-      },
-    }
-  )
-
-  .post(
     "/login",
     async (ctx) => {
-      const result = await AuthService.login(ctx.body);
+      const result = await AuthService.login(
+        ctx.body,
+        trustedClientIp(ctx.request)
+      );
 
       const token = await ctx.jwt.sign({
         userId: result.userId,

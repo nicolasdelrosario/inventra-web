@@ -10,7 +10,7 @@ const databaseUrl = process.env.TEST_DATABASE_URL;
 const enabled = process.env.RECOVERY_HTTP_ALLOW_DISPOSABLE_DB === "1";
 
 test(
-  "forgot-password runs after() in Next and keeps responses generic",
+  "auth rate limits and case-insensitive identity are shared and generic",
   {
     skip:
       !enabled || !databaseUrl
@@ -151,7 +151,13 @@ test(
       const knownEmail = `known-${marker}@example.test`;
       await client.query(
         "insert into users (name, paternal_last_name, maternal_last_name, email, password) values ($1, $2, $3, $4, $5)",
-        ["Recovery", "HTTP", "Test", knownEmail, "not-used-for-login"]
+        [
+          "Recovery",
+          "HTTP",
+          "Test",
+          knownEmail,
+          await (await import("bcryptjs")).default.hash("known-password", 4),
+        ]
       );
 
       for (const entry of [
@@ -203,6 +209,17 @@ test(
           },
           body: JSON.stringify({ email }),
         });
+      const login = (email: string, password: string, ip: string) =>
+        fetch(`${baseUrl}/api/v1/auth/login`, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-recovery-test-ip": ip,
+            // Arbitrary forwarding headers must not override the configured source.
+            "x-forwarded-for": "203.0.113.200",
+          },
+          body: JSON.stringify({ email, password }),
+        });
       const responseShape = async (response: Response) => ({
         status: response.status,
         contentType: response.headers.get("content-type"),
@@ -234,6 +251,93 @@ test(
         ready,
         "Next recovery endpoint did not become ready before the deadline"
       );
+
+      assert.equal(
+        (await fetch(`${baseUrl}/api/v1/auth/create-account`, { method: "POST" })).status,
+        404,
+        "public account creation stays closed"
+      );
+      const pairIp = "198.51.100.20";
+      for (let attempt = 0; attempt < 4; attempt++)
+        assert.equal(
+          (await login(knownEmail.toUpperCase(), "wrong-password", pairIp)).status,
+          400
+        );
+      assert.equal(
+        (await login(knownEmail.toUpperCase(), "known-password", pairIp)).status,
+        200,
+        "mixed-case login resolves the same account and does not reset failures"
+      );
+      assert.equal(
+        (await login(knownEmail, "wrong-password", pairIp)).status,
+        400,
+        "the fifth failed attempt is recorded"
+      );
+      const blockedLogin = await login(knownEmail, "wrong-password", pairIp);
+      assert.equal(blockedLogin.status, 429);
+      const retryAfter = Number(blockedLogin.headers.get("retry-after"));
+      assert.ok(retryAfter > 0);
+      const blockedAgain = await login(knownEmail, "known-password", pairIp);
+      assert.equal(blockedAgain.status, 429, "a correct password does not bypass the quota");
+      assert.ok(Number(blockedAgain.headers.get("retry-after")) <= retryAfter);
+      assert.match(await blockedAgain.text(), /Demasiados intentos/);
+
+      const concurrentAttempts = await Promise.all(
+        Array.from({ length: 10 }, () =>
+          login(`parallel-${marker}@example.test`, "wrong-password", "198.51.100.22")
+        )
+      );
+      assert.equal(
+        concurrentAttempts.filter(({ status }) => status === 400).length,
+        5,
+        "concurrent failed logins consume exactly five pair quota slots"
+      );
+      assert.equal(
+        concurrentAttempts.filter(({ status }) => status === 429).length,
+        5,
+        "concurrent over-limit logins are rejected without consuming slots"
+      );
+
+      const ipWide = "198.51.100.21";
+      for (let attempt = 0; attempt < 50; attempt++) {
+        const response = await login(
+          `unknown-${attempt}-${marker}@example.test`,
+          "wrong-password",
+          ipWide
+        );
+        assert.equal(response.status, 400);
+      }
+      assert.equal(
+        (await login(`another-${marker}@example.test`, "wrong-password", ipWide)).status,
+        429,
+        "the IP-wide counter spans distinct email identities"
+      );
+
+      const collisionEmail = `collision-${marker}@example.test`;
+      const collisionPassword = await (await import("bcryptjs")).default.hash(
+        "collision-password",
+        4
+      );
+      await client.query(
+        "insert into users (name, paternal_last_name, maternal_last_name, email, password) values ($1, $2, $3, $4, $5), ($1, $2, $3, $6, $5)",
+        ["Collision", "HTTP", "Test", collisionEmail, collisionPassword, collisionEmail.toUpperCase()]
+      );
+      assert.equal(
+        (await login(collisionEmail.toUpperCase(), "collision-password", "198.51.100.23")).status,
+        400,
+        "ambiguous case-colliding identities are not selected arbitrarily"
+      );
+      assert.equal(
+        (await request(collisionEmail.toUpperCase(), "198.51.100.31")).status,
+        200
+      );
+      const collisionState = await client.query(
+        "select reset_password_token from users where lower(email) = $1",
+        [collisionEmail]
+      );
+      assert.equal(collisionState.rowCount, 2);
+      assert.ok(collisionState.rows.every(({ reset_password_token }) => reset_password_token === null));
+
       assert.ok(readinessResponse);
 
       const waitForDelivery = async (
@@ -261,7 +365,7 @@ test(
       };
 
       await assertNoDelivery([0, 0]);
-      const knownResponse = await request(knownEmail, "127.0.0.10");
+      const knownResponse = await request(knownEmail.toUpperCase(), "127.0.0.10");
       await waitForDelivery("accepted", 1);
       const expected = await responseShape(knownResponse);
       assert.equal(expected.status, 200);

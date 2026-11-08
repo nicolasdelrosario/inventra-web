@@ -11,13 +11,14 @@
 
 ## 3. Resolver políticas pendientes
 
-- [ ] 3.1 Aprobar y documentar umbrales, ventanas, agrupación y respuestas para controles compartidos de login/registro; implementar solo tras la decisión. `tests/recovery-http.integration.test.ts` pasó y verifica limitación actual con SMTP simulado, pero no sustituye la aprobación de política.
-- [ ] 3.2 Inventariar colisiones de email en base local desechable y acordar case identity y resolución; no crear migración destructiva sin aprobación explícita.
-- [ ] 3.3 Implementar la política de email aprobada y verificar registro, login, recuperación y duplicados con casos de mayúsculas.
+- [x] 3.1 Política aprobada y especificada: login 5 fallos/email+IP y 50/IP por ventana móvil de 15 minutos; registro, si se habilita, 5/IP/hora; no reset en login correcto, 429 con `Retry-After`, sin extender ventanas por rechazos. Origen de IP requiere configuración explícita del proxy.
+- [ ] 3.2 Inventariar colisiones de email en la copia local anonimizada pendiente y acordar resolución manual; no crear migración destructiva ni constraint normalizada hasta completar esta auditoría.
+- [x] 3.3 Implementar y probar cuotas compartidas de login e identidad email-insensitive en login/recuperación; mantener cerrado el endpoint público de registro. PostgreSQL/Next HTTP cubre ventanas, concurrencia, `429`/`Retry-After`, no reset tras login correcto, email mixto y colisiones ambiguas; no se creó constraint normalizada.
+- [ ] 3.4 Definir en el entorno de despliegue el header de IP que el proxy confiable sobrescribe y verificarlo de extremo a extremo; hasta entonces no habilitar cuotas por headers arbitrarios ni considerar producción protegida por límites IP.
 
 ## 4. Verificación
 
 - [x] 4.1 Ejecutar pruebas focalizadas en PostgreSQL 16 desechable, incluyendo migración/reset SSR. Se verificó el borrado de una base de prueba conservando una base centinela independiente.
-- [x] 4.2 Ejecutar ESLint y `tsc --noEmit` con los binarios instalados; ambos finalizaron correctamente. Corresponden a los scripts `lint` y `typecheck` del `package.json`.
+- [x] 4.2 Ejecutar ESLint y `tsc --noEmit` con los binarios instalados; ambos finalizaron correctamente tras normalización y cuotas.
 - [x] 4.3 Verificar localmente las rutas de recuperación, el traspaso HttpOnly del token, el bypass de redirecciones por cookies obsoletas, la protección noindex/no-store y el rechazo de POST cross-origin. `node --import tsx --test tests/recovery-pages.test.ts`: 4 aprobadas, 0 fallidas.
 - [ ] 4.4 Validar manualmente la experiencia visual completa de onboarding sin empresa, revocación y sesión posterior a reset. La cobertura HTTP/SSR automatizada está en 1.3/4.1; esta revisión manual de interfaz aún no se realizó.

@@ -6,9 +6,9 @@ Evitar bloqueos de navegación y exposiciones en los flujos de autenticación, c
 
 - Reconciliar rutas login/dashboard con la validación de cuenta y membresía, incluso ante cookies con JWT revocado o antiguo.
 - Mantener el acceso a auditoría exclusivamente para administradores conforme a la especificación vigente.
-- Definir protección compartida contra abuso de login y registro, con parámetros pendientes de decisión explícita.
+- Aplicar cuotas compartidas aprobadas para login; mantener registro público cerrado y especificar la cuota que regirá si se habilita.
 - Eliminar la exposición pública de credenciales fijas de demostración, aislando o desactivando de forma segura el acceso público sin presuponer que las credenciales actuales son reales.
-- Resolver mediante decisión explícita la identidad de email insensible a mayúsculas y la gestión de duplicados, sin migración destructiva implícita.
+- Aplicar identidad de email insensible a mayúsculas sin fusionar cuentas; posponer constraints normalizadas hasta auditar colisiones en una copia anonimizada.
 - Preservar onboarding de cuentas válidas aún sin empresa y rechazo de JWT emitidos antes del restablecimiento de contraseña.
 
 ## Capabilities
