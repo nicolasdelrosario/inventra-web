@@ -47,8 +47,10 @@ export function ForgotPasswordForm() {
         type="email"
         autoComplete="email"
         required
+        disabled={pending}
+        className="h-11 rounded-lg"
       />
-      <Button className="w-full" type="submit" disabled={pending}>
+      <Button className="w-full" size="lg" type="submit" disabled={pending}>
         {pending ? "Enviando…" : "Enviar enlace"}
       </Button>
       <p aria-live="polite" role="status" className="text-sm">
@@ -110,8 +112,9 @@ export function ResetPasswordForm() {
         minLength={6}
         required
         disabled={pending}
+        className="h-11 rounded-lg"
       />
-      <Button className="w-full" type="submit" disabled={pending}>
+      <Button className="w-full" size="lg" type="submit" disabled={pending}>
         {pending ? "Actualizando…" : "Restablecer contraseña"}
       </Button>
       <p aria-live="polite" role="status" className="text-sm">

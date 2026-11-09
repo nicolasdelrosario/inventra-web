@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-09T03:47:19.332Z",
+  "title": "Design System: Inventra",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "displayName": "Morado de acción",
+        "canonical": "oklch(0.457 0.24 277.023)",
+        "tonalRamp": ["#21104d", "#321879", "#4320a5", "#5428d1", "#704fe0", "#927eea", "#b5aaf3", "#d9d4fb"]
+      },
+      "portada-dark-violet-300": {
+        "role": "primary",
+        "displayName": "Violeta claro de portada en modo oscuro",
+        "canonical": "#c4b5fd",
+        "tonalRamp": ["#21104d", "#321879", "#4320a5", "#5428d1", "#704fe0", "#927eea", "#b5aaf3", "#d9d4fb"]
+      }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Titular principal de la portada." },
+      "headline": { "displayName": "Headline", "purpose": "Encabezados de sección y bloques." }
+    }
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Acción principal compacta; mantiene contraste en ambos temas.",
+      "html": "<button class=\"ds-btn-primary\">INICIAR SESIÓN</button>",
+      "css": ".ds-btn-primary { background: oklch(0.457 0.24 277.023); color: oklch(0.962 0.018 272.314); padding: 0.5rem 1rem; border: 0; border-radius: 0.625rem; font: 500 0.875rem Inter, sans-serif; transition: opacity 0.2s; } .ds-btn-primary:hover { opacity: 0.9; } .ds-btn-primary:focus-visible { outline: 2px solid oklch(0.708 0 0); outline-offset: 2px; } .ds-btn-primary:active { transform: translateY(1px); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Inventario claro, trabajo en orden",
+    "overview": "La portada y las pantallas de acceso usan una jerarquía editorial sobria para hacer comprensible una herramienta operativa: titulares de alto contraste, contenido alineado a la izquierda y formularios como tarea principal. En acceso, la marca va arriba; el mensaje editorial acompaña al formulario en escritorio y se omite en móvil para priorizar la acción. El morado existente identifica acciones y acentos; la identidad conserva el logo de Inventra.\n\nLa interfaz se apoya en superficies planas, bordes discretos y módulos de información legibles, no en efectos decorativos continuos. El mismo shell contiene inicio de sesión, recuperación, restablecimiento y onboarding; cada recorrido conserva su contenido, controles y estados. La muestra de inventario de la portada es explícitamente ilustrativa.",
+    "keyCharacteristics": [
+      "Jerarquía tipográfica marcada sobre una base neutral.",
+      "Morado reservado para acciones y énfasis funcional.",
+      "Ejemplos de inventario identificados como ilustrativos, no como datos reales.",
+      "Acceso y onboarding comparten un shell editorial con el formulario como tarea principal."
+    ],
+    "rules": [],
+    "dos": [
+      "Do usa el tema semántico y sus valores existentes; respeta tanto las variables claras como `.dark`.",
+      "Do conserva el nombre y logo de Inventra y usa el morado para énfasis funcional.",
+      "Do apila hero y navegación en móvil; preserva foco visible, nombres accesibles y estados expandidos.",
+      "Do etiqueta los datos de muestra como ilustrativos y mantiene su aclaración."
+    ],
+    "donts": [
+      "Don't inventes testimonios, métricas ni claims comerciales.",
+      "Don't abras registro ni demo: la portada dirige al inicio de sesión y al contacto existente.",
+      "Don't introduzcas ondas animadas, gradientes decorativos, vidrio ni cuadrículas uniformes de tarjetas en esta dirección de portada.",
+      "Don't generalices la sombra del hero ni sustituyas los colores del tema por la paleta de otra marca."
+    ]
+  }
+}

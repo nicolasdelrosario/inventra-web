@@ -1,0 +1,158 @@
+---
+name: Inventra
+description: Sistema de inventario con una interfaz clara, editorial y centrada en operaciones.
+colors:
+  primary: "oklch(0.457 0.24 277.023)"
+  primary-foreground: "oklch(0.962 0.018 272.314)"
+  background: "oklch(1 0 0)"
+  foreground: "oklch(0.145 0 0)"
+  card: "oklch(1 0 0)"
+  muted: "oklch(0.97 0 0)"
+  muted-foreground: "oklch(0.556 0 0)"
+  secondary: "oklch(0.967 0.001 286.375)"
+  border: "oklch(0.922 0 0)"
+  destructive: "oklch(0.577 0.245 27.325)"
+  dark-background: "oklch(0.145 0 0)"
+  dark-foreground: "oklch(0.985 0 0)"
+  dark-card: "oklch(0.205 0 0)"
+  dark-primary: "oklch(0.398 0.195 277.366)"
+  dark-secondary: "oklch(0.274 0.006 286.033)"
+  dark-muted: "oklch(0.269 0 0)"
+  dark-border: "oklch(1 0 0 / 10%)"
+  portada-dark-violet-300: "#c4b5fd"
+typography:
+  display:
+    fontFamily: "Inter, sans-serif"
+    fontSize: "4.5rem"
+    fontWeight: 600
+    lineHeight: 1.04
+    letterSpacing: "-0.045em"
+  headline:
+    fontFamily: "Inter, sans-serif"
+    fontSize: "3rem"
+    fontWeight: 600
+    letterSpacing: "-0.025em"
+  body:
+    fontFamily: "Inter, sans-serif"
+    fontSize: "1rem"
+  label:
+    fontFamily: "Inter, sans-serif"
+    fontSize: "0.875rem"
+    fontWeight: 500
+rounded:
+  base: "0.625rem"
+  sm: "calc(0.625rem * 0.6)"
+  md: "calc(0.625rem * 0.8)"
+  lg: "0.625rem"
+  xl: "calc(0.625rem * 1.4)"
+components:
+  button-primary:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.primary-foreground}"
+    rounded: "{rounded.lg}"
+    height: "2rem"
+  button-outline:
+    backgroundColor: "{colors.background}"
+    textColor: "{colors.foreground}"
+    rounded: "{rounded.lg}"
+    height: "2rem"
+---
+
+# Design System: Inventra
+
+## Overview
+
+**Creative North Star: «Inventario claro, trabajo en orden»**
+
+La portada y las pantallas de acceso usan una jerarquía editorial sobria para hacer comprensible una herramienta operativa: titulares de alto contraste, contenido alineado a la izquierda y formularios como tarea principal. En acceso, la marca va arriba; el mensaje editorial acompaña al formulario en escritorio y se omite en móvil para priorizar la acción. El morado existente identifica acciones y acentos; la identidad conserva el logo de Inventra.
+
+La interfaz se apoya en superficies planas, bordes discretos y módulos de información legibles, no en efectos decorativos continuos. El mismo shell contiene inicio de sesión, recuperación, restablecimiento y onboarding; cada recorrido conserva su contenido, controles y estados. La muestra de inventario de la portada es explícitamente ilustrativa.
+
+**Key Characteristics:**
+- Jerarquía tipográfica marcada sobre una base neutral.
+- Morado reservado para acciones y énfasis funcional.
+- Ejemplos de inventario identificados como ilustrativos, no como datos reales.
+- Acceso y onboarding comparten un shell editorial con el formulario como tarea principal.
+
+## Colors
+
+El tema combina el acento morado existente con neutrales de alto contraste; el modo oscuro ajusta las superficies y el acento en `src/app/globals.css`.
+
+### Primary
+- **Morado de acción**: color primario para botones, enlaces destacados y acentos de la portada.
+- **Violeta claro de portada en modo oscuro** (`#c4b5fd`): variante real `violet-300`, aplicada a énfasis de texto e iconos de la portada cuando el tema está oscuro.
+
+### Neutral
+- **Fondo y texto**: superficies principales claras y texto oscuro; su inversión está definida por las variables `.dark`.
+- **Superficie de tarjeta**: fondo de tarjetas y paneles.
+- **Muted**: fondos secundarios y texto auxiliar para jerarquía sin competir con el contenido.
+- **Borde**: divisores finos entre secciones, filas y controles.
+- **Destructivo**: estado semántico de error, no color decorativo.
+
+## Typography
+
+**Display Font:** Inter (con fallback sans-serif)
+**Body Font:** Inter (con fallback sans-serif)
+
+**Character:** Sans serif funcional con títulos compactos y pesados; el texto secundario usa menor contraste para sostener lectura y jerarquía.
+
+### Hierarchy
+- **Display** (600, 4.5rem, 1.04): titular principal, reducido en pantallas pequeñas mediante tamaños responsive.
+- **Headline** (600, hasta 3rem): encabezados de sección y bloques de contenido.
+- **Body** (normal, 1rem): lectura general; párrafos de portada pueden usar 1.125rem y mayor interlineado.
+- **Label** (500, 0.875rem): navegación y etiquetas de controles; los metadatos usan tamaños menores definidos localmente.
+
+## Layout
+
+La portada usa un contenedor centrado de hasta `80rem`, con padding horizontal de `1.5rem` y `2.5rem` desde `md`. El hero se apila en móvil y adopta dos columnas desde `lg`, manteniendo el texto primero y la representación del inventario después. Las secciones amplían su espacio vertical desde `md`; las capacidades pasan de una columna a dos y luego tres. No convertir cada contenido en una tarjeta: secciones y listas también se separan con bordes y espacio.
+
+Las cinco rutas de acceso y onboarding reutilizan `src/app/(auth)/auth-layout.tsx`: logo arriba, una columna en móvil y composición editorial de dos columnas desde `lg`. El mensaje de marca queda oculto en móvil para que los formularios y acciones sean prioritarios. La creación de empresa conserva un formulario de dos columnas cuando el ancho lo permite.
+
+La navegación de escritorio aparece desde `md`; en móvil se reemplaza por un botón que abre navegación vertical accesible. El pie apila sus grupos en pantallas estrechas y los distribuye en fila desde `sm`.
+
+### Acceso y onboarding
+Las cinco rutas comparten marca, espaciado y marco neutral. Recuperación y restablecimiento conservan sus respuestas genéricas y protección de token; crear y seleccionar empresa mantienen sus validaciones y estados. El acento de texto usa violeta claro en modo oscuro.
+
+## Elevation & Depth
+
+El sistema es principalmente plano: bordes y cambios tonales estructuran secciones. La muestra de inventario del hero es una excepción con sombra amplia teñida de morado; no generalizar esa elevación al resto de paneles.
+
+## Shapes
+
+Los controles usan esquinas suavemente redondeadas derivadas del radio base de `0.625rem`; tarjetas y bloques del hero/CTA usan el escalón amplio (`xl`). Chips informativos pueden ser completamente redondos. Los divisores son finos y rectos; evitar contornos decorativos innecesarios.
+
+## Components
+
+### Buttons
+- **Carácter:** controles compactos y claros, con variantes semánticas del componente compartido `src/components/ui/button.tsx`.
+- **Shape:** radio por defecto `0.625rem`; la portada ajusta algunos botones a `md`.
+- **Primary:** fondo morado y texto primario de contraste; tamaño predeterminado de `2rem` de alto, con tamaños mayores para CTA.
+- **Outline:** fondo de superficie y borde neutral; hover usa fondo muted.
+- **Hover / Focus:** las variantes aplican transición, estado hover y anillo visible de foco; el activo se desplaza un píxel. Los controles deshabilitados reducen opacidad.
+
+### Navigation
+- **Escritorio:** marca con logo y nombre, enlaces discretos muted que subrayan al hover, y acceso destacado como botón.
+- **Móvil:** botón de menú con nombre accesible y estado expandido; navegación desplegada en lista vertical, con acceso de ancho completo.
+- **Accesibilidad:** conservar etiquetas de navegación, foco visible y controles operables por teclado.
+
+### Cards / Containers
+- **Portada:** secciones amplias delimitadas por bordes; capacidades se presentan como artículos con regla superior y numeración, no como cuadrícula uniforme de tarjetas.
+- **Muestra de inventario:** tarjeta con borde, radio amplio, filas separadas y la única sombra prominente del hero; identificar siempre el contenido como ejemplo.
+- **CTA:** bloque morado de esquinas amplias con texto claro y botón secundario.
+
+### FAQ
+- Acordeón de filas separadas por bordes; cada pregunta es un botón de ancho completo con `aria-expanded` y panel asociado.
+
+## Do's and Don'ts
+
+### Do:
+- **Do** usa el tema semántico y sus valores existentes; respeta tanto las variables claras como `.dark`.
+- **Do** conserva el nombre y logo de Inventra y usa el morado para énfasis funcional.
+- **Do** apila hero y navegación en móvil; preserva foco visible, nombres accesibles y estados expandidos.
+- **Do** etiqueta los datos de muestra como ilustrativos y mantiene su aclaración.
+
+### Don't:
+- **Don't** inventes testimonios, métricas ni claims comerciales.
+- **Don't** abras registro ni demo: la portada dirige al inicio de sesión y al contacto existente.
+- **Don't** introduzcas ondas animadas, gradientes decorativos, vidrio ni cuadrículas uniformes de tarjetas en esta dirección de portada.
+- **Don't** generalices la sombra del hero ni sustituyas los colores del tema por la paleta de otra marca.

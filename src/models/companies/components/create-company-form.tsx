@@ -84,6 +84,7 @@ export function CreateCompanyForm({
                   disabled={isPending}
                   aria-invalid={hasError}
                   placeholder="Nombre"
+                  className="h-11 rounded-lg"
                 />
                 {hasError && <FieldError errors={field.state.meta.errors} />}
               </Field>
@@ -107,6 +108,7 @@ export function CreateCompanyForm({
                   disabled={isPending}
                   aria-invalid={hasError}
                   placeholder="País"
+                  className="h-11 rounded-lg"
                 />
                 {hasError && <FieldError errors={field.state.meta.errors} />}
               </Field>
@@ -131,6 +133,7 @@ export function CreateCompanyForm({
                   aria-invalid={hasError}
                   maxLength={11}
                   placeholder="RUC"
+                  className="h-11 rounded-lg"
                 />
                 {hasError && <FieldError errors={field.state.meta.errors} />}
               </Field>
@@ -156,6 +159,7 @@ export function CreateCompanyForm({
                   disabled={isPending}
                   aria-invalid={hasError}
                   placeholder="Sector / industria"
+                  className="h-11 rounded-lg"
                 />
                 {hasError && <FieldError errors={field.state.meta.errors} />}
               </Field>
@@ -182,6 +186,7 @@ export function CreateCompanyForm({
                   disabled={isPending}
                   aria-invalid={hasError}
                   placeholder="Email"
+                  className="h-11 rounded-lg"
                 />
                 {hasError && <FieldError errors={field.state.meta.errors} />}
               </Field>
@@ -208,6 +213,7 @@ export function CreateCompanyForm({
                   aria-invalid={hasError}
                   placeholder="Descripción"
                   rows={4}
+                  className="rounded-lg"
                 />
                 {hasError && <FieldError errors={field.state.meta.errors} />}
               </Field>

@@ -16,12 +16,19 @@ import { useMyCompanies } from "@/models/companies/queries";
 export function SelectCompanyList() {
   const router = useRouter();
   const { data: companies, isLoading, isError } = useMyCompanies();
-  const { mutate: switchCompany, isPending } = useSwitchCompany();
+  const {
+    mutate: switchCompany,
+    isPending,
+    variables: switchingCompanyId,
+  } = useSwitchCompany();
 
   if (isLoading) {
     return (
-      <TypographyMuted className="flex items-center gap-2 py-4 text-center">
-        <Spinner />
+      <TypographyMuted
+        role="status"
+        className="flex items-center gap-2 py-4 text-center"
+      >
+        <Spinner aria-hidden="true" />
         Cargando...
       </TypographyMuted>
     );
@@ -29,7 +36,7 @@ export function SelectCompanyList() {
 
   if (isError) {
     return (
-      <TypographyMuted className="py-4 text-center">
+      <TypographyMuted role="alert" className="py-4 text-center">
         Error al cargar tus empresas. Intenta de nuevo.
       </TypographyMuted>
     );
@@ -51,6 +58,7 @@ export function SelectCompanyList() {
             })
           }
           disabled={isPending}
+          aria-busy={isPending && switchingCompanyId === company.companyId}
           variant="outline"
           className={cn(
             "h-auto justify-start gap-3 p-4 text-left",
@@ -75,7 +83,9 @@ export function SelectCompanyList() {
               {company.companyName}
             </TypographySmall>
             <TypographyMuted className="text-xs capitalize">
-              {company.role.replace("_", " ")}
+              {isPending && switchingCompanyId === company.companyId
+                ? "Cambiando…"
+                : company.role.replace("_", " ")}
             </TypographyMuted>
           </div>
 
