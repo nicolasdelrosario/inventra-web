@@ -22,7 +22,7 @@ export function SidebarApp({ member, ...props }: SidebarAppProps) {
       <SidebarContent>
         <SidebarMain member={member} />
       </SidebarContent>
-      <SidebarFooter>
+      <SidebarFooter className="border-t p-3">
         <SidebarUser member={member} />
       </SidebarFooter>
     </Sidebar>

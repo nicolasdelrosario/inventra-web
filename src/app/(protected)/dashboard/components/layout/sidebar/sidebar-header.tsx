@@ -1,6 +1,5 @@
 import Image from "next/image";
 
-import { TypographySmall } from "@/components/typography";
 import {
   SidebarHeader as SidebarHeaderBase,
   SidebarMenu,
@@ -18,7 +17,7 @@ type Props = {
 
 export function SidebarHeader({ member }: Props) {
   return (
-    <SidebarHeaderBase>
+    <SidebarHeaderBase className="border-b px-4 py-4">
       <SidebarMenu>
         <SidebarMenuItem>
           <SidebarMenuButton size="lg" asChild>
@@ -31,10 +30,9 @@ export function SidebarHeader({ member }: Props) {
                   height={48}
                 />
               </div>
-              <div className="grid flex-1 text-left text-sm leading-tight">
-                <TypographySmall className="truncate font-semibold">
-                  {member.companyName}
-                </TypographySmall>
+              <div className="grid min-w-0 flex-1 gap-1 text-left leading-tight">
+                <span className="text-sm font-semibold">Inventra</span>
+                <span className="truncate text-xs text-muted-foreground">{member.companyName}</span>
               </div>
             </a>
           </SidebarMenuButton>

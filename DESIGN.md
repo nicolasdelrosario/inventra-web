@@ -73,6 +73,7 @@ La interfaz se apoya en superficies planas, bordes discretos y módulos de infor
 - Morado reservado para acciones y énfasis funcional.
 - Ejemplos de inventario identificados como ilustrativos, no como datos reales.
 - Acceso y onboarding comparten un shell editorial con el formulario como tarea principal.
+- El dashboard y la navegación operativa emplean superficies planas, jerarquía clara y métricas separadas por reglas finas.
 
 ## Colors
 
@@ -112,6 +113,9 @@ La navegación de escritorio aparece desde `md`; en móvil se reemplaza por un b
 
 ### Acceso y onboarding
 Las cinco rutas comparten marca, espaciado y marco neutral. Recuperación y restablecimiento conservan sus respuestas genéricas y protección de token; crear y seleccionar empresa mantienen sus validaciones y estados. El acento de texto usa violeta claro en modo oscuro.
+
+### Dashboard y navegación operativa
+El área protegida conserva una navegación lateral con marca y empresa activa, ruta visible en la cabecera y menú móvil desplegable. El resumen usa un título claro, métricas reales en columnas separadas por reglas finas y una sección de alertas; en móvil las métricas pasan a dos columnas. La composición es plana y prioriza lectura y acciones operativas sobre decoración.
 
 ## Elevation & Depth
 

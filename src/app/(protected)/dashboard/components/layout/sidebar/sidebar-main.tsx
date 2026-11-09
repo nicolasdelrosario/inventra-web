@@ -55,8 +55,8 @@ export function SidebarMain({ member }: Props) {
   const items = filterNavigationByRole(NAVIGATION_CONFIG, member.role);
 
   return (
-    <SidebarGroup>
-      <SidebarGroupLabel>Plataforma</SidebarGroupLabel>
+    <SidebarGroup className="px-3 py-4">
+      <SidebarGroupLabel className="text-xs font-medium">Plataforma</SidebarGroupLabel>
       <SidebarMenu>
         {items.map((item) => {
           const active = isItemActive(item, pathname);
@@ -68,6 +68,7 @@ export function SidebarMain({ member }: Props) {
                     asChild
                     tooltip={item.label}
                     isActive={active}
+                    className="min-h-10 data-[active=true]:font-semibold"
                   >
                     <Link href={item.href}>
                       <item.icon />
@@ -75,7 +76,7 @@ export function SidebarMain({ member }: Props) {
                       {item.badge && (
                         <Badge
                           variant="secondary"
-                          className="ml-auto h-4 px-1.5 text-[10px]"
+                          className="ml-auto px-1.5 text-xs"
                         >
                           {item.badge}
                         </Badge>
@@ -87,7 +88,7 @@ export function SidebarMain({ member }: Props) {
                       <CollapsibleTrigger asChild>
                         <SidebarMenuAction className="data-[state=open]:rotate-90">
                           <ChevronRightIcon />
-                          <span className="sr-only">Toggle</span>
+                          <span className="sr-only">Mostrar u ocultar {item.label}</span>
                         </SidebarMenuAction>
                       </CollapsibleTrigger>
                       <CollapsibleContent>
@@ -107,7 +108,7 @@ export function SidebarMain({ member }: Props) {
                                   {subItem.badge && (
                                     <Badge
                                       variant="secondary"
-                                      className="ml-auto h-4 px-1.5 text-[10px]"
+                                      className="ml-auto px-1.5 text-xs"
                                     >
                                       {subItem.badge}
                                     </Badge>

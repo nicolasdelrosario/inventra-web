@@ -31,11 +31,11 @@ export default async function Page() {
   ].filter((card): card is [string, number] => card[1] !== undefined);
 
   return (
-    <main className="mx-auto grid w-full max-w-6xl gap-6 p-4">
-      <header className="flex flex-wrap items-center justify-between gap-3">
+    <div className="mx-auto grid w-full max-w-6xl gap-8 px-4 py-8 sm:px-6 sm:py-10">
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b pb-7">
         <div>
-          <h1 className="text-2xl font-bold">Resumen</h1>
-          <p className="text-muted-foreground">
+          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Resumen</h1>
+          <p className="mt-2 text-muted-foreground">
             Resumen del inventario de tu empresa.
           </p>
         </div>
@@ -45,16 +45,19 @@ export default async function Page() {
       </header>
       <section
         aria-label="Métricas de inventario"
-        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+        className="grid grid-cols-2 gap-x-5 gap-y-7 lg:grid-cols-4"
       >
         {cards.map(([label, value]) => (
-          <article key={label} className="rounded-lg border p-4">
+          <article key={label} className="border-t pt-4">
             <h2 className="text-sm text-muted-foreground">{label}</h2>
-            <p className="mt-2 text-2xl font-semibold">{value}</p>
+            <p className="mt-3 text-3xl font-semibold tabular-nums tracking-tight">{value}</p>
           </article>
         ))}
       </section>
-      <InventoryAlertList alerts={alerts.slice(0, 5)} />
-    </main>
+      <section aria-label="Alertas de inventario" className="grid gap-4">
+        <h2 className="text-xl font-semibold tracking-tight">Alertas de inventario</h2>
+        <InventoryAlertList alerts={alerts.slice(0, 5)} />
+      </section>
+    </div>
   );
 }

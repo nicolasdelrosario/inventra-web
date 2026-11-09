@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-09T03:47:19.332Z",
+  "generatedAt": "2026-11-09T23:58:54.570Z",
   "title": "Design System: Inventra",
   "extensions": {
     "colorMeta": {
@@ -39,7 +39,8 @@
       "Jerarquía tipográfica marcada sobre una base neutral.",
       "Morado reservado para acciones y énfasis funcional.",
       "Ejemplos de inventario identificados como ilustrativos, no como datos reales.",
-      "Acceso y onboarding comparten un shell editorial con el formulario como tarea principal."
+      "Acceso y onboarding comparten un shell editorial con el formulario como tarea principal.",
+      "El dashboard y la navegación operativa emplean superficies planas, jerarquía clara y métricas separadas por reglas finas."
     ],
     "rules": [],
     "dos": [
