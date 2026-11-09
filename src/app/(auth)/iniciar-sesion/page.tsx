@@ -3,7 +3,7 @@ import { LoginForm } from "@/models/auth/components/login-form";
 
 export default function Page() {
   return (
-    <AuthLayout>
+    <AuthLayout variant="login">
       <LoginForm />
     </AuthLayout>
   );

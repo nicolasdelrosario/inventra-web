@@ -61,7 +61,7 @@ export function LoginForm({
       {...props}
     >
       <div className="mb-1 space-y-3">
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+        <h1 className="text-3xl font-semibold tracking-[-0.035em] sm:text-4xl">
           Iniciar sesión
         </h1>
         <TypographyMuted className="leading-7">
@@ -117,7 +117,7 @@ export function LoginForm({
                     </FieldLabel>
                     <Link
                       href={Routes.forgotPassword.path}
-                      className="text-sm text-primary underline-offset-4 hover:underline"
+                      className="rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary dark:text-violet-300"
                     >
                       ¿Olvidaste tu contraseña?
                     </Link>
