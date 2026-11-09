@@ -15,7 +15,7 @@ type Props = {
 
 export function MovementsTableToolbarActions({ table }: Props) {
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       <CreateMovementSheet />
 
       <TableExportActions table={table} resource="movements" filename="movements" />

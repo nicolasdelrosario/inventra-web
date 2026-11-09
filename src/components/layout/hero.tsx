@@ -1,20 +1,18 @@
 "use client";
 
 import { motion, type Variants } from "framer-motion";
-import { ArrowRight, MessageSquare, Warehouse } from "lucide-react";
+import { ArrowRight, MessageSquare } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 
 import {
   TypographyH1,
   TypographyLead,
-  TypographyMuted,
   TypographySmall,
 } from "@/components/typography";
 import { Button } from "@/components/ui/button";
-import { heroStats, highlightPills } from "@/config/landing";
+import { highlightPills } from "@/config/landing";
 import { WA_MSG_COMENZAR } from "@/core/constants";
-import { Routes } from "@/core/routes";
 import { getWhatsAppUrl } from "@/lib/whatsapp";
 
 type Point = {
@@ -45,15 +43,6 @@ const itemVariants: Variants = {
     opacity: 1,
     y: 0,
     transition: { duration: 0.6, ease: "easeOut" },
-  },
-};
-
-const statsVariants: Variants = {
-  hidden: { opacity: 0, scale: 0.95 },
-  visible: {
-    opacity: 1,
-    scale: 1,
-    transition: { duration: 0.6, ease: "easeOut", staggerChildren: 0.08 },
   },
 };
 
@@ -272,10 +261,16 @@ export function Hero() {
 
       themeColors.wavePalette.forEach(drawWave);
 
-      animationId = window.requestAnimationFrame(animate);
+      if (!prefersReducedMotion) {
+        animationId = window.requestAnimationFrame(animate);
+      }
     };
 
-    animationId = window.requestAnimationFrame(animate);
+    if (prefersReducedMotion) {
+      animate();
+    } else {
+      animationId = window.requestAnimationFrame(animate);
+    }
 
     return () => {
       window.removeEventListener("resize", handleResize);
@@ -289,8 +284,7 @@ export function Hero() {
   return (
     <section
       className="relative isolate flex min-h-screen w-full items-center justify-center overflow-hidden bg-background"
-      role="region"
-      aria-label="Glowing waves hero section"
+      aria-label="Control de inventario"
     >
       <canvas
         ref={canvasRef}
@@ -311,30 +305,20 @@ export function Hero() {
           animate="visible"
           className="w-full"
         >
-          <motion.div
-            variants={itemVariants}
-            className="mb-6 inline-flex items-center gap-2 rounded-full border border-border/40 bg-background/60 px-4 py-2 text-xs font-semibold tracking-[0.25em] text-foreground/70 uppercase dark:border-border/60 dark:bg-background/70 dark:text-foreground/80"
-          >
-            <Warehouse className="h-4 w-4 text-primary" aria-hidden="true" />
-            <TypographySmall className="text-xs font-semibold tracking-[0.25em] text-foreground/70 uppercase dark:text-foreground/80">
-              Sistema de inventario
-            </TypographySmall>
-          </motion.div>
-
           <motion.div variants={itemVariants} className="mb-6">
             <TypographyH1 className="text-4xl font-semibold tracking-tight text-foreground md:text-6xl lg:text-7xl">
               Gestiona tu{" "}
               <span className="bg-linear-to-r from-primary via-primary/60 to-foreground/80 bg-clip-text text-transparent">
-                inventario en tiempo real
+                inventario con claridad
               </span>
             </TypographyH1>
           </motion.div>
 
           <motion.div variants={itemVariants} className="mb-10">
             <TypographyLead className="mx-auto max-w-3xl text-foreground/70">
-              Controla productos, variantes, lotes y movimientos entre almacenes
-              desde una sola plataforma. Kardex automático, órdenes de compra y
-              trazabilidad completa para tu empresa.
+              Registra productos, variantes, lotes y movimientos por almacén.
+              Consulta el kardex y gestiona órdenes de compra desde una
+              plataforma.
             </TypographyLead>
           </motion.div>
 
@@ -348,7 +332,7 @@ export function Hero() {
               className="group gap-2 rounded-full px-8 text-base tracking-[0.2em] uppercase"
             >
               <Link href={WA_URL} target="_blank" rel="noopener noreferrer">
-                Comenzar ahora
+                Contactar por WhatsApp
                 <MessageSquare className="h-4 w-4 transition-transform group-hover:scale-110" />
               </Link>
             </Button>
@@ -358,8 +342,8 @@ export function Hero() {
               variant="outline"
               className="group rounded-full border-border/40 bg-background/60 px-8 text-base text-foreground/80 backdrop-blur transition-all hover:border-border/60 hover:bg-background/70 dark:border-border/50 dark:bg-background/40 dark:text-foreground/70 dark:hover:border-border/70 dark:hover:bg-background/50"
             >
-              <Link href={Routes.demo.path}>
-                Ver demo
+              <Link href="#features">
+                Explorar funcionalidades
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
               </Link>
             </Button>
@@ -367,7 +351,7 @@ export function Hero() {
 
           <motion.ul
             variants={itemVariants}
-            className="mb-12 flex flex-wrap items-center justify-center gap-3"
+          className="mb-12 hidden flex-wrap items-center justify-center gap-3 sm:flex"
           >
             {highlightPills.map((pill) => (
               <li
@@ -381,25 +365,6 @@ export function Hero() {
             ))}
           </motion.ul>
 
-          <motion.div
-            variants={statsVariants}
-            className="grid gap-4 rounded-2xl border border-border/30 bg-background/60 p-6 backdrop-blur-sm sm:grid-cols-3 dark:border-border/60 dark:bg-background/70"
-          >
-            {heroStats.map((stat) => (
-              <motion.div
-                key={stat.label}
-                variants={itemVariants}
-                className="space-y-1"
-              >
-                <TypographyMuted className="text-xs tracking-[0.3em] uppercase dark:text-foreground/60">
-                  {stat.label}
-                </TypographyMuted>
-                <p className="text-3xl font-semibold text-foreground">
-                  {stat.value}
-                </p>
-              </motion.div>
-            ))}
-          </motion.div>
         </motion.div>
       </div>
     </section>

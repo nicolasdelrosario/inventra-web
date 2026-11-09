@@ -39,8 +39,8 @@ export function Footer() {
               Inventra
             </p>
             <TypographyMuted className="mb-6 max-w-xs text-sm leading-relaxed">
-              Gestión de inventario en tiempo real para empresas que necesitan
-              trazabilidad, control y precisión en cada movimiento.
+              Productos, existencias y movimientos por almacén en un solo
+              espacio de trabajo.
             </TypographyMuted>
 
             <div className="space-y-2">

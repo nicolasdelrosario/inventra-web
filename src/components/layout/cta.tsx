@@ -7,7 +7,6 @@ import Link from "next/link";
 import {
   TypographyH2,
   TypographyLead,
-  TypographyMuted,
 } from "@/components/typography";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -41,13 +40,12 @@ export function Cta() {
                 transition={{ delay: 0.2, duration: 0.6 }}
               >
                 <TypographyH2 className="mb-6 border-none text-3xl md:text-4xl lg:text-5xl">
-                  ¿Listo para tomar el control de tu inventario?
+                  ¿Quieres gestionar tu inventario en un solo lugar?
                 </TypographyH2>
 
                 <TypographyLead className="mx-auto mb-8 max-w-2xl">
-                  Centraliza tus almacenes, productos y movimientos en una sola
-                  plataforma. Empieza hoy y dale a tu equipo la visibilidad que
-                  necesita para operar con confianza.
+                  Centraliza tus productos, almacenes y movimientos en un solo
+                  sistema.
                 </TypographyLead>
 
                 <motion.div
@@ -67,7 +65,7 @@ export function Cta() {
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      Comenzar ahora
+                      Contactar por WhatsApp
                       <MessageSquare className="h-4 w-4 transition-transform group-hover:scale-110" />
                     </Link>
                   </Button>
@@ -84,21 +82,6 @@ export function Cta() {
                   </Button>
                 </motion.div>
 
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  whileInView={{ opacity: 1 }}
-                  viewport={{ once: true }}
-                  transition={{ delay: 0.6, duration: 0.6 }}
-                  className="mt-8 flex flex-col items-center justify-center gap-4 sm:flex-row sm:gap-8"
-                >
-                  <div className="flex items-center gap-2">
-                    <div className="h-2 w-2 animate-pulse rounded-full bg-primary" />
-                    <TypographyMuted>Incorporación inmediata</TypographyMuted>
-                  </div>
-                  <TypographyMuted>
-                    Soporte disponible en menos de 24 h
-                  </TypographyMuted>
-                </motion.div>
               </motion.div>
             </div>
           </Card>

@@ -2,6 +2,7 @@ import "./globals.css";
 
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
+import { MotionConfig } from "framer-motion";
 import { Metadata, Viewport } from "next";
 import { Geist_Mono, Inter } from "next/font/google";
 
@@ -93,7 +94,9 @@ export default function RootLayout({ children }: Props) {
       className={cn(inter.variable, fontMono.variable)}
     >
       <body className="min-h-screen bg-background font-sans antialiased">
-        <Providers>{children}</Providers>
+        <MotionConfig reducedMotion="user">
+          <Providers>{children}</Providers>
+        </MotionConfig>
         <Analytics />
         <SpeedInsights />
       </body>

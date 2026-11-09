@@ -20,7 +20,7 @@ export function StockTableToolbarActions({ table }: Props) {
   const [showTransferSheet, setShowTransferSheet] = React.useState(false);
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       <AdjustStockSheet
         open={showAdjustSheet}
         onOpenChange={setShowAdjustSheet}

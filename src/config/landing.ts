@@ -1,16 +1,12 @@
 import {
   ArrowLeftRight,
   BarChart3,
-  Building2,
   Github,
   Linkedin,
   type LucideIcon,
   PackageSearch,
-  ShieldCheck,
   ShoppingCart,
   Tag,
-  TrendingUp,
-  Users,
   Warehouse,
 } from "lucide-react";
 
@@ -23,32 +19,12 @@ export type NavLink = {
   href: string;
 };
 
-export type HeroStat = {
-  label: string;
-  value: string;
-};
-
 export type HighlightPill = string;
 
 export type Feature = {
   icon: LucideIcon;
   title: string;
   description: string;
-  badge?: string;
-};
-
-export type Value = {
-  icon: LucideIcon;
-  title: string;
-  description: string;
-};
-
-export type Testimonial = {
-  name: string;
-  role: string;
-  content: string;
-  rating: number;
-  avatar: string;
 };
 
 export type Faq = {
@@ -67,15 +43,9 @@ export type SocialLink = {
   href: string;
 };
 
-export const heroStats: HeroStat[] = [
-  { label: "Productos registrados", value: "1,240+" },
-  { label: "Movimientos hoy", value: "38" },
-  { label: "Almacenes activos", value: "5" },
-];
-
 export const highlightPills: HighlightPill[] = [
   "Control de stock",
-  "Trazabilidad total",
+  "Historial de movimientos",
   "Multi-almacén",
   "Lotes y vencimientos",
 ];
@@ -86,7 +56,6 @@ export const features: Feature[] = [
     title: "Productos y variantes",
     description:
       "Registra productos con SKU, código de barras, variantes por talla o color, unidades de medida y precios de costo y venta.",
-    badge: "Popular",
   },
   {
     icon: Warehouse,
@@ -99,7 +68,6 @@ export const features: Feature[] = [
     title: "Movimientos y kardex",
     description:
       "Registra entradas, salidas y transferencias. El kardex se actualiza automáticamente con saldo, costo unitario y valor total.",
-    badge: "Nuevo",
   },
   {
     icon: Tag,
@@ -118,69 +86,6 @@ export const features: Feature[] = [
     title: "Reportes y trazabilidad",
     description:
       "Consulta el stock mínimo, máximo y reservado. Filtra por categoría, etiqueta o proveedor y exporta para auditoría.",
-    badge: "Destacado",
-  },
-];
-
-export const values: Value[] = [
-  {
-    icon: TrendingUp,
-    title: "Nuestra misión",
-    description:
-      "Darle a cada empresa, sin importar su tamaño, la visibilidad y el control que necesita para operar su inventario con confianza y sin fricciones.",
-  },
-  {
-    icon: Users,
-    title: "Nuestro equipo",
-    description:
-      "Profesionales con experiencia en logística, operaciones y tecnología, unidos por el propósito de simplificar la gestión de inventarios.",
-  },
-  {
-    icon: ShieldCheck,
-    title: "Nuestra calidad",
-    description:
-      "Cada funcionalidad está diseñada para ser confiable, precisa y auditable. Del kardex a las órdenes de compra, sin margen de error.",
-  },
-  {
-    icon: Building2,
-    title: "Nuestros valores",
-    description:
-      "Transparencia en cada movimiento, integridad en cada dato y compromiso real con el crecimiento de las empresas que confían en nosotros.",
-  },
-];
-
-export const testimonials: Testimonial[] = [
-  {
-    name: "Carla Alama",
-    role: "Gerente de Operaciones",
-    content:
-      "El control de stock en tiempo real nos permitió reducir quiebres de inventario en un 40%. Ahora sabemos exactamente qué hay en cada almacén.",
-    rating: 4,
-    avatar: "CA",
-  },
-  {
-    name: "Ana Torres",
-    role: "Jefa de Compras",
-    content:
-      "Las órdenes de compra y el seguimiento de proveedores simplificaron todo nuestro proceso de abastecimiento. Un cambio enorme para el equipo.",
-    rating: 5,
-    avatar: "AT",
-  },
-  {
-    name: "Luis Paredes",
-    role: "Director de Logística",
-    content:
-      "El manejo de lotes y fechas de vencimiento es impecable. El kardex automático nos ahorra horas de trabajo manual cada semana.",
-    rating: 5,
-    avatar: "LP",
-  },
-  {
-    name: "Jorge Valdez",
-    role: "Fundador",
-    content:
-      "Pasamos de hojas de cálculo a una plataforma real. La trazabilidad por variante y almacén nos da la visibilidad que necesitábamos para crecer.",
-    rating: 4,
-    avatar: "JV",
   },
 ];
 
@@ -219,8 +124,6 @@ export const faqs: Faq[] = [
 
 export const navLinks: NavLink[] = [
   { label: "Funcionalidades", href: "#features" },
-  { label: "Nosotros", href: "#about" },
-  { label: "Testimonios", href: "#testimonials" },
   { label: "FAQ", href: "#faq" },
 ];
 
@@ -231,14 +134,6 @@ export const footerSections: FooterSection[] = [
       { label: "Funcionalidades", href: "#features" },
       // { label: "Precios", href: "#" },
       // { label: "Documentación", href: "#" },
-    ],
-  },
-  {
-    title: "Empresa",
-    links: [
-      { label: "Sobre nosotros", href: "#about" },
-      // { label: "Blog", href: "#" },
-      // { label: "Contacto", href: "#" },
     ],
   },
   {

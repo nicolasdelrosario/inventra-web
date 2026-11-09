@@ -57,14 +57,14 @@ export function LoginForm({
         e.stopPropagation();
         form.handleSubmit();
       }}
-      className={cn("flex flex-col gap-5", className)}
+      className={cn("flex flex-col gap-7", className)}
       {...props}
     >
-      <div className="mb-1 space-y-1 text-center">
-        <h1 className="text-lg font-semibold tracking-[0.15em] uppercase">
+      <div className="mb-1 space-y-3">
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
           Iniciar sesión
         </h1>
-        <TypographyMuted className="text-xs tracking-[0.08em]">
+        <TypographyMuted className="leading-7">
           Inicia sesión para acceder a tu cuenta
         </TypographyMuted>
       </div>
@@ -78,7 +78,7 @@ export function LoginForm({
                 <Field data-invalid={hasError}>
                   <FieldLabel
                     htmlFor="login-email"
-                    className="text-xs font-medium tracking-[0.15em] text-foreground/60 uppercase"
+                    className="text-sm font-medium"
                   >
                     Correo electrónico
                   </FieldLabel>
@@ -92,8 +92,8 @@ export function LoginForm({
                     disabled={isPending}
                     aria-invalid={hasError}
                     placeholder="admin@inventra.com"
-                    autoComplete="off"
-                    className="rounded-xl border-border/40 bg-background/60 backdrop-blur-sm transition-colors focus:border-primary/50 focus:bg-background/80"
+                    autoComplete="email"
+                    className="h-11 rounded-lg"
                   />
                   {hasError && <FieldError errors={field.state.meta.errors} />}
                 </Field>
@@ -111,13 +111,13 @@ export function LoginForm({
                   <div className="flex items-center justify-between">
                     <FieldLabel
                       htmlFor="login-password"
-                      className="text-xs font-medium tracking-[0.15em] text-foreground/60 uppercase"
+                      className="text-sm font-medium"
                     >
                       Contraseña
                     </FieldLabel>
                     <Link
                       href={Routes.forgotPassword.path}
-                      className="text-xs tracking-[0.08em] text-foreground/40 underline-offset-4 transition-colors hover:text-foreground/70 hover:underline"
+                      className="text-sm text-primary underline-offset-4 hover:underline"
                     >
                       ¿Olvidaste tu contraseña?
                     </Link>
@@ -132,8 +132,8 @@ export function LoginForm({
                     type="password"
                     aria-invalid={hasError}
                     placeholder="••••••••"
-                    autoComplete="off"
-                    className="rounded-xl border-border/40 bg-background/60 backdrop-blur-sm transition-colors focus:border-primary/50 focus:bg-background/80"
+                    autoComplete="current-password"
+                    className="h-11 rounded-lg"
                   />
                   {hasError && <FieldError errors={field.state.meta.errors} />}
                 </Field>
@@ -147,8 +147,8 @@ export function LoginForm({
             disabled={isPending}
             type="submit"
             form="login-form"
-            className="w-full rounded-full tracking-[0.2em] uppercase"
-            size="sm"
+            className="w-full"
+            size="lg"
           >
             {isPending ? (
               <span className="flex items-center gap-2">

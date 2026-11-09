@@ -27,9 +27,11 @@ export function Header() {
 
   return (
     <motion.header
+      aria-hidden={!visible}
       initial={{ y: -100, opacity: 0 }}
       animate={visible ? { y: 0, opacity: 1 } : { y: -100, opacity: 0 }}
       transition={{ duration: 0.4, ease: "easeInOut" }}
+      inert={!visible}
       className="fixed top-0 right-0 left-0 z-50 flex justify-center px-6 pt-4"
     >
       <div className="w-full max-w-5xl overflow-hidden rounded-2xl border border-border/40 bg-background/80 shadow-lg backdrop-blur-md dark:border-border/60 dark:bg-background/70">
@@ -81,7 +83,7 @@ export function Header() {
               asChild
             >
               <Link href={WA_URL} target="_blank" rel="noopener noreferrer">
-                Comenzar
+                Contactar por WhatsApp
               </Link>
             </Button>
 
@@ -91,6 +93,8 @@ export function Header() {
               className="h-8 w-8 rounded-full md:hidden"
               onClick={() => setMenuOpen((v) => !v)}
               aria-label={menuOpen ? "Cerrar menú" : "Abrir menú"}
+              aria-expanded={menuOpen}
+              aria-controls="mobile-navigation"
             >
               <motion.div
                 animate={{ rotate: menuOpen ? 90 : 0 }}
@@ -108,6 +112,9 @@ export function Header() {
 
         <motion.div
           initial={false}
+          id="mobile-navigation"
+          aria-hidden={!menuOpen}
+          inert={!menuOpen}
           animate={
             menuOpen
               ? { height: "auto", opacity: 1 }
@@ -145,7 +152,7 @@ export function Header() {
                 asChild
               >
                 <Link href={WA_URL} target="_blank" rel="noopener noreferrer">
-                  Comenzar
+                  Contactar por WhatsApp
                 </Link>
               </Button>
             </div>

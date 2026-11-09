@@ -38,12 +38,12 @@ export function DataTableToolbar<TData>({
       role="toolbar"
       aria-orientation="horizontal"
       className={cn(
-        "flex w-full items-start justify-between gap-2 p-1",
+        "flex w-full flex-col items-stretch gap-2 p-1 sm:flex-row sm:items-start sm:justify-between",
         className
       )}
       {...props}
     >
-      <div className="flex flex-1 flex-wrap items-center gap-2">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
         {columns.map((column) => (
           <DataTableToolbarFilter key={column.id} column={column} />
         ))}
@@ -62,7 +62,7 @@ export function DataTableToolbar<TData>({
         )}
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-2 sm:flex-nowrap">
         {children}
         <DataTableViewOptions table={table} align="end" />
       </div>

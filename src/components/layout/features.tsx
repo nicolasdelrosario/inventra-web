@@ -8,7 +8,6 @@ import {
   TypographyLead,
   TypographyMuted,
 } from "@/components/typography";
-import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { features } from "@/config/landing";
 
@@ -41,13 +40,12 @@ export function Features() {
           transition={{ duration: 0.6 }}
           className="mb-16 text-center"
         >
-          <Badge className="mb-4">Funcionalidades</Badge>
           <TypographyH2 className="mb-4 border-none text-3xl md:text-4xl lg:text-5xl">
-            Todo lo que necesitas para gestionar tu inventario
+            Gestiona productos, stock y movimientos
           </TypographyH2>
           <TypographyLead className="mx-auto max-w-2xl">
-            Desde el registro de productos hasta la trazabilidad completa por
-            lote y almacén, sin hojas de cálculo ni procesos manuales.
+            Registra productos, variantes, lotes y movimientos por almacén en un
+            mismo sistema.
           </TypographyLead>
         </motion.div>
 
@@ -63,12 +61,6 @@ export function Features() {
             return (
               <motion.div key={feature.title} variants={itemVariants}>
                 <Card className="group relative h-full overflow-visible border-2 p-6 transition-all hover:border-primary hover:shadow-xl">
-                  {feature.badge && (
-                    <Badge className="absolute -top-2 -right-2">
-                      {feature.badge}
-                    </Badge>
-                  )}
-
                   <div className="mb-4 w-fit rounded-lg bg-primary/10 p-3 transition-transform group-hover:scale-110">
                     <Icon className="h-6 w-6 text-primary" />
                   </div>

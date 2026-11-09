@@ -1,7 +1,7 @@
 "use client";
 
-import { AnimatePresence, motion } from "framer-motion";
-import { ChevronDown, HelpCircle, MessageCircle } from "lucide-react";
+import { motion, useReducedMotion } from "framer-motion";
+import { ChevronDown, MessageCircle } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -12,7 +12,6 @@ import {
   TypographyMuted,
   TypographyP,
 } from "@/components/typography";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { faqs } from "@/config/landing";
@@ -21,6 +20,7 @@ import { getWhatsAppUrl } from "@/lib/whatsapp";
 
 export function Faq() {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
+  const shouldReduceMotion = useReducedMotion();
 
   const WA_URL = getWhatsAppUrl(WA_MSG_CONSULTAR);
 
@@ -36,10 +36,6 @@ export function Faq() {
           transition={{ duration: 0.6 }}
           className="mb-12 text-center md:mb-16"
         >
-          <Badge className="mb-4" variant="secondary">
-            <HelpCircle className="mr-1 h-3 w-3" />
-            FAQ
-          </Badge>
           <TypographyH2 className="mb-4 border-none text-3xl md:text-4xl lg:text-5xl">
             Preguntas frecuentes
           </TypographyH2>
@@ -62,11 +58,12 @@ export function Faq() {
               >
                 <Card className="overflow-hidden border-border/50 bg-card transition-all hover:border-primary/50 hover:shadow-md">
                   <motion.button
+                    id={`faq-trigger-${index}`}
+                    type="button"
                     onClick={() => setOpenIndex(isOpen ? null : index)}
-                    className="flex w-full items-center justify-between p-4 text-left md:p-6"
-                    whileHover={{
-                      backgroundColor: "rgba(var(--primary), 0.03)",
-                    }}
+                    aria-expanded={isOpen}
+                    aria-controls={`faq-panel-${index}`}
+                    className="flex w-full items-center justify-between p-4 text-left transition-colors hover:bg-primary/5 md:p-6"
                   >
                     <span className="pr-4 text-base font-semibold md:text-lg">
                       {faq.question}
@@ -80,25 +77,26 @@ export function Faq() {
                     </motion.div>
                   </motion.button>
 
-                  <AnimatePresence>
-                    {isOpen && (
-                      <motion.div
-                        initial={{ height: 0, opacity: 0 }}
-                        animate={{ height: "auto", opacity: 1 }}
-                        exit={{ height: 0, opacity: 0 }}
-                        transition={{ duration: 0.3, ease: "easeInOut" }}
-                        className="overflow-hidden"
-                      >
-                        <div className="border-t border-border/50 p-4 md:p-6">
-                          <motion.div initial={{ y: -10 }} animate={{ y: 0 }}>
-                            <TypographyMuted className="text-sm md:text-base">
-                              {faq.answer}
-                            </TypographyMuted>
-                          </motion.div>
-                        </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
+                  <motion.div
+                    id={`faq-panel-${index}`}
+                    role="region"
+                    aria-labelledby={`faq-trigger-${index}`}
+                    aria-hidden={!isOpen}
+                    inert={!isOpen}
+                    initial={false}
+                    animate={{ height: isOpen ? "auto" : 0, opacity: isOpen ? 1 : 0 }}
+                    transition={{
+                      duration: shouldReduceMotion ? 0 : 0.3,
+                      ease: "easeInOut",
+                    }}
+                    className="overflow-hidden"
+                  >
+                    <div className="border-t border-border/50 p-4 md:p-6">
+                      <TypographyMuted className="text-sm md:text-base">
+                        {faq.answer}
+                      </TypographyMuted>
+                    </div>
+                  </motion.div>
                 </Card>
               </motion.div>
             );
@@ -115,16 +113,16 @@ export function Faq() {
             <MessageCircle className="mx-auto mb-4 h-12 w-12 text-primary" />
             <TypographyH3 className="mb-2">¿Aún tienes preguntas?</TypographyH3>
             <TypographyP className="mb-6 text-muted-foreground">
-              Nuestro equipo está disponible para ayudarte. Escríbenos y te
-              respondemos a la brevedad.
+              Si necesitas más información, puedes contactarnos por WhatsApp.
             </TypographyP>
             <div className="flex flex-col justify-center gap-3 sm:flex-row">
               <Button
+                asChild
                 size="lg"
                 className="rounded-full px-8 tracking-[0.2em] uppercase"
               >
                 <Link href={WA_URL} target="_blank" rel="noopener noreferrer">
-                  Contactar Soporte
+                  Contactar soporte por WhatsApp
                 </Link>
               </Button>
               {/*<Button

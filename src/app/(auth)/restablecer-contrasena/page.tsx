@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { AuthLayout } from "@/app/(auth)/auth-layout";
 import { ResetPasswordForm } from "@/models/auth/components/recovery-forms";
 
 export const metadata: Metadata = {
@@ -9,11 +10,13 @@ export const metadata: Metadata = {
 
 export default function ResetPasswordPage() {
   return (
-    <main className="mx-auto flex min-h-svh w-full max-w-md items-center px-4">
-      <section className="w-full space-y-5 rounded-2xl border bg-background p-7 shadow-xl">
-        <h1 className="text-2xl font-semibold">Restablecer contraseña</h1>
-        <ResetPasswordForm />
-      </section>
-    </main>
+    <AuthLayout>
+      <div className="mb-8 space-y-3">
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+          Restablecer contraseña
+        </h1>
+      </div>
+      <ResetPasswordForm />
+    </AuthLayout>
   );
 }

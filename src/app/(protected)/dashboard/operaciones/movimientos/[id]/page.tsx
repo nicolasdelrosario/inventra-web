@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { FeatureFlagsProvider } from "@/app/(protected)/dashboard/components/providers/feature-flags-provider";
@@ -7,6 +8,7 @@ import { MovementInfoCard } from "@/app/(protected)/dashboard/operaciones/movimi
 import { MovementInfoCardSkeleton } from "@/app/(protected)/dashboard/operaciones/movimientos/[id]/components/movement-info-card-skeleton";
 import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 import { Shell } from "@/components/shell";
+import { ServiceError } from "@/core/errors";
 import { verifySession } from "@/lib/dal";
 import { getValidFilters } from "@/lib/data-table";
 import { Permission } from "@/lib/rbac/permissions";
@@ -63,20 +65,14 @@ export default function Page(props: Props) {
 async function MovementHeaderWrapper({ params }: Pick<Props, "params">) {
   const { id: movementId } = await params;
   const session = await verifySession(Permission.READ_MOVEMENT);
-  const movement = await MovementsService.getById(
-    movementId,
-    session.companyId
-  );
+  const movement = await getMovementOrNotFound(movementId, session.companyId);
   return <MovementHeader movement={movement} />;
 }
 
 async function MovementInfoCardWrapper({ params }: Pick<Props, "params">) {
   const { id: movementId } = await params;
   const session = await verifySession(Permission.READ_MOVEMENT);
-  const movement = await MovementsService.getById(
-    movementId,
-    session.companyId
-  );
+  const movement = await getMovementOrNotFound(movementId, session.companyId);
   const canWriteAttachments = hasPermission(session.role, Permission.CREATE_MOVEMENT);
   return (
     <>
@@ -89,6 +85,15 @@ async function MovementInfoCardWrapper({ params }: Pick<Props, "params">) {
       />
     </>
   );
+}
+
+async function getMovementOrNotFound(movementId: string, companyId: string) {
+  try {
+    return await MovementsService.getById(movementId, companyId);
+  } catch (error) {
+    if (error instanceof ServiceError) notFound();
+    throw error;
+  }
 }
 
 async function MovementItemsTableWrapper({ params, searchParams }: Props) {

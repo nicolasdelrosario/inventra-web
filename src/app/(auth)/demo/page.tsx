@@ -4,8 +4,11 @@ import { motion, type Variants } from "framer-motion";
 import Image from "next/image";
 import Link from "next/link";
 
+import { Button } from "@/components/ui/button";
 import { LoginWaveBackground } from "@/components/wave-background";
+import { WA_MSG_COMENZAR } from "@/core/constants";
 import { Routes } from "@/core/routes";
+import { getWhatsAppUrl } from "@/lib/whatsapp";
 
 const containerVariants: Variants = {
   hidden: { opacity: 0, y: 24 },
@@ -71,8 +74,23 @@ export default function Page() {
           <div className="px-7 py-8">
             <h1 className="text-center text-xl font-semibold">Demo no disponible</h1>
             <p className="mt-3 text-center text-sm text-muted-foreground">
-              El acceso de demostración está temporalmente desactivado.
+              El acceso de demostración no está disponible. Puedes iniciar
+              sesión o contactarnos por WhatsApp.
             </p>
+            <div className="mt-6 flex flex-col gap-3">
+              <Button asChild>
+                <Link href={Routes.login.path}>Iniciar sesión</Link>
+              </Button>
+              <Button asChild variant="outline">
+                <Link
+                  href={getWhatsAppUrl(WA_MSG_COMENZAR)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Contactar por WhatsApp
+                </Link>
+              </Button>
+            </div>
           </div>
         </motion.div>
 

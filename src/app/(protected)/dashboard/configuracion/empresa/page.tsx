@@ -1,6 +1,6 @@
 import { InfoPanel } from "@/app/(protected)/dashboard/components/info-panel";
 import { Shell } from "@/components/shell";
-import { TypographyH2, TypographyMuted } from "@/components/typography";
+import { TypographyH1, TypographyMuted } from "@/components/typography";
 import { verifySession } from "@/lib/dal";
 import { Permission } from "@/lib/rbac/permissions";
 import { UpdateCompanyForm } from "@/models/companies/components/update-company-form";
@@ -13,9 +13,9 @@ export default async function Page() {
   return (
     <Shell>
       <div className="col-span-1 space-y-2">
-        <TypographyH2 className="border-none pb-0">
+        <TypographyH1 className="border-none pb-0 text-left text-2xl font-semibold">
           Configuración de Empresa
-        </TypographyH2>
+        </TypographyH1>
         <TypographyMuted>
           Administra la información general de tu empresa
         </TypographyMuted>

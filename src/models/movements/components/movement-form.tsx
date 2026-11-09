@@ -60,7 +60,12 @@ function MovementItem({
     (s) => s.values.items[index]?.productId
   );
 
-  const { data: variants } = useProductVariantsOptions({
+  const {
+    data: variants,
+    isPending: isLoadingVariants,
+    isError: hasVariantLoadError,
+    refetch: refetchVariants,
+  } = useProductVariantsOptions({
     variables: { id: productId ?? "" },
     enabled: !!productId,
   });
@@ -129,6 +134,33 @@ function MovementItem({
                 ))}
               </SelectContent>
             </Select>
+
+            {productId && isLoadingVariants && (
+              <p role="status" className="text-sm text-muted-foreground">
+                Cargando variantes…
+              </p>
+            )}
+            {productId && hasVariantLoadError && (
+              <p role="alert" className="text-sm text-destructive">
+                No se pudieron cargar las variantes.{" "}
+                <button
+                  type="button"
+                  className="underline underline-offset-4"
+                  onClick={() => void refetchVariants()}
+                >
+                  Reintentar
+                </button>
+              </p>
+            )}
+            {productId &&
+              !isLoadingVariants &&
+              !hasVariantLoadError &&
+              variants?.length === 0 && (
+                <p role="status" className="text-sm text-muted-foreground">
+                  Este producto no tiene variantes activas. El sistema requiere
+                  una variante para registrar movimientos.
+                </p>
+              )}
 
             <FieldError errors={field.state.meta.errors} />
           </Field>

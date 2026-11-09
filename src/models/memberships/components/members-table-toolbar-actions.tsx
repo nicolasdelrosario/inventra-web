@@ -16,7 +16,7 @@ type Props = {
 
 export function MembersTableToolbarActions({ table }: Props) {
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       {table.getFilteredSelectedRowModel().rows.length > 0 && (
         <DeleteMembersDialog
           members={table

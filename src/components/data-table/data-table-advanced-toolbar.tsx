@@ -23,13 +23,13 @@ export function DataTableAdvancedToolbar<TData>({
       role="toolbar"
       aria-orientation="horizontal"
       className={cn(
-        "flex w-full items-start justify-between gap-2 p-1",
+        "flex w-full flex-col items-stretch gap-2 p-1 sm:flex-row sm:items-start sm:justify-between",
         className
       )}
       {...props}
     >
-      <div className="flex flex-1 flex-wrap items-center gap-2">{children}</div>
-      <div className="flex items-center gap-2">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">{children}</div>
+      <div className="flex min-w-0 flex-wrap items-center gap-2 sm:flex-nowrap">
         <DataTableViewOptions table={table} align="end" />
       </div>
     </div>

@@ -22,6 +22,7 @@ type Props = {
 export default function Page(props: Props) {
   return (
     <Shell>
+      <h1 className="w-full text-2xl font-semibold tracking-tight">Categorías</h1>
       <Suspense
         fallback={
           <DataTableSkeleton

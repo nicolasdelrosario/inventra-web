@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { FeatureFlagsProvider } from "@/app/(protected)/dashboard/components/providers/feature-flags-provider";
@@ -7,6 +8,7 @@ import { ProductInfoCard } from "@/app/(protected)/dashboard/inventario/producto
 import { ProductInfoCardSkeleton } from "@/app/(protected)/dashboard/inventario/productos/[id]/components/product-info-card-skeleton";
 import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 import { Shell } from "@/components/shell";
+import { ServiceError } from "@/core/errors";
 import { verifySession } from "@/lib/dal";
 import { getValidFilters } from "@/lib/data-table";
 import { Permission } from "@/lib/rbac/permissions";
@@ -101,7 +103,7 @@ async function ProductHeaderWrapper({ params }: Pick<Props, "params">) {
   const { id: productId } = await params;
   const session = await verifySession(Permission.READ_PRODUCT);
 
-  const product = await ProductsService.getById(productId, session.companyId);
+  const product = await getProductOrNotFound(productId, session.companyId);
 
   return <ProductHeader product={product} />;
 }
@@ -110,7 +112,7 @@ async function ProductInfoCardWrapper({ params }: Pick<Props, "params">) {
   const { id: productId } = await params;
   const session = await verifySession(Permission.READ_PRODUCT);
 
-  const product = await ProductsService.getById(productId, session.companyId);
+  const product = await getProductOrNotFound(productId, session.companyId);
 
   return (
     <>
@@ -123,6 +125,15 @@ async function ProductInfoCardWrapper({ params }: Pick<Props, "params">) {
       />
     </>
   );
+}
+
+async function getProductOrNotFound(productId: string, companyId: string) {
+  try {
+    return await ProductsService.getById(productId, companyId);
+  } catch (error) {
+    if (error instanceof ServiceError) notFound();
+    throw error;
+  }
 }
 
 async function ProductSuppliersTableWrapper({ params, searchParams }: Props) {
@@ -175,7 +186,7 @@ async function ProductVariantsTableWrapper({ params, searchParams }: Props) {
       session.companyId
     ),
     ProductOptionsService.getAllByProduct(productId, session.companyId),
-    ProductsService.getById(productId, session.companyId),
+    getProductOrNotFound(productId, session.companyId),
   ]);
 
   return <ProductVariantsTable promises={promises} productId={productId} />;

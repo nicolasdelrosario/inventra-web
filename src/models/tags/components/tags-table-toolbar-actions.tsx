@@ -18,7 +18,7 @@ export function TagsTableToolbarActions({ table }: Props) {
   const selected = table.getFilteredSelectedRowModel().rows;
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       {selected.length > 0 && (
         <DeleteTagsDialog
           tags={selected.map((row) => row.original)}
