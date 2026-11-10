@@ -6,11 +6,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export function ProductHeaderSkeleton() {
   return (
-    <div className="flex items-start justify-between gap-4">
+    <div className="flex flex-wrap items-start justify-between gap-4 border-b pb-7">
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-2">
           <Button variant="ghost" size="icon" asChild className="-ml-2">
-            <Link href="/dashboard/inventario/productos">
+            <Link href="/dashboard/inventario/productos" aria-label="Volver a productos">
               <ArrowLeft className="size-4" />
             </Link>
           </Button>

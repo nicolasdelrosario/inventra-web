@@ -33,7 +33,7 @@ type Props = {
 
 export default function Page(props: Props) {
   return (
-    <Shell>
+    <Shell className="min-w-0 px-4 pt-8 sm:px-6 sm:pt-10">
       <Suspense fallback={<ProductHeaderSkeleton />}>
         <ProductHeaderWrapper params={props.params} />
       </Suspense>

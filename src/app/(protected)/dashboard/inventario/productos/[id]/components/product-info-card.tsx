@@ -1,4 +1,3 @@
-import { TypographySmall } from "@/components/typography";
 import { formatSolesFromCents } from "@/lib/money";
 import type { ProductsService } from "@/models/products/mvc/service";
 
@@ -49,12 +48,12 @@ function Card({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-lg border bg-background p-4">
-      <TypographySmall className="mb-4 block text-muted-foreground">
+    <section className="min-w-0 border-t pt-4">
+      <h2 className="mb-4 text-base font-semibold tracking-tight">
         {title}
-      </TypographySmall>
+      </h2>
       <div className="flex flex-col gap-3">{children}</div>
-    </div>
+    </section>
   );
 }
 
@@ -66,9 +65,9 @@ function InfoRow({
   value?: string | number | null;
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 text-sm">
+    <div className="flex items-start justify-between gap-4 text-sm">
       <span className="text-muted-foreground">{label}</span>
-      <span className="text-right font-medium">{value ?? "—"}</span>
+      <span className="min-w-0 break-words text-right font-medium">{value ?? "—"}</span>
     </div>
   );
 }

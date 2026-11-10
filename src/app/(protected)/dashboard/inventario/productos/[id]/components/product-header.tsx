@@ -4,7 +4,7 @@ import { ArrowLeft, Check, CircleDashed, Layers, Package } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
 
-import { TypographyH1, TypographyInlineCode } from "@/components/typography";
+import { TypographyInlineCode } from "@/components/typography";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { colorOptions } from "@/lib/colors";
@@ -22,15 +22,15 @@ export function ProductHeader({ product }: Props) {
 
   return (
     <>
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center gap-2">
+      <header className="flex flex-wrap items-start justify-between gap-4 border-b pb-7">
+        <div className="flex min-w-0 flex-1 flex-col gap-3">
+          <div className="flex min-w-0 items-start gap-2">
             <Button variant="ghost" size="icon" asChild className="-ml-2">
-              <Link href="/dashboard/inventario/productos">
+              <Link href="/dashboard/inventario/productos" aria-label="Volver a productos">
                 <ArrowLeft className="size-4" />
               </Link>
             </Button>
-            <TypographyH1>{product.name}</TypographyH1>
+            <h1 className="min-w-0 break-words text-3xl font-semibold tracking-tight sm:text-4xl">{product.name}</h1>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -76,7 +76,7 @@ export function ProductHeader({ product }: Props) {
         <Button variant="outline" size="sm" onClick={() => setSheetOpen(true)}>
           Editar
         </Button>
-      </div>
+      </header>
 
       <UpdateProductSheet
         open={sheetOpen}
