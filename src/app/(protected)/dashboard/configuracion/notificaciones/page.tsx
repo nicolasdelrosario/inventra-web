@@ -18,16 +18,18 @@ export default async function NotificationsPage() {
   );
 
   return (
-    <Shell>
-      <main className="mx-auto grid w-full max-w-6xl gap-6 p-4">
-        <header>
-          <h1 className="text-2xl font-bold">Notificaciones</h1>
+    <Shell className="min-w-0 px-4 pt-8 sm:px-6 sm:pt-10">
+      <div className="col-span-1 grid w-full min-w-0 gap-6">
+        <header className="border-b pb-7">
+          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+            Notificaciones
+          </h1>
           <p className="text-muted-foreground">
             Estado de lectura personal para las alertas de inventario.
           </p>
         </header>
         <InventoryAlertList alerts={alerts} />
-      </main>
+      </div>
     </Shell>
   );
 }
