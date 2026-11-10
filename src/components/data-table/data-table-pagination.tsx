@@ -63,8 +63,14 @@ export function DataTablePagination<TData>({
           </Select>
         </div>
         <div className="flex items-center justify-center text-sm font-medium">
-          Página {table.getState().pagination.pageIndex + 1} de{" "}
-          {table.getPageCount()}
+          {table.getPageCount() === 0 ? (
+            "Página 0 de 0"
+          ) : (
+            <>
+              Página {table.getState().pagination.pageIndex + 1} de{" "}
+              {table.getPageCount() === -1 ? "—" : table.getPageCount()}
+            </>
+          )}
         </div>
         <div className="flex items-center space-x-2">
           <Button
@@ -73,7 +79,7 @@ export function DataTablePagination<TData>({
             size="icon"
             className="hidden size-8 lg:flex"
             onClick={() => table.setPageIndex(0)}
-            disabled={!table.getCanPreviousPage()}
+            disabled={table.getPageCount() === 0 || !table.getCanPreviousPage()}
           >
             <ChevronsLeft />
           </Button>
@@ -83,7 +89,7 @@ export function DataTablePagination<TData>({
             size="icon"
             className="size-8"
             onClick={() => table.previousPage()}
-            disabled={!table.getCanPreviousPage()}
+            disabled={table.getPageCount() === 0 || !table.getCanPreviousPage()}
           >
             <ChevronLeft />
           </Button>
@@ -93,7 +99,7 @@ export function DataTablePagination<TData>({
             size="icon"
             className="size-8"
             onClick={() => table.nextPage()}
-            disabled={!table.getCanNextPage()}
+            disabled={table.getPageCount() === 0 || !table.getCanNextPage()}
           >
             <ChevronRight />
           </Button>
@@ -103,7 +109,7 @@ export function DataTablePagination<TData>({
             size="icon"
             className="hidden size-8 lg:flex"
             onClick={() => table.setPageIndex(table.getPageCount() - 1)}
-            disabled={!table.getCanNextPage()}
+            disabled={table.getPageCount() <= 0 || !table.getCanNextPage()}
           >
             <ChevronsRight />
           </Button>

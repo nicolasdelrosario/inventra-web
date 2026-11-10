@@ -27,11 +27,11 @@ export function DataTable<TData>({
 }: DataTableProps<TData>) {
   return (
     <div
-      className={cn("flex min-w-0 w-full flex-col gap-2.5", className)}
+      className={cn("flex w-full min-w-0 flex-col gap-2.5", className)}
       {...props}
     >
       {children}
-      <div className="min-w-0 overflow-hidden rounded-md border">
+      <div className="relative min-w-0 overflow-hidden rounded-md border">
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
@@ -78,17 +78,23 @@ export function DataTable<TData>({
                 </TableRow>
               ))
             ) : (
-              <TableRow>
+              <TableRow aria-hidden="true">
                 <TableCell
                   colSpan={table.getAllColumns().length}
                   className="h-24 text-center"
-                >
-                  Sin resultados.
-                </TableCell>
+                />
               </TableRow>
             )}
           </TableBody>
         </Table>
+        {!table.getRowModel().rows?.length && (
+          <div
+            className="pointer-events-none absolute inset-x-0 bottom-0 flex h-24 items-center justify-center text-sm text-muted-foreground"
+            role="status"
+          >
+            Sin resultados.
+          </div>
+        )}
       </div>
       <div className="flex flex-col gap-2.5">
         <DataTablePagination table={table} />
