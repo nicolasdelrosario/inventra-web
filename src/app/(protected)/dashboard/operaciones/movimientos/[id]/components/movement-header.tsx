@@ -9,7 +9,6 @@ import {
 import Link from "next/link";
 import * as React from "react";
 
-import { TypographyH1 } from "@/components/typography";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { MOVEMENT_REASON_LABEL, MovementType } from "@/core/constants";
@@ -52,15 +51,15 @@ export function MovementHeader({ movement }: Props) {
   const Icon = config.icon;
 
   return (
-    <div className="flex items-start justify-between gap-4">
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center gap-2">
+    <header className="flex items-start justify-between gap-4 border-b pb-7">
+      <div className="flex min-w-0 flex-col gap-3">
+        <div className="flex min-w-0 items-start gap-2">
           <Button variant="ghost" size="icon" asChild className="-ml-2">
-            <Link href={Routes.movements.path}>
+            <Link href={Routes.movements.path} aria-label="Volver a movimientos">
               <ArrowLeft className="size-4" />
             </Link>
           </Button>
-          <TypographyH1>Detalle de movimiento</TypographyH1>
+          <h1 className="min-w-0 text-3xl font-semibold tracking-tight sm:text-4xl">Detalle de movimiento</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant={config.variant}>
@@ -75,6 +74,6 @@ export function MovementHeader({ movement }: Props) {
           )}
         </div>
       </div>
-    </div>
+    </header>
   );
 }

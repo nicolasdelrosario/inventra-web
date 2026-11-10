@@ -11,7 +11,7 @@ export function MovementInfoCardSkeleton() {
 
 function CardSkeleton({ rows }: { rows: number }) {
   return (
-    <div className="rounded-lg border p-4">
+    <div className="border-t pt-4">
       <Skeleton className="mb-4 h-5 w-36" />
       <div className="flex flex-col gap-3">
         {Array.from({ length: rows }).map((_, i) => (

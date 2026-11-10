@@ -52,20 +52,20 @@ export default async function PurchaseOrderDetailPage({ params }: Props) {
   ]);
 
   return (
-    <Shell>
-      <main className="mx-auto grid w-full max-w-5xl gap-6 p-4">
-        <header className="flex flex-wrap items-start justify-between gap-4">
+    <Shell className="min-w-0 px-4 pt-8 sm:px-6 sm:pt-10">
+      <div className="mx-auto grid w-full max-w-5xl min-w-0 gap-6">
+        <header className="flex flex-wrap items-start justify-between gap-4 border-b pb-7">
           <div>
             <Button asChild size="sm" variant="link" className="mb-2 px-0">
               <Link href="/dashboard/operaciones/ordenes">← Órdenes</Link>
             </Button>
-            <h1 className="text-2xl font-bold">{order.number}</h1>
-            <p className="text-muted-foreground">
+            <h1 className="break-words text-3xl font-semibold tracking-tight sm:text-4xl">{order.number}</h1>
+            <p className="mt-2 text-muted-foreground">
               {PURCHASE_ORDER_STATUSES_LABEL[order.status]}
             </p>
           </div>
         </header>
-        <section className="grid gap-2 rounded-lg border p-4 sm:grid-cols-2">
+        <section className="grid min-w-0 gap-3 border-t pt-4 break-words sm:grid-cols-2">
           <p>
             <strong>Proveedor:</strong> {order.supplierName ?? "No disponible"}
           </p>
@@ -142,7 +142,7 @@ export default async function PurchaseOrderDetailPage({ params }: Props) {
           items={order.items}
           lots={lots}
         />
-      </main>
+      </div>
     </Shell>
   );
 }
