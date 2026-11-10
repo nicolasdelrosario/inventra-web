@@ -263,7 +263,7 @@ export function getSuppliersTableColumns({
       cell: ({ row }) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button size="icon" variant="ghost">
+            <Button size="icon" variant="ghost" aria-label={`Acciones para ${row.original.name}`}>
               <Ellipsis className="size-4" />
             </Button>
           </DropdownMenuTrigger>
