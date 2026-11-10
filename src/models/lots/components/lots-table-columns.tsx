@@ -206,7 +206,11 @@ export function getLotsTableColumns({
       cell: ({ row }) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button size="icon" variant="ghost">
+            <Button
+              size="icon"
+              variant="ghost"
+              aria-label={`Acciones del lote ${row.original.lotNumber}`}
+            >
               <Ellipsis className="size-4" />
             </Button>
           </DropdownMenuTrigger>

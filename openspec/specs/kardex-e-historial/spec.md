@@ -76,3 +76,14 @@ El sistema MUST aplicar separación por empresa y autorización en servidor a le
 #### Scenario: Consulta de historial ajeno
 - **WHEN** se consulta un kardex asociado a una empresa distinta de la activa
 - **THEN** el sistema MUST denegar la consulta sin revelar registros
+
+### Requirement: Lectura fiel de cantidades e importes
+El historial MUST mostrar y exportar las cantidades y los importes registrados para cada evento autorizado, sin sustituir valores existentes por ausencia ni recalcularlos.
+
+#### Scenario: Entrada con costo registrado
+- **WHEN** una persona autorizada consulta o exporta un evento de entrada con cantidad, saldo y costo total registrados
+- **THEN** la tabla y la exportación muestran esos valores del evento correspondiente, respetando el tenant activo y la representación monetaria existente
+
+#### Scenario: Valor ausente o cero
+- **WHEN** un valor registrado es cero o está ausente
+- **THEN** la interfaz distingue el cero de la ausencia sin inventar importes

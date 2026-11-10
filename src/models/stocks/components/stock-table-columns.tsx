@@ -222,7 +222,11 @@ export function getStockTableColumns({
       cell: ({ row }) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button size="icon" variant="ghost">
+            <Button
+              size="icon"
+              variant="ghost"
+              aria-label={`Acciones de stock de ${row.original.productName}`}
+            >
               <Ellipsis className="size-4" />
             </Button>
           </DropdownMenuTrigger>

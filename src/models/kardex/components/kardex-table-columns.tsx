@@ -234,8 +234,8 @@ export function getKardexTableColumns({
     },
 
     {
-      id: "quantityIn",
-      accessorKey: "quantityIn",
+      id: "entryQuantity",
+      accessorKey: "entryQuantity",
 
       header: ({ column }) => (
         <DataTableColumnHeader column={column} label="Entrada" />
@@ -244,7 +244,7 @@ export function getKardexTableColumns({
       cell: ({ cell }) => {
         const value = cell.getValue<number>();
 
-        if (!value) {
+        if (value == null) {
           return <span className="text-muted-foreground">—</span>;
         }
 
@@ -263,8 +263,8 @@ export function getKardexTableColumns({
     },
 
     {
-      id: "quantityOut",
-      accessorKey: "quantityOut",
+      id: "exitQuantity",
+      accessorKey: "exitQuantity",
 
       header: ({ column }) => (
         <DataTableColumnHeader column={column} label="Salida" />
@@ -273,7 +273,7 @@ export function getKardexTableColumns({
       cell: ({ cell }) => {
         const value = cell.getValue<number>();
 
-        if (!value) {
+        if (value == null) {
           return <span className="text-muted-foreground">—</span>;
         }
 
@@ -292,8 +292,8 @@ export function getKardexTableColumns({
     },
 
     {
-      id: "balance",
-      accessorKey: "balance",
+      id: "balanceQuantity",
+      accessorKey: "balanceQuantity",
 
       header: ({ column }) => (
         <DataTableColumnHeader column={column} label="Saldo" />
@@ -302,7 +302,7 @@ export function getKardexTableColumns({
       cell: ({ cell }) => {
         const value = cell.getValue<number>();
 
-        if (!value) {
+        if (value == null) {
           return <span className="text-muted-foreground">—</span>;
         }
 
@@ -325,7 +325,7 @@ export function getKardexTableColumns({
       cell: ({ cell }) => {
         const value = cell.getValue<number | null>();
 
-        if (!value) {
+        if (value == null) {
           return <span className="text-muted-foreground">—</span>;
         }
 
@@ -338,8 +338,8 @@ export function getKardexTableColumns({
     },
 
     {
-      id: "totalCost",
-      accessorKey: "totalCost",
+      id: "totalCostCents",
+      accessorKey: "totalCostCents",
 
       header: ({ column }) => (
         <DataTableColumnHeader column={column} label="Costo Total" />
@@ -348,7 +348,7 @@ export function getKardexTableColumns({
       cell: ({ cell }) => {
         const value = cell.getValue<number | null>();
 
-        if (!value) {
+        if (value == null) {
           return <span className="text-muted-foreground">—</span>;
         }
 
