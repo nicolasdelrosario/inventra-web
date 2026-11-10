@@ -20,8 +20,10 @@ type Props = {
 
 export default function Page(props: Props) {
   return (
-    <Shell>
-      <h1 className="w-full text-2xl font-semibold tracking-tight">Movimientos</h1>
+    <Shell className="min-w-0 px-4 pt-8 sm:px-6 sm:pt-10">
+      <header className="border-b pb-7">
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Movimientos</h1>
+      </header>
       <Suspense
         fallback={
           <DataTableSkeleton
