@@ -12,21 +12,27 @@ type Lot = Lots["data"][number];
 
 type Props = {
   table: Table<Lot>;
+  canCreate: boolean;
+  canDelete: boolean;
 };
 
-export function LotsTableToolbarActions({ table }: Props) {
+export function LotsTableToolbarActions({
+  table,
+  canCreate,
+  canDelete,
+}: Props) {
   const selected = table.getFilteredSelectedRowModel().rows;
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {selected.length > 0 && (
+      {canDelete && selected.length > 0 && (
         <DeleteLotsDialog
           lots={selected.map((r) => r.original)}
           onSuccess={() => table.toggleAllRowsSelected(false)}
         />
       )}
 
-      <CreateLotSheet />
+      {canCreate && <CreateLotSheet />}
 
       <TableExportActions table={table} resource="lots" filename="lots" />
     </div>

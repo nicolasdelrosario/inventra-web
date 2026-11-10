@@ -42,15 +42,19 @@ export type StockRowAction = {
 type Props = {
   products: Products;
   warehouses: Warehouses;
+  canAdjust: boolean;
+  canTransfer: boolean;
   setRowAction: React.Dispatch<React.SetStateAction<StockRowAction | null>>;
 };
 
 export function getStockTableColumns({
   products = [],
   warehouses = [],
+  canAdjust,
+  canTransfer,
   setRowAction,
 }: Props): ColumnDef<Stock>[] {
-  return [
+  const columns: ColumnDef<Stock>[] = [
     {
       id: "select",
       header: ({ table }) => (
@@ -231,23 +235,31 @@ export function getStockTableColumns({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem
-              onSelect={() => setRowAction({ row, variant: "adjust" })}
-            >
-              <SlidersHorizontal className="mr-2 size-4" />
-              Ajustar
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              onSelect={() => setRowAction({ row, variant: "transfer" })}
-            >
-              <ArrowRightLeft className="mr-2 size-4" />
-              Transferir
-            </DropdownMenuItem>
+            {canAdjust && (
+              <DropdownMenuItem
+                onSelect={() => setRowAction({ row, variant: "adjust" })}
+              >
+                <SlidersHorizontal className="mr-2 size-4" />
+                Ajustar
+              </DropdownMenuItem>
+            )}
+            {canAdjust && canTransfer && <DropdownMenuSeparator />}
+            {canTransfer && (
+              <DropdownMenuItem
+                onSelect={() => setRowAction({ row, variant: "transfer" })}
+              >
+                <ArrowRightLeft className="mr-2 size-4" />
+                Transferir
+              </DropdownMenuItem>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       ),
       size: 40,
     },
   ];
+
+  return canAdjust || canTransfer
+    ? columns
+    : columns.filter((column) => column.id !== "actions");
 }

@@ -6,6 +6,7 @@ import { Shell } from "@/components/shell";
 import { verifySession } from "@/lib/dal";
 import { getValidFilters } from "@/lib/data-table";
 import { Permission } from "@/lib/rbac/permissions";
+import { hasPermission } from "@/lib/rbac/roles";
 import { ProductsService } from "@/models/products/mvc/service";
 import { StockTable } from "@/models/stocks/components/stock-table";
 import { StocksService } from "@/models/stocks/mvc/service";
@@ -21,7 +22,9 @@ export default function Page(props: Props) {
   return (
     <Shell className="min-w-0 px-4 pt-8 sm:px-6 sm:pt-10">
       <header className="border-b pb-7">
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Control de stock</h1>
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+          Control de stock
+        </h1>
       </header>
       <Suspense
         fallback={
@@ -58,5 +61,11 @@ async function StocksTableWrapper({ searchParams }: Props) {
     WarehousesService.get(session.companyId),
   ]);
 
-  return <StockTable promises={promises} />;
+  return (
+    <StockTable
+      promises={promises}
+      canAdjust={hasPermission(session.role, Permission.ADJUST_STOCK)}
+      canTransfer={hasPermission(session.role, Permission.TRANSFER_STOCK)}
+    />
+  );
 }

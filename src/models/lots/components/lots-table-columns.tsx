@@ -29,6 +29,8 @@ type Lot = Lots["data"][number];
 type Props = {
   products: Products;
   warehouses: Warehouses;
+  canUpdate: boolean;
+  canDelete: boolean;
   setRowAction: React.Dispatch<
     React.SetStateAction<DataTableRowAction<Lot> | null>
   >;
@@ -37,9 +39,11 @@ type Props = {
 export function getLotsTableColumns({
   products = [],
   warehouses = [],
+  canUpdate,
+  canDelete,
   setRowAction,
 }: Props): ColumnDef<Lot>[] {
-  return [
+  const columns: ColumnDef<Lot>[] = [
     {
       id: "select",
       header: ({ table }) => (
@@ -215,22 +219,30 @@ export function getLotsTableColumns({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem
-              onSelect={() => setRowAction({ row, variant: "update" })}
-            >
-              Editar
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              onSelect={() => setRowAction({ row, variant: "delete" })}
-              className="text-destructive focus:text-destructive"
-            >
-              Eliminar
-            </DropdownMenuItem>
+            {canUpdate && (
+              <DropdownMenuItem
+                onSelect={() => setRowAction({ row, variant: "update" })}
+              >
+                Editar
+              </DropdownMenuItem>
+            )}
+            {canUpdate && canDelete && <DropdownMenuSeparator />}
+            {canDelete && (
+              <DropdownMenuItem
+                onSelect={() => setRowAction({ row, variant: "delete" })}
+                className="text-destructive focus:text-destructive"
+              >
+                Eliminar
+              </DropdownMenuItem>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       ),
       size: 40,
     },
   ];
+
+  return canUpdate || canDelete
+    ? columns
+    : columns.filter((column) => column.id !== "actions");
 }

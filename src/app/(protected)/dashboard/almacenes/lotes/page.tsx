@@ -6,6 +6,7 @@ import { Shell } from "@/components/shell";
 import { verifySession } from "@/lib/dal";
 import { getValidFilters } from "@/lib/data-table";
 import { Permission } from "@/lib/rbac/permissions";
+import { hasPermission } from "@/lib/rbac/roles";
 import { LotsTable } from "@/models/lots/components/lots-table";
 import { LotsService } from "@/models/lots/mvc/service";
 import { lotsSearchParamsCache } from "@/models/lots/schemas";
@@ -21,7 +22,9 @@ export default function Page(props: Props) {
   return (
     <Shell className="min-w-0 px-4 pt-8 sm:px-6 sm:pt-10">
       <header className="border-b pb-7">
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Lotes</h1>
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+          Lotes
+        </h1>
       </header>
       <Suspense
         fallback={
@@ -52,5 +55,12 @@ async function LotsTableToggle({ searchParams }: Props) {
     WarehousesService.get(session.companyId),
   ]);
 
-  return <LotsTable promises={promises} />;
+  return (
+    <LotsTable
+      promises={promises}
+      canCreate={hasPermission(session.role, Permission.CREATE_BATCH)}
+      canUpdate={hasPermission(session.role, Permission.UPDATE_BATCH)}
+      canDelete={hasPermission(session.role, Permission.DELETE_BATCH)}
+    />
+  );
 }

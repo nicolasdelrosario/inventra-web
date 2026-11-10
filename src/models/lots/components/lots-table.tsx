@@ -27,10 +27,19 @@ type Lot = Lots["data"][number];
 
 type Props = {
   promises: Promise<[Lots, Products, Warehouses]>;
+  canCreate: boolean;
+  canUpdate: boolean;
+  canDelete: boolean;
   queryKeys?: Partial<QueryKeys>;
 };
 
-export function LotsTable({ promises, queryKeys }: Props) {
+export function LotsTable({
+  promises,
+  canCreate,
+  canUpdate,
+  canDelete,
+  queryKeys,
+}: Props) {
   const { enableAdvancedFilter, filterFlag } = useFeatureFlags();
 
   const [{ data, pageCount }, products, warehouses] = use(promises);
@@ -44,9 +53,11 @@ export function LotsTable({ promises, queryKeys }: Props) {
       getLotsTableColumns({
         products: products ?? [],
         warehouses: warehouses ?? [],
+        canUpdate,
+        canDelete,
         setRowAction,
       }),
-    [products, warehouses]
+    [canDelete, canUpdate, products, warehouses]
   );
 
   const { table, shallow, debounceMs, throttleMs } = useDataTable({
@@ -66,10 +77,17 @@ export function LotsTable({ promises, queryKeys }: Props) {
 
   return (
     <>
-      <DataTable table={table} actionBar={<LotsTableActionBar table={table} />}>
+      <DataTable
+        table={table}
+        actionBar={<LotsTableActionBar table={table} canDelete={canDelete} />}
+      >
         {enableAdvancedFilter ? (
           <DataTableAdvancedToolbar table={table}>
-            <LotsTableToolbarActions table={table} />
+            <LotsTableToolbarActions
+              table={table}
+              canCreate={canCreate}
+              canDelete={canDelete}
+            />
             <DataTableSortList table={table} align="start" />
             {filterFlag === "advancedFilters" ? (
               <DataTableFilterList
@@ -90,24 +108,32 @@ export function LotsTable({ promises, queryKeys }: Props) {
           </DataTableAdvancedToolbar>
         ) : (
           <DataTableToolbar table={table}>
-            <LotsTableToolbarActions table={table} />
+            <LotsTableToolbarActions
+              table={table}
+              canCreate={canCreate}
+              canDelete={canDelete}
+            />
             <DataTableSortList table={table} align="end" />
           </DataTableToolbar>
         )}
       </DataTable>
 
-      <UpdateLotSheet
-        open={rowAction?.variant === "update"}
-        onOpenChange={() => setRowAction(null)}
-        lot={rowAction?.row.original ?? null}
-      />
-      <DeleteLotsDialog
-        open={rowAction?.variant === "delete"}
-        onOpenChange={() => setRowAction(null)}
-        lots={rowAction?.row.original ? [rowAction.row.original] : []}
-        showTrigger={false}
-        onSuccess={() => rowAction?.row.toggleSelected(false)}
-      />
+      {canUpdate && (
+        <UpdateLotSheet
+          open={rowAction?.variant === "update"}
+          onOpenChange={() => setRowAction(null)}
+          lot={rowAction?.row.original ?? null}
+        />
+      )}
+      {canDelete && (
+        <DeleteLotsDialog
+          open={rowAction?.variant === "delete"}
+          onOpenChange={() => setRowAction(null)}
+          lots={rowAction?.row.original ? [rowAction.row.original] : []}
+          showTrigger={false}
+          onSuccess={() => rowAction?.row.toggleSelected(false)}
+        />
+      )}
     </>
   );
 }

@@ -19,9 +19,10 @@ type Lot = Lots["data"][number];
 
 type Props = {
   table: Table<Lot>;
+  canDelete: boolean;
 };
 
-export function LotsTableActionBar({ table }: Props) {
+export function LotsTableActionBar({ table, canDelete }: Props) {
   const rows = table.getFilteredSelectedRowModel().rows;
   const selectedLots = rows.map((r) => r.original);
 
@@ -59,7 +60,7 @@ export function LotsTableActionBar({ table }: Props) {
           Exportar selección visible
         </ActionBarItem>
 
-        {rows.length > 0 && (
+        {canDelete && rows.length > 0 && (
           <DeleteLotsDialog
             lots={selectedLots}
             onSuccess={() => table.toggleAllRowsSelected(false)}

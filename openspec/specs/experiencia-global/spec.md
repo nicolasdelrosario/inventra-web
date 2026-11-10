@@ -79,3 +79,14 @@ Las tablas paginadas MUST comunicar la ausencia de resultados de manera visible 
 #### Scenario: Paginación vacía
 - **WHEN** una tabla no tiene páginas de resultados
 - **THEN** la interfaz comunica la ausencia de páginas sin mostrar una página actual mayor que el total y no ofrece navegación a páginas inexistentes
+
+### Requirement: Acciones visibles según permisos efectivos
+Las vistas protegidas MUST mostrar affordances de escritura solo cuando el rol vigente tenga el permiso correspondiente; la autorización del servidor sigue siendo obligatoria.
+
+#### Scenario: Rol de solo lectura
+- **WHEN** una persona con permiso de lectura pero sin permisos de escritura consulta stock o lotes
+- **THEN** puede consultar y exportar datos permitidos, pero no se le presentan controles de ajuste, transferencia, creación, edición o eliminación sin autorización
+
+#### Scenario: Rol con permisos parciales
+- **WHEN** una persona tiene solo algunos permisos de escritura de la vista
+- **THEN** se muestran únicamente las acciones correspondientes a esos permisos

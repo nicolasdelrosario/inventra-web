@@ -29,10 +29,17 @@ type Warehouses = Awaited<ReturnType<typeof WarehousesService.get>>;
 
 type Props = {
   promises: Promise<[Stocks, Products, Warehouses]>;
+  canAdjust: boolean;
+  canTransfer: boolean;
   queryKeys?: Partial<QueryKeys>;
 };
 
-export function StockTable({ promises, queryKeys }: Props) {
+export function StockTable({
+  canAdjust,
+  canTransfer,
+  promises,
+  queryKeys,
+}: Props) {
   const { enableAdvancedFilter, filterFlag } = useFeatureFlags();
   const [{ data, pageCount }, products, warehouses] = use(promises);
 
@@ -43,9 +50,11 @@ export function StockTable({ promises, queryKeys }: Props) {
       getStockTableColumns({
         products,
         warehouses,
+        canAdjust,
+        canTransfer,
         setRowAction,
       }),
-    [products, warehouses]
+    [canAdjust, canTransfer, products, warehouses]
   );
 
   const { table, shallow, debounceMs, throttleMs } = useDataTable({
@@ -71,7 +80,11 @@ export function StockTable({ promises, queryKeys }: Props) {
       >
         {enableAdvancedFilter ? (
           <DataTableAdvancedToolbar table={table}>
-            <StockTableToolbarActions table={table} />
+            <StockTableToolbarActions
+              table={table}
+              canAdjust={canAdjust}
+              canTransfer={canTransfer}
+            />
             <DataTableSortList table={table} align="start" />
             {filterFlag === "advancedFilters" ? (
               <DataTableFilterList
@@ -92,21 +105,29 @@ export function StockTable({ promises, queryKeys }: Props) {
           </DataTableAdvancedToolbar>
         ) : (
           <DataTableToolbar table={table}>
-            <StockTableToolbarActions table={table} />
+            <StockTableToolbarActions
+              table={table}
+              canAdjust={canAdjust}
+              canTransfer={canTransfer}
+            />
             <DataTableSortList table={table} align="end" />
           </DataTableToolbar>
         )}
       </DataTable>
-      <AdjustStockSheet
-        open={rowAction?.variant === "adjust"}
-        onOpenChange={() => setRowAction(null)}
-        stock={rowAction?.row.original ?? null}
-      />
-      <TransferStockSheet
-        open={rowAction?.variant === "transfer"}
-        onOpenChange={() => setRowAction(null)}
-        stock={rowAction?.row.original ?? null}
-      />
+      {canAdjust && (
+        <AdjustStockSheet
+          open={rowAction?.variant === "adjust"}
+          onOpenChange={() => setRowAction(null)}
+          stock={rowAction?.row.original ?? null}
+        />
+      )}
+      {canTransfer && (
+        <TransferStockSheet
+          open={rowAction?.variant === "transfer"}
+          onOpenChange={() => setRowAction(null)}
+          stock={rowAction?.row.original ?? null}
+        />
+      )}
     </>
   );
 }

@@ -13,40 +13,56 @@ import type { StocksService } from "@/models/stocks/mvc/service";
 type Stocks = Awaited<ReturnType<typeof StocksService.getAll>>;
 type Stock = Stocks["data"][number];
 
-type Props = { table: Table<Stock> };
+type Props = {
+  table: Table<Stock>;
+  canAdjust: boolean;
+  canTransfer: boolean;
+};
 
-export function StockTableToolbarActions({ table }: Props) {
+export function StockTableToolbarActions({
+  table,
+  canAdjust,
+  canTransfer,
+}: Props) {
   const [showAdjustSheet, setShowAdjustSheet] = React.useState(false);
   const [showTransferSheet, setShowTransferSheet] = React.useState(false);
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <AdjustStockSheet
-        open={showAdjustSheet}
-        onOpenChange={setShowAdjustSheet}
-        stock={null}
-      />
-      <TransferStockSheet
-        open={showTransferSheet}
-        onOpenChange={setShowTransferSheet}
-        stock={null}
-      />
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() => setShowAdjustSheet(true)}
-      >
-        <SlidersHorizontal className="size-4" />
-        Ajustar stock
-      </Button>
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() => setShowTransferSheet(true)}
-      >
-        <ArrowRightLeft className="size-4" />
-        Transferir stock
-      </Button>
+      {canAdjust && (
+        <>
+          <AdjustStockSheet
+            open={showAdjustSheet}
+            onOpenChange={setShowAdjustSheet}
+            stock={null}
+          />
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setShowAdjustSheet(true)}
+          >
+            <SlidersHorizontal className="size-4" />
+            Ajustar stock
+          </Button>
+        </>
+      )}
+      {canTransfer && (
+        <>
+          <TransferStockSheet
+            open={showTransferSheet}
+            onOpenChange={setShowTransferSheet}
+            stock={null}
+          />
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setShowTransferSheet(true)}
+          >
+            <ArrowRightLeft className="size-4" />
+            Transferir stock
+          </Button>
+        </>
+      )}
       <TableExportActions table={table} resource="stocks" filename="stocks" />
     </div>
   );
