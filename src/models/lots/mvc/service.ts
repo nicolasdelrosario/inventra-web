@@ -142,9 +142,11 @@ export abstract class LotsService {
         ? input.sort
             .map((item) => {
               const column =
+                (item.id as string) === "productId" ||
                 (item.id as string) === "productName"
                   ? products.name
-                  : (item.id as string) === "warehouseName"
+                  : (item.id as string) === "warehouseId" ||
+                      (item.id as string) === "warehouseName"
                     ? warehouses.name
                     : columns[item.id as keyof typeof columns];
 

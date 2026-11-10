@@ -238,7 +238,12 @@ export abstract class KardexService {
             .map((item) => {
               const sortId = String(item.id);
 
-              const column = columns[sortId as keyof typeof columns];
+              const column =
+                sortId === "productId"
+                  ? products.name
+                  : sortId === "warehouseId"
+                    ? warehouses.name
+                    : columns[sortId as keyof typeof columns];
 
               if (!column) return null;
 
