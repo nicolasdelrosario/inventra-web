@@ -38,6 +38,10 @@ export default async function Page() {
     1,
     ...(metrics.activity ?? []).flatMap((item) => [item.entry, item.exit])
   );
+  const warehouseMax = Math.max(
+    1,
+    ...(metrics.stockByWarehouse ?? []).map((item) => item.variants)
+  );
 
   return (
     <div className="mx-auto grid w-full max-w-6xl gap-8 px-4 py-8 sm:px-6 sm:py-10">
@@ -102,6 +106,16 @@ export default async function Page() {
       {visible.stockByWarehouse && metrics.stockByWarehouse && (
         <section aria-labelledby="warehouse-stock-heading" className="grid gap-4 border-t pt-5">
           <h2 id="warehouse-stock-heading" className="text-xl font-semibold tracking-tight">Variantes con existencias por almacén</h2>
+          <div aria-hidden="true" className="grid gap-3">
+            {metrics.stockByWarehouse.map((item) => (
+              <div key={item.warehouse} className="grid grid-cols-[minmax(0,1fr)_3rem] items-center gap-3">
+                <div className="h-3 rounded bg-muted">
+                  <div className="h-full rounded bg-primary" style={{ width: `${(item.variants / warehouseMax) * 100}%` }} />
+                </div>
+                <span className="text-right text-sm tabular-nums">{item.variants}</span>
+              </div>
+            ))}
+          </div>
           <table className="w-full text-sm">
             <caption className="sr-only">Cantidad de variantes con existencia positiva en cada almacén</caption>
             <thead><tr><th scope="col" className="text-left">Almacén</th><th scope="col" className="text-right">Variantes con stock</th></tr></thead>
