@@ -461,7 +461,7 @@ export abstract class MovementsService {
       month: "2-digit",
       day: "2-digit",
     }).format(new Date());
-    const expirationCutoff = new Date(`${todayInLima}T05:00:00.000Z`);
+    const expirationStart = new Date(`${todayInLima}T05:00:00.000Z`);
     for (const item of data.items) {
       const [product] = await tx
         .select({ hasLots: products.hasLots })
@@ -486,7 +486,7 @@ export abstract class MovementsService {
           eq(lots.variantId, item.variantId),
           eq(lots.warehouseId, warehouseId),
           gt(lots.currentQuantity, 0),
-          sql`(${lots.expirationDate} IS NULL OR ${lots.expirationDate} < ${expirationCutoff})`
+          sql`(${lots.expirationDate} IS NULL OR ${lots.expirationDate} >= ${expirationStart})`
         ))
         .orderBy(asc(lots.createdAt), asc(lots.id))
         .for("update");

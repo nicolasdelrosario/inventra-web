@@ -1,0 +1,243 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import test from "node:test";
+
+const databaseUrl = process.env.TEST_MOVEMENTS_LOTS_DATABASE_URL;
+
+test("movement lot allocation is FEFO/FIFO, atomic on shortage, transferable and serialized", {
+  skip: !databaseUrl
+    ? "Set TEST_MOVEMENTS_LOTS_DATABASE_URL to a disposable loopback PostgreSQL database named movements_lots_test"
+    : false,
+}, async () => {
+  const target = new URL(databaseUrl!);
+  assert.ok(["127.0.0.1", "localhost", "::1"].includes(target.hostname));
+  assert.equal(target.pathname, "/movements_lots_test");
+  assert.equal(process.env.INTEGRATION_ALLOW_SCHEMA_RESET, "1");
+  Object.assign(process.env, {
+    NODE_ENV: "test",
+    DATABASE_URL: databaseUrl,
+    JWT_SECRET: "movement-lots-integration-test-only",
+    NEXT_PUBLIC_API_URL: "http://localhost:3000",
+  });
+
+  const { Client } = await import("pg");
+  const client = new Client({ connectionString: databaseUrl });
+  await client.connect();
+  let appDb: { $client: { end: () => Promise<void> } } | undefined;
+  const marker = randomUUID();
+  try {
+    const existingTables = await client.query(
+      "select table_name from information_schema.tables where table_schema='public' and table_type='BASE TABLE'"
+    );
+    if (existingTables.rowCount === 0) {
+      const ddl = execFileSync("./node_modules/.bin/drizzle-kit", ["export", "--dialect", "postgresql", "--schema", "./src/server/db/schema.ts"], {
+        encoding: "utf8",
+        env: process.env,
+      });
+      await client.query(ddl);
+    } else {
+      const tableNames = new Set(existingTables.rows.map((row: { table_name: string }) => row.table_name));
+      for (const tableName of ["users", "companies", "memberships", "products", "product_variants", "warehouses", "lots", "stock", "movements", "movement_items", "kardex", "audit_events"]) {
+        assert.ok(tableNames.has(tableName), `existing database is not the Inventra test schema: missing ${tableName}`);
+      }
+    }
+
+    const [{ db }, schema, { MovementsService }, { MovementReason, MovementType, UserRole }] = await Promise.all([
+      import("../src/server/db"),
+      import("../src/server/db/schema"),
+      import("../src/models/movements/mvc/service"),
+      import("../src/core/constants"),
+    ]);
+    appDb = db;
+
+    const [company] = await db.insert(schema.companies).values({ name: marker, country: "PE" }).returning();
+    const [user] = await db.insert(schema.users).values({
+      name: marker,
+      paternalLastName: "Test",
+      maternalLastName: "Actor",
+      email: `${marker}@test.invalid`,
+      password: "not-authenticatable",
+    }).returning();
+    assert.ok(company && user);
+    await db.insert(schema.memberships).values({ companyId: company.id, userId: user.id, role: UserRole.ADMIN });
+    const [origin, destination] = await db.insert(schema.warehouses).values([
+      { companyId: company.id, name: `${marker}-origin` },
+      { companyId: company.id, name: `${marker}-destination` },
+    ]).returning();
+    const [product] = await db.insert(schema.products).values({
+      companyId: company.id,
+      name: marker,
+      sku: marker,
+      hasLots: true,
+    }).returning();
+    assert.ok(origin && destination && product);
+    const [variant] = await db.insert(schema.productVariants).values({
+      companyId: company.id,
+      productId: product.id,
+      name: marker,
+      sku: `${marker}-variant`,
+      costPriceCents: 100,
+    }).returning();
+    assert.ok(variant);
+
+    const addLot = async (lotNumber: string, quantity: number, expirationDate: Date | null, createdAt: Date) => {
+      const [lot] = await db.insert(schema.lots).values({
+        companyId: company.id,
+        productId: product.id,
+        variantId: variant.id,
+        warehouseId: origin.id,
+        lotNumber,
+        initialQuantity: 0,
+        currentQuantity: 0,
+        expirationDate,
+        createdAt,
+        updatedAt: createdAt,
+      }).returning();
+      assert.ok(lot);
+      if (quantity > 0) {
+        await MovementsService.create({
+          type: MovementType.ENTRY,
+          reason: MovementReason.PURCHASE,
+          warehouseDestinationId: origin.id,
+          items: [{ productId: product.id, variantId: variant.id, lotId: lot.id, quantity, unitCostCents: 1 }],
+        }, company.id, user.id);
+      }
+      return lot;
+    };
+    const now = Date.now();
+    const todayInLima = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/Lima",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date(now));
+    const expirationOnDayOffset = (offset: number) => {
+      const date = new Date(`${todayInLima}T12:00:00.000Z`);
+      date.setUTCDate(date.getUTCDate() + offset);
+      return new Date(`${date.toISOString().slice(0, 10)}T05:00:00.000Z`);
+    };
+    const expired = await addLot("expired", 7, expirationOnDayOffset(-1), new Date(now - 5_000));
+    await addLot("soon", 2, expirationOnDayOffset(1), new Date(now - 4_000));
+    await addLot("later", 4, expirationOnDayOffset(20), new Date(now - 3_000));
+    await addLot("undated-old", 2, null, new Date(now - 2_000));
+    await addLot("undated-new", 3, null, new Date(now - 1_000));
+
+    const exit = (quantity: number) => MovementsService.create({
+      type: MovementType.EXIT,
+      reason: MovementReason.SALE,
+      warehouseOriginId: origin.id,
+      items: [{ productId: product.id, variantId: variant.id, lotId: null, quantity, unitCostCents: 0 }],
+    }, company.id, user.id);
+
+    await exit(3);
+    const firstAllocation = await client.query(
+      "select l.lot_number, mi.quantity from movement_items mi join lots l on l.id=mi.lot_id where mi.movement_id=(select id from movements where company_id=$1 and type='exit' order by created_at desc limit 1) order by l.expiration_date nulls last, l.created_at, l.id",
+      [company.id]
+    );
+    assert.deepEqual(firstAllocation.rows, [
+      { lot_number: "soon", quantity: 2 },
+      { lot_number: "later", quantity: 1 },
+    ]);
+
+    await exit(7);
+    const secondAllocation = await client.query(
+      "select l.lot_number, mi.quantity from movement_items mi join lots l on l.id=mi.lot_id where mi.movement_id=(select id from movements where company_id=$1 and type='exit' order by created_at desc limit 1) order by l.expiration_date nulls last, l.created_at, l.id",
+      [company.id]
+    );
+    assert.deepEqual(secondAllocation.rows, [
+      { lot_number: "later", quantity: 3 },
+      { lot_number: "undated-old", quantity: 2 },
+      { lot_number: "undated-new", quantity: 2 },
+    ]);
+    const [expiredLot] = await db.select().from(schema.lots).where((await import("drizzle-orm")).eq(schema.lots.id, expired.id));
+    assert.equal(expiredLot?.currentQuantity, 7);
+
+    const transferable = await addLot("transfer", 3, expirationOnDayOffset(5), new Date(now));
+    const beforeTransferValue = (await client.query(
+      "select coalesce(sum(balance_value_cents),0)::int value from (select distinct on(company_id,product_id,variant_id,warehouse_id) company_id,product_id,variant_id,warehouse_id,balance_value_cents from kardex where company_id=$1 order by company_id,product_id,variant_id,warehouse_id,sequence desc) current_balances",
+      [company.id]
+    )).rows[0].value;
+    const transfer = await MovementsService.create({
+      type: MovementType.TRANSFER,
+      reason: MovementReason.MANUAL,
+      warehouseOriginId: origin.id,
+      warehouseDestinationId: destination.id,
+      items: [{ productId: product.id, variantId: variant.id, lotId: null, quantity: 2, unitCostCents: 0 }],
+    }, company.id, user.id);
+    const destinationLot = await client.query(
+      "select id,current_quantity from lots where company_id=$1 and warehouse_id=$2 and lot_number=$3",
+      [company.id, destination.id, transferable.lotNumber]
+    );
+    assert.equal(destinationLot.rowCount, 1);
+    assert.equal(destinationLot.rows[0].current_quantity, 2);
+    const transferKardex = await client.query("select count(*)::int count from kardex where movement_id=$1", [transfer.id]);
+    assert.equal(transferKardex.rows[0].count, 2);
+    const afterTransferValue = (await client.query(
+      "select coalesce(sum(balance_value_cents),0)::int value from (select distinct on(company_id,product_id,variant_id,warehouse_id) company_id,product_id,variant_id,warehouse_id,balance_value_cents from kardex where company_id=$1 order by company_id,product_id,variant_id,warehouse_id,sequence desc) current_balances",
+      [company.id]
+    )).rows[0].value;
+    assert.equal(afterTransferValue, beforeTransferValue);
+
+    const itemCountBeforeShortage = (await client.query("select count(*)::int count from movement_items where company_id=$1", [company.id])).rows[0].count;
+    const balancesBeforeShortage = (await client.query("select coalesce(sum(current_quantity),0)::int quantity from lots where company_id=$1 and warehouse_id=$2", [company.id, origin.id])).rows[0].quantity;
+    await assert.rejects(exit(100), /Stock insuficiente en lotes vigentes/);
+    assert.equal((await client.query("select count(*)::int count from movement_items where company_id=$1", [company.id])).rows[0].count, itemCountBeforeShortage);
+    assert.equal((await client.query("select coalesce(sum(current_quantity),0)::int quantity from lots where company_id=$1 and warehouse_id=$2", [company.id, origin.id])).rows[0].quantity, balancesBeforeShortage);
+
+    const [concurrentProduct] = await db.insert(schema.products).values({
+      companyId: company.id,
+      name: `${marker}-concurrent`,
+      sku: `${marker}-concurrent`,
+      hasLots: true,
+    }).returning();
+    assert.ok(concurrentProduct);
+    const [concurrentVariant] = await db.insert(schema.productVariants).values({
+      companyId: company.id,
+      productId: concurrentProduct.id,
+      name: marker,
+      sku: `${marker}-concurrent-variant`,
+      costPriceCents: 100,
+    }).returning();
+    assert.ok(concurrentVariant);
+    const [concurrentLot] = await db.insert(schema.lots).values({
+      companyId: company.id,
+      productId: concurrentProduct.id,
+      variantId: concurrentVariant.id,
+      warehouseId: origin.id,
+      lotNumber: `${marker}-concurrent-lot`,
+      initialQuantity: 0,
+      currentQuantity: 0,
+      expirationDate: null,
+    }).returning();
+    assert.ok(concurrentLot);
+    await MovementsService.create({
+      type: MovementType.ENTRY,
+      reason: MovementReason.PURCHASE,
+      warehouseDestinationId: origin.id,
+      items: [{ productId: concurrentProduct.id, variantId: concurrentVariant.id, lotId: concurrentLot.id, quantity: 5, unitCostCents: 1 }],
+    }, company.id, user.id);
+    const concurrentExit = () => MovementsService.create({
+      type: MovementType.EXIT,
+      reason: MovementReason.SALE,
+      warehouseOriginId: origin.id,
+      items: [{ productId: concurrentProduct.id, variantId: concurrentVariant.id, lotId: null, quantity: 4, unitCostCents: 0 }],
+    }, company.id, user.id);
+    const concurrentResults = await Promise.allSettled([concurrentExit(), concurrentExit()]);
+    assert.equal(concurrentResults.filter((result) => result.status === "fulfilled").length, 1);
+    assert.equal(concurrentResults.filter((result) => result.status === "rejected").length, 1);
+    const concurrentBalance = await client.query(
+      "select s.quantity stock_quantity,l.current_quantity lot_quantity from stock s join lots l on l.company_id=s.company_id and l.product_id=s.product_id and l.variant_id=s.variant_id and l.warehouse_id=s.warehouse_id where s.company_id=$1 and s.product_id=$2",
+      [company.id, concurrentProduct.id]
+    );
+    assert.deepEqual(concurrentBalance.rows[0], { stock_quantity: 1, lot_quantity: 1 });
+  } finally {
+    if (appDb) {
+      await client.query("delete from audit_events where company_id in (select id from companies where name=$1)", [marker]);
+      await client.query("delete from companies where name like $1", [`${marker}%`]);
+      await client.query("delete from users where email=$1", [`${marker}@test.invalid`]);
+      await appDb.$client.end();
+    }
+    await client.end();
+  }
+});
