@@ -1,0 +1,46 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+
+test("homepage keeps its primary navigation and hero actions usable", async () => {
+  const [page, header, hero, cta, landing, appHeader, themeToggle] =
+    await Promise.all([
+      readFile("src/app/page.tsx", "utf8"),
+      readFile("src/components/layout/header.tsx", "utf8"),
+      readFile("src/components/layout/hero.tsx", "utf8"),
+      readFile("src/components/layout/cta.tsx", "utf8"),
+      readFile("src/config/landing.ts", "utf8"),
+      readFile(
+        "src/app/(protected)/dashboard/components/layout/app-header.tsx",
+        "utf8"
+      ),
+      readFile("src/components/providers/theme-toggle.tsx", "utf8"),
+    ]);
+
+  assert.match(page, /<Header\s*\/>[\s\S]*<Hero\s*\/>/);
+  assert.match(landing, /href:\s*["']#features["']/);
+  assert.match(landing, /href:\s*["']#faq["']/);
+  assert.match(hero, /href=\{Routes\.login\.path\}/);
+  assert.match(hero, /href="?#features/);
+  assert.doesNotMatch(hero, /<canvas\b/i);
+  assert.doesNotMatch(hero + cta, /Ver demo/i);
+  assert.match(hero, /getWhatsAppUrl\s*\(\s*WA_MSG_COMENZAR\s*\)/);
+  assert.match(cta, /getWhatsAppUrl\s*\(\s*WA_MSG_COMENZAR\s*\)/);
+  assert.match(header, /<header\b[^>]*className={`sticky/);
+  assert.match(header, /Math\.sign\(delta\)/);
+  assert.match(header, /aria-hidden={!visible}/);
+  assert.match(header, /inert={!visible}/);
+  assert.doesNotMatch(
+    header,
+    /<header\b[^>]*className="[^"]*\b(?:hidden|invisible|opacity-0)\b/
+  );
+  assert.match(header, /<ThemeToggle\s*\/>/);
+  assert.match(
+    appHeader,
+    /<ThemeToggle\s*\/>[\s\S]*aria-label="Notificaciones"/
+  );
+  assert.match(themeToggle, /aria-label="Cambiar tema claro u oscuro"/);
+  assert.match(themeToggle, /className="block dark:hidden"/);
+  assert.match(themeToggle, /className="hidden dark:block"/);
+  assert.match(themeToggle, /setTheme\(isDark \? "light" : "dark"\)/);
+});

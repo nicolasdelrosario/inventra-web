@@ -111,9 +111,9 @@ export const faqs: Faq[] = [
       "Al activar el control por lotes en un producto, cada movimiento puede asociarse a un número de lote con fecha de fabricación y vencimiento. Puedes consultar el saldo actual por lote y recibir alertas de productos próximos a vencer.",
   },
   {
-    question: "¿Puedo tener varios usuarios con distintos roles?",
+    question: "¿Cómo se gestionan los accesos de un equipo?",
     answer:
-      "Sí. Cada empresa puede agregar miembros con roles diferenciados: Viewer, Editor o Admin. Las membresías controlan qué puede ver o modificar cada usuario dentro de la plataforma.",
+      "Inventra permite trabajar con roles diferenciados (Viewer, Editor o Admin), que controlan qué puede ver o modificar cada usuario dentro de la plataforma. El acceso se realiza mediante el inicio de sesión habilitado para tu empresa.",
   },
   {
     question: "¿Cómo se manejan las órdenes de compra?",

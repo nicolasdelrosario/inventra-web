@@ -1,164 +1,155 @@
 "use client";
 
-import { motion, useMotionValueEvent, useScroll } from "framer-motion";
 import { Menu, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
-import { TypographySmall } from "@/components/typography";
+import { ThemeToggle } from "@/components/providers/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { navLinks } from "@/config/landing";
-import { WA_MSG_COMENZAR } from "@/core/constants";
 import { Routes } from "@/core/routes";
-import { getWhatsAppUrl } from "@/lib/whatsapp";
 
 export function Header() {
-  const [visible, setVisible] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const { scrollY } = useScroll();
+  const [visible, setVisible] = useState(true);
+  const headerRef = useRef<HTMLElement>(null);
+  const lastScrollY = useRef(0);
+  const directionStartY = useRef(0);
+  const scrollDirection = useRef(0);
 
-  useMotionValueEvent(scrollY, "change", (latest) => {
-    setVisible(latest > 80);
-    if (latest <= 80) setMenuOpen(false);
-  });
+  useEffect(() => {
+    function handleScroll() {
+      const currentY = window.scrollY;
+      const delta = currentY - lastScrollY.current;
+      lastScrollY.current = currentY;
 
-  const WA_URL = getWhatsAppUrl(WA_MSG_COMENZAR);
+      if (currentY <= 80) {
+        scrollDirection.current = 0;
+        directionStartY.current = currentY;
+        setVisible(true);
+        return;
+      }
+
+      const activeElement = document.activeElement;
+      const hasKeyboardFocus =
+        activeElement instanceof HTMLElement &&
+        headerRef.current?.contains(activeElement) &&
+        activeElement.matches(":focus-visible");
+
+      if (menuOpen || hasKeyboardFocus) {
+        setVisible(true);
+        return;
+      }
+
+      const direction = Math.sign(delta);
+      if (!direction) return;
+
+      if (direction !== scrollDirection.current) {
+        scrollDirection.current = direction;
+        directionStartY.current = currentY;
+        return;
+      }
+
+      if (Math.abs(currentY - directionStartY.current) < 12) return;
+
+      setVisible(direction < 0);
+      directionStartY.current = currentY;
+    }
+
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, [menuOpen]);
 
   return (
-    <motion.header
+    <header
+      ref={headerRef}
       aria-hidden={!visible}
-      initial={{ y: -100, opacity: 0 }}
-      animate={visible ? { y: 0, opacity: 1 } : { y: -100, opacity: 0 }}
-      transition={{ duration: 0.4, ease: "easeInOut" }}
       inert={!visible}
-      className="fixed top-0 right-0 left-0 z-50 flex justify-center px-6 pt-4"
+      className={`sticky top-0 z-50 border-b border-border bg-background transition-transform duration-200 motion-reduce:transition-none ${visible ? "translate-y-0" : "-translate-y-[calc(100%+2px)]"}`}
     >
-      <div className="w-full max-w-5xl overflow-hidden rounded-2xl border border-border/40 bg-background/80 shadow-lg backdrop-blur-md dark:border-border/60 dark:bg-background/70">
-        <div className="flex items-center justify-between px-5 py-3">
-          <Link
-            href={Routes.home.path}
-            className="flex items-center gap-2 text-foreground transition-opacity hover:opacity-80"
-          >
-            <Image
-              src="/logo.png"
-              alt="Inventra Logo"
-              width={48}
-              height={48}
-              className="h-6 w-6"
-            />
-            <TypographySmall className="font-semibold tracking-[0.2em] uppercase">
-              Inventra
-            </TypographySmall>
-          </Link>
-
+      <div className="mx-auto flex min-h-20 max-w-7xl items-center justify-between px-6 md:px-10">
+        <Link
+          href={Routes.home.path}
+          className="flex items-center gap-3 rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          aria-label="Inventra, inicio"
+        >
+          <Image
+            src="/logo.png"
+            alt=""
+            width={40}
+            height={40}
+            className="h-9 w-9"
+            priority
+          />
+          <span className="text-lg font-semibold tracking-tight">Inventra</span>
+        </Link>
+        <div className="flex items-center gap-2">
+          <ThemeToggle />
           <nav
-            className="hidden items-center gap-1 md:flex"
+            className="hidden items-center gap-8 md:flex"
             aria-label="Navegación principal"
           >
-            {navLinks.map((link) => (
+            {navLinks.map(({ label, href }) => (
               <Link
-                key={link.label}
-                href={link.href}
-                className="rounded-full px-4 py-1.5 text-xs font-medium tracking-[0.15em] text-foreground/60 uppercase transition-colors hover:bg-primary/10 hover:text-foreground"
+                key={label}
+                href={href}
+                className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
               >
-                {link.label}
+                {label}
               </Link>
             ))}
-          </nav>
-
-          <div className="flex items-center gap-2">
-            <Button
-              size="sm"
-              variant="ghost"
-              className="hidden rounded-full px-5 text-xs tracking-[0.2em] uppercase md:inline-flex"
-              asChild
-            >
+            <Button asChild size="sm" className="rounded-md px-5">
               <Link href={Routes.login.path}>Iniciar sesión</Link>
             </Button>
-
-            <Button
-              size="sm"
-              className="hidden rounded-full px-5 text-xs tracking-[0.2em] uppercase md:inline-flex"
-              asChild
-            >
-              <Link href={WA_URL} target="_blank" rel="noopener noreferrer">
-                Contactar por WhatsApp
-              </Link>
-            </Button>
-
-            <Button
-              size="icon"
-              variant="ghost"
-              className="h-8 w-8 rounded-full md:hidden"
-              onClick={() => setMenuOpen((v) => !v)}
-              aria-label={menuOpen ? "Cerrar menú" : "Abrir menú"}
-              aria-expanded={menuOpen}
-              aria-controls="mobile-navigation"
-            >
-              <motion.div
-                animate={{ rotate: menuOpen ? 90 : 0 }}
-                transition={{ duration: 0.2 }}
-              >
-                {menuOpen ? (
-                  <X className="h-4 w-4" />
-                ) : (
-                  <Menu className="h-4 w-4" />
-                )}
-              </motion.div>
-            </Button>
-          </div>
-        </div>
-
-        <motion.div
-          initial={false}
-          id="mobile-navigation"
-          aria-hidden={!menuOpen}
-          inert={!menuOpen}
-          animate={
-            menuOpen
-              ? { height: "auto", opacity: 1 }
-              : { height: 0, opacity: 0 }
-          }
-          transition={{ duration: 0.3, ease: "easeInOut" }}
-          className="overflow-hidden md:hidden"
-        >
-          <nav
-            className="flex flex-col gap-1 border-t border-border/40 px-4 py-3"
-            aria-label="Navegación móvil"
+          </nav>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            className="md:hidden"
+            onClick={() => setMenuOpen((open) => !open)}
+            aria-label={menuOpen ? "Cerrar menú" : "Abrir menú"}
+            aria-expanded={menuOpen}
+            aria-controls="mobile-navigation"
           >
-            {navLinks.map((link) => (
-              <Link
-                key={link.label}
-                href={link.href}
-                onClick={() => setMenuOpen(false)}
-                className="rounded-xl px-4 py-2.5 text-xs font-medium tracking-[0.15em] text-foreground/60 uppercase transition-colors hover:bg-primary/10 hover:text-foreground"
-              >
-                {link.label}
-              </Link>
+            <span className="sr-only">
+              {menuOpen ? "Cerrar menú" : "Abrir menú"}
+            </span>
+            {menuOpen ? (
+              <X aria-hidden className="h-4 w-4" />
+            ) : (
+              <Menu aria-hidden className="h-4 w-4" />
+            )}
+          </Button>
+        </div>
+      </div>
+      {menuOpen && (
+        <nav
+          id="mobile-navigation"
+          className="border-t border-border px-6 py-4 md:hidden"
+          aria-label="Navegación móvil"
+        >
+          <ul className="mx-auto flex max-w-7xl flex-col gap-1">
+            {navLinks.map(({ label, href }) => (
+              <li key={label}>
+                <Link
+                  href={href}
+                  onClick={() => setMenuOpen(false)}
+                  className="block rounded-md px-3 py-3 text-sm hover:bg-muted"
+                >
+                  {label}
+                </Link>
+              </li>
             ))}
-            <div className="mt-2 flex flex-col gap-2 pb-1">
-              <Button
-                size="sm"
-                variant="outline"
-                className="w-full rounded-full text-xs tracking-[0.2em] uppercase"
-                asChild
-              >
+            <li className="pt-2">
+              <Button asChild className="w-full">
                 <Link href={Routes.login.path}>Iniciar sesión</Link>
               </Button>
-              <Button
-                size="sm"
-                className="w-full rounded-full text-xs tracking-[0.2em] uppercase"
-                asChild
-              >
-                <Link href={WA_URL} target="_blank" rel="noopener noreferrer">
-                  Contactar por WhatsApp
-                </Link>
-              </Button>
-            </div>
-          </nav>
-        </motion.div>
-      </div>
-    </motion.header>
+            </li>
+          </ul>
+        </nav>
+      )}
+    </header>
   );
 }

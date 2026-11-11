@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import * as React from "react";
 
+import { ThemeToggle } from "@/components/providers/theme-toggle";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -26,9 +27,12 @@ export function AppHeader() {
 
   return (
     <header className="flex min-h-16 shrink-0 items-center justify-between gap-2 border-b px-4 sm:px-6">
-      <div className="min-w-0 flex items-center gap-2">
+      <div className="flex min-w-0 items-center gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <SidebarTrigger className="-ml-1 size-10" aria-label="Abrir o cerrar navegación" />
+          <SidebarTrigger
+            className="-ml-1 size-10"
+            aria-label="Abrir o cerrar navegación"
+          />
 
           <Separator
             orientation="vertical"
@@ -59,14 +63,17 @@ export function AppHeader() {
           </Breadcrumb>
         </div>
       </div>
-      <Button asChild size="icon" variant="ghost">
-        <Link
-          href="/dashboard/configuracion/notificaciones"
-          aria-label="Notificaciones"
-        >
-          <Bell aria-hidden="true" />
-        </Link>
-      </Button>
+      <div className="flex shrink-0 items-center gap-1">
+        <ThemeToggle />
+        <Button asChild size="icon" variant="ghost">
+          <Link
+            href="/dashboard/configuracion/notificaciones"
+            aria-label="Notificaciones"
+          >
+            <Bell aria-hidden="true" />
+          </Link>
+        </Button>
+      </div>
     </header>
   );
 }

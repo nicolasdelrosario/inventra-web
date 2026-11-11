@@ -69,6 +69,7 @@ La portada y las pantallas de acceso usan una jerarquía editorial sobria para h
 La interfaz se apoya en superficies planas, bordes discretos y módulos de información legibles, no en efectos decorativos continuos. El mismo shell contiene inicio de sesión, recuperación, restablecimiento y onboarding; cada recorrido conserva su contenido, controles y estados. La muestra de inventario de la portada es explícitamente ilustrativa.
 
 **Key Characteristics:**
+
 - Jerarquía tipográfica marcada sobre una base neutral.
 - Morado reservado para acciones y énfasis funcional.
 - Ejemplos de inventario identificados como ilustrativos, no como datos reales.
@@ -80,10 +81,12 @@ La interfaz se apoya en superficies planas, bordes discretos y módulos de infor
 El tema combina el acento morado existente con neutrales de alto contraste; el modo oscuro ajusta las superficies y el acento en `src/app/globals.css`.
 
 ### Primary
+
 - **Morado de acción**: color primario para botones, enlaces destacados y acentos de la portada.
 - **Violeta claro de portada en modo oscuro** (`#c4b5fd`): variante real `violet-300`, aplicada a énfasis de texto e iconos de la portada cuando el tema está oscuro.
 
 ### Neutral
+
 - **Fondo y texto**: superficies principales claras y texto oscuro; su inversión está definida por las variables `.dark`.
 - **Superficie de tarjeta**: fondo de tarjetas y paneles.
 - **Muted**: fondos secundarios y texto auxiliar para jerarquía sin competir con el contenido.
@@ -98,6 +101,7 @@ El tema combina el acento morado existente con neutrales de alto contraste; el m
 **Character:** Sans serif funcional con títulos compactos y pesados; el texto secundario usa menor contraste para sostener lectura y jerarquía.
 
 ### Hierarchy
+
 - **Display** (600, 4.5rem, 1.04): titular principal, reducido en pantallas pequeñas mediante tamaños responsive.
 - **Headline** (600, hasta 3rem): encabezados de sección y bloques de contenido.
 - **Body** (normal, 1rem): lectura general; párrafos de portada pueden usar 1.125rem y mayor interlineado.
@@ -109,12 +113,14 @@ La portada usa un contenedor centrado de hasta `80rem`, con padding horizontal d
 
 Las cinco rutas de acceso y onboarding reutilizan `src/app/(auth)/auth-layout.tsx`: logo arriba, una columna en móvil y composición editorial de dos columnas desde `lg`. El mensaje de marca queda oculto en móvil para que los formularios y acciones sean prioritarios. La creación de empresa conserva un formulario de dos columnas cuando el ancho lo permite.
 
-La navegación de escritorio aparece desde `md`; en móvil se reemplaza por un botón que abre navegación vertical accesible. El pie apila sus grupos en pantallas estrechas y los distribuye en fila desde `sm`.
+La navegación de escritorio aparece desde `md`; en móvil se reemplaza por un botón que abre navegación vertical accesible. En la portada, el header comienza visible, se oculta al desplazarse hacia abajo y reaparece al subir; permanece visible con el menú móvil abierto o con foco de teclado dentro. Un botón sol/luna cambia de tema en la portada y junto a notificaciones en dashboard, usando la preferencia persistida por `next-themes`. El pie apila sus grupos en pantallas estrechas y los distribuye en fila desde `sm`.
 
 ### Acceso y onboarding
+
 Las cinco rutas comparten marca, espaciado y marco neutral. Recuperación y restablecimiento conservan sus respuestas genéricas y protección de token; crear y seleccionar empresa mantienen sus validaciones y estados. El acento de texto usa violeta claro en modo oscuro.
 
 ### Dashboard y navegación operativa
+
 El área protegida conserva una navegación lateral con marca y empresa activa, ruta visible en la cabecera y menú móvil desplegable. El resumen usa un título claro, métricas reales en columnas separadas por reglas finas y una sección de alertas; en móvil las métricas pasan a dos columnas. La composición es plana y prioriza lectura y acciones operativas sobre decoración.
 
 ## Elevation & Depth
@@ -128,6 +134,7 @@ Los controles usan esquinas suavemente redondeadas derivadas del radio base de `
 ## Components
 
 ### Buttons
+
 - **Carácter:** controles compactos y claros, con variantes semánticas del componente compartido `src/components/ui/button.tsx`.
 - **Shape:** radio por defecto `0.625rem`; la portada ajusta algunos botones a `md`.
 - **Primary:** fondo morado y texto primario de contraste; tamaño predeterminado de `2rem` de alto, con tamaños mayores para CTA.
@@ -135,27 +142,33 @@ Los controles usan esquinas suavemente redondeadas derivadas del radio base de `
 - **Hover / Focus:** las variantes aplican transición, estado hover y anillo visible de foco; el activo se desplaza un píxel. Los controles deshabilitados reducen opacidad.
 
 ### Navigation
+
 - **Escritorio:** marca con logo y nombre, enlaces discretos muted que subrayan al hover, y acceso destacado como botón.
 - **Móvil:** botón de menú con nombre accesible y estado expandido; navegación desplegada en lista vertical, con acceso de ancho completo.
 - **Accesibilidad:** conservar etiquetas de navegación, foco visible y controles operables por teclado.
+- **Cambio de tema:** control sol/luna con nombre accesible que alterna claro/oscuro; no renderizar un estado de tema falso antes de que `next-themes` se monte.
 
 ### Cards / Containers
+
 - **Portada:** secciones amplias delimitadas por bordes; capacidades se presentan como artículos con regla superior y numeración, no como cuadrícula uniforme de tarjetas.
 - **Muestra de inventario:** tarjeta con borde, radio amplio, filas separadas y la única sombra prominente del hero; identificar siempre el contenido como ejemplo.
 - **CTA:** bloque morado de esquinas amplias con texto claro y botón secundario.
 
 ### FAQ
+
 - Acordeón de filas separadas por bordes; cada pregunta es un botón de ancho completo con `aria-expanded` y panel asociado.
 
 ## Do's and Don'ts
 
 ### Do:
+
 - **Do** usa el tema semántico y sus valores existentes; respeta tanto las variables claras como `.dark`.
 - **Do** conserva el nombre y logo de Inventra y usa el morado para énfasis funcional.
 - **Do** apila hero y navegación en móvil; preserva foco visible, nombres accesibles y estados expandidos.
 - **Do** etiqueta los datos de muestra como ilustrativos y mantiene su aclaración.
 
 ### Don't:
+
 - **Don't** inventes testimonios, métricas ni claims comerciales.
 - **Don't** abras registro ni demo: la portada dirige al inicio de sesión y al contacto existente.
 - **Don't** introduzcas ondas animadas, gradientes decorativos, vidrio ni cuadrículas uniformes de tarjetas en esta dirección de portada.

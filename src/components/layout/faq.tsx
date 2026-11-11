@@ -1,140 +1,61 @@
 "use client";
 
-import { motion, useReducedMotion } from "framer-motion";
-import { ChevronDown, MessageCircle } from "lucide-react";
-import Link from "next/link";
+import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 
-import {
-  TypographyH2,
-  TypographyH3,
-  TypographyLead,
-  TypographyMuted,
-  TypographyP,
-} from "@/components/typography";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { TypographyH2, TypographyLead } from "@/components/typography";
 import { faqs } from "@/config/landing";
-import { WA_MSG_CONSULTAR } from "@/core/constants";
-import { getWhatsAppUrl } from "@/lib/whatsapp";
 
 export function Faq() {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
-  const shouldReduceMotion = useReducedMotion();
-
-  const WA_URL = getWhatsAppUrl(WA_MSG_CONSULTAR);
-
   return (
     <section
       id="faq"
-      className="w-full bg-linear-to-b from-background to-muted/30 px-6 py-16 md:px-8 md:py-24 lg:px-12"
+      className="scroll-mt-8 border-t border-border px-6 py-20 md:px-10 md:py-28"
     >
-      <div className="mx-auto max-w-4xl">
-        <motion.div
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6 }}
-          className="mb-12 text-center md:mb-16"
-        >
-          <TypographyH2 className="mb-4 border-none text-3xl md:text-4xl lg:text-5xl">
+      <div className="mx-auto grid max-w-7xl gap-10 md:grid-cols-[0.7fr_1fr] md:gap-16">
+        <div>
+          <TypographyH2 className="mb-4 border-none text-4xl font-semibold tracking-tight md:text-5xl">
             Preguntas frecuentes
           </TypographyH2>
-          <TypographyLead className="mx-auto max-w-2xl">
-            ¿Tienes dudas sobre cómo funciona el sistema? Aquí respondemos las
-            más comunes. Si no encuentras lo que buscas, escríbenos.
+          <TypographyLead className="text-base">
+            Respuestas sobre el uso y el acceso a Inventra.
           </TypographyLead>
-        </motion.div>
-
-        <div className="space-y-4">
-          {faqs.map((faq, index) => {
-            const isOpen = openIndex === index;
-
+        </div>
+        <div className="divide-y divide-border border-y border-border">
+          {faqs.map(({ question, answer }, index) => {
+            const open = openIndex === index;
             return (
-              <motion.div
-                key={index}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: index * 0.1, duration: 0.4 }}
-              >
-                <Card className="overflow-hidden border-border/50 bg-card transition-all hover:border-primary/50 hover:shadow-md">
-                  <motion.button
+              <div key={question}>
+                <h3>
+                  <button
                     id={`faq-trigger-${index}`}
                     type="button"
-                    onClick={() => setOpenIndex(isOpen ? null : index)}
-                    aria-expanded={isOpen}
+                    onClick={() => setOpenIndex(open ? null : index)}
+                    aria-expanded={open}
                     aria-controls={`faq-panel-${index}`}
-                    className="flex w-full items-center justify-between p-4 text-left transition-colors hover:bg-primary/5 md:p-6"
+                    className="flex w-full items-center justify-between gap-5 py-5 text-left font-medium hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:hover:text-violet-300"
                   >
-                    <span className="pr-4 text-base font-semibold md:text-lg">
-                      {faq.question}
-                    </span>
-                    <motion.div
-                      animate={{ rotate: isOpen ? 180 : 0 }}
-                      transition={{ duration: 0.3, ease: "easeInOut" }}
-                      className="shrink-0"
-                    >
-                      <ChevronDown className="h-5 w-5 text-muted-foreground" />
-                    </motion.div>
-                  </motion.button>
-
-                  <motion.div
-                    id={`faq-panel-${index}`}
-                    role="region"
-                    aria-labelledby={`faq-trigger-${index}`}
-                    aria-hidden={!isOpen}
-                    inert={!isOpen}
-                    initial={false}
-                    animate={{ height: isOpen ? "auto" : 0, opacity: isOpen ? 1 : 0 }}
-                    transition={{
-                      duration: shouldReduceMotion ? 0 : 0.3,
-                      ease: "easeInOut",
-                    }}
-                    className="overflow-hidden"
-                  >
-                    <div className="border-t border-border/50 p-4 md:p-6">
-                      <TypographyMuted className="text-sm md:text-base">
-                        {faq.answer}
-                      </TypographyMuted>
-                    </div>
-                  </motion.div>
-                </Card>
-              </motion.div>
+                    <span>{question}</span>
+                    <ChevronDown
+                      aria-hidden
+                      className={`h-5 w-5 shrink-0 transition-transform ${open ? "rotate-180" : ""}`}
+                    />
+                  </button>
+                </h3>
+                <div
+                  id={`faq-panel-${index}`}
+                  role="region"
+                  aria-labelledby={`faq-trigger-${index}`}
+                  hidden={!open}
+                  className="pr-10 pb-5 text-sm leading-6 text-muted-foreground"
+                >
+                  {answer}
+                </div>
+              </div>
             );
           })}
         </div>
-
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.8 }}
-          className="mt-12 text-center md:mt-16"
-        >
-          <Card className="border-border/50 bg-linear-to-br from-card to-muted/30 p-6 md:p-8">
-            <MessageCircle className="mx-auto mb-4 h-12 w-12 text-primary" />
-            <TypographyH3 className="mb-2">¿Aún tienes preguntas?</TypographyH3>
-            <TypographyP className="mb-6 text-muted-foreground">
-              Si necesitas más información, puedes contactarnos por WhatsApp.
-            </TypographyP>
-            <div className="flex flex-col justify-center gap-3 sm:flex-row">
-              <Button
-                asChild
-                size="lg"
-                className="rounded-full px-8 tracking-[0.2em] uppercase"
-              >
-                <Link href={WA_URL} target="_blank" rel="noopener noreferrer">
-                  Contactar soporte por WhatsApp
-                </Link>
-              </Button>
-              {/*<Button
-                size="lg"
-                variant="outline"
-                className="rounded-full border-border/40 bg-background/60 px-8 tracking-[0.2em] uppercase backdrop-blur"
-              >
-                Ver documentación
-              </Button>*/}
-            </div>
-          </Card>
-        </motion.div>
       </div>
     </section>
   );

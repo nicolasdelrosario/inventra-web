@@ -1,91 +1,38 @@
-"use client";
-
-import { motion } from "framer-motion";
-import { ArrowRight, MessageSquare } from "lucide-react";
+import { MessageSquare } from "lucide-react";
 import Link from "next/link";
 
-import {
-  TypographyH2,
-  TypographyLead,
-} from "@/components/typography";
+import { TypographyH2, TypographyLead } from "@/components/typography";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { WA_MSG_COMENZAR } from "@/core/constants";
-import { Routes } from "@/core/routes";
 import { getWhatsAppUrl } from "@/lib/whatsapp";
 
 export function Cta() {
-  const WA_URL = getWhatsAppUrl(WA_MSG_COMENZAR);
-
   return (
-    <section className="w-full px-6 py-16 md:px-8 lg:px-12">
-      <div className="mx-auto max-w-5xl">
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95 }}
-          whileInView={{ opacity: 1, scale: 1 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.6 }}
+    <section className="px-6 py-20 md:px-10 md:py-28">
+      <div className="mx-auto grid max-w-7xl gap-8 rounded-xl bg-primary px-7 py-10 text-primary-foreground md:grid-cols-[1fr_auto] md:items-center md:px-12 md:py-14">
+        <div>
+          <TypographyH2 className="mb-4 max-w-2xl border-none text-3xl font-semibold tracking-tight text-primary-foreground md:text-4xl">
+            Hablemos de cómo organizas tu inventario
+          </TypographyH2>
+          <TypographyLead className="max-w-2xl text-base text-primary-foreground/85">
+            Cuéntanos qué necesitas gestionar y te orientamos sobre Inventra.
+          </TypographyLead>
+        </div>
+        <Button
+          asChild
+          size="lg"
+          variant="secondary"
+          className="w-full rounded-md px-6 md:w-auto"
         >
-          <Card className="relative overflow-hidden border-border bg-card">
-            {/* Grid pattern */}
-            <div className="`bg-size-[24px_24px] absolute inset-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)]" />
-            {/* Gradient overlay */}
-            <div className="absolute inset-0 bg-linear-to-br from-primary/5 via-transparent to-accent/5" />
-
-            <div className="relative z-10 p-8 text-center md:p-12 lg:p-16">
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: 0.2, duration: 0.6 }}
-              >
-                <TypographyH2 className="mb-6 border-none text-3xl md:text-4xl lg:text-5xl">
-                  ¿Quieres gestionar tu inventario en un solo lugar?
-                </TypographyH2>
-
-                <TypographyLead className="mx-auto mb-8 max-w-2xl">
-                  Centraliza tus productos, almacenes y movimientos en un solo
-                  sistema.
-                </TypographyLead>
-
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ delay: 0.4, duration: 0.6 }}
-                  className="flex flex-col justify-center gap-4 sm:flex-row"
-                >
-                  <Button
-                    asChild
-                    size="lg"
-                    className="group w-full gap-2 rounded-full px-8 tracking-[0.2em] uppercase sm:w-auto"
-                  >
-                    <Link
-                      href={WA_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      Contactar por WhatsApp
-                      <MessageSquare className="h-4 w-4 transition-transform group-hover:scale-110" />
-                    </Link>
-                  </Button>
-                  <Button
-                    asChild
-                    size="lg"
-                    variant="outline"
-                    className="group w-full gap-2 rounded-full border-border/40 bg-background/60 px-8 tracking-[0.2em] uppercase backdrop-blur sm:w-auto"
-                  >
-                    <Link href={Routes.demo.path}>
-                      Ver demo
-                      <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-                    </Link>
-                  </Button>
-                </motion.div>
-
-              </motion.div>
-            </div>
-          </Card>
-        </motion.div>
+          <Link
+            href={getWhatsAppUrl(WA_MSG_COMENZAR)}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <MessageSquare className="mr-2 h-4 w-4" />
+            Contactar por WhatsApp
+          </Link>
+        </Button>
       </div>
     </section>
   );

@@ -1,371 +1,136 @@
-"use client";
-
-import { motion, type Variants } from "framer-motion";
-import { ArrowRight, MessageSquare } from "lucide-react";
+import { ArrowDown, ArrowRight, Boxes, Package, Warehouse } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef } from "react";
 
-import {
-  TypographyH1,
-  TypographyLead,
-  TypographySmall,
-} from "@/components/typography";
 import { Button } from "@/components/ui/button";
-import { highlightPills } from "@/config/landing";
 import { WA_MSG_COMENZAR } from "@/core/constants";
+import { Routes } from "@/core/routes";
 import { getWhatsAppUrl } from "@/lib/whatsapp";
 
-type Point = {
-  x: number;
-  y: number;
-};
-
-type WaveConfig = {
-  offset: number;
-  amplitude: number;
-  frequency: number;
-  color: string;
-  opacity: number;
-};
-
-const containerVariants: Variants = {
-  hidden: { opacity: 0, y: 24 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: { duration: 0.8, staggerChildren: 0.12 },
+const sampleItems = [
+  {
+    name: "Café de altura",
+    detail: "CAF-250 · Bolsa 250 g",
+    quantity: "128",
+    icon: Package,
   },
-};
-
-const itemVariants: Variants = {
-  hidden: { opacity: 0, y: 24 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: { duration: 0.6, ease: "easeOut" },
+  {
+    name: "Taza cerámica",
+    detail: "TAZ-01 · Azul",
+    quantity: "36",
+    icon: Package,
   },
-};
+  {
+    name: "Miel de abeja",
+    detail: "MIEL-500 · Frasco 500 g",
+    quantity: "54",
+    icon: Package,
+  },
+];
 
 export function Hero() {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const mouseRef = useRef<Point>({ x: 0, y: 0 });
-  const targetMouseRef = useRef<Point>({ x: 0, y: 0 });
-
-  const WA_URL = getWhatsAppUrl(WA_MSG_COMENZAR);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return undefined;
-
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return undefined;
-
-    let animationId: number;
-    let time = 0;
-
-    const computeThemeColors = () => {
-      const rootStyles = getComputedStyle(document.documentElement);
-
-      // Helper to convert any CSS color to a Canvas-compatible format
-      const resolveColor = (variables: string[], alpha = 1) => {
-        // Create a temporary element to get computed color
-        const tempEl = document.createElement("div");
-        tempEl.style.position = "absolute";
-        tempEl.style.visibility = "hidden";
-        tempEl.style.width = "1px";
-        tempEl.style.height = "1px";
-        document.body.appendChild(tempEl);
-
-        let color = `rgba(255, 255, 255, ${alpha})`;
-
-        for (const variable of variables) {
-          const value = rootStyles.getPropertyValue(variable).trim();
-          if (value) {
-            // Try to set the background color using the CSS variable
-            tempEl.style.backgroundColor = `var(${variable})`;
-            const computedColor = getComputedStyle(tempEl).backgroundColor;
-
-            if (computedColor && computedColor !== "rgba(0, 0, 0, 0)") {
-              // Convert RGB to RGBA with alpha if needed
-              if (alpha < 1) {
-                const rgbMatch = computedColor.match(
-                  /rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*[\d.]+)?\)/
-                );
-                if (rgbMatch) {
-                  color = `rgba(${rgbMatch[1]}, ${rgbMatch[2]}, ${rgbMatch[3]}, ${alpha})`;
-                } else {
-                  color = computedColor;
-                }
-              } else {
-                color = computedColor;
-              }
-              break;
-            }
-          }
-        }
-
-        document.body.removeChild(tempEl);
-        return color;
-      };
-
-      return {
-        backgroundTop: resolveColor(["--background"], 1),
-        backgroundBottom: resolveColor(["--muted", "--background"], 0.95),
-        wavePalette: [
-          {
-            offset: 0,
-            amplitude: 70,
-            frequency: 0.003,
-            color: resolveColor(["--primary"], 0.8),
-            opacity: 0.45,
-          },
-          {
-            offset: Math.PI / 2,
-            amplitude: 90,
-            frequency: 0.0026,
-            color: resolveColor(["--accent", "--primary"], 0.7),
-            opacity: 0.35,
-          },
-          {
-            offset: Math.PI,
-            amplitude: 60,
-            frequency: 0.0034,
-            color: resolveColor(["--secondary", "--foreground"], 0.65),
-            opacity: 0.3,
-          },
-          {
-            offset: Math.PI * 1.5,
-            amplitude: 80,
-            frequency: 0.0022,
-            color: resolveColor(["--primary-foreground", "--foreground"], 0.25),
-            opacity: 0.25,
-          },
-          {
-            offset: Math.PI * 2,
-            amplitude: 55,
-            frequency: 0.004,
-            color: resolveColor(["--foreground"], 0.2),
-            opacity: 0.2,
-          },
-        ] satisfies WaveConfig[],
-      };
-    };
-
-    let themeColors = computeThemeColors();
-
-    const handleThemeMutation = () => {
-      themeColors = computeThemeColors();
-    };
-
-    const observer = new MutationObserver(handleThemeMutation);
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["class", "data-theme"],
-    });
-
-    const prefersReducedMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)"
-    ).matches;
-
-    const mouseInfluence = prefersReducedMotion ? 10 : 70;
-    const influenceRadius = prefersReducedMotion ? 160 : 320;
-    const smoothing = prefersReducedMotion ? 0.04 : 0.1;
-
-    const resizeCanvas = () => {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
-    };
-
-    const recenterMouse = () => {
-      const centerPoint = { x: canvas.width / 2, y: canvas.height / 2 };
-      mouseRef.current = centerPoint;
-      targetMouseRef.current = centerPoint;
-    };
-
-    const handleResize = () => {
-      resizeCanvas();
-      recenterMouse();
-    };
-
-    const handleMouseMove = (event: MouseEvent) => {
-      targetMouseRef.current = { x: event.clientX, y: event.clientY };
-    };
-
-    const handleMouseLeave = () => {
-      recenterMouse();
-    };
-
-    resizeCanvas();
-    recenterMouse();
-
-    window.addEventListener("resize", handleResize);
-    window.addEventListener("mousemove", handleMouseMove);
-    window.addEventListener("mouseleave", handleMouseLeave);
-
-    const drawWave = (wave: WaveConfig) => {
-      ctx.save();
-      ctx.beginPath();
-
-      for (let x = 0; x <= canvas.width; x += 4) {
-        const dx = x - mouseRef.current.x;
-        const dy = canvas.height / 2 - mouseRef.current.y;
-        const distance = Math.sqrt(dx * dx + dy * dy);
-        const influence = Math.max(0, 1 - distance / influenceRadius);
-        const mouseEffect =
-          influence *
-          mouseInfluence *
-          Math.sin(time * 0.001 + x * 0.01 + wave.offset);
-
-        const y =
-          canvas.height / 2 +
-          Math.sin(x * wave.frequency + time * 0.002 + wave.offset) *
-            wave.amplitude +
-          Math.sin(x * wave.frequency * 0.4 + time * 0.003) *
-            (wave.amplitude * 0.45) +
-          mouseEffect;
-
-        if (x === 0) {
-          ctx.moveTo(x, y);
-        } else {
-          ctx.lineTo(x, y);
-        }
-      }
-
-      ctx.lineWidth = 2.5;
-      ctx.strokeStyle = wave.color;
-      ctx.globalAlpha = wave.opacity;
-      ctx.shadowBlur = 35;
-      ctx.shadowColor = wave.color;
-      ctx.stroke();
-
-      ctx.restore();
-    };
-
-    const animate = () => {
-      time += 1;
-
-      mouseRef.current.x +=
-        (targetMouseRef.current.x - mouseRef.current.x) * smoothing;
-      mouseRef.current.y +=
-        (targetMouseRef.current.y - mouseRef.current.y) * smoothing;
-
-      const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
-      gradient.addColorStop(0, themeColors.backgroundTop);
-      gradient.addColorStop(1, themeColors.backgroundBottom);
-
-      ctx.fillStyle = gradient;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      ctx.globalAlpha = 1;
-      ctx.shadowBlur = 0;
-
-      themeColors.wavePalette.forEach(drawWave);
-
-      if (!prefersReducedMotion) {
-        animationId = window.requestAnimationFrame(animate);
-      }
-    };
-
-    if (prefersReducedMotion) {
-      animate();
-    } else {
-      animationId = window.requestAnimationFrame(animate);
-    }
-
-    return () => {
-      window.removeEventListener("resize", handleResize);
-      window.removeEventListener("mousemove", handleMouseMove);
-      window.removeEventListener("mouseleave", handleMouseLeave);
-      cancelAnimationFrame(animationId);
-      observer.disconnect();
-    };
-  }, []);
-
   return (
-    <section
-      className="relative isolate flex min-h-screen w-full items-center justify-center overflow-hidden bg-background"
-      aria-label="Control de inventario"
-    >
-      <canvas
-        ref={canvasRef}
-        className="absolute inset-0 h-full w-full"
-        aria-hidden="true"
-      />
-
-      <div className="pointer-events-none absolute inset-0 -z-10">
-        <div className="absolute top-0 left-1/2 h-130 w-130 -translate-x-1/2 rounded-full bg-foreground/[0.035] blur-[140px] dark:bg-foreground/6" />
-        <div className="absolute right-0 bottom-0 h-90 w-90 rounded-full bg-foreground/2.5 blur-[120px] dark:bg-foreground/5" />
-        <div className="absolute top-1/2 left-1/4 h-100 w-100 rounded-full bg-primary/2 blur-[150px] dark:bg-primary/5" />
+    <section className="mx-auto grid w-full max-w-7xl items-center gap-12 px-6 pt-16 pb-20 md:px-10 md:pt-24 md:pb-28 lg:grid-cols-[0.9fr_1.1fr] lg:gap-16">
+      <div className="max-w-xl">
+        <h1 className="text-5xl leading-[1.04] font-semibold tracking-[-0.045em] text-balance text-foreground sm:text-6xl lg:text-7xl">
+          Tu inventario,{" "}
+          <span className="text-primary dark:text-violet-300">en orden.</span>
+        </h1>
+        <p className="mt-7 max-w-lg text-lg leading-8 text-muted-foreground">
+          Productos, existencias y movimientos por almacén, en un solo espacio
+          de trabajo.
+        </p>
+        <div className="mt-9 flex flex-col gap-3 sm:flex-row">
+          <Button asChild size="lg" className="h-12 rounded-md px-6 text-base">
+            <Link href={Routes.login.path}>
+              Iniciar sesión <ArrowRight className="ml-2 h-4 w-4" />
+            </Link>
+          </Button>
+          <Button
+            asChild
+            size="lg"
+            variant="outline"
+            className="h-12 rounded-md px-6 text-base"
+          >
+            <Link href="#features">
+              <ArrowDown className="mr-2 h-4 w-4" />
+              Explorar funcionalidades
+            </Link>
+          </Button>
+        </div>
+        <p className="mt-5 text-sm text-muted-foreground">
+          ¿Quieres saber más?{" "}
+          <a
+            className="font-medium text-primary underline underline-offset-4 dark:text-violet-300"
+            href={getWhatsAppUrl(WA_MSG_COMENZAR)}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Contacta por WhatsApp
+          </a>
+        </p>
       </div>
 
-      <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-col items-center px-6 py-24 text-center md:px-8 lg:px-12">
-        <motion.div
-          variants={containerVariants}
-          initial="hidden"
-          animate="visible"
-          className="w-full"
-        >
-          <motion.div variants={itemVariants} className="mb-6">
-            <TypographyH1 className="text-4xl font-semibold tracking-tight text-foreground md:text-6xl lg:text-7xl">
-              Gestiona tu{" "}
-              <span className="bg-linear-to-r from-primary via-primary/60 to-foreground/80 bg-clip-text text-transparent">
-                inventario con claridad
-              </span>
-            </TypographyH1>
-          </motion.div>
-
-          <motion.div variants={itemVariants} className="mb-10">
-            <TypographyLead className="mx-auto max-w-3xl text-foreground/70">
-              Registra productos, variantes, lotes y movimientos por almacén.
-              Consulta el kardex y gestiona órdenes de compra desde una
-              plataforma.
-            </TypographyLead>
-          </motion.div>
-
-          <motion.div
-            variants={itemVariants}
-            className="mb-10 flex flex-col items-center justify-center gap-4 sm:flex-row"
-          >
-            <Button
-              asChild
-              size="lg"
-              className="group gap-2 rounded-full px-8 text-base tracking-[0.2em] uppercase"
-            >
-              <Link href={WA_URL} target="_blank" rel="noopener noreferrer">
-                Contactar por WhatsApp
-                <MessageSquare className="h-4 w-4 transition-transform group-hover:scale-110" />
-              </Link>
-            </Button>
-            <Button
-              asChild
-              size="lg"
-              variant="outline"
-              className="group rounded-full border-border/40 bg-background/60 px-8 text-base text-foreground/80 backdrop-blur transition-all hover:border-border/60 hover:bg-background/70 dark:border-border/50 dark:bg-background/40 dark:text-foreground/70 dark:hover:border-border/70 dark:hover:bg-background/50"
-            >
-              <Link href="#features">
-                Explorar funcionalidades
-                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-              </Link>
-            </Button>
-          </motion.div>
-
-          <motion.ul
-            variants={itemVariants}
-          className="mb-12 hidden flex-wrap items-center justify-center gap-3 sm:flex"
-          >
-            {highlightPills.map((pill) => (
-              <li
-                key={pill}
-                className="rounded-full border border-border/40 bg-background/60 px-4 py-2 backdrop-blur dark:border-border/60 dark:bg-background/70"
-              >
-                <TypographySmall className="text-xs tracking-[0.2em] text-foreground/70 uppercase dark:text-foreground/80">
-                  {pill}
-                </TypographySmall>
-              </li>
-            ))}
-          </motion.ul>
-
-        </motion.div>
+      <div className="relative lg:pl-6">
+        <div className="absolute -top-5 -right-2 -z-10 h-32 w-32 rounded-full bg-primary/10 sm:top-0 sm:right-4" />
+        <div className="overflow-hidden rounded-xl border border-border bg-card shadow-xl shadow-primary/10">
+          <div className="flex items-center justify-between border-b border-border px-5 py-4 sm:px-7">
+            <div className="flex items-center gap-3">
+              <div className="rounded-lg bg-primary/10 p-2 text-primary dark:text-violet-300">
+                <Warehouse className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="font-semibold">Almacén central</p>
+                <p className="text-xs text-muted-foreground">
+                  Vista de inventario
+                </p>
+              </div>
+            </div>
+            <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary dark:text-violet-300">
+              Ejemplo ilustrativo
+            </span>
+          </div>
+          <div className="px-5 py-5 sm:px-7">
+            <div className="mb-4 flex items-end justify-between">
+              <div>
+                <p className="text-sm text-muted-foreground">
+                  Productos registrados
+                </p>
+                <p className="mt-1 text-3xl font-semibold tracking-tight tabular-nums">
+                  03
+                </p>
+              </div>
+              <Boxes className="mb-1 h-5 w-5 text-muted-foreground" />
+            </div>
+            <div className="divide-y divide-border border-y border-border">
+              {sampleItems.map(({ name, detail, quantity, icon: Icon }) => (
+                <div
+                  key={name}
+                  className="flex items-center justify-between gap-4 py-4"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="rounded-md border border-border p-2 text-muted-foreground">
+                      <Icon className="h-4 w-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium">{name}</p>
+                      <p className="mt-1 truncate text-xs text-muted-foreground">
+                        {detail}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <p className="font-semibold tabular-nums">{quantity}</p>
+                    <p className="text-xs text-muted-foreground">unidades</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <p className="mt-4 text-xs leading-5 text-muted-foreground">
+              La información mostrada es una representación de ejemplo; no
+              corresponde a datos de clientes.
+            </p>
+          </div>
+        </div>
       </div>
     </section>
   );
