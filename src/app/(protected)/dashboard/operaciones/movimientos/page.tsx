@@ -58,5 +58,10 @@ async function MovementsTableToggle({ searchParams }: Props) {
       : Promise.resolve([]),
   ]);
 
-  return <MovementsTable promises={promises} />;
+  return (
+    <MovementsTable
+      promises={promises}
+      canCreate={hasPermission(session.role, Permission.CREATE_MOVEMENT)}
+    />
+  );
 }

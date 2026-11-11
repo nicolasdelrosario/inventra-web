@@ -11,14 +11,19 @@ type Movement = Movements["data"][number];
 
 type Props = {
   table: Table<Movement>;
+  canCreate: boolean;
 };
 
-export function MovementsTableToolbarActions({ table }: Props) {
+export function MovementsTableToolbarActions({ table, canCreate }: Props) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <CreateMovementSheet />
+      {canCreate && <CreateMovementSheet />}
 
-      <TableExportActions table={table} resource="movements" filename="movements" />
+      <TableExportActions
+        table={table}
+        resource="movements"
+        filename="movements"
+      />
     </div>
   );
 }

@@ -1,0 +1,4 @@
+schema: spec-driven
+created: 2026-11-10
+goal: Persistir los costos capturados y reflejarlos en Kardex; mostrar crear
+  movimiento solo a quien tenga CREATE_MOVEMENT.

@@ -189,7 +189,7 @@ function MovementItem({
       </form.Field>
 
       {type === MovementType.ENTRY && (
-        <form.Field name={`items[${index}].unitCost`}>
+        <form.Field name={`items[${index}].unitCostCents`}>
           {(field) => (
             <Field>
               <FieldLabel>Costo unitario</FieldLabel>
@@ -413,7 +413,7 @@ export function MovementForm({ form, children }: Props) {
                     variantId: "",
                     lotId: null,
                     quantity: 1,
-                    unitCost: 0,
+                    unitCostCents: 0,
                   })
                 }
               >

@@ -31,7 +31,7 @@ export function useCreateMovementForm(props?: UseCreateMovementFormProps) {
           variantId: "",
           lotId: null,
           quantity: 0,
-          unitCost: 0,
+          unitCostCents: 0,
         },
       ],
     },

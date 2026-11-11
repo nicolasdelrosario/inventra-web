@@ -25,10 +25,11 @@ type Movement = Movements["data"][number];
 
 type Props = {
   promises: Promise<[Movements, Warehouses, Members]>;
+  canCreate: boolean;
   queryKeys?: Partial<QueryKeys>;
 };
 
-export function MovementsTable({ promises, queryKeys }: Props) {
+export function MovementsTable({ promises, canCreate, queryKeys }: Props) {
   const { enableAdvancedFilter, filterFlag } = useFeatureFlags();
 
   const [{ data, pageCount }, warehouses, members] = use(promises);
@@ -67,7 +68,7 @@ export function MovementsTable({ promises, queryKeys }: Props) {
     >
       {enableAdvancedFilter ? (
         <DataTableAdvancedToolbar table={table}>
-          <MovementsTableToolbarActions table={table} />
+          <MovementsTableToolbarActions table={table} canCreate={canCreate} />
           <DataTableSortList table={table} align="start" />
           {filterFlag === "advancedFilters" ? (
             <DataTableFilterList
@@ -88,7 +89,7 @@ export function MovementsTable({ promises, queryKeys }: Props) {
         </DataTableAdvancedToolbar>
       ) : (
         <DataTableToolbar table={table}>
-          <MovementsTableToolbarActions table={table} />
+          <MovementsTableToolbarActions table={table} canCreate={canCreate} />
           <DataTableSortList table={table} align="end" />
         </DataTableToolbar>
       )}
