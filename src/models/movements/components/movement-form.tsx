@@ -397,7 +397,7 @@ export function MovementForm({ form, children }: Props) {
 
       <Separator />
 
-      <form.Field name="items" mode="array">
+        <form.Field name="items" mode="array">
         {(itemsField) => (
           <div className="flex flex-col gap-3">
             <div className="flex items-center justify-between">
@@ -421,6 +421,12 @@ export function MovementForm({ form, children }: Props) {
                 Agregar ítem
               </Button>
             </div>
+
+            {(type === MovementType.EXIT || type === MovementType.TRANSFER) && (
+              <p className="text-sm text-muted-foreground">
+                Si no eliges un lote, el servidor asignará primero los lotes vigentes más próximos a vencer; los lotes sin vencimiento se usarán después por antigüedad. La cantidad puede dividirse entre varios lotes.
+              </p>
+            )}
 
             {itemsField.state.value.map((_, index) => (
               <MovementItem

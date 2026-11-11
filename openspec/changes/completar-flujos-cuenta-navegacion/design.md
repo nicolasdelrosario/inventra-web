@@ -1,16 +1,17 @@
 ## Context
 
-Ver propuesta y especificación. La navegación actual abarca aplicación protegida y páginas públicas; autenticación dispone de una API de registro, pero eso no determina por sí solo su exposición. Reportes reciben filtros por parámetros y sus consultas/exportación deben conservar el aislamiento multiempresa. El modelo de roles actual no está aprobado para ser reemplazado por permisos configurables.
+Ver propuesta y especificación. La persona prestadora es persona natural en Perú; el producto sirve a pymes y sus trabajadores autorizados. Se pueden redactar borradores privados de términos y privacidad con campos pendientes, pero no publicarlos ni vincularlos sin revisión legal. La identidad legal, RUC, contacto, alojamiento y subencargados todavía no están confirmados.
 
 ## Goals / Non-Goals
 
-**Goals:** definir límites observables seguros y registrar las decisiones necesarias antes de habilitar experiencias incompletas.
+**Goals:** definir límites observables seguros y redactar documentación legal de trabajo sin presentarla como aprobada.
 
-**Non-Goals:** diseñar contenido legal, aprobar registro público, perfil editable, invitaciones o un nuevo modelo de permisos; no ampliar permisos ni cambiar persistencia en esta propuesta.
+**Non-Goals:** ofrecer asesoría legal, publicar los borradores, fijar datos personales/tributarios pendientes, aprobar registro público, perfil editable o invitaciones; no ampliar permisos ni cambiar persistencia.
 
 ## Decisions
 
 - Tratar el retiro/ocultación como estado seguro de enlaces o controles sin destino aprobado, en vez de crear destinos placebo.
+- Guardar términos/privacidad como archivos de borrador en `docs/legal/`, con aviso visible de «No publicar sin revisión legal» y marcadores TODO; no crear rutas ni enlaces públicos.
 - No convertir la API de registro existente en una decisión de producto. La política actual de acceso y el onboarding de cuentas sin empresa se mantienen hasta decidir registro público y controles de abuso.
 - Mantener autorización en servidor como límite de confianza. Selectores de reporte, si se incluyen, muestran etiquetas legibles; su valor se valida contra el tenant en servidor para páginas y exportaciones.
 - No crear capability delta separadas: los hallazgos forman una única superficie de navegación y flujos de cuenta.

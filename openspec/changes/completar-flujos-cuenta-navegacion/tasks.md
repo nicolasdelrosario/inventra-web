@@ -3,7 +3,7 @@
 - [ ] 1.1 Obtener decisión de producto sobre exponer registro público, incluidos público objetivo, controles de abuso, estado inicial de membresía y verificación; verificar que existe decisión aprobada antes de crear pantalla y preservar el onboarding existente sin empresa.
 - [ ] 1.2 Obtener decisión explícita sobre si perfil editable e invitaciones pertenecen al alcance, con actores y acciones permitidos; verificar decisión aprobada antes de implementar cualquiera de esos flujos.
 - [x] 1.3 Mantener el modelo de roles predefinidos, retirar promesas de permisos configurables no aprobadas y verificar RBAC con pruebas focalizadas.
-- [ ] 1.4 Solicitar contenido legal aprobado y destino legal definido; verificar aprobación antes de publicar páginas o enlaces, sin redactar contenido en implementación.
+- [x] 1.4 Preparar borradores internos no publicados de términos y privacidad basados en proveedor persona natural en Perú, clientes pyme y trabajadores autorizados; usar marcadores para nombre/RUC/contacto/hosting pendientes, y no crear rutas/enlaces públicos. La revisión profesional sigue siendo requisito de publicación.
 - [x] 1.5 Conservar los filtros aprobados con selectores legibles de producto y almacén; verificar que la interfaz no solicita UUID.
 
 ## 2. Navegación y filtros aprobados

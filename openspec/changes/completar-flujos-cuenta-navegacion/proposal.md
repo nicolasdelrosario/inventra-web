@@ -8,7 +8,8 @@ Hay puntos de navegación que llevan a rutas ausentes o no realizan acción, y c
 - Resolver las decisiones pendientes sobre registro público, perfil de cuenta e invitaciones antes de implementar experiencias nuevas; conservar el onboarding existente y no inferir comportamientos a partir de la API o README.
 - Definir filtros de reportes con controles seleccionables y restringidos al tenant si se decide incluirlos.
 - Retirar u ocultar controles no funcionales y promesas no aprobadas sobre invitaciones y permisos configurables.
-- No crear páginas legales con contenido supuesto; cualquier publicación requiere contenido aprobado.
+- Preparar borradores internos no publicados de términos y privacidad: proveedor persona natural en Perú, clientes pymes y trabajadores como usuarios; dejar identidad, RUC/contacto, hosting/subencargados y otros datos no confirmados como pendientes de revisión.
+- No añadir enlaces ni páginas legales públicas hasta aprobación legal y confirmación de los datos pendientes.
 
 ## Capabilities
 

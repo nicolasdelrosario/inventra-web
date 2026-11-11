@@ -5,6 +5,7 @@ import {
   desc,
   eq,
   getTableColumns,
+  gt,
   gte,
   inArray,
   lte,
@@ -18,6 +19,7 @@ import { filterColumns } from "@/lib/filter-columns";
 import { solesToCents } from "@/lib/money";
 import { writeAuditEvent } from "@/models/audit/mvc/service";
 import { KardexService } from "@/models/kardex/mvc/service";
+import { allocateLots } from "@/models/movements/lot-allocation";
 import {
   CreateMovementSchema,
   GetMovementsSchema,
@@ -375,7 +377,7 @@ export abstract class MovementsService {
           )
         );
       if (!variant) throw new ServiceError("Producto o variante no encontrado");
-      if (variant.hasLots && !item.lotId) {
+      if (variant.hasLots && !item.lotId && data.type === MovementType.ENTRY) {
         throw new ServiceError("Debe especificar un lote para este producto");
       }
       if (item.lotId) {
@@ -451,6 +453,57 @@ export abstract class MovementsService {
         .for("update");
     }
 
+    const items: CreateMovementSchema["items"] = [];
+    const reservedLotQuantities = new Map<string, number>();
+    const todayInLima = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/Lima",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+    const expirationCutoff = new Date(`${todayInLima}T05:00:00.000Z`);
+    for (const item of data.items) {
+      const [product] = await tx
+        .select({ hasLots: products.hasLots })
+        .from(products)
+        .where(and(eq(products.id, item.productId), eq(products.companyId, companyId)));
+      if (!product?.hasLots || item.lotId || data.type === MovementType.ENTRY) {
+        items.push(item);
+        continue;
+      }
+      const warehouseId = data.warehouseOriginId!;
+      const candidates = await tx
+        .select({
+          id: lots.id,
+          currentQuantity: lots.currentQuantity,
+          expirationDate: lots.expirationDate,
+          createdAt: lots.createdAt,
+        })
+        .from(lots)
+        .where(and(
+          eq(lots.companyId, companyId),
+          eq(lots.productId, item.productId),
+          eq(lots.variantId, item.variantId),
+          eq(lots.warehouseId, warehouseId),
+          gt(lots.currentQuantity, 0),
+          sql`(${lots.expirationDate} IS NULL OR ${lots.expirationDate} < ${expirationCutoff})`
+        ))
+        .orderBy(asc(lots.createdAt), asc(lots.id))
+        .for("update");
+      const allocations = allocateLots(candidates.map((lot) => ({
+        ...lot,
+        currentQuantity: lot.currentQuantity - (reservedLotQuantities.get(lot.id) ?? 0),
+      })), item.quantity);
+      if (!allocations) throw new ServiceError("Stock insuficiente en lotes vigentes");
+      for (const allocation of allocations) {
+        items.push({ ...item, lotId: allocation.id, quantity: allocation.quantity });
+        reservedLotQuantities.set(
+          allocation.id,
+          (reservedLotQuantities.get(allocation.id) ?? 0) + allocation.quantity
+        );
+      }
+    }
+
     const [movement] = await tx
       .insert(movements)
       .values({
@@ -469,7 +522,7 @@ export abstract class MovementsService {
       throw new ServiceError("Error al crear movimiento");
     }
 
-    for (const item of data.items) {
+    for (const item of items) {
       const unitCostCents =
         item.unitCostCents != null ? solesToCents(item.unitCostCents) : 0;
 
@@ -582,7 +635,7 @@ export abstract class MovementsService {
           "increase"
         );
 
-        await KardexService.createEntry(tx, {
+        const originKardexEntry = await KardexService.createEntry(tx, {
           companyId,
           movementId: movement.id,
           movementItemId: movementItem.id,
@@ -597,6 +650,7 @@ export abstract class MovementsService {
           unitCostCents,
           isEntry: false,
         });
+        if (!originKardexEntry) throw new ServiceError("Error al valorizar transferencia");
 
         await KardexService.createEntry(tx, {
           companyId,
@@ -610,7 +664,10 @@ export abstract class MovementsService {
           reason: movement.reason,
           quantity: item.quantity,
           previousBalanceQuantity: destinationStockBefore,
-          unitCostCents,
+          unitCostCents: Math.round(
+            originKardexEntry.totalCostCents / item.quantity
+          ),
+          totalCostCents: originKardexEntry.totalCostCents,
           isEntry: true,
         });
       }
@@ -624,7 +681,7 @@ export abstract class MovementsService {
       entityType: "movements",
       entityId: movement.id,
       before: null,
-      after: { ...movement, items: data.items },
+      after: { ...movement, items },
     });
 
     return movement;

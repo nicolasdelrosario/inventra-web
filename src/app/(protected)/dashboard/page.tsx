@@ -18,6 +18,11 @@ export default async function Page() {
     lowStock:
       hasPermission(session.role, Permission.READ_PRODUCT) &&
       hasPermission(session.role, Permission.READ_STOCK),
+    movementActivity: hasPermission(session.role, Permission.READ_MOVEMENT),
+    stockByWarehouse:
+      hasPermission(session.role, Permission.READ_STOCK) &&
+      hasPermission(session.role, Permission.READ_WAREHOUSE),
+    valuation: hasPermission(session.role, Permission.VIEW_REPORTS),
   };
   const alerts = visible.alerts
     ? await InventoryAlertsService.list(session.companyId, session.userId)
@@ -29,6 +34,10 @@ export default async function Page() {
     ["Alertas activas", getVisibleAlertCount(alerts, visible.alerts)],
     ["Productos con stock bajo", metrics.lowStock],
   ].filter((card): card is [string, number] => card[1] !== undefined);
+  const chartMax = Math.max(
+    1,
+    ...(metrics.activity ?? []).flatMap((item) => [item.entry, item.exit])
+  );
 
   return (
     <div className="mx-auto grid w-full max-w-6xl gap-8 px-4 py-8 sm:px-6 sm:py-10">
@@ -54,6 +63,52 @@ export default async function Page() {
           </article>
         ))}
       </section>
+      {visible.valuation && (
+        <section aria-label="Valoración interna" className="border-t pt-5">
+          <h2 className="text-xl font-semibold tracking-tight">Valoración interna</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Estimación de control interno; no es una valoración contable ni tributaria.
+          </p>
+          {metrics.valuationComplete ? (
+            <p className="mt-3 text-2xl font-semibold tabular-nums">
+              S/ {((metrics.valuationCents ?? 0) / 100).toFixed(2)}
+            </p>
+          ) : (
+            <p role="status" className="mt-3 text-sm font-medium">Valoración incompleta</p>
+          )}
+        </section>
+      )}
+      {visible.movementActivity && metrics.activity && (
+        <section aria-labelledby="activity-heading" className="grid gap-4 border-t pt-5">
+          <div>
+            <h2 id="activity-heading" className="text-xl font-semibold tracking-tight">Entradas y salidas</h2>
+            <p className="text-sm text-muted-foreground">Unidades por día, últimos 7 días (UTC). No incluye transferencias.</p>
+          </div>
+          <div aria-hidden="true" className="grid h-36 grid-cols-7 items-end gap-2">
+            {metrics.activity.map((item) => (
+              <div key={item.day} className="flex h-full items-end justify-center gap-1 border-b">
+                <div className="w-2 rounded-t bg-primary/50" style={{ height: `${(item.entry / chartMax) * 100}%` }} />
+                <div className="w-2 rounded-t bg-primary" style={{ height: `${(item.exit / chartMax) * 100}%` }} />
+              </div>
+            ))}
+          </div>
+          <table className="w-full text-sm">
+            <caption className="sr-only">Tabla de entradas y salidas por día UTC</caption>
+            <thead><tr><th scope="col" className="text-left">Día UTC</th><th scope="col" className="text-right">Entradas</th><th scope="col" className="text-right">Salidas</th></tr></thead>
+            <tbody>{metrics.activity.map((item) => <tr key={item.day} className="border-t"><th scope="row" className="py-2 text-left font-normal">{item.day}</th><td className="text-right tabular-nums">{item.entry}</td><td className="text-right tabular-nums">{item.exit}</td></tr>)}</tbody>
+          </table>
+        </section>
+      )}
+      {visible.stockByWarehouse && metrics.stockByWarehouse && (
+        <section aria-labelledby="warehouse-stock-heading" className="grid gap-4 border-t pt-5">
+          <h2 id="warehouse-stock-heading" className="text-xl font-semibold tracking-tight">Variantes con existencias por almacén</h2>
+          <table className="w-full text-sm">
+            <caption className="sr-only">Cantidad de variantes con existencia positiva en cada almacén</caption>
+            <thead><tr><th scope="col" className="text-left">Almacén</th><th scope="col" className="text-right">Variantes con stock</th></tr></thead>
+            <tbody>{metrics.stockByWarehouse.map((item) => <tr key={item.warehouse} className="border-t"><th scope="row" className="py-2 text-left font-normal">{item.warehouse}</th><td className="text-right tabular-nums">{item.variants}</td></tr>)}{metrics.stockByWarehouse.length === 0 && <tr><td colSpan={2} className="py-3 text-muted-foreground">No hay variantes con existencias.</td></tr>}</tbody>
+          </table>
+        </section>
+      )}
       <section aria-label="Alertas de inventario" className="grid gap-4">
         <h2 className="text-xl font-semibold tracking-tight">Alertas de inventario</h2>
         <InventoryAlertList alerts={alerts.slice(0, 5)} />

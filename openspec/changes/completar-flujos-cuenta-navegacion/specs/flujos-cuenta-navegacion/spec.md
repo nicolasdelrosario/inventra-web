@@ -15,9 +15,13 @@ La aplicación SHALL ocultar o retirar controles de navegación cuyo destino o a
 - **WHEN** la acción de cuenta carece de flujo de destino aprobado
 - **THEN** la interfaz SHALL ocultar o retirar el control y no SHALL mostrarlo como acción operativa
 
-#### Scenario: Destino legal carece de contenido aprobado
-- **WHEN** una página legal no tiene contenido aprobado
-- **THEN** la interfaz SHALL ocultar el enlace o mantenerlo fuera de la experiencia pública y SHALL NOT inventar ni publicar texto legal
+#### Scenario: Borradores legales en revisión
+- **WHEN** se preparan términos o privacidad antes de revisión profesional
+- **THEN** el sistema SHALL mantenerlos en documentación interna con marcadores para datos no confirmados, sin ruta ni enlace público y sin presentarlos como asesoría o contenido aprobado
+
+#### Scenario: Publicar contenido legal
+- **WHEN** se intenta publicar una página legal sin identidad/contacto confirmados y revisión legal aprobada
+- **THEN** la interfaz SHALL ocultar el enlace y SHALL NOT exponer el borrador
 
 ### Requirement: Capacidades de cuenta solo se habilitan tras decisión de alcance
 La aplicación SHALL habilitar una nueva pantalla de registro público, perfil editable o invitaciones únicamente después de una decisión de producto que defina sus actores, datos, flujo y criterios de aceptación. La existencia de una API no SHALL considerarse autorización suficiente para exponer una pantalla. El onboarding existente para cuentas válidas sin empresa SHALL conservar la creación y selección de empresa conforme a `acceso-y-membresias`.

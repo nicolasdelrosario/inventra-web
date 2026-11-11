@@ -5,41 +5,37 @@ Ofrece una vista resumida y reportes exportables del inventario a partir de dato
 ## Requirements
 
 ### Requirement: Dashboard de inventario
-
-El sistema SHALL presentar el total de productos y almacenes del tenant (incluidos los inactivos), el conteo de alertas activas reconciliadas para la lectura y la cantidad de productos activos cuyo stock está por debajo del mínimo global configurado, usando exclusivamente datos del tenant activo. El conteo de alertas SHALL respetar los permisos de lectura; si el usuario no tiene permiso, el dashboard SHALL omitir esa métrica. La fórmula y semántica de valoración del inventario quedan pendientes de acuerdo y esa métrica SHALL omitirse mientras tanto.
+El sistema SHALL presentar el total de productos y almacenes del tenant (incluidos los inactivos), el conteo de alertas activas reconciliadas para la lectura y la cantidad de productos activos cuyo stock está por debajo del mínimo global configurado, usando exclusivamente datos del tenant activo. El conteo de alertas SHALL respetar los permisos de lectura; si el usuario no tiene permiso, el dashboard SHALL omitir esa métrica. El dashboard SHALL ofrecer una valoración de control interno por variante y almacén con costo promedio ponderado solo cuando el historial monetario sea completo y autorizado; si hay saldos positivos sin costo conocido SHALL mostrar el estado incompleto, nunca una cifra cero engañosa. Esta métrica no es contable ni tributaria.
 
 #### Scenario: Métrica dentro del tenant
-
 - **WHEN** un usuario autorizado consulta el dashboard de su empresa
 - **THEN** el sistema SHALL calcular cada métrica aprobada usando exclusivamente datos de esa empresa
 
 #### Scenario: Métricas acordadas del dashboard
-
 - **WHEN** un usuario autorizado consulta el dashboard de su empresa
 - **THEN** el sistema SHALL mostrar los totales de productos y almacenes (incluidos los inactivos), alertas activas reconciliadas y productos activos por debajo de su mínimo global configurado
 
 #### Scenario: Conteos totales incluyen registros inactivos
-
 - **WHEN** el tenant tiene productos o almacenes inactivos
 - **THEN** los totales del dashboard SHALL incluir esos productos y almacenes, mientras la métrica de stock bajo SHALL conservar únicamente productos activos
 
 #### Scenario: Mínimo global de stock
-
 - **WHEN** el stock de un producto se compara con el mínimo configurado para ese producto
 - **THEN** el sistema SHALL contar un producto activo como stock bajo solo cuando su stock total relevante sea menor que ese mínimo, sin sustituirlo por mínimos específicos de almacén
 
-#### Scenario: Fórmula de valor no aprobada
+#### Scenario: Valoración interna completa
+- **WHEN** todo stock positivo tiene historial Kardex completo y costo promedio ponderado conocido
+- **THEN** el sistema SHALL mostrar el valor actual en céntimos/PEN con alcance explícito de control interno, sin presentarlo como valoración contable o tributaria
 
-- **WHEN** se consulta el dashboard antes de acordar la fórmula de valor del inventario
-- **THEN** el sistema SHALL omitir esa métrica y no SHALL presentar un cálculo arbitrario como valor oficial
+#### Scenario: Valoración histórica incompleta
+- **WHEN** existe stock positivo sin historial monetario completo o con costo desconocido
+- **THEN** el sistema SHALL omitir el total monetario e indicar valoración incompleta, sin inferir ni modificar costos legados
 
 #### Scenario: Usuario sin permiso de alertas
-
 - **WHEN** un usuario consulta el dashboard sin permiso para leer alertas
 - **THEN** el sistema SHALL omitir la métrica de alertas y SHALL mantener las demás métricas dentro del tenant activo
 
 #### Scenario: Alertas de otro tenant
-
 - **WHEN** el dashboard del tenant activo se consulta mientras otro tenant tiene alertas activas
 - **THEN** el conteo SHALL incluir exclusivamente las alertas activas reconciliadas del tenant activo
 
@@ -80,3 +76,22 @@ El sistema SHALL exportar el mismo conjunto de filas filtradas y autorizadas que
 
 - **WHEN** una petición de exportación incluye un filtro de otra empresa
 - **THEN** el servidor SHALL impedir que el archivo contenga datos ajenos
+
+### Requirement: Gráficos operativos con métricas definidas
+El dashboard SHALL mostrar actividad diaria de unidades de entrada/salida en los últimos siete días calendario UTC (sin transferencias) y variantes con saldo positivo por almacén. SHALL usar exclusivamente datos del tenant y respetar permisos de lectura de movimientos/stock/almacenes. Cada representación gráfica SHALL tener una tabla HTML equivalente; no habrá polling ni dependencia externa de visualización.
+
+#### Scenario: Actividad diaria en UTC
+- **WHEN** un usuario con permiso de lectura de movimientos consulta el dashboard
+- **THEN** el gráfico y su tabla SHALL mostrar unidades de entradas y salidas por día UTC durante siete días inclusivos, excluyendo transferencias
+
+#### Scenario: Tenant y permisos
+- **WHEN** un usuario consulta una visualización futura sin autorización o con contexto de otro tenant
+- **THEN** el servidor SHALL impedir acceso o excluir datos ajenos sin revelarlos.
+
+#### Scenario: Variantes con existencia por almacén
+- **WHEN** un usuario tiene permiso de lectura de stock y almacenes
+- **THEN** el dashboard SHALL mostrar por almacén la cantidad de variantes distintas con stock positivo y una tabla equivalente, sin sumar unidades de medida heterogéneas
+
+#### Scenario: Sin permiso o sin movimientos
+- **WHEN** el usuario carece del permiso o no existen filas para un período/dimensión
+- **THEN** el bloque protegido SHALL omitirse o mostrar estado vacío/cero apropiado, sin omitir la alternativa tabular de los datos visibles

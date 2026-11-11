@@ -7,7 +7,6 @@ import {
   getTableColumns,
   gte,
   inArray,
-  isNull,
   lte,
   sql,
 } from "drizzle-orm";
@@ -16,6 +15,11 @@ import { alias } from "drizzle-orm/pg-core";
 import { ServiceError } from "@/core/errors";
 import { filterColumns } from "@/lib/filter-columns";
 import { GetKardexSchema } from "@/models/kardex/schemas";
+import {
+  getMovementCostCents,
+  getWeightedAverageUnitCostCents,
+  hasUnknownPositiveValue,
+} from "@/models/kardex/valuation";
 import { db } from "@/server/db";
 import {
   kardex,
@@ -481,6 +485,7 @@ export abstract class KardexService {
       reason,
       quantity,
       unitCostCents,
+      totalCostCents: explicitTotalCostCents,
       isEntry,
       previousBalanceQuantity,
     }: {
@@ -495,6 +500,7 @@ export abstract class KardexService {
       reason: (typeof kardex.$inferInsert)["reason"];
       quantity: number;
       unitCostCents: number;
+      totalCostCents?: number;
       isEntry: boolean;
       previousBalanceQuantity?: number;
     }
@@ -505,17 +511,6 @@ export abstract class KardexService {
       eq(kardex.variantId, variantId),
       eq(kardex.warehouseId, warehouseId)
     );
-    const [legacyEntry] = await tx
-      .select({ id: kardex.id })
-      .from(kardex)
-      .where(and(inventoryKey, isNull(kardex.sequence)))
-      .limit(1);
-    if (legacyEntry && unitCostCents > 0) {
-      throw new ServiceError(
-        "No se puede registrar un costo positivo mientras exista historial kardex sin secuencia y saldo monetario inicial aprobado"
-      );
-    }
-
     const [stockRow] = await tx
       .update(stock)
       .set({ kardexSequence: sql`${stock.kardexSequence} + 1` })
@@ -543,18 +538,17 @@ export abstract class KardexService {
     const previousBalanceValue = lastEntry?.balanceValueCents ?? 0;
 
     if (
-      !legacyEntry &&
-      !lastEntry &&
-      previousQuantity > 0 &&
+      isEntry &&
+      hasUnknownPositiveValue(previousQuantity, previousBalanceValue) &&
       unitCostCents > 0
     ) {
       throw new ServiceError(
-        "No se puede calcular el valor del movimiento sin un saldo monetario kardex previo"
+        "No se puede asignar costo a existencias cuyo valor anterior es desconocido; primero debe agotarse el saldo"
       );
     }
 
     if (!isEntry && previousQuantity < quantity) {
-      throw new Error("Stock insuficiente para realizar la salida");
+      throw new ServiceError("Stock insuficiente para realizar la salida");
     }
 
     const entryQuantity = isEntry ? quantity : 0;
@@ -565,7 +559,12 @@ export abstract class KardexService {
       ? previousQuantity + quantity
       : previousQuantity - quantity;
 
-    const totalCostCents = quantity * unitCostCents;
+    const totalCostCents = isEntry
+      ? (explicitTotalCostCents ?? quantity * unitCostCents)
+      : getMovementCostCents(quantity, previousQuantity, previousBalanceValue);
+    const appliedUnitCostCents = isEntry
+      ? unitCostCents
+      : getWeightedAverageUnitCostCents(quantity, totalCostCents);
 
     const balanceValueCents = isEntry
       ? previousBalanceValue + totalCostCents
@@ -587,7 +586,7 @@ export abstract class KardexService {
         entryQuantity,
         exitQuantity,
         balanceQuantity,
-        unitCostCents,
+        unitCostCents: appliedUnitCostCents,
         totalCostCents,
         balanceValueCents,
       })
