@@ -5,6 +5,7 @@ import {
   ChevronsUpDownIcon,
   LogOutIcon,
   SparklesIcon,
+  UserRoundIcon,
 } from "lucide-react";
 import Link from "next/link";
 
@@ -27,6 +28,7 @@ import {
 } from "@/components/ui/sidebar";
 import { Spinner } from "@/components/ui/spinner";
 import { USER_ROLE_LABEL } from "@/core/constants";
+import { Routes } from "@/core/routes";
 import { useLogout } from "@/models/auth/queries";
 import { MembershipsService } from "@/models/memberships/mvc/service";
 
@@ -106,6 +108,12 @@ export function SidebarUser({ member }: Props) {
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
+              <DropdownMenuItem asChild>
+                <Link href={Routes.myAccount.path}>
+                  <UserRoundIcon />
+                  Mi cuenta
+                </Link>
+              </DropdownMenuItem>
               <DropdownMenuItem asChild>
                 <Link href="/dashboard/configuracion/notificaciones">
                   <BellIcon />

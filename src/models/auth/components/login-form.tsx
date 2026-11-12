@@ -27,9 +27,10 @@ const fieldVariants: Variants = {
 export function LoginForm({
   className,
   defaultValues,
+  returnTo,
   ...props
-}: React.ComponentProps<"form"> & { defaultValues?: Partial<LoginSchema> }) {
-  const { mutateAsync, isPending } = useLogin();
+}: React.ComponentProps<"form"> & { defaultValues?: Partial<LoginSchema>; returnTo?: string }) {
+  const { mutateAsync, isPending } = useLogin(returnTo);
 
   const form = useLoginForm({
     defaultValues: {

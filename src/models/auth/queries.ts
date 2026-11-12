@@ -22,7 +22,7 @@ export const useAuth = createQuery({
   retry: false,
 });
 
-export function useLogin() {
+export function useLogin(returnTo?: string) {
   const router = useRouter();
   const queryClient = useQueryClient();
 
@@ -40,7 +40,9 @@ export function useLogin() {
         queryKey: ["auth"],
       });
 
-      if (data.companiesCount === 0) {
+      if (returnTo?.startsWith(`${Routes.acceptInvitation.path}?token=`)) {
+        router.push(returnTo);
+      } else if (data.companiesCount === 0) {
         router.push(Routes.createCompany.path);
       } else if (data.companiesCount === 1) {
         router.push(Routes.users.path);

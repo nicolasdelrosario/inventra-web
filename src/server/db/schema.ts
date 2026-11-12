@@ -130,6 +130,35 @@ export const memberships = pgTable(
 export type Membership = typeof memberships.$inferSelect;
 export type NewMembership = typeof memberships.$inferInsert;
 
+export const membershipInvitations = pgTable(
+  "membership_invitations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: uuid("company_id").notNull().references(() => companies.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    role: roleEnum("role").notNull(),
+    tokenHash: text("token_hash").notNull().unique(),
+    invitedByUserId: uuid("invited_by_user_id").references(() => users.id, { onDelete: "set null" }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    check("membership_invitations_email_normalized_check", sql`${table.email} = lower(btrim(${table.email}))`),
+    check("membership_invitations_role_not_super_admin_check", sql`${table.role} <> 'super_admin'`),
+    index("membership_invitations_company_created_idx").on(table.companyId, table.createdAt),
+    index("membership_invitations_expires_idx").on(table.expiresAt),
+    uniqueIndex("membership_invitations_pending_company_email_unique_idx")
+      .on(table.companyId, table.email)
+      .where(sql`${table.acceptedAt} IS NULL AND ${table.revokedAt} IS NULL`),
+  ]
+);
+
+export type MembershipInvitation = typeof membershipInvitations.$inferSelect;
+export type NewMembershipInvitation = typeof membershipInvitations.$inferInsert;
+
 export const categories = pgTable(
   "categories",
   {

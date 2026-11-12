@@ -3,10 +3,7 @@ import { createQuery } from "react-query-kit";
 
 import { getApiErrorMessage } from "@/lib/api-error";
 import { api } from "@/lib/eden";
-import {
-  CreateMemberSchema,
-  UpdateMemberSchema,
-} from "@/models/memberships/schemas";
+import { UpdateMemberSchema } from "@/models/memberships/schemas";
 
 export const useMembers = createQuery({
   queryKey: ["members"],
@@ -19,24 +16,6 @@ export const useMembers = createQuery({
     return res.data;
   },
 });
-
-export function useCreateMember() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: async (data: CreateMemberSchema) => {
-      const res = await api.v1.memberships.post(data);
-
-      if (res.error)
-        throw new Error(getApiErrorMessage(res.error, "Error al crear miembro"));
-
-      return res.data;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["members"] });
-    },
-  });
-}
 
 export function useUpdateMember() {
   const queryClient = useQueryClient();

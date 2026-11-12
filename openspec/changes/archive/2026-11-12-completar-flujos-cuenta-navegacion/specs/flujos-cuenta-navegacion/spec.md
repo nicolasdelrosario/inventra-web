@@ -1,0 +1,99 @@
+## Purpose
+
+Establece navegación segura y flujos de cuenta aprobados para empresas y trabajadores, manteniendo el registro general cerrado, los datos personales limitados y la autorización aislada por empresa.
+
+## ADDED Requirements
+
+### Requirement: La navegación solo ofrece destinos funcionales aprobados
+La aplicación SHALL ocultar o retirar controles de navegación cuyo destino o acción no esté implementado y aprobado. No SHALL presentar un control inerte como si completara una operación.
+
+#### Scenario: Destino de configuración de inventario no está disponible
+- **WHEN** el destino de configuración de inventario no existe o no está aprobado
+- **THEN** la navegación SHALL omitir el enlace en lugar de dirigir a una ruta inexistente
+
+#### Scenario: Acción de cuenta no está definida
+- **WHEN** la acción de cuenta carece de flujo de destino aprobado
+- **THEN** la interfaz SHALL ocultar o retirar el control y no SHALL mostrarlo como acción operativa
+
+#### Scenario: Borradores legales en revisión
+- **WHEN** se preparan términos o privacidad antes de revisión profesional
+- **THEN** el sistema SHALL mantenerlos en documentación interna con marcadores para datos no confirmados, sin ruta ni enlace público y sin presentarlos como asesoría o contenido aprobado
+
+#### Scenario: Publicar contenido legal
+- **WHEN** se intenta publicar una página legal sin identidad/contacto confirmados y revisión legal aprobada
+- **THEN** la interfaz SHALL ocultar el enlace y SHALL NOT exponer el borrador
+
+### Requirement: El registro público general permanece cerrado
+La aplicación SHALL permitir altas nuevas únicamente mediante una invitación válida, y SHALL conservar el onboarding existente de cuentas autorizadas sin empresa conforme a `acceso-y-membresias`.
+
+#### Scenario: Visitante intenta registrarse sin invitación
+- **WHEN** una persona no autenticada intenta crear una cuenta sin un token de invitación válido
+- **THEN** el sistema SHALL rechazar el alta y SHALL NOT exponer un formulario de registro general
+
+#### Scenario: Cuenta autorizada sin empresa
+- **WHEN** una persona con cuenta válida inicia sesión sin membresía activa
+- **THEN** el sistema SHALL conservar el flujo existente de selección o creación de empresa
+
+### Requirement: Una persona solo edita sus propios nombres y apellidos
+La aplicación SHALL permitir a una persona autenticada actualizar únicamente sus campos `name`, `paternalLastName` y `maternalLastName`, identificando el usuario objetivo desde la sesión validada en servidor.
+
+#### Scenario: Guardar datos personales propios
+- **WHEN** una persona autenticada envía valores válidos para sus nombres y apellidos
+- **THEN** el sistema SHALL guardar esos campos en su propia cuenta y SHALL conservar email, contraseña, avatar y membresías sin cambios
+
+#### Scenario: Intento de cambiar campos ajenos al perfil
+- **WHEN** una solicitud de perfil incluye un usuario objetivo, email, contraseña, avatar o rol manipulados
+- **THEN** el servidor SHALL rechazar los campos no permitidos y SHALL actualizar únicamente la cuenta de la sesión autenticada
+
+### Requirement: Administradores invitan trabajadores dentro de su empresa
+El sistema SHALL permitir a una persona con permiso `INVITE_USER` crear invitaciones ligadas a su empresa activa y a un rol predefinido concedible, sin otorgar `super_admin`.
+
+#### Scenario: Administrador invita a un trabajador
+- **WHEN** un administrador con empresa activa solicita una invitación para un correo y rol permitidos
+- **THEN** el sistema SHALL crear un token de un solo uso con vencimiento de siete días, guardar solo su hash y enviar el enlace al correo invitado
+
+#### Scenario: Usuario sin permiso intenta invitar
+- **WHEN** una persona sin `INVITE_USER` solicita crear una invitación o usa una empresa distinta a su membresía activa
+- **THEN** el servidor SHALL denegar la solicitud sin crear una invitación ni revelar datos de otra empresa
+
+#### Scenario: Persona nueva acepta una invitación
+- **WHEN** una persona presenta una invitación vigente no consumida y completa los campos de cuenta requeridos
+- **THEN** el sistema SHALL crear su cuenta y membresía para la empresa y rol incluidos en la invitación en una única operación atómica
+
+#### Scenario: Cuenta existente acepta una invitación
+- **WHEN** una cuenta autenticada acepta una invitación cuyo correo normalizado coincide con el de la cuenta
+- **THEN** el sistema SHALL crear la membresía de esa empresa con el rol invitado sin alterar sus credenciales ni membresías existentes
+
+#### Scenario: Invitación inválida, vencida, consumida o de otro correo
+- **WHEN** se intenta aceptar una invitación inválida, vencida, previamente consumida o ligada a otro correo autenticado
+- **THEN** el sistema SHALL rechazarla y SHALL NOT crear ni modificar cuentas o membresías
+
+#### Scenario: Reinvitar al mismo correo
+- **WHEN** un administrador crea una invitación nueva para el mismo correo y empresa
+- **THEN** el sistema SHALL invalidar invitaciones pendientes anteriores de ese correo y empresa antes de emitir el nuevo enlace
+
+### Requirement: Los controles de autorización no implican permisos configurables
+La aplicación SHALL mantener el modelo de autorización vigente hasta que un cambio explícito apruebe otro modelo. La interfaz y documentación SHALL NOT anunciar configuración de permisos no disponible o no aprobada, ni degradar las restricciones existentes.
+
+#### Scenario: Documentación promete cambiar permisos
+- **WHEN** la documentación anuncia permisos configurables que no forman parte del alcance aprobado
+- **THEN** la promesa SHALL retirarse o corregirse y los roles/permisos existentes SHALL permanecer sin cambios
+
+#### Scenario: Acceso a operaciones restringidas
+- **WHEN** un usuario carece del permiso vigente para una operación
+- **THEN** el servidor SHALL denegarla independientemente de que el control se oculte o muestre en la interfaz
+
+### Requirement: Los filtros de reportes no aceptan identificadores arbitrarios como selección visible
+El sistema SHALL conservar los filtros de reporte ya aprobados y presentar selectores de producto y almacén basados en opciones legibles y autorizadas del tenant activo, validar la selección en servidor y limitar consultas y exportaciones al mismo tenant.
+
+#### Scenario: Selección de almacén en reporte
+- **WHEN** una persona selecciona un almacén para un reporte
+- **THEN** el selector SHALL ofrecer únicamente almacenes del tenant activo y el servidor SHALL validar pertenencia antes de consultar o exportar
+
+#### Scenario: Parámetro manipulado de otro tenant
+- **WHEN** una solicitud contiene un identificador de almacén que no pertenece al tenant activo
+- **THEN** el servidor SHALL rechazarlo o tratarlo como filtro inválido sin revelar datos del otro tenant
+
+#### Scenario: Selección de producto en reporte
+- **WHEN** una persona filtra un reporte por producto
+- **THEN** el selector SHALL ofrecer opciones legibles del tenant activo sin exigir que la persona conozca un UUID, y el servidor SHALL validar la pertenencia

@@ -64,3 +64,27 @@ test("users without a company can still reach workspace onboarding", async () =>
     "http://localhost/seleccionar-empresa"
   );
 });
+
+test("invitation acceptance remains reachable for authenticated sessions", async () => {
+  const { proxy } = await import("../src/proxy");
+  const token = await new SignJWT({
+    userId: "invited-user",
+    email: "invitee@example.test",
+    name: "Invited User",
+    sessionVersion: 0,
+  })
+    .setProtectedHeader({ alg: "HS256" })
+    .setExpirationTime("1h")
+    .sign(new TextEncoder().encode("proxy-test-secret"));
+  const response = proxy(
+    new NextRequest("http://localhost/aceptar-invitacion?token=single-use-token", {
+      headers: { cookie: `session=${token}` },
+    })
+  );
+
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("location"), null);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.equal(response.headers.get("referrer-policy"), "no-referrer");
+  assert.equal(response.headers.get("x-robots-tag"), "noindex, nofollow");
+});

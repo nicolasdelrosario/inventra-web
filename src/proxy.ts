@@ -14,6 +14,7 @@ const PUBLIC_ROUTES = [
   Routes.register.path,
   Routes.forgotPassword.path,
   Routes.resetPassword.path,
+  Routes.acceptInvitation.path,
 ];
 
 const WORKSPACE_ROUTES = [
@@ -28,8 +29,14 @@ export function proxy(request: NextRequest) {
     pathname === Routes.forgotPassword.path ||
     pathname === Routes.resetPassword.path ||
     pathname === `${Routes.resetPassword.path}/submit`;
+  const isInvitationPage = pathname === Routes.acceptInvitation.path;
   const next = () => {
     const response = NextResponse.next();
+    if (isInvitationPage) {
+      response.headers.set("Referrer-Policy", "no-referrer");
+      response.headers.set("Cache-Control", "no-store");
+      response.headers.set("X-Robots-Tag", "noindex, nofollow");
+    }
     if (pathname === Routes.resetPassword.path) {
       response.headers.set("Referrer-Policy", "no-referrer");
       response.headers.set("Cache-Control", "no-store");
@@ -113,7 +120,7 @@ export function proxy(request: NextRequest) {
   const payload = decodeJwtPayload(token);
   const hasCompany = typeof payload?.companyId === "string";
 
-  if (isRecoveryPage) return next();
+  if (isRecoveryPage || isInvitationPage) return next();
 
   if (isPublic) {
     if (pathname === Routes.login.path) return next();

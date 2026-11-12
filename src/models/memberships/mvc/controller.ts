@@ -5,10 +5,7 @@ import { errorHandler } from "@/app/api/[[...slugs]]/error-handler";
 import { Permission } from "@/lib/rbac/permissions";
 import { idParamsSchema } from "@/lib/schemas";
 import { MembershipsService } from "@/models/memberships/mvc/service";
-import {
-  createMemberSchema,
-  updateMemberSchema,
-} from "@/models/memberships/schemas";
+import { updateMemberSchema } from "@/models/memberships/schemas";
 import { authPlugin } from "@/server/plugins/auth";
 
 export const membershipsController = new Elysia({
@@ -39,33 +36,6 @@ export const membershipsController = new Elysia({
       detail: {
         summary: "Obtener miembros",
         description: "Obtiene todos los miembros de la empresa.",
-      },
-    }
-  )
-
-  .post(
-    "/",
-    async (ctx) => {
-      if (!ctx.session || !ctx.session.companyId) {
-        return ctx.status(StatusCodes.UNAUTHORIZED, {
-          message: ReasonPhrases.UNAUTHORIZED,
-        });
-      }
-
-      const membership = await MembershipsService.create(
-        ctx.body,
-        ctx.session.companyId,
-        ctx.session
-      );
-
-      return ctx.status(StatusCodes.CREATED, membership);
-    },
-    {
-      body: createMemberSchema,
-      requirePermission: Permission.CREATE_USER,
-      detail: {
-        summary: "Crear miembro",
-        description: "Crea un nuevo miembro en la empresa.",
       },
     }
   )

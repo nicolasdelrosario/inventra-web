@@ -1,12 +1,14 @@
 import { node } from "@elysiajs/node";
 import { Elysia } from "elysia";
 
+import { accountController } from "@/models/account/mvc/controller";
 import { attachmentsController } from "@/models/attachments/mvc/controller";
 import { authController } from "@/models/auth/mvc/controller";
 import { categoriesController } from "@/models/categories/mvc/controller";
 import { companiesController } from "@/models/companies/mvc/controller";
 import { customFieldsController } from "@/models/custom-fields/mvc/controller";
 import { inventoryAlertsController } from "@/models/inventory-alerts/mvc/controller";
+import { invitationsController } from "@/models/invitations/mvc/controller";
 import { lotsController } from "@/models/lots/mvc/controller";
 import { membershipsController } from "@/models/memberships/mvc/controller";
 import { movementsController } from "@/models/movements/mvc/controller";
@@ -31,10 +33,12 @@ const app = new Elysia({
   .use(openapiPlugin)
   .use(authPlugin)
   .use(authController)
+  .use(accountController)
   .use(attachmentsController)
   .use(companiesController)
   .use(customFieldsController)
   .use(membershipsController)
+  .use(invitationsController)
   .use(categoriesController)
   .use(unitsOfMeasureController)
   .use(suppliersController)

@@ -3,7 +3,7 @@
 import type { Table } from "@tanstack/react-table";
 
 import { TableExportActions } from "@/components/data-table/table-export-actions";
-import { CreateMemberSheet } from "@/models/memberships/components/create-member-sheet";
+import { InviteMemberSheet } from "@/models/invitations/components/invite-member-sheet";
 import { DeleteMembersDialog } from "@/models/memberships/components/delete-members-dialog";
 import { MembershipsService } from "@/models/memberships/mvc/service";
 
@@ -25,7 +25,7 @@ export function MembersTableToolbarActions({ table }: Props) {
           onSuccess={() => table.toggleAllRowsSelected(false)}
         />
       )}
-      <CreateMemberSheet />
+      <InviteMemberSheet />
       <TableExportActions table={table} resource="members" filename="memberships" />
     </div>
   );

@@ -16,6 +16,9 @@ export const Routes = {
   resetPassword: {
     path: "/restablecer-contrasena",
   },
+  acceptInvitation: {
+    path: "/aceptar-invitacion",
+  },
 
   demo: {
     path: "/demo",
@@ -40,6 +43,9 @@ export const Routes = {
   // Dashboard
   dashboard: {
     path: "/dashboard",
+  },
+  myAccount: {
+    path: "/dashboard/mi-cuenta",
   },
 
   // Inventory
