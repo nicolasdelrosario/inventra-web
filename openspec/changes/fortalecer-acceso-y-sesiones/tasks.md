@@ -12,7 +12,7 @@
 ## 3. Resolver políticas pendientes
 
 - [x] 3.1 Política aprobada y especificada: login 5 fallos/email+IP y 50/IP por ventana móvil de 15 minutos; registro, si se habilita, 5/IP/hora; no reset en login correcto, 429 con `Retry-After`, sin extender ventanas por rechazos. Origen de IP requiere configuración explícita del proxy.
-- [ ] 3.2 Inventariar colisiones de email en la copia local anonimizada pendiente y acordar resolución manual; no crear migración destructiva ni constraint normalizada hasta completar esta auditoría.
+- [ ] 3.2 Inventariar colisiones de email en la copia local anonimizada pendiente y acordar resolución manual; no crear migración destructiva ni constraint normalizada hasta completar esta auditoría. La observación previa de cero duplicados en `inventra_db` no cierra esta tarea: no está confirmada la procedencia anonimizada exigida para la copia auditada.
 - [x] 3.3 Implementar y probar cuotas compartidas de login e identidad email-insensitive en login/recuperación; mantener cerrado el endpoint público de registro. PostgreSQL/Next HTTP cubre ventanas, concurrencia, `429`/`Retry-After`, no reset tras login correcto, email mixto y colisiones ambiguas; no se creó constraint normalizada.
 - [ ] 3.4 Definir en el entorno de despliegue el header de IP que el proxy confiable sobrescribe y verificarlo de extremo a extremo; hasta entonces no habilitar cuotas por headers arbitrarios ni considerar producción protegida por límites IP.
 
