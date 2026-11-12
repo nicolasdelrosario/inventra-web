@@ -15,6 +15,8 @@ const PUBLIC_ROUTES = [
   Routes.forgotPassword.path,
   Routes.resetPassword.path,
   Routes.acceptInvitation.path,
+  Routes.privacy.path,
+  Routes.terms.path,
 ];
 
 const WORKSPACE_ROUTES = [
@@ -121,6 +123,12 @@ export function proxy(request: NextRequest) {
   const hasCompany = typeof payload?.companyId === "string";
 
   if (isRecoveryPage || isInvitationPage) return next();
+
+  if (
+    pathname === Routes.privacy.path ||
+    pathname === Routes.terms.path
+  )
+    return next();
 
   if (isPublic) {
     if (pathname === Routes.login.path) return next();

@@ -29,25 +29,23 @@ export function Footer() {
           </TypographyMuted>
         </div>
         <div className="flex flex-wrap gap-x-8 gap-y-4">
-          {footerSections
-            .filter(({ title }) => title !== "Legal")
-            .map(({ title, links }) => (
-              <div key={title}>
-                <h2 className="mb-3 text-sm font-semibold">{title}</h2>
-                <ul className="space-y-2">
-                  {links.map(({ href, label }) => (
-                    <li key={label}>
-                      <Link
-                        href={href}
-                        className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-                      >
-                        {label}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
+          {footerSections.map(({ title, links }) => (
+            <div key={title}>
+              <h2 className="mb-3 text-sm font-semibold">{title}</h2>
+              <ul className="space-y-2">
+                {links.map(({ href, label }) => (
+                  <li key={label}>
+                    <Link
+                      href={href}
+                      className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                    >
+                      {label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </div>
         <div className="flex gap-4">
           {footerSocialLinks.map(({ icon: Icon, label, href }) => (

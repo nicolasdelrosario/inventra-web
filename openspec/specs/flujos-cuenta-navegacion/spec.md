@@ -7,7 +7,7 @@ Establece navegación segura y flujos de cuenta aprobados para empresas y trabaj
 ## Requirements
 
 ### Requirement: La navegación solo ofrece destinos funcionales aprobados
-La aplicación SHALL ocultar o retirar controles de navegación cuyo destino o acción no esté implementado y aprobado. No SHALL presentar un control inerte como si completara una operación.
+La aplicación SHALL ocultar o retirar controles de navegación cuyo destino o acción no esté implementado y aprobado. No SHALL presentar un control inerte como si completara una operación. Las páginas legales SHALL describir Inventra con el contacto oficial y SHALL NOT afirmar prácticas, garantías o datos de terceros no verificados.
 
 #### Scenario: Destino de configuración de inventario no está disponible
 - **WHEN** el destino de configuración de inventario no existe o no está aprobado
@@ -18,12 +18,12 @@ La aplicación SHALL ocultar o retirar controles de navegación cuyo destino o a
 - **THEN** la interfaz SHALL ocultar o retirar el control y no SHALL mostrarlo como acción operativa
 
 #### Scenario: Borradores legales en revisión
-- **WHEN** se preparan términos o privacidad antes de revisión profesional
-- **THEN** el sistema SHALL mantenerlos en documentación interna con marcadores para datos no confirmados, sin ruta ni enlace público y sin presentarlos como asesoría o contenido aprobado
+- **WHEN** se preparan términos o privacidad para las páginas públicas
+- **THEN** el sistema SHALL ofrecerlos en `/terminos` y `/privacidad`, describir Inventra y usar los datos de contacto configurados en el sitio
 
 #### Scenario: Publicar contenido legal
-- **WHEN** se intenta publicar una página legal sin identidad/contacto confirmados y revisión legal aprobada
-- **THEN** la interfaz SHALL ocultar el enlace y SHALL NOT exponer el borrador
+- **WHEN** se publican las páginas genéricas de términos y privacidad
+- **THEN** SHALL estar accesibles con o sin sesión, enlazadas desde el footer y SHALL NOT afirmar prácticas operativas, garantías o detalles de terceros que no estén verificados
 
 ### Requirement: El registro público general permanece cerrado
 La aplicación SHALL permitir altas nuevas únicamente mediante una invitación válida, y SHALL conservar el onboarding existente de cuentas autorizadas sin empresa conforme a `acceso-y-membresias`.

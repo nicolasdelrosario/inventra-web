@@ -31,6 +31,32 @@ test("login remains reachable when the browser carries a session token", async (
   assert.equal(response.headers.get("location"), null);
 });
 
+test("legal pages remain public for visitors and authenticated users", async () => {
+  const { proxy } = await import("../src/proxy");
+  const token = await new SignJWT({
+    userId: "legal-user",
+    email: "legal@example.test",
+    name: "Legal User",
+    sessionVersion: 0,
+    companyId: "legal-company",
+  })
+    .setProtectedHeader({ alg: "HS256" })
+    .setExpirationTime("1h")
+    .sign(new TextEncoder().encode("proxy-test-secret"));
+
+  for (const path of ["/terminos", "/privacidad"]) {
+    const requestHeaders: HeadersInit[] = [{}, { cookie: `session=${token}` }];
+    for (const headers of requestHeaders) {
+      const response = proxy(
+        new NextRequest(`http://localhost${path}`, { headers })
+      );
+
+      assert.equal(response.status, 200, `${path} should remain reachable`);
+      assert.equal(response.headers.get("location"), null);
+    }
+  }
+});
+
 test("users without a company can still reach workspace onboarding", async () => {
   const { proxy } = await import("../src/proxy");
   const token = await new SignJWT({
