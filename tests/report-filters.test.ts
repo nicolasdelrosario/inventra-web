@@ -281,7 +281,15 @@ test(
           warehouses: true,
           lowStock: true,
         }),
-        { products: 2, warehouses: 3, lowStock: 1 }
+        {
+          products: 2,
+          warehouses: 3,
+          lowStock: 1,
+          activity: undefined,
+          stockByWarehouse: undefined,
+          valuationCents: undefined,
+          valuationComplete: false,
+        }
       );
       assert.deepEqual(
         await getDashboardMetrics(b.id, {
@@ -289,7 +297,15 @@ test(
           warehouses: true,
           lowStock: true,
         }),
-        { products: 1, warehouses: 1, lowStock: 1 }
+        {
+          products: 1,
+          warehouses: 1,
+          lowStock: 1,
+          activity: undefined,
+          stockByWarehouse: undefined,
+          valuationCents: undefined,
+          valuationComplete: false,
+        }
       );
       assert.deepEqual(
         await getDashboardMetrics(a.id, {
@@ -297,7 +313,15 @@ test(
           warehouses: false,
           lowStock: false,
         }),
-        { products: undefined, warehouses: undefined, lowStock: undefined }
+        {
+          products: undefined,
+          warehouses: undefined,
+          lowStock: undefined,
+          activity: undefined,
+          stockByWarehouse: undefined,
+          valuationCents: undefined,
+          valuationComplete: false,
+        }
       );
       const warehouseRows = (await getReportRows(a.id, { report: "warehouse" }))
         .rows;
