@@ -8,7 +8,7 @@ Evitar bloqueos de navegación y exposiciones en los flujos de autenticación, c
 - Mantener el acceso a auditoría exclusivamente para administradores conforme a la especificación vigente.
 - Aplicar cuotas compartidas aprobadas para login; mantener registro público cerrado y especificar la cuota que regirá si se habilita.
 - Eliminar la exposición pública de credenciales fijas de demostración, aislando o desactivando de forma segura el acceso público sin presuponer que las credenciales actuales son reales.
-- Aplicar identidad de email insensible a mayúsculas sin fusionar cuentas; posponer constraints normalizadas hasta auditar colisiones en una copia anonimizada.
+- Aplicar identidad de email insensible a mayúsculas sin fusionar cuentas. Para el despliegue acordado sobre una base vacía sin importar usuarios previos, no aplica auditar colisiones históricas.
 - Preservar onboarding de cuentas válidas aún sin empresa y rechazo de JWT emitidos antes del restablecimiento de contraseña.
 
 ## Capabilities

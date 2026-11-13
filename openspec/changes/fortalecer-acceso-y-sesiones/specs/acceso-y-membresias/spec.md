@@ -67,7 +67,7 @@ El sistema MUST NOT publicar credenciales fijas de una cuenta de demostración n
 - **THEN** no recibe credenciales fijas, y la página comunica que el acceso no está disponible o presenta únicamente un mecanismo seguro aprobado
 
 ### Requirement: Identidad de email y duplicados
-El sistema MUST tratar emails sin distinguir mayúsculas y aplicar normalización consistente en creación, inicio de sesión y recuperación. Antes de implementar restricciones persistentes de unicidad normalizada, MUST auditarse la copia local anonimizada aprobada; no se MUST eliminar ni fusionar cuentas automáticamente. Si una consulta de identidad encuentra varias cuentas que colisionan, el sistema MUST rechazar la operación ambigua sin elegir ni modificar una cuenta arbitrariamente.
+El sistema MUST normalizar y comparar emails sin distinguir mayúsculas en creación, login y recuperación. Si se importan cuentas existentes, MUST auditarse una copia aprobada antes de añadir unicidad normalizada. No se MUST fusionar ni eliminar cuentas automáticamente. Ante una colisión, la consulta MUST fallar genéricamente sin elegir ni cambiar cuenta. Con base vacía sin importación, no se requiere auditoría histórica.
 
 #### Scenario: Emails que solo difieren en mayúsculas
 - **WHEN** se intenta crear o autenticar una cuenta con un email que difiere solo en mayúsculas respecto de otro registro
@@ -76,6 +76,10 @@ El sistema MUST tratar emails sin distinguir mayúsculas y aplicar normalizació
 #### Scenario: Duplicados preexistentes
 - **WHEN** se detectan cuentas preexistentes que colisionarían bajo la política elegida
 - **THEN** no se ejecuta migración destructiva ni fusión automática y el caso se resuelve según un plan aprobado antes del despliegue
+
+#### Scenario: Base nueva sin importación de cuentas
+- **WHEN** el despliegue inicia sobre una base vacía sin importar cuentas existentes
+- **THEN** no se requiere una auditoría de colisiones históricas antes del despliegue
 
 #### Scenario: Identidad ambigua por colisión existente
 - **WHEN** login o recuperación encuentra más de una cuenta para el mismo email normalizado
