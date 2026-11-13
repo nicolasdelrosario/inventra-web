@@ -3,6 +3,7 @@
 import { ChevronRightIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import {
@@ -15,7 +16,6 @@ import {
   SidebarGroup,
   SidebarGroupLabel,
   SidebarMenu,
-  SidebarMenuAction,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarMenuSub,
@@ -53,6 +53,12 @@ type Props = {
 export function SidebarMain({ member }: Props) {
   const pathname = usePathname();
   const items = filterNavigationByRole(NAVIGATION_CONFIG, member.role);
+  const activeGroup = items.find(
+    (item) => item.children?.length && isItemActive(item, pathname),
+  );
+  const [openItemId, setOpenItemId] = useState<string | null>(
+    activeGroup?.id ?? null,
+  );
 
   return (
     <SidebarGroup className="px-3 py-4">
@@ -62,34 +68,32 @@ export function SidebarMain({ member }: Props) {
           const active = isItemActive(item, pathname);
           return (
             <div key={item.id}>
-              <Collapsible asChild defaultOpen={active}>
+              <Collapsible
+                asChild
+                open={openItemId === item.id}
+                onOpenChange={(open) => setOpenItemId(open ? item.id : null)}
+              >
                 <SidebarMenuItem>
-                  <SidebarMenuButton
-                    asChild
-                    tooltip={item.label}
-                    isActive={active}
-                    className="min-h-10 data-[active=true]:font-semibold"
-                  >
-                    <Link href={item.href}>
-                      <item.icon />
-                      <span>{item.label}</span>
-                      {item.badge && (
-                        <Badge
-                          variant="secondary"
-                          className="ml-auto px-1.5 text-xs"
-                        >
-                          {item.badge}
-                        </Badge>
-                      )}
-                    </Link>
-                  </SidebarMenuButton>
                   {item.children?.length ? (
                     <>
                       <CollapsibleTrigger asChild>
-                        <SidebarMenuAction className="data-[state=open]:rotate-90">
-                          <ChevronRightIcon />
-                          <span className="sr-only">Mostrar u ocultar {item.label}</span>
-                        </SidebarMenuAction>
+                        <SidebarMenuButton
+                          tooltip={item.label}
+                          isActive={active}
+                          className="min-h-10 data-[active=true]:font-semibold [&[data-state=open]>svg:last-child]:rotate-90"
+                        >
+                          <item.icon />
+                          <span>{item.label}</span>
+                          {item.badge && (
+                            <Badge
+                              variant="secondary"
+                              className="ml-auto px-1.5 text-xs"
+                            >
+                              {item.badge}
+                            </Badge>
+                          )}
+                          <ChevronRightIcon className="ml-auto transition-transform" />
+                        </SidebarMenuButton>
                       </CollapsibleTrigger>
                       <CollapsibleContent>
                         <SidebarMenuSub>
@@ -120,7 +124,27 @@ export function SidebarMain({ member }: Props) {
                         </SidebarMenuSub>
                       </CollapsibleContent>
                     </>
-                  ) : null}
+                  ) : (
+                    <SidebarMenuButton
+                      asChild
+                      tooltip={item.label}
+                      isActive={active}
+                      className="min-h-10 data-[active=true]:font-semibold"
+                    >
+                      <Link href={item.href}>
+                        <item.icon />
+                        <span>{item.label}</span>
+                        {item.badge && (
+                          <Badge
+                            variant="secondary"
+                            className="ml-auto px-1.5 text-xs"
+                          >
+                            {item.badge}
+                          </Badge>
+                        )}
+                      </Link>
+                    </SidebarMenuButton>
+                  )}
                 </SidebarMenuItem>
               </Collapsible>
               {item.dividerAfter && <Separator className="my-1" />}
