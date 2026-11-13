@@ -1,5 +1,11 @@
 import type { FilterOperator, FilterVariant } from "@/types/data-table";
 
+export function formatRangeFilterValue(value: string | number | undefined) {
+  if (value === undefined || value === "") return "";
+  const number = Number(value);
+  return Number.isFinite(number) ? number.toString() : "";
+}
+
 export function valueForOperator(
   value: string | string[],
   variant: FilterVariant,

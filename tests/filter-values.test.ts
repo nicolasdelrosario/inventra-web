@@ -1,9 +1,22 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { valueForOperator } from "../src/lib/filter-values";
+import {
+  formatRangeFilterValue,
+  valueForOperator,
+} from "../src/lib/filter-values";
 import { getFiltersStateParser } from "../src/lib/parsers";
 import type { ExtendedColumnFilter } from "../src/types/data-table";
+
+test("range filter values retain decimals without locale separators", () => {
+  assert.equal(formatRangeFilterValue(0), "0");
+  assert.equal(formatRangeFilterValue("12.50"), "12.5");
+  assert.equal(formatRangeFilterValue("1234"), "1234");
+  assert.equal(formatRangeFilterValue(""), "");
+  assert.equal(formatRangeFilterValue(undefined), "");
+  assert.equal(formatRangeFilterValue("invalid"), "");
+  assert.equal(formatRangeFilterValue("Infinity"), "");
+});
 
 test("numeric scalar and range operator transitions preserve usable values", () => {
   assert.deepEqual(valueForOperator("1", "number", "isBetween"), ["1", ""]);

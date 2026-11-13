@@ -4,6 +4,7 @@ import type { Column } from "@tanstack/react-table";
 import * as React from "react";
 
 import { Input } from "@/components/ui/input";
+import { formatRangeFilterValue } from "@/lib/filter-values";
 import { cn } from "@/lib/utils";
 import type { ExtendedColumnFilter } from "@/types/data-table";
 
@@ -26,6 +27,7 @@ export function DataTableRangeFilter<TData>({
   ...props
 }: DataTableRangeFilterProps<TData>) {
   const meta = column.columnDef.meta;
+  const step = meta?.unit === "S/" ? "0.01" : "1";
 
   const [min, max] = React.useMemo(() => {
     const range = column.columnDef.meta?.range;
@@ -37,23 +39,12 @@ export function DataTableRangeFilter<TData>({
     return [values[0], values[1]];
   }, [column]);
 
-  const formatValue = React.useCallback(
-    (value: string | number | undefined) => {
-      if (value === undefined || value === "") return "";
-      const numValue = Number(value);
-      return Number.isNaN(numValue)
-        ? ""
-        : numValue.toLocaleString(undefined, {
-            maximumFractionDigits: 0,
-          });
-    },
-    []
-  );
-
   const value = React.useMemo(() => {
-    if (Array.isArray(filter.value)) return filter.value.map(formatValue);
-    return [formatValue(filter.value), ""];
-  }, [filter.value, formatValue]);
+    if (Array.isArray(filter.value)) {
+      return filter.value.map(formatRangeFilterValue);
+    }
+    return [formatRangeFilterValue(filter.value), ""];
+  }, [filter.value]);
 
   const onRangeValueChange = React.useCallback(
     (value: string, isMin?: boolean) => {
@@ -93,7 +84,8 @@ export function DataTableRangeFilter<TData>({
         aria-valuemin={min}
         aria-valuemax={max}
         data-slot="range-min"
-        inputMode="numeric"
+        inputMode={step === "1" ? "numeric" : "decimal"}
+        step={step}
         placeholder={min.toString()}
         min={min}
         max={max}
@@ -109,7 +101,8 @@ export function DataTableRangeFilter<TData>({
         aria-valuemin={min}
         aria-valuemax={max}
         data-slot="range-max"
-        inputMode="numeric"
+        inputMode={step === "1" ? "numeric" : "decimal"}
+        step={step}
         placeholder={max.toString()}
         min={min}
         max={max}

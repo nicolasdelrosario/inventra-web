@@ -7,7 +7,7 @@ Esta capacidad define filtros coherentes para listados paginados y exportaciones
 ## Requirements
 
 ### Requirement: Filtros coherentes y verificables
-El sistema MUST aplicar los filtros declarados de forma consistente entre estado de interfaz, parámetros, consultas y conteo, incluyendo identificadores relacionales y etiquetas. Los rangos numéricos MUST interpretar límites como límites inclusivos cuando ambos extremos se proporcionen, y como límite correspondiente cuando uno esté vacío. Al cambiar operador, el estado MUST conservar o transformar el valor a la forma que exige el operador y MUST NOT emitir una forma incompatible.
+El sistema MUST aplicar los filtros declarados de forma consistente entre estado de interfaz, parámetros, consultas y conteo, incluyendo identificadores relacionales y etiquetas. Los rangos numéricos MUST interpretar límites como límites inclusivos cuando ambos extremos se proporcionen, y como límite correspondiente cuando uno esté vacío. Al cambiar operador, el estado MUST conservar o transformar el valor a la forma que exige el operador y MUST NOT emitir una forma incompatible. Los controles MUST conservar el valor numérico que muestran y editan, incluida la precisión decimal permitida para importes.
 
 #### Scenario: Filtrar por etiquetas
 - **WHEN** se aplica un filtro por una o más etiquetas existentes
@@ -36,6 +36,10 @@ El sistema MUST aplicar los filtros declarados de forma consistente entre estado
 #### Scenario: Filtros serializados o recibidos por URL
 - **WHEN** se carga un filtro numérico desde parámetros de URL o el backend procesa un filtro
 - **THEN** los rangos válidos MUST conservar sus dos posiciones (incluidos extremos vacíos) y valores malformados MUST seguir siendo rechazados
+
+#### Scenario: Precisión decimal en filtros monetarios
+- **WHEN** se carga o edita un límite monetario decimal en un filtro numérico
+- **THEN** el control MUST mostrar y conservar el mismo valor numérico sin redondearlo ni convertirlo a un formato inválido para un campo numérico
 
 ### Requirement: Exportaciones CSV con alcance explícito
 El sistema MUST distinguir la exportación de la página actual, todos los resultados que cumplen los filtros y filas seleccionadas. Las modalidades completas MUST usar exactamente el mismo tenant, permisos y conjunto de filtros que el listado, sin limitarse inadvertidamente a filas de la página cargada.
