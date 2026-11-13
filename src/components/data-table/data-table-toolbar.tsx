@@ -1,7 +1,7 @@
 "use client";
 
 import type { Column, Table } from "@tanstack/react-table";
-import { X } from "lucide-react";
+import { ListFilter, X } from "lucide-react";
 import * as React from "react";
 
 import { DataTableDateFilter } from "@/components/data-table/data-table-date-filter";
@@ -10,6 +10,11 @@ import { DataTableSliderFilter } from "@/components/data-table/data-table-slider
 import { DataTableViewOptions } from "@/components/data-table/data-table-view-options";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 
 interface DataTableToolbarProps<TData> extends React.ComponentProps<"div"> {
@@ -23,6 +28,7 @@ export function DataTableToolbar<TData>({
   ...props
 }: DataTableToolbarProps<TData>) {
   const isFiltered = table.getState().columnFilters.length > 0;
+  const activeFilterCount = table.getState().columnFilters.length;
 
   const columns = React.useMemo(
     () => table.getAllColumns().filter((column) => column.getCanFilter()),
@@ -34,37 +40,76 @@ export function DataTableToolbar<TData>({
   }, [table]);
 
   return (
-    <div
-      role="toolbar"
-      aria-orientation="horizontal"
-      className={cn(
-        "flex w-full flex-col items-stretch gap-2 p-1 sm:flex-row sm:items-start sm:justify-between",
-        className
-      )}
-      {...props}
-    >
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-        {columns.map((column) => (
-          <DataTableToolbarFilter key={column.id} column={column} />
-        ))}
-
-        {isFiltered && (
-          <Button
-            aria-label="Restablecer filtros"
-            variant="outline"
-            size="sm"
-            className="border-dashed"
-            onClick={onReset}
-          >
-            <X />
-            Limpiar
-          </Button>
+    <div className="@container w-full min-w-0">
+      <div
+        role="toolbar"
+        aria-orientation="horizontal"
+        className={cn(
+          "flex w-full flex-col items-stretch gap-2 p-1 @min-[68rem]:flex-row @min-[68rem]:items-start @min-[68rem]:justify-between",
+          className
         )}
-      </div>
+        {...props}
+      >
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          <div className="@min-[68rem]:hidden">
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="outline" className="min-h-11">
+                  <ListFilter />
+                  Filtros
+                  {activeFilterCount > 0 && (
+                    <span className="ml-1 rounded-full bg-primary px-1.5 text-xs text-primary-foreground">
+                      {activeFilterCount}
+                    </span>
+                  )}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent
+                align="start"
+                className="w-[min(20rem,calc(100vw-2rem))]"
+              >
+                <div className="flex flex-col gap-2 [&_button]:min-h-11 [&_input]:min-h-11">
+                  {columns.map((column) => (
+                    <DataTableToolbarFilter key={column.id} column={column} />
+                  ))}
+                  {isFiltered && (
+                    <Button
+                      variant="outline"
+                      className="min-h-11"
+                      onClick={onReset}
+                    >
+                      <X />
+                      Limpiar filtros
+                    </Button>
+                  )}
+                </div>
+              </PopoverContent>
+            </Popover>
+          </div>
+          <div className="hidden min-w-0 flex-1 flex-wrap items-center gap-2 @min-[68rem]:flex">
+            {columns.map((column) => (
+              <DataTableToolbarFilter key={column.id} column={column} />
+            ))}
 
-      <div className="flex min-w-0 flex-wrap items-center gap-2 sm:flex-nowrap">
-        {children}
-        <DataTableViewOptions table={table} align="end" />
+            {isFiltered && (
+              <Button
+                aria-label="Restablecer filtros"
+                variant="outline"
+                size="sm"
+                className="border-dashed"
+                onClick={onReset}
+              >
+                <X />
+                Limpiar
+              </Button>
+            )}
+          </div>
+        </div>
+
+        <div className="flex min-w-0 flex-wrap items-center gap-2 @min-[68rem]:flex-nowrap [&_button]:min-h-11 @min-[68rem]:[&_button]:min-h-8">
+          {children}
+          <DataTableViewOptions table={table} align="end" />
+        </div>
       </div>
     </div>
   );

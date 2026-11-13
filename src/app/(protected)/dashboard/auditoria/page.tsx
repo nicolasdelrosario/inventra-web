@@ -50,7 +50,7 @@ export default async function AuditPage({ searchParams }: Props) {
             </table>
           </div>
         )}
-        <nav aria-label="Paginación de auditoría" className="flex gap-3">
+        <nav aria-label="Paginación de auditoría" className="flex flex-wrap gap-3">
           {rows?.hasPrevious && rows.firstCursor && <a className="rounded border px-3 py-2" href={`?cursor=${encodeURIComponent(rows.firstCursor)}&direction=previous`}>Anterior</a>}
           {rows?.hasNext && rows.lastCursor && <a className="rounded border px-3 py-2" href={`?cursor=${encodeURIComponent(rows.lastCursor)}`}>Siguiente</a>}
         </nav>

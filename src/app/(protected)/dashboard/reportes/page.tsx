@@ -70,11 +70,11 @@ export default async function ReportsPage({ searchParams }: Props) {
         <header className="border-b pb-7">
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Reportes de inventario</h1>
         </header>
-        <form className="flex flex-wrap items-end gap-3">
-          <label>
+        <form className="flex min-w-0 flex-wrap items-end gap-3">
+          <label className="min-w-0 flex-1">
             Cambiar reporte
             <select
-              className="block rounded border p-2"
+              className="block w-full max-w-full rounded border p-2 sm:w-auto"
               name="report"
               defaultValue={filters.report}
             >
@@ -94,23 +94,23 @@ export default async function ReportsPage({ searchParams }: Props) {
           Al cambiar de reporte se conserva el producto; las fechas y el almacén
           se vuelven a seleccionar según corresponda.
         </p>
-        <form className="flex flex-wrap items-end gap-3">
+        <form className="flex min-w-0 flex-wrap items-end gap-3">
           <input type="hidden" name="report" value={filters.report} />
           {filters.report === "movements" && (
             <>
-              <label>
+              <label className="min-w-0 flex-1">
                 Desde
                 <input
-                  className="block rounded border p-2"
+                  className="block w-full max-w-full rounded border p-2 sm:w-auto"
                   type="date"
                   name="from"
                   defaultValue={filters.from}
                 />
               </label>
-              <label>
+              <label className="min-w-0 flex-1">
                 Hasta
                 <input
-                  className="block rounded border p-2"
+                  className="block w-full max-w-full rounded border p-2 sm:w-auto"
                   type="date"
                   name="to"
                   defaultValue={filters.to}
@@ -118,10 +118,10 @@ export default async function ReportsPage({ searchParams }: Props) {
               </label>
             </>
           )}
-          <label>
+          <label className="min-w-0 flex-1">
             Producto
             <select
-              className="block rounded border p-2"
+              className="block w-full max-w-full rounded border p-2 sm:w-auto"
               name="productId"
               defaultValue={filters.productId}
             >
@@ -134,10 +134,10 @@ export default async function ReportsPage({ searchParams }: Props) {
             </select>
           </label>
           {filters.report !== "low-stock" && (
-            <label>
+            <label className="min-w-0 flex-1">
               Almacén
               <select
-                className="block rounded border p-2"
+                className="block w-full max-w-full rounded border p-2 sm:w-auto"
                 name="warehouseId"
                 defaultValue={filters.warehouseId}
               >

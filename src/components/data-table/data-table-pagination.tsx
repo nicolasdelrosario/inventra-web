@@ -30,18 +30,18 @@ export function DataTablePagination<TData>({
   return (
     <div
       className={cn(
-        "flex w-full flex-col-reverse items-center justify-between gap-4 p-1 sm:flex-row sm:gap-8",
+        "flex w-full flex-col-reverse items-center justify-between gap-4 p-1 sm:flex-row sm:flex-wrap sm:gap-8",
         className
       )}
       {...props}
     >
-      <div className="flex-1 text-sm whitespace-nowrap text-muted-foreground">
+      <div className="min-w-0 flex-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">
         {table.getFilteredSelectedRowModel().rows.length} de{" "}
         {table.getFilteredRowModel().rows.length} fila(s) seleccionada(s).
       </div>
-      <div className="flex flex-col-reverse items-center gap-4 sm:flex-row sm:gap-6 lg:gap-8">
-        <div className="flex items-center space-x-2">
-          <p className="text-sm font-medium whitespace-nowrap">
+      <div className="flex max-w-full flex-col-reverse items-center gap-4 sm:flex-row sm:flex-wrap sm:gap-6 lg:gap-8">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center justify-center gap-x-2">
+          <p className="text-center text-sm font-medium [overflow-wrap:anywhere]">
             Filas por página
           </p>
           <Select
@@ -52,7 +52,7 @@ export function DataTablePagination<TData>({
           >
             <SelectTrigger
               aria-label="Filas por página"
-              className="h-8 w-18 data-size:h-8"
+              className="h-10 w-18 shrink-0 data-size:h-10 sm:h-8 sm:data-size:h-8"
             >
               <SelectValue placeholder={table.getState().pagination.pageSize} />
             </SelectTrigger>
@@ -65,7 +65,7 @@ export function DataTablePagination<TData>({
             </SelectContent>
           </Select>
         </div>
-        <div className="flex items-center justify-center text-sm font-medium">
+        <div className="max-w-full text-center text-sm font-medium [overflow-wrap:anywhere]">
           {table.getPageCount() === 0 ? (
             "Página 0 de 0"
           ) : (
@@ -75,12 +75,12 @@ export function DataTablePagination<TData>({
             </>
           )}
         </div>
-        <div className="flex items-center space-x-2">
+        <div className="flex flex-wrap items-center justify-center gap-2">
           <Button
             aria-label="Ir a la primera página"
             variant="outline"
             size="icon"
-            className="hidden size-8 lg:flex"
+            className="hidden size-10 shrink-0 lg:flex sm:size-8"
             onClick={() => table.setPageIndex(0)}
             disabled={table.getPageCount() === 0 || !table.getCanPreviousPage()}
           >
@@ -90,7 +90,7 @@ export function DataTablePagination<TData>({
             aria-label="Ir a la página anterior"
             variant="outline"
             size="icon"
-            className="size-8"
+            className="size-10 shrink-0 sm:size-8"
             onClick={() => table.previousPage()}
             disabled={table.getPageCount() === 0 || !table.getCanPreviousPage()}
           >
@@ -100,7 +100,7 @@ export function DataTablePagination<TData>({
             aria-label="Ir a la página siguiente"
             variant="outline"
             size="icon"
-            className="size-8"
+            className="size-10 shrink-0 sm:size-8"
             onClick={() => table.nextPage()}
             disabled={table.getPageCount() === 0 || !table.getCanNextPage()}
           >
@@ -110,7 +110,7 @@ export function DataTablePagination<TData>({
             aria-label="Ir a la última página"
             variant="outline"
             size="icon"
-            className="hidden size-8 lg:flex"
+            className="hidden size-10 shrink-0 lg:flex sm:size-8"
             onClick={() => table.setPageIndex(table.getPageCount() - 1)}
             disabled={table.getPageCount() <= 0 || !table.getCanNextPage()}
           >

@@ -19,18 +19,22 @@ export function DataTableAdvancedToolbar<TData>({
   ...props
 }: DataTableAdvancedToolbarProps<TData>) {
   return (
-    <div
-      role="toolbar"
-      aria-orientation="horizontal"
-      className={cn(
-        "flex w-full flex-col items-stretch gap-2 p-1 sm:flex-row sm:items-start sm:justify-between",
-        className
-      )}
-      {...props}
-    >
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">{children}</div>
-      <div className="flex min-w-0 flex-wrap items-center gap-2 sm:flex-nowrap">
-        <DataTableViewOptions table={table} align="end" />
+    <div className="@container w-full min-w-0">
+      <div
+        role="toolbar"
+        aria-orientation="horizontal"
+        className={cn(
+          "flex w-full flex-col items-stretch gap-2 p-1 @min-[68rem]:flex-row @min-[68rem]:items-start @min-[68rem]:justify-between",
+          className
+        )}
+        {...props}
+      >
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 [&_button]:min-h-11 @min-[68rem]:[&_button]:min-h-8">
+          {children}
+        </div>
+        <div className="flex min-w-0 flex-wrap items-center gap-2 @min-[68rem]:flex-nowrap">
+          <DataTableViewOptions table={table} align="end" />
+        </div>
       </div>
     </div>
   );

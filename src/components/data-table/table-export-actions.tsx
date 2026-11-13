@@ -6,6 +6,12 @@ import * as React from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { buildCSV, exportTableToCSV } from "@/lib/export";
 import { getAllExportRows } from "@/lib/export-action";
 
@@ -80,54 +86,55 @@ export function TableExportActions<TData>({
   };
 
   return (
-    <div
-      className="flex flex-wrap items-center gap-2"
-      aria-label="Alcance de exportación"
-    >
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() =>
-          exportTableToCSV(table, {
-            filename,
-            excludeColumns: excludeColumns as (
-              | keyof TData
-              | "select"
-              | "actions"
-            )[],
-          })
-        }
-      >
-        <Download className="size-4" /> Página actual
-      </Button>
-      {selectedCount > 0 && (
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() =>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="outline" className="min-h-11">
+          <Download className="size-4" /> Exportar
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" aria-label="Alcance de exportación">
+        <DropdownMenuItem
+          className="min-h-11"
+          onSelect={() =>
             exportTableToCSV(table, {
-              filename: `${filename}-seleccion`,
+              filename,
               excludeColumns: excludeColumns as (
                 | keyof TData
                 | "select"
                 | "actions"
               )[],
-              onlySelected: true,
             })
           }
         >
-          <Download className="size-4" /> Selección visible ({selectedCount})
-        </Button>
-      )}
-      <Button
-        variant="outline"
-        size="sm"
-        disabled={loading}
-        onClick={exportAll}
-      >
-        <Download className="size-4" />{" "}
-        {loading ? "Exportando…" : "Todos los resultados (máx. 1000)"}
-      </Button>
-    </div>
+          <Download className="size-4" /> Página actual
+        </DropdownMenuItem>
+        {selectedCount > 0 && (
+          <DropdownMenuItem
+            className="min-h-11"
+            onSelect={() =>
+              exportTableToCSV(table, {
+                filename: `${filename}-seleccion`,
+                excludeColumns: excludeColumns as (
+                  | keyof TData
+                  | "select"
+                  | "actions"
+                )[],
+                onlySelected: true,
+              })
+            }
+          >
+            <Download className="size-4" /> Selección visible ({selectedCount})
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem
+          className="min-h-11"
+          disabled={loading}
+          onSelect={exportAll}
+        >
+          <Download className="size-4" />{" "}
+          {loading ? "Exportando…" : "Todos los resultados (máx. 1000)"}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
