@@ -54,6 +54,26 @@ test("monetary range parses decimals into cents and rejects invalid input", () =
   assert.throws(() => range("minStock", ["1", "2", "3"]), /inválido/);
 });
 
+test("backend continues rejecting scalar values for numeric range operators", () => {
+  assert.throws(
+    () =>
+      filterColumns({
+        table: products,
+        filters: [
+          {
+            id: "costPriceCents",
+            value: "1",
+            variant: "number",
+            operator: "isBetween",
+            filterId: "test",
+          },
+        ],
+        joinOperator: "and",
+      }),
+    /Rango numérico de filtro inválido/
+  );
+});
+
 test("numeric equality and inequality convert monetary inputs to cents", () => {
   for (const operator of ["eq", "ne"] as const) {
     const condition = filterColumns({
