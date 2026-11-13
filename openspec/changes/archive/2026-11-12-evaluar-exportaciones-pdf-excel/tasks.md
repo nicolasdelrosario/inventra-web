@@ -1,7 +1,7 @@
 ## 1. Acuerdo de capacidades
-- [ ] 1.1 Acordar casos de uso y diferencias entre PDF y Excel, campos, formato temporal y tratamiento de importes.
-- [ ] 1.2 Acordar límites de filas, tamaño, tiempo, concurrencia, errores y estrategia de descarga/caducidad.
+- [x] 1.1 Decisión de producto: descartar PDF y Excel; CSV sigue siendo el único formato admitido.
+- [x] 1.2 No aplica acordar límites para formatos descartados; no se habilitarán.
 - [x] 1.3 Revisar autorización, aislamiento tenant y coherencia exacta con filtros/resultados. La página exige `VIEW_REPORTS`; la ruta de exportación vuelve a comprobar sesión y exige `VIEW_REPORTS` y `EXPORT_REPORTS`. `tests/report-filters.test.ts` pasó contra PostgreSQL 16 desechable y Next HTTP: cubre los cinco reportes, filtros válidos/inválidos y de otro tenant, rechazo de exportación a viewer, exportaciones CSV de stock y movimientos, fechas UTC inclusivas y límite de 1000 filas. La revisión detectó que parámetros repetidos se interpretaban distinto; `parseReportFilters` ahora usa el primer valor en ambas superficies, cubierto por prueba unitaria. Se actualizó una expectativa obsoleta de métricas del dashboard en la prueba integrada para que refleje el esquema actual.
-- [x] 1.4 Revisar expresamente las specs principales y aprobar cualquier cambio de formatos antes de implementar. `openspec/specs/filtros-y-exportacion/spec.md` y `openspec/specs/dashboard-y-reportes/spec.md` se revisaron: ambas mantienen CSV como único formato actual y condicionan los formatos futuros a aprobación. No se propone ni activa un cambio de formato; PDF/Excel siguen pendientes de decisión.
+- [x] 1.4 Revisar expresamente las specs principales antes de implementar. `openspec/specs/filtros-y-exportacion/spec.md` y `openspec/specs/dashboard-y-reportes/spec.md` mantienen CSV como único formato actual; la decisión final descarta PDF/Excel y no se requiere cambio en las specs principales.
 ## 2. Implementación futura sujeta a aprobación
-- [ ] 2.1 Solo tras aprobación separada, implementar y ejecutar pnpm lint, pnpm typecheck y pruebas focalizadas existentes.
+- [x] 2.1 No implementar PDF ni Excel: no hubo aprobación para ampliar formatos y la decisión actual es descartarlos.
