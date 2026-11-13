@@ -12,21 +12,23 @@ type Product = Products["data"][number];
 
 type Props = {
   table: Table<Product>;
+  canCreate: boolean;
+  canDelete: boolean;
 };
 
-export function ProductsTableToolbarActions({ table }: Props) {
+export function ProductsTableToolbarActions({ table, canCreate, canDelete }: Props) {
   const selected = table.getFilteredSelectedRowModel().rows;
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {selected.length > 0 && (
+      {canDelete && selected.length > 0 && (
         <DeleteProductsDialog
           products={selected.map((row) => row.original)}
           onSuccess={() => table.toggleAllRowsSelected(false)}
         />
       )}
 
-      <CreateProductSheet />
+      {canCreate && <CreateProductSheet />}
 
       <TableExportActions table={table} resource="products" filename="products" />
     </div>

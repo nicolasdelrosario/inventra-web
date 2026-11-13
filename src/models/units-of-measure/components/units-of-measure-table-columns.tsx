@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import * as React from "react";
 
+import IfAllowed from "@/components/common/if-allowed";
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { formatDate } from "@/lib/format";
+import { Permission } from "@/lib/rbac/permissions";
 import { UnitsOfMeasureService } from "@/models/units-of-measure/mvc/service";
 import type { DataTableRowAction } from "@/types/data-table";
 
@@ -163,40 +165,50 @@ export function getUnitsOfMeasureTableColumns({
       id: "actions",
       cell: ({ row }) => {
         return (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button size="icon" variant="ghost">
-                <Ellipsis className="size-4" />
-              </Button>
-            </DropdownMenuTrigger>
+          <IfAllowed anyOf={[Permission.UPDATE_UNIT, Permission.DELETE_UNIT]}>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="icon" variant="ghost">
+                  <Ellipsis className="size-4" />
+                </Button>
+              </DropdownMenuTrigger>
 
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem
-                onSelect={() =>
-                  setRowAction({
-                    row,
-                    variant: "update",
-                  })
-                }
-              >
-                Editar
-              </DropdownMenuItem>
+              <DropdownMenuContent align="end">
+                <IfAllowed permission={Permission.UPDATE_UNIT}>
+                  <DropdownMenuItem
+                    onSelect={() =>
+                      setRowAction({
+                        row,
+                        variant: "update",
+                      })
+                    }
+                  >
+                    Editar
+                  </DropdownMenuItem>
+                </IfAllowed>
 
-              <DropdownMenuSeparator />
+                <IfAllowed
+                  allOf={[Permission.UPDATE_UNIT, Permission.DELETE_UNIT]}
+                >
+                  <DropdownMenuSeparator />
+                </IfAllowed>
 
-              <DropdownMenuItem
-                onSelect={() =>
-                  setRowAction({
-                    row,
-                    variant: "delete",
-                  })
-                }
-                className="text-destructive focus:text-destructive"
-              >
-                Eliminar
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+                <IfAllowed permission={Permission.DELETE_UNIT}>
+                  <DropdownMenuItem
+                    onSelect={() =>
+                      setRowAction({
+                        row,
+                        variant: "delete",
+                      })
+                    }
+                    className="text-destructive focus:text-destructive"
+                  >
+                    Eliminar
+                  </DropdownMenuItem>
+                </IfAllowed>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </IfAllowed>
         );
       },
       size: 40,

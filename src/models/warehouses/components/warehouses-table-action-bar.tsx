@@ -2,6 +2,7 @@ import { Table } from "@tanstack/react-table";
 import { Download, X } from "lucide-react";
 import { useCallback } from "react";
 
+import IfAllowed from "@/components/common/if-allowed";
 import {
   ActionBar,
   ActionBarClose,
@@ -11,6 +12,7 @@ import {
   ActionBarSeparator,
 } from "@/components/ui/action-bar";
 import { exportTableToCSV } from "@/lib/export";
+import { Permission } from "@/lib/rbac/permissions";
 import { DeleteWarehousesDialog } from "@/models/warehouses/components/delete-warehouses-dialog";
 import { WarehousesService } from "@/models/warehouses/mvc/service";
 
@@ -62,14 +64,16 @@ export function WarehousesTableActionBar({ table }: Props) {
           Exportar selección visible
         </ActionBarItem>
 
-        {rows.length > 0 && (
-          <DeleteWarehousesDialog
-            warehouses={selectedWarehouses}
-            onSuccess={() => {
-              table.toggleAllRowsSelected(false);
-            }}
-          />
-        )}
+        <IfAllowed permission={Permission.DELETE_WAREHOUSE}>
+          {rows.length > 0 && (
+            <DeleteWarehousesDialog
+              warehouses={selectedWarehouses}
+              onSuccess={() => {
+                table.toggleAllRowsSelected(false);
+              }}
+            />
+          )}
+        </IfAllowed>
       </ActionBarGroup>
     </ActionBar>
   );

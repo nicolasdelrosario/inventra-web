@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import * as React from "react";
 
+import IfAllowed from "@/components/common/if-allowed";
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -26,6 +27,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { colorOptions } from "@/lib/colors";
 import { formatDate } from "@/lib/format";
+import { Permission } from "@/lib/rbac/permissions";
 import { CategoriesService } from "@/models/categories/mvc/service";
 import { TagsService } from "@/models/tags/mvc/service";
 import type { DataTableRowAction } from "@/types/data-table";
@@ -246,38 +248,53 @@ export function getCategoriesTableColumns({
       id: "actions",
       cell: ({ row }) => {
         return (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button size="icon" variant="ghost">
-                <Ellipsis className="size-4" />
-              </Button>
-            </DropdownMenuTrigger>
+          <IfAllowed
+            anyOf={[Permission.UPDATE_CATEGORY, Permission.DELETE_CATEGORY]}
+          >
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="icon" variant="ghost">
+                  <Ellipsis className="size-4" />
+                </Button>
+              </DropdownMenuTrigger>
 
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem
-                onSelect={() =>
-                  setRowAction({
-                    row,
-                    variant: "update",
-                  })
-                }
-              >
-                Editar
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                onSelect={() =>
-                  setRowAction({
-                    row,
-                    variant: "delete",
-                  })
-                }
-                className="text-destructive focus:text-destructive"
-              >
-                Eliminar
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+              <DropdownMenuContent align="end">
+                <IfAllowed permission={Permission.UPDATE_CATEGORY}>
+                  <DropdownMenuItem
+                    onSelect={() =>
+                      setRowAction({
+                        row,
+                        variant: "update",
+                      })
+                    }
+                  >
+                    Editar
+                  </DropdownMenuItem>
+                </IfAllowed>
+                <IfAllowed
+                  allOf={[
+                    Permission.UPDATE_CATEGORY,
+                    Permission.DELETE_CATEGORY,
+                  ]}
+                >
+                  <DropdownMenuSeparator />
+                </IfAllowed>
+                <IfAllowed permission={Permission.DELETE_CATEGORY}>
+                  <DropdownMenuItem
+                    onSelect={() =>
+                      setRowAction({
+                        row,
+                        variant: "delete",
+                      })
+                    }
+                    className="text-destructive focus:text-destructive"
+                  >
+                    Eliminar
+                  </DropdownMenuItem>
+                </IfAllowed>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </IfAllowed>
         );
       },
       size: 40,

@@ -81,5 +81,12 @@ async function ProductsTableToggle({ searchParams }: Props) {
     )
   );
 
-  return <ProductsTable promises={promises} />;
+  return (
+    <ProductsTable
+      promises={promises}
+      canCreate={hasPermission(session.role, Permission.CREATE_PRODUCT)}
+      canUpdate={hasPermission(session.role, Permission.UPDATE_PRODUCT)}
+      canDelete={hasPermission(session.role, Permission.DELETE_PRODUCT)}
+    />
+  );
 }

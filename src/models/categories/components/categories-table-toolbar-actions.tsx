@@ -2,7 +2,9 @@
 
 import type { Table } from "@tanstack/react-table";
 
+import IfAllowed from "@/components/common/if-allowed";
 import { TableExportActions } from "@/components/data-table/table-export-actions";
+import { Permission } from "@/lib/rbac/permissions";
 import { CreateCategorySheet } from "@/models/categories/components/create-category-sheet";
 import { DeleteCategoriesDialog } from "@/models/categories/components/delete-categories-dialog";
 import { CategoriesService } from "@/models/categories/mvc/service";
@@ -19,16 +21,24 @@ export function CategoriesTableToolbarActions({ table }: Props) {
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {selected.length > 0 && (
-        <DeleteCategoriesDialog
-          categories={selected.map((row) => row.original)}
-          onSuccess={() => table.toggleAllRowsSelected(false)}
-        />
-      )}
+      <IfAllowed permission={Permission.DELETE_CATEGORY}>
+        {selected.length > 0 && (
+          <DeleteCategoriesDialog
+            categories={selected.map((row) => row.original)}
+            onSuccess={() => table.toggleAllRowsSelected(false)}
+          />
+        )}
+      </IfAllowed>
 
-      <CreateCategorySheet />
+      <IfAllowed permission={Permission.CREATE_CATEGORY}>
+        <CreateCategorySheet />
+      </IfAllowed>
 
-      <TableExportActions table={table} resource="categories" filename="categories" />
+      <TableExportActions
+        table={table}
+        resource="categories"
+        filename="categories"
+      />
     </div>
   );
 }

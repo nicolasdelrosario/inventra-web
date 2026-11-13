@@ -2,6 +2,7 @@ import { Table } from "@tanstack/react-table";
 import { Download, X } from "lucide-react";
 import { useCallback } from "react";
 
+import IfAllowed from "@/components/common/if-allowed";
 import {
   ActionBar,
   ActionBarClose,
@@ -11,6 +12,7 @@ import {
   ActionBarSeparator,
 } from "@/components/ui/action-bar";
 import { exportTableToCSV } from "@/lib/export";
+import { Permission } from "@/lib/rbac/permissions";
 import { DeleteCategoriesDialog } from "@/models/categories/components/delete-categories-dialog";
 import { CategoriesService } from "@/models/categories/mvc/service";
 
@@ -62,14 +64,16 @@ export function CategoriesTableActionBar({ table }: Props) {
           Exportar selección visible
         </ActionBarItem>
 
-        {rows.length > 0 && (
-          <DeleteCategoriesDialog
-            categories={selectedCategories}
-            onSuccess={() => {
-              table.toggleAllRowsSelected(false);
-            }}
-          />
-        )}
+        <IfAllowed permission={Permission.DELETE_CATEGORY}>
+          {rows.length > 0 && (
+            <DeleteCategoriesDialog
+              categories={selectedCategories}
+              onSuccess={() => {
+                table.toggleAllRowsSelected(false);
+              }}
+            />
+          )}
+        </IfAllowed>
       </ActionBarGroup>
     </ActionBar>
   );

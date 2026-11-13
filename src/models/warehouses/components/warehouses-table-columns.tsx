@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import * as React from "react";
 
+import IfAllowed from "@/components/common/if-allowed";
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -26,6 +27,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { formatDate } from "@/lib/format";
+import { Permission } from "@/lib/rbac/permissions";
 import { MembershipsService } from "@/models/memberships/mvc/service";
 import { WarehousesService } from "@/models/warehouses/mvc/service";
 import type { DataTableRowAction } from "@/types/data-table";
@@ -248,27 +250,42 @@ export function getWarehousesTableColumns({
     {
       id: "actions",
       cell: ({ row }) => (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button size="icon" variant="ghost">
-              <Ellipsis className="size-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem
-              onSelect={() => setRowAction({ row, variant: "update" })}
-            >
-              Editar
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              onSelect={() => setRowAction({ row, variant: "delete" })}
-              className="text-destructive focus:text-destructive"
-            >
-              Eliminar
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <IfAllowed
+          anyOf={[Permission.UPDATE_WAREHOUSE, Permission.DELETE_WAREHOUSE]}
+        >
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button size="icon" variant="ghost">
+                <Ellipsis className="size-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <IfAllowed permission={Permission.UPDATE_WAREHOUSE}>
+                <DropdownMenuItem
+                  onSelect={() => setRowAction({ row, variant: "update" })}
+                >
+                  Editar
+                </DropdownMenuItem>
+              </IfAllowed>
+              <IfAllowed
+                allOf={[
+                  Permission.UPDATE_WAREHOUSE,
+                  Permission.DELETE_WAREHOUSE,
+                ]}
+              >
+                <DropdownMenuSeparator />
+              </IfAllowed>
+              <IfAllowed permission={Permission.DELETE_WAREHOUSE}>
+                <DropdownMenuItem
+                  onSelect={() => setRowAction({ row, variant: "delete" })}
+                  className="text-destructive focus:text-destructive"
+                >
+                  Eliminar
+                </DropdownMenuItem>
+              </IfAllowed>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </IfAllowed>
       ),
       size: 40,
     },

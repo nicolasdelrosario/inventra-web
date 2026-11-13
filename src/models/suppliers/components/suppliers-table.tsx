@@ -3,6 +3,7 @@
 import { use, useMemo, useState } from "react";
 
 import { useFeatureFlags } from "@/app/(protected)/dashboard/components/providers/feature-flags-provider";
+import IfAllowed from "@/components/common/if-allowed";
 import { DataTable } from "@/components/data-table/data-table";
 import { DataTableAdvancedToolbar } from "@/components/data-table/data-table-advanced-toolbar";
 import { DataTableFilterList } from "@/components/data-table/data-table-filter-list";
@@ -10,6 +11,7 @@ import { DataTableFilterMenu } from "@/components/data-table/data-table-filter-m
 import { DataTableSortList } from "@/components/data-table/data-table-sort-list";
 import { DataTableToolbar } from "@/components/data-table/data-table-toolbar";
 import { useDataTable } from "@/hooks/use-data-table";
+import { Permission } from "@/lib/rbac/permissions";
 import { DeleteSuppliersDialog } from "@/models/suppliers/components/delete-suppliers-dialog";
 import { SuppliersTableActionBar } from "@/models/suppliers/components/suppliers-table-action-bar";
 import { getSuppliersTableColumns } from "@/models/suppliers/components/suppliers-table-columns";
@@ -94,19 +96,23 @@ export function SuppliersTable({ promises, queryKeys }: Props) {
         )}
       </DataTable>
 
-      <UpdateSupplierSheet
-        open={rowAction?.variant === "update"}
-        onOpenChange={() => setRowAction(null)}
-        supplier={rowAction?.row.original ?? null}
-      />
+      <IfAllowed permission={Permission.UPDATE_SUPPLIER}>
+        <UpdateSupplierSheet
+          open={rowAction?.variant === "update"}
+          onOpenChange={() => setRowAction(null)}
+          supplier={rowAction?.row.original ?? null}
+        />
+      </IfAllowed>
 
-      <DeleteSuppliersDialog
-        open={rowAction?.variant === "delete"}
-        onOpenChange={() => setRowAction(null)}
-        suppliers={rowAction?.row.original ? [rowAction.row.original] : []}
-        showTrigger={false}
-        onSuccess={() => rowAction?.row.toggleSelected(false)}
-      />
+      <IfAllowed permission={Permission.DELETE_SUPPLIER}>
+        <DeleteSuppliersDialog
+          open={rowAction?.variant === "delete"}
+          onOpenChange={() => setRowAction(null)}
+          suppliers={rowAction?.row.original ? [rowAction.row.original] : []}
+          showTrigger={false}
+          onSuccess={() => rowAction?.row.toggleSelected(false)}
+        />
+      </IfAllowed>
     </>
   );
 }

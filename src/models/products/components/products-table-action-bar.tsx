@@ -19,9 +19,10 @@ type Product = Products["data"][number];
 
 type Props = {
   table: Table<Product>;
+  canDelete: boolean;
 };
 
-export function ProductsTableActionBar({ table }: Props) {
+export function ProductsTableActionBar({ table, canDelete }: Props) {
   const rows = table.getFilteredSelectedRowModel().rows;
 
   const selectedProducts = rows.map((r) => r.original);
@@ -62,7 +63,7 @@ export function ProductsTableActionBar({ table }: Props) {
           Exportar selección visible
         </ActionBarItem>
 
-        {rows.length > 0 && (
+        {canDelete && rows.length > 0 && (
           <DeleteProductsDialog
             products={selectedProducts}
             onSuccess={() => {

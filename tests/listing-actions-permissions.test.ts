@@ -1,0 +1,164 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+import { UserRole } from "@/core/constants";
+import { Permission } from "@/lib/rbac/permissions";
+import { hasAnyPermission, hasPermission } from "@/lib/rbac/roles";
+
+const listings = {
+  products: [
+    Permission.CREATE_PRODUCT,
+    Permission.UPDATE_PRODUCT,
+    Permission.DELETE_PRODUCT,
+  ],
+  categories: [
+    Permission.CREATE_CATEGORY,
+    Permission.UPDATE_CATEGORY,
+    Permission.DELETE_CATEGORY,
+  ],
+  units: [
+    Permission.CREATE_UNIT,
+    Permission.UPDATE_UNIT,
+    Permission.DELETE_UNIT,
+  ],
+  warehouses: [
+    Permission.CREATE_WAREHOUSE,
+    Permission.UPDATE_WAREHOUSE,
+    Permission.DELETE_WAREHOUSE,
+  ],
+  suppliers: [
+    Permission.CREATE_SUPPLIER,
+    Permission.UPDATE_SUPPLIER,
+    Permission.DELETE_SUPPLIER,
+  ],
+} as const;
+
+test("listing actions follow admin, viewer and partial warehouse permissions", () => {
+  for (const permissions of Object.values(listings)) {
+    for (const permission of permissions) {
+      assert.equal(hasPermission(UserRole.ADMIN, permission), true);
+      assert.equal(hasPermission(UserRole.VIEWER, permission), false);
+    }
+  }
+
+  assert.equal(
+    hasPermission(UserRole.MANAGER, Permission.CREATE_WAREHOUSE),
+    false
+  );
+  assert.equal(
+    hasPermission(UserRole.MANAGER, Permission.UPDATE_WAREHOUSE),
+    true
+  );
+  assert.equal(
+    hasPermission(UserRole.MANAGER, Permission.DELETE_WAREHOUSE),
+    false
+  );
+  assert.equal(
+    hasAnyPermission(UserRole.MANAGER, [
+      Permission.UPDATE_WAREHOUSE,
+      Permission.DELETE_WAREHOUSE,
+    ]),
+    true
+  );
+});
+
+test("each listing gates toolbar, row and selection writes while retaining export", () => {
+  const productPage = readFileSync(
+    "src/app/(protected)/dashboard/inventario/productos/page.tsx",
+    "utf8"
+  );
+  assert.match(
+    productPage,
+    /canCreate=\{hasPermission\(session\.role, Permission\.CREATE_PRODUCT\)\}/
+  );
+  assert.match(
+    productPage,
+    /canUpdate=\{hasPermission\(session\.role, Permission\.UPDATE_PRODUCT\)\}/
+  );
+  assert.match(
+    productPage,
+    /canDelete=\{hasPermission\(session\.role, Permission\.DELETE_PRODUCT\)\}/
+  );
+
+  const productColumns = readFileSync(
+    "src/models/products/components/products-table-columns.tsx",
+    "utf8"
+  );
+  assert.match(
+    productColumns,
+    /\{canUpdate && <DropdownMenuItem[\s\S]*?Editar/
+  );
+  assert.match(
+    productColumns,
+    /\{canDelete && <DropdownMenuItem[\s\S]*?Eliminar/
+  );
+  assert.match(productColumns, /canUpdate: boolean/);
+  assert.match(productColumns, /canDelete: boolean/);
+  assert.match(productColumns, /Ver detalles/);
+  assert.match(productColumns, /<DropdownMenuTrigger/);
+
+  const productToolbar = readFileSync(
+    "src/models/products/components/products-table-toolbar-actions.tsx",
+    "utf8"
+  );
+  assert.match(productToolbar, /\{canCreate && <CreateProductSheet \/>\}/);
+  assert.match(productToolbar, /canDelete && selected\.length > 0/);
+  assert.match(productToolbar, /TableExportActions/);
+
+  const productActionBar = readFileSync(
+    "src/models/products/components/products-table-action-bar.tsx",
+    "utf8"
+  );
+  assert.match(productActionBar, /canDelete && rows\.length > 0/);
+  assert.match(productActionBar, /Exportar selección visible/);
+
+  const expected = {
+    categories: [
+      Permission.CREATE_CATEGORY,
+      Permission.UPDATE_CATEGORY,
+      Permission.DELETE_CATEGORY,
+    ],
+    "units-of-measure": [
+      Permission.CREATE_UNIT,
+      Permission.UPDATE_UNIT,
+      Permission.DELETE_UNIT,
+    ],
+    warehouses: [
+      Permission.CREATE_WAREHOUSE,
+      Permission.UPDATE_WAREHOUSE,
+      Permission.DELETE_WAREHOUSE,
+    ],
+    suppliers: [
+      Permission.CREATE_SUPPLIER,
+      Permission.UPDATE_SUPPLIER,
+      Permission.DELETE_SUPPLIER,
+    ],
+  } as const;
+
+  for (const [module, permissions] of Object.entries(expected)) {
+    const base = `src/models/${module}/components/${module}-table`;
+    const contents = [
+      `${base}-toolbar-actions.tsx`,
+      `${base}-action-bar.tsx`,
+      `${base}-columns.tsx`,
+      `${base}.tsx`,
+    ]
+      .map((file) => readFileSync(file, "utf8"))
+      .join("\n");
+
+    assert.match(contents, /TableExportActions|Exportar selección visible/);
+    for (const permission of permissions) {
+      assert.ok(contents.includes(`Permission.${permission.toUpperCase()}`));
+    }
+
+    const [, updatePermission, deletePermission] = permissions;
+    const columns = readFileSync(`${base}-columns.tsx`, "utf8");
+    assert.match(
+      columns,
+      new RegExp(
+        `<IfAllowed\\s+anyOf=\\{\\[Permission\\.${updatePermission.toUpperCase()},\\s*Permission\\.${deletePermission.toUpperCase()}\\]\\}\\s*>\\s*<DropdownMenu>`
+      )
+    );
+  }
+});

@@ -29,10 +29,13 @@ type Product = Products["data"][number];
 
 type Props = {
   promises: Promise<[Products, Tags, Categories, UnitsOfMeasure]>;
+  canCreate: boolean;
+  canUpdate: boolean;
+  canDelete: boolean;
   queryKeys?: Partial<QueryKeys>;
 };
 
-export function ProductsTable({ promises, queryKeys }: Props) {
+export function ProductsTable({ promises, canCreate, canUpdate, canDelete, queryKeys }: Props) {
   const { enableAdvancedFilter, filterFlag } = useFeatureFlags();
 
   const [{ data, pageCount }, tags, categories, unitsOfMeasure] = use(promises);
@@ -46,9 +49,11 @@ export function ProductsTable({ promises, queryKeys }: Props) {
         tags: tags ?? [],
         categories: categories ?? [],
         unitsOfMeasure: unitsOfMeasure ?? [],
+        canUpdate,
+        canDelete,
         setRowAction,
       }),
-    [tags, categories, unitsOfMeasure]
+    [tags, categories, unitsOfMeasure, canUpdate, canDelete]
   );
 
   const { table, shallow, debounceMs, throttleMs } = useDataTable({
@@ -70,11 +75,11 @@ export function ProductsTable({ promises, queryKeys }: Props) {
     <>
       <DataTable
         table={table}
-        actionBar={<ProductsTableActionBar table={table} />}
+        actionBar={<ProductsTableActionBar table={table} canDelete={canDelete} />}
       >
         {enableAdvancedFilter ? (
           <DataTableAdvancedToolbar table={table}>
-            <ProductsTableToolbarActions table={table} />
+            <ProductsTableToolbarActions table={table} canCreate={canCreate} canDelete={canDelete} />
             <DataTableSortList table={table} align="start" />
 
             {filterFlag === "advancedFilters" ? (
@@ -96,23 +101,23 @@ export function ProductsTable({ promises, queryKeys }: Props) {
           </DataTableAdvancedToolbar>
         ) : (
           <DataTableToolbar table={table}>
-            <ProductsTableToolbarActions table={table} />
+            <ProductsTableToolbarActions table={table} canCreate={canCreate} canDelete={canDelete} />
             <DataTableSortList table={table} align="end" />
           </DataTableToolbar>
         )}
       </DataTable>
-      <UpdateProductSheet
+      {canUpdate && <UpdateProductSheet
         open={rowAction?.variant === "update"}
         onOpenChange={() => setRowAction(null)}
         product={rowAction?.row.original ?? null}
-      />
-      <DeleteProductsDialog
+      />}
+      {canDelete && <DeleteProductsDialog
         open={rowAction?.variant === "delete"}
         onOpenChange={() => setRowAction(null)}
         products={rowAction?.row.original ? [rowAction?.row.original] : []}
         showTrigger={false}
         onSuccess={() => rowAction?.row.toggleSelected(false)}
-      />
+      />}
     </>
   );
 }

@@ -50,6 +50,8 @@ type Props = {
   tags: Tags;
   categories: Categories;
   unitsOfMeasure: UnitsOfMeasure;
+  canUpdate: boolean;
+  canDelete: boolean;
   setRowAction: React.Dispatch<
     React.SetStateAction<DataTableRowAction<Product> | null>
   >;
@@ -64,6 +66,8 @@ export function getProductsTableColumns({
   tags = [],
   categories = [],
   unitsOfMeasure = [],
+  canUpdate,
+  canDelete,
   setRowAction,
 }: Props): ColumnDef<Product>[] {
   return [
@@ -376,19 +380,19 @@ export function getProductsTableColumns({
                 Ver detalles
               </Link>
             </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
+            {(canUpdate || canDelete) && <DropdownMenuSeparator />}
+            {canUpdate && <DropdownMenuItem
               onSelect={() => setRowAction({ row, variant: "update" })}
             >
               Editar
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
+            </DropdownMenuItem>}
+            {canUpdate && canDelete && <DropdownMenuSeparator />}
+            {canDelete && <DropdownMenuItem
               onSelect={() => setRowAction({ row, variant: "delete" })}
               className="text-destructive focus:text-destructive"
             >
               Eliminar
-            </DropdownMenuItem>
+            </DropdownMenuItem>}
           </DropdownMenuContent>
         </DropdownMenu>
       ),

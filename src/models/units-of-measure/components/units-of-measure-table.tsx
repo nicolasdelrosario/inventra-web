@@ -3,6 +3,7 @@
 import { use, useMemo, useState } from "react";
 
 import { useFeatureFlags } from "@/app/(protected)/dashboard/components/providers/feature-flags-provider";
+import IfAllowed from "@/components/common/if-allowed";
 import { DataTable } from "@/components/data-table/data-table";
 import { DataTableAdvancedToolbar } from "@/components/data-table/data-table-advanced-toolbar";
 import { DataTableFilterList } from "@/components/data-table/data-table-filter-list";
@@ -10,6 +11,7 @@ import { DataTableFilterMenu } from "@/components/data-table/data-table-filter-m
 import { DataTableSortList } from "@/components/data-table/data-table-sort-list";
 import { DataTableToolbar } from "@/components/data-table/data-table-toolbar";
 import { useDataTable } from "@/hooks/use-data-table";
+import { Permission } from "@/lib/rbac/permissions";
 import { DeleteUnitsOfMeasureDialog } from "@/models/units-of-measure/components/delete-units-of-measure-dialog";
 import { UnitsOfMeasureTableActionBar } from "@/models/units-of-measure/components/units-of-measure-table-action-bar";
 import { getUnitsOfMeasureTableColumns } from "@/models/units-of-measure/components/units-of-measure-table-columns";
@@ -94,19 +96,25 @@ export function UnitsOfMeasureTable({ promises, queryKeys }: Props) {
         )}
       </DataTable>
 
-      <UpdateUnitOfMeasureSheet
-        open={rowAction?.variant === "update"}
-        onOpenChange={() => setRowAction(null)}
-        unitOfMeasure={rowAction?.row.original ?? null}
-      />
+      <IfAllowed permission={Permission.UPDATE_UNIT}>
+        <UpdateUnitOfMeasureSheet
+          open={rowAction?.variant === "update"}
+          onOpenChange={() => setRowAction(null)}
+          unitOfMeasure={rowAction?.row.original ?? null}
+        />
+      </IfAllowed>
 
-      <DeleteUnitsOfMeasureDialog
-        open={rowAction?.variant === "delete"}
-        onOpenChange={() => setRowAction(null)}
-        unitsOfMeasure={rowAction?.row.original ? [rowAction.row.original] : []}
-        showTrigger={false}
-        onSuccess={() => rowAction?.row.toggleSelected(false)}
-      />
+      <IfAllowed permission={Permission.DELETE_UNIT}>
+        <DeleteUnitsOfMeasureDialog
+          open={rowAction?.variant === "delete"}
+          onOpenChange={() => setRowAction(null)}
+          unitsOfMeasure={
+            rowAction?.row.original ? [rowAction.row.original] : []
+          }
+          showTrigger={false}
+          onSuccess={() => rowAction?.row.toggleSelected(false)}
+        />
+      </IfAllowed>
     </>
   );
 }
