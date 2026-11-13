@@ -618,7 +618,7 @@ test(
         body: JSON.stringify({ name: "Unauthorized" }),
       });
       assert.equal(deniedCompany.status, 403, "viewer cannot update company");
-      const denied = await request("/memberships/", {
+      const retiredCreate = await request("/memberships/", {
         method: "POST",
         headers: { cookie: viewerCookie, "content-type": "application/json" },
         body: JSON.stringify({
@@ -632,21 +632,12 @@ test(
           role: UserRole.VIEWER,
         }),
       });
-      assert.equal(denied.status, 403, "viewer cannot create memberships");
-      assert.equal(
-        await db
-          .select()
-          .from(users)
-          .where(
-            (await import("drizzle-orm")).eq(
-              users.email,
-              `denied-${marker}@example.test`
-            )
-          )
-          .then((rows) => rows.length),
-        0,
-        "denied membership creation must not create an account"
-      );
+      assert.equal(retiredCreate.status, 404, "direct membership creation route was removed");
+      const deniedDelete = await request(`/memberships/${admin.id}`, {
+        method: "DELETE",
+        headers: { cookie: viewerCookie },
+      });
+      assert.equal(deniedDelete.status, 403, "viewer cannot delete memberships");
       const allowed = await request("/memberships/", {
         headers: { cookie: adminCookie },
       });
