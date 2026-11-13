@@ -54,15 +54,17 @@ export function SidebarMain({ member }: Props) {
   const pathname = usePathname();
   const items = filterNavigationByRole(NAVIGATION_CONFIG, member.role);
   const activeGroup = items.find(
-    (item) => item.children?.length && isItemActive(item, pathname),
+    (item) => item.children?.length && isItemActive(item, pathname)
   );
   const [openItemId, setOpenItemId] = useState<string | null>(
-    activeGroup?.id ?? null,
+    activeGroup?.id ?? null
   );
 
   return (
     <SidebarGroup className="px-3 py-4">
-      <SidebarGroupLabel className="text-xs font-medium">Plataforma</SidebarGroupLabel>
+      <SidebarGroupLabel className="text-xs font-medium">
+        Plataforma
+      </SidebarGroupLabel>
       <SidebarMenu>
         {items.map((item) => {
           const active = isItemActive(item, pathname);
@@ -80,7 +82,7 @@ export function SidebarMain({ member }: Props) {
                         <SidebarMenuButton
                           tooltip={item.label}
                           isActive={active}
-                          className="min-h-10 data-[active=true]:font-semibold [&[data-state=open]>svg:last-child]:rotate-90"
+                          className="min-h-10 data-[active=true]:font-semibold [&>svg:last-child]:transition-transform [&>svg:last-child]:duration-200 [&>svg:last-child]:ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:[&>svg:last-child]:transition-none [&[data-state=open]>svg:last-child]:rotate-90"
                         >
                           <item.icon />
                           <span>{item.label}</span>
@@ -92,10 +94,10 @@ export function SidebarMain({ member }: Props) {
                               {item.badge}
                             </Badge>
                           )}
-                          <ChevronRightIcon className="ml-auto transition-transform" />
+                          <ChevronRightIcon className="ml-auto" />
                         </SidebarMenuButton>
                       </CollapsibleTrigger>
-                      <CollapsibleContent>
+                      <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-[sidebar-submenu-close_140ms_ease-in_forwards] data-[state=open]:animate-[sidebar-submenu-open_220ms_cubic-bezier(0.16,1,0.3,1)] motion-reduce:!animate-none">
                         <SidebarMenuSub>
                           {item.children.map((subItem) => (
                             <SidebarMenuSubItem key={subItem.id}>
