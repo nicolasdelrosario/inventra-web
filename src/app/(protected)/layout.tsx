@@ -22,7 +22,7 @@ export default async function DashboardLayout({ children }: Props) {
       <SidebarProvider>
         <SidebarApp member={member} />
         <SidebarInset>
-          <div className="relative flex min-h-screen flex-col">
+          <div className="relative flex min-h-0 flex-1 flex-col">
             <AppHeader />
             <div className="flex-1">{children}</div>
           </div>
