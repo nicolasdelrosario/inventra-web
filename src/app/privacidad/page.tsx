@@ -20,20 +20,20 @@ const sections = [
     paragraphs: [
       "Datos de cuenta y acceso, como nombre, apellidos, correo electrónico, credenciales protegidas, información de sesión, invitaciones y recuperación de cuenta.",
       "Datos que la empresa registra para operar: información de empresa, productos, categorías, almacenes, existencias, lotes, proveedores, órdenes de compra, movimientos y registros de actividad.",
-      "Archivos adjuntos y sus metadatos, además de información técnica de uso y rendimiento necesaria para mantener y mejorar la aplicación.",
+      "Metadatos y contenido de adjuntos históricos conservados en los espacios de trabajo, además de información técnica de uso y rendimiento necesaria para mantener y mejorar la aplicación.",
     ],
   },
   {
     title: "3. Cómo se utiliza",
     paragraphs: [
-      "La información se utiliza para autenticar cuentas, administrar espacios de trabajo y permisos, ofrecer las funciones de inventario y reportes, gestionar archivos adjuntos, enviar comunicaciones operativas, proteger el servicio y diagnosticar su funcionamiento.",
+      "La información se utiliza para autenticar cuentas, administrar espacios de trabajo y permisos, ofrecer las funciones de inventario y reportes, conservar y permitir consultar adjuntos históricos, enviar comunicaciones operativas, proteger el servicio y diagnosticar su funcionamiento.",
     ],
   },
   {
     title: "4. Acceso y proveedores de servicios",
     paragraphs: [
       "La información operativa se organiza por empresa. Las personas invitadas a un espacio pueden acceder a la información de ese espacio según los permisos asignados por la empresa.",
-      "Para prestar el servicio se utilizan herramientas de correo electrónico, almacenamiento de archivos, analítica y medición de rendimiento. Los proveedores y la ubicación de procesamiento pueden depender de la configuración del servicio; no se debe asumir una ubicación o lista exhaustiva de destinatarios a partir de esta descripción general.",
+      "Para prestar el servicio se utilizan herramientas de correo electrónico, almacenamiento que conserva adjuntos históricos, analítica y medición de rendimiento. Los proveedores y la ubicación de procesamiento pueden depender de la configuración del servicio; no se debe asumir una ubicación o lista exhaustiva de destinatarios a partir de esta descripción general.",
     ],
   },
   {

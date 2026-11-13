@@ -12,7 +12,6 @@ import { ServiceError } from "@/core/errors";
 import { verifySession } from "@/lib/dal";
 import { getValidFilters } from "@/lib/data-table";
 import { Permission } from "@/lib/rbac/permissions";
-import { hasPermission } from "@/lib/rbac/roles";
 import { EntityAttachments } from "@/models/attachments/components/entity-attachments";
 import { LotsService } from "@/models/lots/mvc/service";
 import { MovementItemsTable } from "@/models/movement-items/components/movement-items-table";
@@ -73,15 +72,12 @@ async function MovementInfoCardWrapper({ params }: Pick<Props, "params">) {
   const { id: movementId } = await params;
   const session = await verifySession(Permission.READ_MOVEMENT);
   const movement = await getMovementOrNotFound(movementId, session.companyId);
-  const canWriteAttachments = hasPermission(session.role, Permission.CREATE_MOVEMENT);
   return (
     <>
       <MovementInfoCard movement={movement} />
       <EntityAttachments
         entityType="movement"
         entityId={movementId}
-        canUpload={canWriteAttachments}
-        canDelete={canWriteAttachments}
       />
     </>
   );

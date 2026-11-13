@@ -1,11 +1,9 @@
 "use client";
 
 import { useStore } from "@tanstack/react-form-nextjs";
-import { UploadCloud } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { TypographyMuted, TypographySmall } from "@/components/typography";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -73,14 +71,14 @@ export function UpdateCompanyForm({ company }: Props) {
         <CardTitle>Información de la empresa</CardTitle>
 
         <CardDescription>
-          Actualiza el logo, los datos legales y la descripción corporativa de
+          Actualiza los datos legales y la descripción corporativa de
           tu empresa. Esta información será visible para los usuarios que
           pertenezcan a esta empresa dentro del sistema.
         </CardDescription>
       </CardHeader>
 
       <CardContent className="space-y-6">
-        <div className="flex items-center gap-6">
+        <div>
           <Avatar className="size-24 border">
             <AvatarImage src={company.logoUrl ?? ""} />
             <AvatarFallback className="text-3xl">
@@ -88,22 +86,6 @@ export function UpdateCompanyForm({ company }: Props) {
             </AvatarFallback>
           </Avatar>
 
-          <label
-            htmlFor="logo"
-            className="flex flex-1 cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground hover:bg-muted/50"
-          >
-            <UploadCloud className="mb-2 size-6" />
-
-            <TypographySmall>
-              Haz clic para subir un logo o arrástralo aquí
-            </TypographySmall>
-
-            <TypographyMuted className="text-xs">
-              SVG, PNG, JPG o GIF (max. 800x400px)
-            </TypographyMuted>
-
-            <input id="logo" type="file" className="hidden" />
-          </label>
         </div>
 
         <Separator />

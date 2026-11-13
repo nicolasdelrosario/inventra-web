@@ -1,7 +1,5 @@
 import {
-  DeleteObjectCommand,
   GetObjectCommand,
-  PutObjectCommand,
   S3Client,
   type S3Client as S3ClientType,
 } from "@aws-sdk/client-s3";
@@ -46,20 +44,10 @@ function configuredClient() {
   });
 }
 
-async function send<T>(client: S3ClientType, command: unknown, timeoutMs = requestTimeoutMs) {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    return await client.send(command as never, { abortSignal: controller.signal }) as T;
-  } finally {
-    clearTimeout(timeout);
-  }
-}
-
-function validateLocation(bucket: string, key: string, storage: StorageConfig, upload = false) {
+function validateLocation(bucket: string, key: string, storage: StorageConfig) {
   if (!isBucketName(bucket) || !key.trim()) throw new Error(genericStorageError);
   const permittedBuckets = new Set([storage.currentBucket, ...(storage.allowedBuckets ?? [])]);
-  if (!storage.currentBucket || (upload ? bucket !== storage.currentBucket : !permittedBuckets.has(bucket))) {
+  if (!storage.currentBucket || !permittedBuckets.has(bucket)) {
     throw new Error(genericStorageError);
   }
 }
@@ -78,17 +66,6 @@ export function createS3Storage(client?: S3ClientType, storageConfig = configure
   let activeClient = client;
   const getClient = () => (activeClient ??= configuredClient());
   return {
-    async upload(bucket: string, key: string, body: Uint8Array, contentType: string) {
-      validateLocation(bucket, key, storageConfig, true);
-      if (!body.byteLength || body.byteLength > maxObjectBytes) throw new Error(genericStorageError);
-      try {
-        await send(getClient(), new PutObjectCommand({ Bucket: bucket, Key: key, Body: body, ContentType: contentType }),
-          storageConfig.requestTimeoutMs);
-      } catch {
-        throw new Error(genericStorageError);
-      }
-    },
-
     async get(bucket: string, key: string) {
       validateLocation(bucket, key, storageConfig);
       const controller = new AbortController();
@@ -123,15 +100,6 @@ export function createS3Storage(client?: S3ClientType, storageConfig = configure
         throw new Error(genericStorageError);
       } finally {
         clearTimeout(timeout);
-      }
-    },
-
-    async delete(bucket: string, key: string) {
-      validateLocation(bucket, key, storageConfig);
-      try {
-        await send(getClient(), new DeleteObjectCommand({ Bucket: bucket, Key: key }), storageConfig.requestTimeoutMs);
-      } catch {
-        throw new Error(genericStorageError);
       }
     },
   };

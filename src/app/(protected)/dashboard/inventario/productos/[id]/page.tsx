@@ -12,7 +12,6 @@ import { ServiceError } from "@/core/errors";
 import { verifySession } from "@/lib/dal";
 import { getValidFilters } from "@/lib/data-table";
 import { Permission } from "@/lib/rbac/permissions";
-import { hasPermission } from "@/lib/rbac/roles";
 import { EntityAttachments } from "@/models/attachments/components/entity-attachments";
 import { ProductOptionsTable } from "@/models/product-options/components/product-options-table";
 import { ProductOptionsService } from "@/models/product-options/mvc/service";
@@ -120,8 +119,6 @@ async function ProductInfoCardWrapper({ params }: Pick<Props, "params">) {
       <EntityAttachments
         entityType="product"
         entityId={productId}
-        canUpload={hasPermission(session.role, Permission.UPDATE_PRODUCT)}
-        canDelete={hasPermission(session.role, Permission.UPDATE_PRODUCT)}
       />
     </>
   );

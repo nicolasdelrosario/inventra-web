@@ -6,7 +6,7 @@ const runIntegration = process.env.RUN_S3_MINIO_INTEGRATION === "1";
 const testAccessKeyId = "inventra-minio-test";
 const testSecretAccessKey = "inventra-minio-test-secret-only";
 
-test("S3 storage adapter works with a private local MinIO bucket", {
+test("S3 read adapter downloads from a private local MinIO bucket", {
   skip: !runIntegration
     ? "Set RUN_S3_MINIO_INTEGRATION=1 and local MinIO connection variables to run this test"
     : false,
@@ -44,7 +44,7 @@ test("S3 storage adapter works with a private local MinIO bucket", {
   let client: import("@aws-sdk/client-s3").S3Client | undefined;
   let bucketCreated = false;
   try {
-    const [{ S3Client, CreateBucketCommand, ListBucketsCommand }, { createS3Storage }] = await Promise.all([
+    const [{ S3Client, CreateBucketCommand, ListBucketsCommand, PutObjectCommand }, { createS3Storage }] = await Promise.all([
       import("@aws-sdk/client-s3"),
       import("../src/server/storage/s3"),
     ]);
@@ -61,7 +61,7 @@ test("S3 storage adapter works with a private local MinIO bucket", {
     bucketCreated = true;
 
     const storage = createS3Storage(client, { currentBucket: bucket });
-    await storage.upload(bucket, key, content, "application/octet-stream");
+    await client.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: content, ContentType: "application/octet-stream" }));
     assert.deepEqual(await storage.get(bucket, key), Uint8Array.from(content));
 
     const anonymousResponse = await fetch(`${endpointValue}/${bucket}/${key}`);
@@ -71,7 +71,6 @@ test("S3 storage adapter works with a private local MinIO bucket", {
       await anonymousResponse.arrayBuffer();
     }
 
-    await storage.delete(bucket, key);
     console.log(`MinIO integration endpoint: ${endpointValue}; bucket: ${bucket}`);
   } finally {
     try {

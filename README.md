@@ -68,7 +68,7 @@ El sistema incluirá los siguientes módulos:
 
 * Auditoría de cambios
 
-* Archivos y adjuntos
+* Consulta de adjuntos históricos
 
 * Etiquetas y campos personalizados
 

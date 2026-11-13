@@ -54,9 +54,6 @@ export enum ActionPermission {
   MANAGE_CUSTOM_FIELDS = "manage_custom_fields",
   MANAGE_ALERTS = "manage_alerts",
 
-  // Attachments
-  UPLOAD_ATTACHMENT = "upload_attachment",
-  DELETE_ATTACHMENT = "delete_attachment",
 }
 
 // Optional context for business rules
@@ -96,8 +93,6 @@ const ROLE_ACTION_PERMISSIONS: Record<UserRole, ActionPermission[]> = {
     ActionPermission.EXPORT_REPORT,
     ActionPermission.VIEW_AUDIT,
     ActionPermission.MANAGE_ALERTS,
-    ActionPermission.UPLOAD_ATTACHMENT,
-    ActionPermission.DELETE_ATTACHMENT,
   ],
 
   [UserRole.CLERK]: [
@@ -109,7 +104,6 @@ const ROLE_ACTION_PERMISSIONS: Record<UserRole, ActionPermission[]> = {
     ActionPermission.CREATE_TRANSFER,
     ActionPermission.EDIT_ORDER,
     ActionPermission.RECEIVE_ORDER,
-    ActionPermission.UPLOAD_ATTACHMENT,
   ],
 
   [UserRole.VIEWER]: [],

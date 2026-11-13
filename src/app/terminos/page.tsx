@@ -25,7 +25,7 @@ const sections = [
   {
     title: "3. Información de la empresa",
     paragraphs: [
-      "La empresa y sus usuarios son responsables de contar con autorización para ingresar información y archivos, mantenerlos correctos y revisar que sus registros reflejen la operación real. La empresa también administra sus usuarios y debe retirar los accesos que ya no correspondan.",
+      "La empresa y sus usuarios son responsables de contar con autorización para ingresar información y mantenerla correcta, y de revisar que sus registros reflejen la operación real. La empresa también administra sus usuarios y debe retirar los accesos que ya no correspondan.",
       "Los reportes CSV reflejan la información disponible y los filtros seleccionados al momento de generarlos. La empresa debe revisar los datos antes de utilizarlos fuera de Inventra.",
     ],
   },
@@ -39,7 +39,7 @@ const sections = [
   {
     title: "5. Uso adecuado del servicio",
     paragraphs: [
-      "No utilices Inventra para vulnerar la seguridad, interferir con el servicio, acceder a información ajena, cargar contenido ilícito o realizar acciones que no estén autorizadas. Podemos limitar el acceso cuando sea necesario para proteger el servicio o a sus usuarios.",
+      "No utilices Inventra para vulnerar la seguridad, interferir con el servicio, acceder a información ajena, almacenar contenido ilícito o realizar acciones que no estén autorizadas. Podemos limitar el acceso cuando sea necesario para proteger el servicio o a sus usuarios.",
       "Las funciones pueden cambiar con el tiempo. Estos términos no establecen un nivel específico de disponibilidad, soporte, respaldo o recuperación del servicio.",
     ],
   },

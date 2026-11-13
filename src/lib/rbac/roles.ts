@@ -76,10 +76,6 @@ export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     Permission.VIEW_REPORTS,
     Permission.EXPORT_REPORTS,
 
-    // Attachments
-    Permission.UPLOAD_ATTACHMENT,
-    Permission.DELETE_ATTACHMENT,
-
     // Users — read-only
     Permission.READ_USER,
 
@@ -131,8 +127,6 @@ export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     Permission.READ_ALERT,
     Permission.READ_NOTIFICATIONS,
 
-    // Attachments
-    Permission.UPLOAD_ATTACHMENT,
   ],
 
   // Viewer: Read-only access to all data

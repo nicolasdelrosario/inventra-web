@@ -72,10 +72,6 @@ export enum Permission {
   VIEW_REPORTS = "view_reports",
   EXPORT_REPORTS = "export_reports",
 
-  // Attachments
-  UPLOAD_ATTACHMENT = "upload_attachment",
-  DELETE_ATTACHMENT = "delete_attachment",
-
   // Custom Fields
   MANAGE_CUSTOM_FIELDS = "manage_custom_fields",
 

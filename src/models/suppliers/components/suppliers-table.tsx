@@ -24,10 +24,9 @@ type Supplier = Suppliers["data"][number];
 type Props = {
   promises: Promise<[Suppliers]>;
   queryKeys?: Partial<QueryKeys>;
-  canWriteAttachments?: boolean;
 };
 
-export function SuppliersTable({ promises, queryKeys, canWriteAttachments = false }: Props) {
+export function SuppliersTable({ promises, queryKeys }: Props) {
   const { enableAdvancedFilter, filterFlag } = useFeatureFlags();
 
   const [{ data, pageCount }] = use(promises);
@@ -99,7 +98,6 @@ export function SuppliersTable({ promises, queryKeys, canWriteAttachments = fals
         open={rowAction?.variant === "update"}
         onOpenChange={() => setRowAction(null)}
         supplier={rowAction?.row.original ?? null}
-        canWriteAttachments={canWriteAttachments}
       />
 
       <DeleteSuppliersDialog

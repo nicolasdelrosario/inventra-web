@@ -27,10 +27,9 @@ type Supplier = Suppliers["data"][number];
 
 type Props = React.ComponentPropsWithRef<typeof Sheet> & {
   supplier: Supplier | null;
-  canWriteAttachments?: boolean;
 };
 
-export function UpdateSupplierSheet({ supplier, canWriteAttachments = false, ...props }: Props) {
+export function UpdateSupplierSheet({ supplier, ...props }: Props) {
   const { mutateAsync, isPending } = useUpdateSupplier();
 
   const router = useRouter();
@@ -100,8 +99,6 @@ export function UpdateSupplierSheet({ supplier, canWriteAttachments = false, ...
           <EntityAttachments
             entityType="supplier"
             entityId={supplier.id}
-            canUpload={canWriteAttachments}
-            canDelete={canWriteAttachments}
           />
         )}
       </SheetContent>

@@ -110,8 +110,6 @@ export default async function PurchaseOrderDetailPage({ params }: Props) {
         <EntityAttachments
           entityType="purchaseOrder"
           entityId={order.id}
-          canUpload={hasPermission(session.role, Permission.UPDATE_ORDER)}
-          canDelete={hasPermission(session.role, Permission.UPDATE_ORDER)}
         />
         {canEdit && options && (
           <PurchaseOrderForm

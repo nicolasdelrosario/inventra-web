@@ -43,8 +43,8 @@ export function InfoPanel() {
           </TypographyP>
 
           <TypographyP>
-            Desde este panel puedes actualizar la información corporativa de tu
-            empresa, incluyendo logo, datos legales y descripción, los cuales
+            Desde este panel puedes consultar el logo configurado y actualizar
+            los datos legales y la descripción corporativa, que
             serán utilizados dentro del sistema.
           </TypographyP>
 
@@ -63,7 +63,6 @@ export function InfoPanel() {
 
         <CardContent className="text-sm text-muted-foreground">
           <TypographyList>
-            <li>Usa un logo cuadrado para mejores resultados</li>
             <li>Mantén la descripción clara y breve</li>
             <li>Utiliza un correo corporativo válido</li>
             <li>Verifica el RUC antes de guardar los cambios</li>
