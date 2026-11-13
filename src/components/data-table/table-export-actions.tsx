@@ -88,13 +88,12 @@ export function TableExportActions<TData>({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" className="min-h-11">
+        <Button variant="outline" size="sm">
           <Download className="size-4" /> Exportar
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" aria-label="Alcance de exportación">
         <DropdownMenuItem
-          className="min-h-11"
           onSelect={() =>
             exportTableToCSV(table, {
               filename,
@@ -110,7 +109,6 @@ export function TableExportActions<TData>({
         </DropdownMenuItem>
         {selectedCount > 0 && (
           <DropdownMenuItem
-            className="min-h-11"
             onSelect={() =>
               exportTableToCSV(table, {
                 filename: `${filename}-seleccion`,
@@ -127,7 +125,6 @@ export function TableExportActions<TData>({
           </DropdownMenuItem>
         )}
         <DropdownMenuItem
-          className="min-h-11"
           disabled={loading}
           onSelect={exportAll}
         >

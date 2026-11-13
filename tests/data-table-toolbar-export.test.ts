@@ -4,10 +4,11 @@ import test from "node:test";
 
 import { getExportRows } from "../src/lib/export";
 
-const [toolbar, advancedToolbar, exportActions] = await Promise.all([
+const [toolbar, advancedToolbar, exportActions, pagination] = await Promise.all([
   readFile("src/components/data-table/data-table-toolbar.tsx", "utf8"),
   readFile("src/components/data-table/data-table-advanced-toolbar.tsx", "utf8"),
   readFile("src/components/data-table/table-export-actions.tsx", "utf8"),
+  readFile("src/components/data-table/data-table-pagination.tsx", "utf8"),
 ]);
 
 test("both shared toolbars keep their content with a container-based layout", () => {
@@ -23,6 +24,18 @@ test("basic filters remain available in compact and wide toolbar presentations",
   assert.match(toolbar, /PopoverTrigger[\s\S]*?Filtros[\s\S]*?PopoverContent/);
   assert.match(toolbar, /columns\.map\(\(column\) => \([\s\S]*?DataTableToolbarFilter/);
   assert.match(toolbar, /DataTableToolbarFilter[\s\S]*?<Input[\s\S]*?DataTableDateFilter[\s\S]*?DataTableFacetedFilter/);
+});
+
+test("table controls keep compact sizes without responsive minimum heights", () => {
+  for (const source of [toolbar, advancedToolbar]) {
+    assert.doesNotMatch(source, /\[&_button\]:min-h-/);
+    assert.doesNotMatch(source, /\[&_input\]:min-h-/);
+  }
+
+  assert.match(toolbar, /<Button variant="outline" size="sm">[\s\S]*?Filtros/);
+  assert.match(exportActions, /<Button variant="outline" size="sm">[\s\S]*?Exportar/);
+  assert.match(pagination, /className="h-8 w-18 data-size:h-8"/);
+  assert.equal((pagination.match(/className="(?:hidden )?size-8(?: lg:flex)?"/g) ?? []).length, 4);
 });
 
 test("export menu retains page, selected rows when present, and all filtered results", () => {

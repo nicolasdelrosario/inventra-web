@@ -54,7 +54,7 @@ export function DataTableToolbar<TData>({
           <div className="@min-[68rem]:hidden">
             <Popover>
               <PopoverTrigger asChild>
-                <Button variant="outline" className="min-h-11">
+                <Button variant="outline" size="sm">
                   <ListFilter />
                   Filtros
                   {activeFilterCount > 0 && (
@@ -68,14 +68,14 @@ export function DataTableToolbar<TData>({
                 align="start"
                 className="w-[min(20rem,calc(100vw-2rem))]"
               >
-                <div className="flex flex-col gap-2 [&_button]:min-h-11 [&_input]:min-h-11">
+                <div className="flex flex-col gap-2">
                   {columns.map((column) => (
                     <DataTableToolbarFilter key={column.id} column={column} />
                   ))}
                   {isFiltered && (
                     <Button
                       variant="outline"
-                      className="min-h-11"
+                      size="sm"
                       onClick={onReset}
                     >
                       <X />
@@ -106,7 +106,7 @@ export function DataTableToolbar<TData>({
           </div>
         </div>
 
-        <div className="flex min-w-0 flex-wrap items-center gap-2 @min-[68rem]:flex-nowrap [&_button]:min-h-11 @min-[68rem]:[&_button]:min-h-8">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 @min-[68rem]:flex-nowrap">
           {children}
           <DataTableViewOptions table={table} align="end" />
         </div>

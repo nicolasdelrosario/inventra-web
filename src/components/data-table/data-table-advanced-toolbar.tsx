@@ -29,7 +29,7 @@ export function DataTableAdvancedToolbar<TData>({
         )}
         {...props}
       >
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 [&_button]:min-h-11 @min-[68rem]:[&_button]:min-h-8">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
           {children}
         </div>
         <div className="flex min-w-0 flex-wrap items-center gap-2 @min-[68rem]:flex-nowrap">

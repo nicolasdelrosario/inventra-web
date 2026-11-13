@@ -51,7 +51,7 @@ export function DataTableViewOptions<TData>({
           role="combobox"
           variant="outline"
           size="sm"
-          className="ml-auto h-11 min-h-11 max-w-full font-normal"
+          className="ml-auto max-w-full font-normal"
           disabled={disabled}
         >
           <Settings2 className="text-muted-foreground" />

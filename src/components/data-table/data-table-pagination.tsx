@@ -52,7 +52,7 @@ export function DataTablePagination<TData>({
           >
             <SelectTrigger
               aria-label="Filas por página"
-              className="h-10 w-18 shrink-0 data-size:h-10 sm:h-8 sm:data-size:h-8"
+              className="h-8 w-18 data-size:h-8"
             >
               <SelectValue placeholder={table.getState().pagination.pageSize} />
             </SelectTrigger>
@@ -80,7 +80,7 @@ export function DataTablePagination<TData>({
             aria-label="Ir a la primera página"
             variant="outline"
             size="icon"
-            className="hidden size-10 shrink-0 lg:flex sm:size-8"
+            className="hidden size-8 lg:flex"
             onClick={() => table.setPageIndex(0)}
             disabled={table.getPageCount() === 0 || !table.getCanPreviousPage()}
           >
@@ -90,7 +90,7 @@ export function DataTablePagination<TData>({
             aria-label="Ir a la página anterior"
             variant="outline"
             size="icon"
-            className="size-10 shrink-0 sm:size-8"
+            className="size-8"
             onClick={() => table.previousPage()}
             disabled={table.getPageCount() === 0 || !table.getCanPreviousPage()}
           >
@@ -100,7 +100,7 @@ export function DataTablePagination<TData>({
             aria-label="Ir a la página siguiente"
             variant="outline"
             size="icon"
-            className="size-10 shrink-0 sm:size-8"
+            className="size-8"
             onClick={() => table.nextPage()}
             disabled={table.getPageCount() === 0 || !table.getCanNextPage()}
           >
@@ -110,7 +110,7 @@ export function DataTablePagination<TData>({
             aria-label="Ir a la última página"
             variant="outline"
             size="icon"
-            className="hidden size-10 shrink-0 lg:flex sm:size-8"
+            className="hidden size-8 lg:flex"
             onClick={() => table.setPageIndex(table.getPageCount() - 1)}
             disabled={table.getPageCount() <= 0 || !table.getCanNextPage()}
           >
