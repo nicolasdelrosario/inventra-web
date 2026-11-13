@@ -239,7 +239,7 @@ export function DataTableFilterMenu<TData>({
           aria-label="Reiniciar todos los filtros"
           variant="outline"
           size="icon"
-          className="size-8"
+          className="size-7"
           onClick={onFiltersReset}
         >
           <X />
@@ -251,7 +251,7 @@ export function DataTableFilterMenu<TData>({
             aria-label="Abrir menú de filtros"
             variant="outline"
             size={filters.length > 0 ? "icon" : "sm"}
-            className={cn(filters.length > 0 && "size-8", "h-8 font-normal")}
+            className={cn(filters.length > 0 ? "size-7" : "h-7", "font-normal")}
             ref={triggerRef}
             onKeyDown={onTriggerKeyDown}
             disabled={disabled}
@@ -389,7 +389,7 @@ function DataTableFilterItem<TData>({
         key={filter.filterId}
         role="listitem"
         id={filterItemId}
-        className="flex h-8 items-center rounded-md bg-background"
+        className="flex h-7 items-center rounded-md bg-background"
         onKeyDown={onItemKeyDown}
       >
         <Popover open={showFieldSelector} onOpenChange={setShowFieldSelector}>
@@ -397,7 +397,7 @@ function DataTableFilterItem<TData>({
             <Button
               variant="ghost"
               size="sm"
-              className="rounded-none rounded-l-md border border-r-0 font-normal dark:bg-input/30"
+              className="h-7 rounded-none rounded-l-md border border-r-0 font-normal dark:bg-input/30"
             >
               {columnMeta?.icon && (
                 <columnMeta.icon className="text-muted-foreground" />
@@ -462,8 +462,9 @@ function DataTableFilterItem<TData>({
           }
         >
           <SelectTrigger
+            size="sm"
             aria-controls={operatorListboxId}
-            className="h-8 rounded-none border-r-0 px-2.5 lowercase data-size:h-8 [&_svg]:hidden"
+            className="rounded-none border-r-0 px-2.5 lowercase [&_svg]:hidden"
           >
             <SelectValue placeholder={filter.operator} />
           </SelectTrigger>
@@ -488,10 +489,11 @@ function DataTableFilterItem<TData>({
           setShowValueSelector,
         })}
         <Button
+          aria-label={`Quitar filtro ${columnMeta?.label ?? column.id}`}
           aria-controls={filterItemId}
           variant="ghost"
           size="sm"
-          className="h-full rounded-none rounded-r-md border border-l-0 px-1.5 font-normal dark:bg-input/30"
+          className="h-7 rounded-none rounded-r-md border border-l-0 px-1.5 font-normal dark:bg-input/30"
           onClick={() => onFilterRemove(filter.filterId)}
         >
           <X className="size-3.5" />
@@ -635,7 +637,7 @@ function onFilterInputRender<TData>({
             column={column}
             inputId={inputId}
             onFilterUpdate={onFilterUpdate}
-            className="size-full max-w-28 gap-0 **:data-[slot='range-min']:border-r-0 [&_input]:rounded-none [&_input]:px-1.5"
+            className="size-full max-w-28 gap-0 **:data-[slot='range-min']:border-r-0 [&_[data-slot='range-min']]:h-7 [&_[data-slot='range-max']]:h-7 [&_input]:rounded-none [&_input]:px-1.5"
           />
         );
       }
@@ -673,6 +675,7 @@ function onFilterInputRender<TData>({
           }
         >
           <SelectTrigger
+            size="sm"
             id={inputId}
             aria-controls={inputListboxId}
             className="rounded-none bg-transparent px-1.5 py-0.5 [&_svg]:hidden"
@@ -708,7 +711,7 @@ function onFilterInputRender<TData>({
               aria-controls={inputListboxId}
               variant="ghost"
               size="sm"
-              className="h-full min-w-16 rounded-none border px-1.5 font-normal dark:bg-input/30"
+              className="h-7 min-w-16 rounded-none border px-1.5 font-normal dark:bg-input/30"
             >
               {selectedOptions.length === 0 ? (
                 filter.variant === "multiSelect" ? (
@@ -819,7 +822,7 @@ function onFilterInputRender<TData>({
               variant="ghost"
               size="sm"
               className={cn(
-                "h-full rounded-none border px-1.5 font-normal dark:bg-input/30",
+                "h-7 rounded-none border px-1.5 font-normal dark:bg-input/30",
                 !filter.value && "text-muted-foreground"
               )}
             >
