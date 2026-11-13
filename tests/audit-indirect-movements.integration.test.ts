@@ -59,7 +59,11 @@ test("indirect stock adjustments and purchase receipts audit atomically without 
     assert.ok(adjustmentAudit.after_data && adjustmentAudit.created_at instanceof Date);
     assert.equal((await client.query("select count(*)::int count from audit_events where company_id=$1 and entity_type='movements'", [foreignCompany.id])).rows[0].count, 0);
 
-    const order = await PurchaseOrdersService.create(createPurchaseOrderSchema.parse({ supplierId: supplier.id, warehouseId: warehouse.id, items: [{ productId: product.id, variantId: variant.id, orderedQuantity: 2, unitCostCents: 100 }] }), company.id, user.id);
+    const [receiptProduct] = await db.insert(schema.products).values({ companyId: company.id, name: `${marker}-receipt`, sku: `${marker}-receipt`, hasLots: false }).returning();
+    assert.ok(receiptProduct);
+    const [receiptVariant] = await db.insert(schema.productVariants).values({ companyId: company.id, productId: receiptProduct.id, name: `${marker}-receipt`, sku: `${marker}-receipt-variant`, costPriceCents: 100 }).returning();
+    assert.ok(receiptVariant);
+    const order = await PurchaseOrdersService.create(createPurchaseOrderSchema.parse({ supplierId: supplier.id, warehouseId: warehouse.id, items: [{ productId: receiptProduct.id, variantId: receiptVariant.id, orderedQuantity: 2, unitCostCents: 100 }] }), company.id, user.id);
     await PurchaseOrdersService.send(order.id, company.id);
     const [orderItem] = await db.select().from(schema.purchaseOrderItems).where((await import("drizzle-orm")).eq(schema.purchaseOrderItems.purchaseOrderId, order.id));
     assert.ok(orderItem);

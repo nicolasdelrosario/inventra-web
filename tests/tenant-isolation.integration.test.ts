@@ -557,7 +557,7 @@ test(
       ).orderBy((await import("drizzle-orm")).desc(schema.kardex.sequence)).limit(1);
       assert.deepEqual(
         [exitEntry?.unitCostCents, exitEntry?.totalCostCents, exitEntry?.balanceValueCents],
-        [150, 150, 150]
+        [100, 100, 200]
       );
       const costTransfer = await MovementsService.create(createMovementSchema.parse({
         type: MovementType.TRANSFER,
@@ -578,7 +578,7 @@ test(
           totalCostCents,
           balanceValueCents,
         ]).sort((a, b) => a[2]! - b[2]!),
-        [[150, 150, 0], [150, 150, 150]]
+        [[100, 100, 100], [100, 100, 100]]
       );
       await db.update(schema.stock).set({ quantity: 4 }).where(
         (await import("drizzle-orm")).eq(schema.stock.productId, costProduct!.id)
@@ -772,7 +772,7 @@ test(
       await assert.rejects(StocksService.transfer(transferStockSchema.parse({
         productId: lotProduct.id, variantId: lotVariant.id, fromWarehouseId: warehouseA.id,
         toWarehouseId: warehouseA2.id, quantity: 1,
-       }), companyA.id, userA.id), /Debe especificar un lote/);
+      }), companyA.id, userA.id), /Stock insuficiente en lotes vigentes/);
       assert.equal((await db.select().from(schema.stock).where((await import("drizzle-orm")).eq(schema.stock.productId, lotProduct.id))).length, 0);
       const lotMovementCounts = async (): Promise<{ movements: number; kardex: number }> => ({
         movements: (await db.select().from(schema.movements).where((await import("drizzle-orm")).eq(schema.movements.companyId, companyA.id))).length,

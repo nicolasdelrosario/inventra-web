@@ -538,12 +538,11 @@ export abstract class KardexService {
     const previousBalanceValue = lastEntry?.balanceValueCents ?? 0;
 
     if (
-      isEntry &&
       hasUnknownPositiveValue(previousQuantity, previousBalanceValue) &&
       unitCostCents > 0
     ) {
       throw new ServiceError(
-        "No se puede asignar costo a existencias cuyo valor anterior es desconocido; primero debe agotarse el saldo"
+        "No se puede registrar costo sobre stock con kardex sin secuencia y saldo monetario inicial aprobado"
       );
     }
 
