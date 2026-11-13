@@ -30,7 +30,7 @@ const sampleItems = [
 export function Hero() {
   return (
     <section className="mx-auto grid w-full max-w-7xl items-center gap-12 px-6 pt-16 pb-20 md:px-10 md:pt-24 md:pb-28 lg:grid-cols-[0.9fr_1.1fr] lg:gap-16">
-      <div className="max-w-xl">
+      <div className="min-w-0 max-w-xl">
         <h1 className="text-5xl leading-[1.04] font-semibold tracking-[-0.045em] text-balance text-foreground sm:text-6xl lg:text-7xl">
           Tu inventario,{" "}
           <span className="text-primary dark:text-violet-300">en orden.</span>
@@ -40,7 +40,11 @@ export function Hero() {
           de trabajo.
         </p>
         <div className="mt-9 flex flex-col gap-3 sm:flex-row">
-          <Button asChild size="lg" className="h-12 rounded-md px-6 text-base">
+          <Button
+            asChild
+            size="lg"
+            className="h-12 min-w-0 whitespace-normal rounded-md px-3 text-base sm:px-6"
+          >
             <Link href={Routes.login.path}>
               Iniciar sesión <ArrowRight className="ml-2 h-4 w-4" />
             </Link>
@@ -49,7 +53,7 @@ export function Hero() {
             asChild
             size="lg"
             variant="outline"
-            className="h-12 rounded-md px-6 text-base"
+            className="h-12 min-w-0 whitespace-normal rounded-md px-3 text-base sm:px-6"
           >
             <Link href="#features">
               <ArrowDown className="mr-2 h-4 w-4" />
@@ -70,8 +74,8 @@ export function Hero() {
         </p>
       </div>
 
-      <div className="relative lg:pl-6">
-        <div className="absolute -top-5 -right-2 -z-10 h-32 w-32 rounded-full bg-primary/10 sm:top-0 sm:right-4" />
+      <div className="relative min-w-0 lg:pl-6">
+        <div className="absolute -top-5 -right-6 -z-10 h-32 w-32 rounded-full bg-primary/10 sm:top-0 sm:right-4" />
         <div className="overflow-hidden rounded-xl border border-border bg-card shadow-xl shadow-primary/10">
           <div className="flex items-center justify-between border-b border-border px-5 py-4 sm:px-7">
             <div className="flex items-center gap-3">

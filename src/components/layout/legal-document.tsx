@@ -84,7 +84,7 @@ export function LegalDocument({
           <p className="mt-2 leading-7 text-muted-foreground">
             Puedes contactar a Inventra en{" "}
             <a
-              className="text-foreground underline underline-offset-4"
+              className="break-all text-foreground underline underline-offset-4"
               href={`mailto:${siteConfig.email}`}
             >
               {siteConfig.email}
