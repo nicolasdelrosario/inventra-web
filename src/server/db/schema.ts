@@ -78,11 +78,16 @@ export const passwordRecoveryRateEvents = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     key: text("key").notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
   },
   (table) => [
     index("password_recovery_rate_events_created_idx").on(table.createdAt),
-    index("password_recovery_rate_events_key_created_idx").on(table.key, table.createdAt),
+    index("password_recovery_rate_events_key_created_idx").on(
+      table.key,
+      table.createdAt
+    ),
   ]
 );
 
@@ -105,6 +110,38 @@ export const companies = pgTable("companies", {
 
 export type Company = typeof companies.$inferSelect;
 export type NewCompany = typeof companies.$inferInsert;
+
+export const demoSpaces = pgTable(
+  "demo_spaces",
+  {
+    companyId: uuid("company_id")
+      .primaryKey()
+      .references(() => companies.id, { onDelete: "cascade" }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [index("demo_spaces_expires_idx").on(table.expiresAt)]
+);
+
+export const demoCreationRateEvents = pgTable(
+  "demo_creation_rate_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    ipHash: text("ip_hash").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("demo_creation_rate_events_ip_created_idx").on(
+      table.ipHash,
+      table.createdAt
+    ),
+    index("demo_creation_rate_events_created_idx").on(table.createdAt),
+  ]
+);
 
 export const memberships = pgTable(
   "memberships",
@@ -134,21 +171,38 @@ export const membershipInvitations = pgTable(
   "membership_invitations",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    companyId: uuid("company_id").notNull().references(() => companies.id, { onDelete: "cascade" }),
+    companyId: uuid("company_id")
+      .notNull()
+      .references(() => companies.id, { onDelete: "cascade" }),
     email: text("email").notNull(),
     role: roleEnum("role").notNull(),
     tokenHash: text("token_hash").notNull().unique(),
-    invitedByUserId: uuid("invited_by_user_id").references(() => users.id, { onDelete: "set null" }),
+    invitedByUserId: uuid("invited_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     acceptedAt: timestamp("accepted_at", { withTimezone: true }),
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
   },
   (table) => [
-    check("membership_invitations_email_normalized_check", sql`${table.email} = lower(btrim(${table.email}))`),
-    check("membership_invitations_role_not_super_admin_check", sql`${table.role} <> 'super_admin'`),
-    index("membership_invitations_company_created_idx").on(table.companyId, table.createdAt),
+    check(
+      "membership_invitations_email_normalized_check",
+      sql`${table.email} = lower(btrim(${table.email}))`
+    ),
+    check(
+      "membership_invitations_role_not_super_admin_check",
+      sql`${table.role} <> 'super_admin'`
+    ),
+    index("membership_invitations_company_created_idx").on(
+      table.companyId,
+      table.createdAt
+    ),
     index("membership_invitations_expires_idx").on(table.expiresAt),
     uniqueIndex("membership_invitations_pending_company_email_unique_idx")
       .on(table.companyId, table.email)
@@ -239,7 +293,10 @@ export const suppliers = pgTable(
 
     ...timestamps,
   },
-  (t) => [index("suppliers_company_idx").on(t.companyId), unique("suppliers_company_id_id_unique_idx").on(t.companyId, t.id)]
+  (t) => [
+    index("suppliers_company_idx").on(t.companyId),
+    unique("suppliers_company_id_id_unique_idx").on(t.companyId, t.id),
+  ]
 );
 
 export type Supplier = typeof suppliers.$inferSelect;
@@ -362,17 +419,33 @@ export const productCustomFieldDefinitions = pgTable(
   "product_custom_field_definitions",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    companyId: uuid("company_id").notNull().references(() => companies.id, { onDelete: "cascade" }),
+    companyId: uuid("company_id")
+      .notNull()
+      .references(() => companies.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     fieldType: text("field_type").notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
   },
   (t) => [
     index("product_custom_field_definitions_company_idx").on(t.companyId),
-    unique("product_custom_field_definitions_company_id_id_type_unique").on(t.companyId, t.id, t.fieldType),
-    check("product_custom_field_definitions_name_check", sql`${t.name} = btrim(${t.name}) AND char_length(${t.name}) BETWEEN 1 AND 100`),
-    check("product_custom_field_definitions_type_check", sql`${t.fieldType} IN ('text', 'number', 'date', 'boolean')`),
+    unique("product_custom_field_definitions_company_id_id_type_unique").on(
+      t.companyId,
+      t.id,
+      t.fieldType
+    ),
+    check(
+      "product_custom_field_definitions_name_check",
+      sql`${t.name} = btrim(${t.name}) AND char_length(${t.name}) BETWEEN 1 AND 100`
+    ),
+    check(
+      "product_custom_field_definitions_type_check",
+      sql`${t.fieldType} IN ('text', 'number', 'date', 'boolean')`
+    ),
   ]
 );
 
@@ -388,23 +461,54 @@ export const productCustomFieldValues = pgTable(
     numberValue: doublePrecision("number_value"),
     dateValue: date("date_value", { mode: "string" }),
     booleanValue: boolean("boolean_value"),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
   },
   (t) => [
     index("product_custom_field_values_company_idx").on(t.companyId),
-    index("product_custom_field_values_company_definition_idx").on(t.companyId, t.definitionId),
-    unique("product_custom_field_values_product_definition_unique").on(t.productId, t.definitionId),
-    check("product_custom_field_values_type_check", sql`${t.fieldType} IN ('text', 'number', 'date', 'boolean')`),
-    check("product_custom_field_values_date_range_check", sql`${t.dateValue} IS NULL OR ${t.dateValue} BETWEEN DATE '0001-01-01' AND DATE '9999-12-31'`),
-    check("product_custom_field_values_exactly_one_typed_value", sql`(
+    index("product_custom_field_values_company_definition_idx").on(
+      t.companyId,
+      t.definitionId
+    ),
+    unique("product_custom_field_values_product_definition_unique").on(
+      t.productId,
+      t.definitionId
+    ),
+    check(
+      "product_custom_field_values_type_check",
+      sql`${t.fieldType} IN ('text', 'number', 'date', 'boolean')`
+    ),
+    check(
+      "product_custom_field_values_date_range_check",
+      sql`${t.dateValue} IS NULL OR ${t.dateValue} BETWEEN DATE '0001-01-01' AND DATE '9999-12-31'`
+    ),
+    check(
+      "product_custom_field_values_exactly_one_typed_value",
+      sql`(
       (${t.fieldType} = 'text' AND ${t.textValue} IS NOT NULL AND ${t.numberValue} IS NULL AND ${t.dateValue} IS NULL AND ${t.booleanValue} IS NULL)
       OR (${t.fieldType} = 'number' AND ${t.textValue} IS NULL AND ${t.numberValue} IS NOT NULL AND ${t.numberValue} > '-Infinity'::double precision AND ${t.numberValue} < 'Infinity'::double precision AND ${t.dateValue} IS NULL AND ${t.booleanValue} IS NULL)
       OR (${t.fieldType} = 'date' AND ${t.textValue} IS NULL AND ${t.numberValue} IS NULL AND ${t.dateValue} IS NOT NULL AND ${t.booleanValue} IS NULL)
       OR (${t.fieldType} = 'boolean' AND ${t.textValue} IS NULL AND ${t.numberValue} IS NULL AND ${t.dateValue} IS NULL AND ${t.booleanValue} IS NOT NULL)
-    )`),
-    foreignKey({ name: "product_custom_field_values_product_tenant_fk", columns: [t.companyId, t.productId], foreignColumns: [products.companyId, products.id] }).onDelete("cascade"),
-    foreignKey({ name: "product_custom_field_values_definition_type_tenant_fk", columns: [t.companyId, t.definitionId, t.fieldType], foreignColumns: [productCustomFieldDefinitions.companyId, productCustomFieldDefinitions.id, productCustomFieldDefinitions.fieldType] }).onDelete("restrict"),
+    )`
+    ),
+    foreignKey({
+      name: "product_custom_field_values_product_tenant_fk",
+      columns: [t.companyId, t.productId],
+      foreignColumns: [products.companyId, products.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "product_custom_field_values_definition_type_tenant_fk",
+      columns: [t.companyId, t.definitionId, t.fieldType],
+      foreignColumns: [
+        productCustomFieldDefinitions.companyId,
+        productCustomFieldDefinitions.id,
+        productCustomFieldDefinitions.fieldType,
+      ],
+    }).onDelete("restrict"),
   ]
 );
 
@@ -1058,66 +1162,142 @@ export const purchaseOrderReceiptItems = pgTable(
 export type PurchaseOrderReceiptItem =
   typeof purchaseOrderReceiptItems.$inferSelect;
 
-export const attachments = pgTable("attachments", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  companyId: uuid("company_id").notNull().references(() => companies.id, { onDelete: "restrict" }),
-  productId: uuid("product_id"),
-  supplierId: uuid("supplier_id"),
-  movementId: uuid("movement_id"),
-  purchaseOrderId: uuid("purchase_order_id"),
-  bucketName: text("bucket_name").notNull(),
-  objectKey: text("object_key").notNull(),
-  fileName: text("file_name").notNull(),
-  mimeType: text("mime_type").notNull(),
-  sizeBytes: integer("size_bytes").notNull(),
-  status: text("status").notNull().default("pending"),
-  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
-}, (t) => [
-  unique("attachments_bucket_object_unique").on(t.bucketName, t.objectKey),
-  index("attachments_company_created_at_idx").on(t.companyId, t.createdAt),
-  check("attachments_exactly_one_owner_check", sql`num_nonnulls(${t.productId}, ${t.supplierId}, ${t.movementId}, ${t.purchaseOrderId}) = 1`),
-  check("attachments_bucket_name_check", sql`${t.bucketName} = btrim(${t.bucketName}) AND ${t.bucketName} <> ''`),
-  check("attachments_mime_type_check", sql`${t.mimeType} IN ('application/pdf', 'image/png', 'image/jpeg')`),
-  check("attachments_size_bytes_check", sql`${t.sizeBytes} BETWEEN 1 AND 10485760`),
-  check("attachments_status_check", sql`${t.status} IN ('pending', 'ready')`),
-  foreignKey({ name: "attachments_product_tenant_fk", columns: [t.companyId, t.productId], foreignColumns: [products.companyId, products.id] }).onDelete("restrict"),
-  foreignKey({ name: "attachments_supplier_tenant_fk", columns: [t.companyId, t.supplierId], foreignColumns: [suppliers.companyId, suppliers.id] }).onDelete("restrict"),
-  foreignKey({ name: "attachments_movement_tenant_fk", columns: [t.companyId, t.movementId], foreignColumns: [movements.companyId, movements.id] }).onDelete("restrict"),
-  foreignKey({ name: "attachments_purchase_order_tenant_fk", columns: [t.companyId, t.purchaseOrderId], foreignColumns: [purchaseOrders.companyId, purchaseOrders.id] }).onDelete("restrict"),
-]);
+export const attachments = pgTable(
+  "attachments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: uuid("company_id")
+      .notNull()
+      .references(() => companies.id, { onDelete: "restrict" }),
+    productId: uuid("product_id"),
+    supplierId: uuid("supplier_id"),
+    movementId: uuid("movement_id"),
+    purchaseOrderId: uuid("purchase_order_id"),
+    bucketName: text("bucket_name").notNull(),
+    objectKey: text("object_key").notNull(),
+    fileName: text("file_name").notNull(),
+    mimeType: text("mime_type").notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    status: text("status").notNull().default("pending"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (t) => [
+    unique("attachments_bucket_object_unique").on(t.bucketName, t.objectKey),
+    index("attachments_company_created_at_idx").on(t.companyId, t.createdAt),
+    check(
+      "attachments_exactly_one_owner_check",
+      sql`num_nonnulls(${t.productId}, ${t.supplierId}, ${t.movementId}, ${t.purchaseOrderId}) = 1`
+    ),
+    check(
+      "attachments_bucket_name_check",
+      sql`${t.bucketName} = btrim(${t.bucketName}) AND ${t.bucketName} <> ''`
+    ),
+    check(
+      "attachments_mime_type_check",
+      sql`${t.mimeType} IN ('application/pdf', 'image/png', 'image/jpeg')`
+    ),
+    check(
+      "attachments_size_bytes_check",
+      sql`${t.sizeBytes} BETWEEN 1 AND 10485760`
+    ),
+    check("attachments_status_check", sql`${t.status} IN ('pending', 'ready')`),
+    foreignKey({
+      name: "attachments_product_tenant_fk",
+      columns: [t.companyId, t.productId],
+      foreignColumns: [products.companyId, products.id],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "attachments_supplier_tenant_fk",
+      columns: [t.companyId, t.supplierId],
+      foreignColumns: [suppliers.companyId, suppliers.id],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "attachments_movement_tenant_fk",
+      columns: [t.companyId, t.movementId],
+      foreignColumns: [movements.companyId, movements.id],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "attachments_purchase_order_tenant_fk",
+      columns: [t.companyId, t.purchaseOrderId],
+      foreignColumns: [purchaseOrders.companyId, purchaseOrders.id],
+    }).onDelete("restrict"),
+  ]
+);
 export type Attachment = typeof attachments.$inferSelect;
 export type NewAttachment = typeof attachments.$inferInsert;
 
-export const attachmentObjectCleanupQueue = pgTable("attachment_object_cleanup_queue", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  bucketName: text("bucket_name").notNull(),
-  objectKey: text("object_key").notNull(),
-  availableAt: timestamp("available_at", { withTimezone: true }).defaultNow().notNull(),
-  attempts: integer("attempts").notNull().default(0),
-  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-}, (t) => [
-  unique("attachment_cleanup_bucket_object_unique").on(t.bucketName, t.objectKey),
-  index("attachment_object_cleanup_due_idx").on(t.availableAt, t.id),
-  check("attachment_cleanup_bucket_name_check", sql`${t.bucketName} = btrim(${t.bucketName}) AND ${t.bucketName} <> ''`),
-  check("attachment_cleanup_attempts_check", sql`${t.attempts} >= 0`),
-]);
+export const attachmentObjectCleanupQueue = pgTable(
+  "attachment_object_cleanup_queue",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    bucketName: text("bucket_name").notNull(),
+    objectKey: text("object_key").notNull(),
+    availableAt: timestamp("available_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    attempts: integer("attempts").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (t) => [
+    unique("attachment_cleanup_bucket_object_unique").on(
+      t.bucketName,
+      t.objectKey
+    ),
+    index("attachment_object_cleanup_due_idx").on(t.availableAt, t.id),
+    check(
+      "attachment_cleanup_bucket_name_check",
+      sql`${t.bucketName} = btrim(${t.bucketName}) AND ${t.bucketName} <> ''`
+    ),
+    check("attachment_cleanup_attempts_check", sql`${t.attempts} >= 0`),
+  ]
+);
 
-export const auditEvents = pgTable("audit_events", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  companyId: uuid("company_id").notNull().references(() => companies.id, { onDelete: "restrict" }),
-  actorType: text("actor_type").notNull(),
-  actorId: uuid("actor_id"),
-  action: text("action").notNull(),
-  entityType: text("entity_type").notNull(),
-  entityId: uuid("entity_id").notNull(),
-  beforeData: jsonb("before_data"),
-  afterData: jsonb("after_data"),
-  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-}, (t) => [
-  check("audit_events_explicit_actor_check", sql`(${t.actorType} = 'user' AND ${t.actorId} IS NOT NULL) OR (${t.actorType} = 'system' AND ${t.actorId} IS NULL)`),
-  check("audit_events_has_snapshot_check", sql`${t.beforeData} IS NOT NULL OR ${t.afterData} IS NOT NULL`),
-  check("audit_events_action_check", sql`${t.action} IN ('create', 'update', 'delete')`),
-  check("audit_events_entity_type_check", sql`${t.entityType} IN ('products', 'companies', 'memberships', 'movements')`),
-  index("audit_events_company_created_id_idx").on(t.companyId, t.createdAt, t.id),
-]);
+export const auditEvents = pgTable(
+  "audit_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: uuid("company_id")
+      .notNull()
+      .references(() => companies.id, { onDelete: "restrict" }),
+    actorType: text("actor_type").notNull(),
+    actorId: uuid("actor_id"),
+    action: text("action").notNull(),
+    entityType: text("entity_type").notNull(),
+    entityId: uuid("entity_id").notNull(),
+    beforeData: jsonb("before_data"),
+    afterData: jsonb("after_data"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (t) => [
+    check(
+      "audit_events_explicit_actor_check",
+      sql`(${t.actorType} = 'user' AND ${t.actorId} IS NOT NULL) OR (${t.actorType} = 'system' AND ${t.actorId} IS NULL)`
+    ),
+    check(
+      "audit_events_has_snapshot_check",
+      sql`${t.beforeData} IS NOT NULL OR ${t.afterData} IS NOT NULL`
+    ),
+    check(
+      "audit_events_action_check",
+      sql`${t.action} IN ('create', 'update', 'delete')`
+    ),
+    check(
+      "audit_events_entity_type_check",
+      sql`${t.entityType} IN ('products', 'companies', 'memberships', 'movements')`
+    ),
+    index("audit_events_company_created_id_idx").on(
+      t.companyId,
+      t.createdAt,
+      t.id
+    ),
+  ]
+);

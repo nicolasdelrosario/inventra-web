@@ -6,9 +6,11 @@ import {
   sessionSchema,
 } from "@/core/session";
 import { db } from "@/server/db";
-import { companies, memberships, users } from "@/server/db/schema";
+import { companies, demoSpaces, memberships, users } from "@/server/db/schema";
 
-export async function resolveSession(payload: unknown): Promise<Session | null> {
+export async function resolveSession(
+  payload: unknown
+): Promise<Session | null> {
   const parsed = sessionSchema.safeParse(payload);
   if (!parsed.success) return null;
 
@@ -40,9 +42,14 @@ export async function resolveSession(payload: unknown): Promise<Session | null> 
   if (!parsed.data.companyId) return session;
 
   const [membership] = await db
-    .select({ companyId: memberships.companyId, role: memberships.role })
+    .select({
+      companyId: memberships.companyId,
+      role: memberships.role,
+      demoExpiresAt: demoSpaces.expiresAt,
+    })
     .from(memberships)
     .innerJoin(companies, eq(companies.id, memberships.companyId))
+    .leftJoin(demoSpaces, eq(demoSpaces.companyId, companies.id))
     .where(
       and(
         eq(memberships.userId, user.id),
@@ -54,8 +61,15 @@ export async function resolveSession(payload: unknown): Promise<Session | null> 
     .limit(1);
 
   if (membership) {
+    if (membership.demoExpiresAt && membership.demoExpiresAt <= new Date())
+      return null;
+
     session.companyId = membership.companyId;
     session.role = membership.role;
+    if (membership.demoExpiresAt) {
+      session.isDemo = true;
+      session.demoExpiresAt = membership.demoExpiresAt.getTime();
+    }
   }
 
   return session;

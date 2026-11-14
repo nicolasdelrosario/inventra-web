@@ -13,6 +13,7 @@ import {
 
 import { ServiceError } from "@/core/errors";
 import { filterColumns } from "@/lib/filter-columns";
+import { enforceDemoQuota } from "@/models/demo/quotas";
 import {
   CreateWarehouseSchema,
   GetWarehousesSchema,
@@ -165,6 +166,7 @@ export abstract class WarehousesService {
 
   static async create(data: CreateWarehouseSchema, companyId: string) {
     const [created] = await db.transaction(async (tx) => {
+      await enforceDemoQuota(tx, companyId, "warehouses");
       await this.validateResponsibleUser(tx, data.responsibleUserId, companyId);
       return tx
         .insert(warehouses)

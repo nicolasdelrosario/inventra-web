@@ -2,10 +2,12 @@ import { type NextRequest, NextResponse } from "next/server";
 
 import { ServiceError } from "@/core/errors";
 import { env } from "@/env.mjs";
+import { verifyToken } from "@/lib/jwt";
 import { AuthService, RecoveryRateLimitError } from "@/models/auth/mvc/service";
 import { recoveryBaseUrl } from "@/models/auth/recovery-url";
 import { resetPasswordSchema } from "@/models/auth/schemas";
 import { trustedClientIp } from "@/models/auth/trusted-client-ip";
+import { resolveSession } from "@/server/auth/session";
 
 const TOKEN_COOKIE = "recovery_reset_token";
 const INVALID_LINK = "El enlace no es válido o ha caducado.";
@@ -44,6 +46,15 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       { message: INVALID_LINK },
       { status: 403, headers: privateHeaders }
+    );
+  }
+
+  const sessionToken = request.cookies.get("session")?.value;
+  const sessionPayload = sessionToken ? await verifyToken(sessionToken) : null;
+  if ((await resolveSession(sessionPayload))?.isDemo) {
+    return NextResponse.json(
+      { message: INVALID_LINK },
+      { status: 400, headers: privateHeaders }
     );
   }
 

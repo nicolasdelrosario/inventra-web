@@ -458,6 +458,23 @@ Exportación:
 
 * Auditoría
 
+## Despliegue en Vercel
+
+Inventra puede usar una sola base PostgreSQL para empresas reales y demos: cada
+demo tiene un tenant aislado y sus datos vencen a las 2 horas. Para habilitar
+la demo en producción, configura estas variables en el entorno Production de
+Vercel:
+
+* `TRUSTED_PROXY_IP_HEADER=x-forwarded-for` para que el límite de creación use
+  la IP pública que Vercel establece y sobrescribe.
+* `CRON_SECRET` con un secreto aleatorio de al menos 32 caracteres para
+  autenticar la limpieza programada.
+
+`vercel.json` programa la limpieza cada 15 minutos. Los schedules de Vercel se
+aplican a Production; verifica que el cron aparezca activo después del deploy.
+Las credenciales de PostgreSQL y `CRON_SECRET` deben guardarse en las variables
+de entorno de Vercel, no en el repositorio.
+
 ## 22. Escalabilidad
 
 El sistema está preparado para:

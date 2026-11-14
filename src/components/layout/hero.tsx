@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowRight, Boxes, Package, Warehouse } from "lucide-react";
+import { ArrowRight, Boxes, Package, Warehouse } from "lucide-react";
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
@@ -55,9 +55,9 @@ export function Hero() {
             variant="outline"
             className="h-12 min-w-0 whitespace-normal rounded-md px-3 text-base sm:px-6"
           >
-            <Link href="#features">
-              <ArrowDown className="mr-2 h-4 w-4" />
-              Explorar funcionalidades
+            <Link href={Routes.demo.path}>
+              Probar demo
+              <ArrowRight className="ml-2 h-4 w-4" />
             </Link>
           </Button>
         </div>

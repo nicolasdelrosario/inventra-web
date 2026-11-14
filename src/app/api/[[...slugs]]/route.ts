@@ -7,6 +7,7 @@ import { authController } from "@/models/auth/mvc/controller";
 import { categoriesController } from "@/models/categories/mvc/controller";
 import { companiesController } from "@/models/companies/mvc/controller";
 import { customFieldsController } from "@/models/custom-fields/mvc/controller";
+import { demoController } from "@/models/demo/mvc/controller";
 import { inventoryAlertsController } from "@/models/inventory-alerts/mvc/controller";
 import { invitationsController } from "@/models/invitations/mvc/controller";
 import { lotsController } from "@/models/lots/mvc/controller";
@@ -33,6 +34,7 @@ const app = new Elysia({
   .use(openapiPlugin)
   .use(authPlugin)
   .use(authController)
+  .use(demoController)
   .use(accountController)
   .use(attachmentsController)
   .use(companiesController)

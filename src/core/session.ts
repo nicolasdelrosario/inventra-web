@@ -9,6 +9,8 @@ export const sessionSchema = z.object({
   sessionVersion: z.number().int().nonnegative(),
   companyId: z.string().optional(),
   role: z.enum(UserRole).optional(),
+  isDemo: z.boolean().optional(),
+  demoExpiresAt: z.number().int().optional(),
 });
 
 export const authSessionSchema = sessionSchema.extend({
@@ -19,6 +21,9 @@ export const authSessionSchema = sessionSchema.extend({
 export type Session = z.infer<typeof sessionSchema>;
 export type AuthSession = z.infer<typeof authSessionSchema>;
 
-export function isSessionVersionCurrent(tokenVersion: number, currentVersion: number) {
+export function isSessionVersionCurrent(
+  tokenVersion: number,
+  currentVersion: number
+) {
   return tokenVersion === currentVersion;
 }

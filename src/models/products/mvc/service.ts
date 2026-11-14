@@ -17,6 +17,7 @@ import { filterColumns, parseNumericFilter } from "@/lib/filter-columns";
 import { writeAuditEvent } from "@/models/audit/mvc/service";
 import { changedAuditFields } from "@/models/audit/redaction";
 import { CustomFieldsService } from "@/models/custom-fields/mvc/service";
+import { enforceDemoQuota } from "@/models/demo/quotas";
 import {
   CreateProductSchema,
   GetProductsSchema,
@@ -276,19 +277,31 @@ export abstract class ProductsService {
       );
 
       const customValues = productIds.length
-        ? await tx.select().from(productCustomFieldValues).where(
-            and(eq(productCustomFieldValues.companyId, companyId), inArray(productCustomFieldValues.productId, productIds))
-          )
+        ? await tx
+            .select()
+            .from(productCustomFieldValues)
+            .where(
+              and(
+                eq(productCustomFieldValues.companyId, companyId),
+                inArray(productCustomFieldValues.productId, productIds)
+              )
+            )
         : [];
       return {
         data: data.map((p) => ({
           ...p,
           tags: tagsByProduct[p.id] ?? [],
-          customFieldValues: customValues.filter((value) => value.productId === p.id).map((value) => ({
-            id: value.definitionId,
-            type: value.fieldType,
-            value: value.textValue ?? value.numberValue ?? value.dateValue ?? value.booleanValue,
-          })),
+          customFieldValues: customValues
+            .filter((value) => value.productId === p.id)
+            .map((value) => ({
+              id: value.definitionId,
+              type: value.fieldType,
+              value:
+                value.textValue ??
+                value.numberValue ??
+                value.dateValue ??
+                value.booleanValue,
+            })),
         })),
         pageCount: Math.ceil(total / input.perPage),
       };
@@ -341,29 +354,51 @@ export abstract class ProductsService {
         )
       );
 
-    const customFieldValues = await CustomFieldsService.getProductValues(id, companyId);
+    const customFieldValues = await CustomFieldsService.getProductValues(
+      id,
+      companyId
+    );
     return { ...product, tags: tagsData, customFieldValues };
   }
 
   private static async auditSnapshot(tx: ProductTransaction, product: Product) {
     const [tagRows, customFieldRows] = await Promise.all([
-      tx.select({ id: taggings.tagId }).from(taggings).where(and(
-        eq(taggings.companyId, product.companyId),
-        eq(taggings.entityId, product.id),
-        eq(taggings.entityType, TagEntityType.PRODUCT)
-      )),
-      tx.select({ id: productCustomFieldValues.definitionId }).from(productCustomFieldValues).where(and(
-        eq(productCustomFieldValues.companyId, product.companyId),
-        eq(productCustomFieldValues.productId, product.id)
-      )),
+      tx
+        .select({ id: taggings.tagId })
+        .from(taggings)
+        .where(
+          and(
+            eq(taggings.companyId, product.companyId),
+            eq(taggings.entityId, product.id),
+            eq(taggings.entityType, TagEntityType.PRODUCT)
+          )
+        ),
+      tx
+        .select({ id: productCustomFieldValues.definitionId })
+        .from(productCustomFieldValues)
+        .where(
+          and(
+            eq(productCustomFieldValues.companyId, product.companyId),
+            eq(productCustomFieldValues.productId, product.id)
+          )
+        ),
     ]);
-    return { ...product, tagIds: tagRows.map(({ id }) => id), customFieldIds: customFieldRows.map(({ id }) => id) };
+    return {
+      ...product,
+      tagIds: tagRows.map(({ id }) => id),
+      customFieldIds: customFieldRows.map(({ id }) => id),
+    };
   }
 
-  static async create(data: CreateProductSchema, companyId: string, userId: string) {
+  static async create(
+    data: CreateProductSchema,
+    companyId: string,
+    userId: string
+  ) {
     const { tagIds, customFieldValues, ...values } = data;
 
     const created = await db.transaction(async (tx) => {
+      await enforceDemoQuota(tx, companyId, "products");
       const tagIdsToSet = tagIds ?? [];
       if (
         new Set(tagIdsToSet).size !== tagIdsToSet.length ||
@@ -424,7 +459,12 @@ export abstract class ProductsService {
         .returning();
 
       if (!product) throw new ServiceError("Error al crear producto");
-      await CustomFieldsService.saveProductValues(tx, product.id, companyId, customFieldValues);
+      await CustomFieldsService.saveProductValues(
+        tx,
+        product.id,
+        companyId,
+        customFieldValues
+      );
 
       await tx
         .delete(taggings)
@@ -455,7 +495,9 @@ export abstract class ProductsService {
         before: null,
         after: {
           ...(await this.auditSnapshot(tx, product)),
-          customFieldValuesTouched: Object.values(customFieldValues ?? {}).some((value) => value !== undefined),
+          customFieldValuesTouched: Object.values(customFieldValues ?? {}).some(
+            (value) => value !== undefined
+          ),
         },
       });
 
@@ -535,11 +577,21 @@ export abstract class ProductsService {
       if (values.hasLots !== undefined && values.hasLots !== before.hasLots) {
         const [stockRows, lotRows] = await Promise.all([
           tx
-            .select({ variantId: stock.variantId, warehouseId: stock.warehouseId, quantity: stock.quantity })
+            .select({
+              variantId: stock.variantId,
+              warehouseId: stock.warehouseId,
+              quantity: stock.quantity,
+            })
             .from(stock)
-            .where(and(eq(stock.companyId, companyId), eq(stock.productId, id))),
+            .where(
+              and(eq(stock.companyId, companyId), eq(stock.productId, id))
+            ),
           tx
-            .select({ variantId: lots.variantId, warehouseId: lots.warehouseId, quantity: lots.currentQuantity })
+            .select({
+              variantId: lots.variantId,
+              warehouseId: lots.warehouseId,
+              quantity: lots.currentQuantity,
+            })
             .from(lots)
             .where(and(eq(lots.companyId, companyId), eq(lots.productId, id))),
         ]);
@@ -551,7 +603,9 @@ export abstract class ProductsService {
           balances.set(key, (balances.get(key) ?? 0) - row.quantity);
         }
         if ([...balances.values()].some((balance) => balance !== 0))
-          throw new ServiceError("No se puede cambiar el uso de lotes con saldos incompatibles");
+          throw new ServiceError(
+            "No se puede cambiar el uso de lotes con saldos incompatibles"
+          );
       }
       const auditBefore = await this.auditSnapshot(tx, before);
 
@@ -562,7 +616,12 @@ export abstract class ProductsService {
         .returning();
 
       if (!product) throw new ServiceError("Producto no encontrado");
-      await CustomFieldsService.saveProductValues(tx, id, companyId, customFieldValues);
+      await CustomFieldsService.saveProductValues(
+        tx,
+        id,
+        companyId,
+        customFieldValues
+      );
 
       await tx
         .delete(taggings)
@@ -594,7 +653,9 @@ export abstract class ProductsService {
         after: {
           ...(await this.auditSnapshot(tx, product)),
           changedFields: changedAuditFields("products", before, product),
-          customFieldValuesTouched: Object.values(customFieldValues ?? {}).some((value) => value !== undefined),
+          customFieldValuesTouched: Object.values(customFieldValues ?? {}).some(
+            (value) => value !== undefined
+          ),
         },
       });
 

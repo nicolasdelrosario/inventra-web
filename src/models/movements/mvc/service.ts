@@ -18,6 +18,7 @@ import { ServiceError } from "@/core/errors";
 import { filterColumns } from "@/lib/filter-columns";
 import { solesToCents } from "@/lib/money";
 import { writeAuditEvent } from "@/models/audit/mvc/service";
+import { enforceDemoQuota } from "@/models/demo/quotas";
 import { KardexService } from "@/models/kardex/mvc/service";
 import { allocateLots } from "@/models/movements/lot-allocation";
 import {
@@ -330,11 +331,16 @@ export abstract class MovementsService {
     companyId: string,
     userId: string
   ) {
-    for (const productId of [...new Set(data.items.map((item) => item.productId))].sort()) {
+    await enforceDemoQuota(tx, companyId, "movements");
+    for (const productId of [
+      ...new Set(data.items.map((item) => item.productId)),
+    ].sort()) {
       const [product] = await tx
         .select({ id: products.id })
         .from(products)
-        .where(and(eq(products.id, productId), eq(products.companyId, companyId)))
+        .where(
+          and(eq(products.id, productId), eq(products.companyId, companyId))
+        )
         .for("update");
       if (!product) throw new ServiceError("Producto no encontrado");
     }
@@ -466,7 +472,12 @@ export abstract class MovementsService {
       const [product] = await tx
         .select({ hasLots: products.hasLots })
         .from(products)
-        .where(and(eq(products.id, item.productId), eq(products.companyId, companyId)));
+        .where(
+          and(
+            eq(products.id, item.productId),
+            eq(products.companyId, companyId)
+          )
+        );
       if (!product?.hasLots || item.lotId || data.type === MovementType.ENTRY) {
         items.push(item);
         continue;
@@ -480,23 +491,34 @@ export abstract class MovementsService {
           createdAt: lots.createdAt,
         })
         .from(lots)
-        .where(and(
-          eq(lots.companyId, companyId),
-          eq(lots.productId, item.productId),
-          eq(lots.variantId, item.variantId),
-          eq(lots.warehouseId, warehouseId),
-          gt(lots.currentQuantity, 0),
-          sql`(${lots.expirationDate} IS NULL OR ${lots.expirationDate} >= ${expirationStart})`
-        ))
+        .where(
+          and(
+            eq(lots.companyId, companyId),
+            eq(lots.productId, item.productId),
+            eq(lots.variantId, item.variantId),
+            eq(lots.warehouseId, warehouseId),
+            gt(lots.currentQuantity, 0),
+            sql`(${lots.expirationDate} IS NULL OR ${lots.expirationDate} >= ${expirationStart})`
+          )
+        )
         .orderBy(asc(lots.createdAt), asc(lots.id))
         .for("update");
-      const allocations = allocateLots(candidates.map((lot) => ({
-        ...lot,
-        currentQuantity: lot.currentQuantity - (reservedLotQuantities.get(lot.id) ?? 0),
-      })), item.quantity);
-      if (!allocations) throw new ServiceError("Stock insuficiente en lotes vigentes");
+      const allocations = allocateLots(
+        candidates.map((lot) => ({
+          ...lot,
+          currentQuantity:
+            lot.currentQuantity - (reservedLotQuantities.get(lot.id) ?? 0),
+        })),
+        item.quantity
+      );
+      if (!allocations)
+        throw new ServiceError("Stock insuficiente en lotes vigentes");
       for (const allocation of allocations) {
-        items.push({ ...item, lotId: allocation.id, quantity: allocation.quantity });
+        items.push({
+          ...item,
+          lotId: allocation.id,
+          quantity: allocation.quantity,
+        });
         reservedLotQuantities.set(
           allocation.id,
           (reservedLotQuantities.get(allocation.id) ?? 0) + allocation.quantity
@@ -650,7 +672,8 @@ export abstract class MovementsService {
           unitCostCents,
           isEntry: false,
         });
-        if (!originKardexEntry) throw new ServiceError("Error al valorizar transferencia");
+        if (!originKardexEntry)
+          throw new ServiceError("Error al valorizar transferencia");
 
         await KardexService.createEntry(tx, {
           companyId,

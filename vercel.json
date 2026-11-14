@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "demo-cleanup": {
+      "schedule": "*/15 * * * *",
+      "path": "/api/cron/demo-cleanup",
+      "requestMethod": "POST"
+    }
+  }
+}

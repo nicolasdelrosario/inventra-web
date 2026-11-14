@@ -191,30 +191,39 @@ export abstract class PurchaseOrdersService {
     companyId: string,
     userId: string
   ) {
-    return db.transaction(async (tx) => {
-      await this.validateReferences(tx, data, companyId);
-      const [order] = await tx
-        .insert(purchaseOrders)
-        .values({
-          companyId,
-          supplierId: data.supplierId,
-          warehouseId: data.warehouseId,
-          number: `PO-${crypto.randomUUID()}`,
-          expectedDate: data.expectedDate,
-          notes: data.notes,
-          createdById: userId,
-        })
-        .returning();
-      if (!order) throw new ServiceError("Error al crear orden de compra");
-      await tx.insert(purchaseOrderItems).values(
-        data.items.map((item) => ({
-          ...item,
-          companyId,
-          purchaseOrderId: order.id,
-        }))
-      );
-      return order;
-    });
+    return db.transaction((tx) =>
+      this.createInTransaction(tx, data, companyId, userId)
+    );
+  }
+
+  static async createInTransaction(
+    tx: Tx,
+    data: CreatePurchaseOrderSchema,
+    companyId: string,
+    userId: string
+  ) {
+    await this.validateReferences(tx, data, companyId);
+    const [order] = await tx
+      .insert(purchaseOrders)
+      .values({
+        companyId,
+        supplierId: data.supplierId,
+        warehouseId: data.warehouseId,
+        number: `PO-${crypto.randomUUID()}`,
+        expectedDate: data.expectedDate,
+        notes: data.notes,
+        createdById: userId,
+      })
+      .returning();
+    if (!order) throw new ServiceError("Error al crear orden de compra");
+    await tx.insert(purchaseOrderItems).values(
+      data.items.map((item) => ({
+        ...item,
+        companyId,
+        purchaseOrderId: order.id,
+      }))
+    );
+    return order;
   }
 
   static async update(
@@ -257,7 +266,15 @@ export abstract class PurchaseOrdersService {
   }
 
   static async send(id: string, companyId: string) {
-    const [order] = await db
+    return this.sendInTransaction(db, id, companyId);
+  }
+
+  static async sendInTransaction(
+    tx: Tx | typeof db,
+    id: string,
+    companyId: string
+  ) {
+    const [order] = await tx
       .update(purchaseOrders)
       .set({ status: PurchaseOrderStatus.SENT })
       .where(
@@ -301,154 +318,9 @@ export abstract class PurchaseOrdersService {
     userId: string
   ) {
     try {
-      return await db.transaction(async (tx) => {
-        const order = await this.lockOrder(tx, id, companyId);
-        const replay = await this.getReceiptReplay(tx, id, data, companyId);
-        if (replay) return replay;
-        if (
-          ![PurchaseOrderStatus.SENT, PurchaseOrderStatus.PARTIAL].includes(
-            order.status
-          )
-        )
-          throw new ServiceError("La orden no admite recepciones");
-        const existing = await tx
-          .select()
-          .from(purchaseOrderItems)
-          .where(
-            and(
-              eq(purchaseOrderItems.purchaseOrderId, id),
-              eq(purchaseOrderItems.companyId, companyId)
-            )
-          )
-          .for("update");
-        for (const [itemId, quantity] of getReceiptQuantitiesByItem(
-          data.items
-        )) {
-          if (!existing.some((item) => item.id === itemId))
-            throw new ServiceError("Partida de orden no encontrada");
-          const line = existing.find((item) => item.id === itemId)!;
-          if (line.orderedQuantity - line.receivedQuantity < quantity)
-            throw new ServiceError(
-              "Cantidad recibida excede la cantidad pendiente"
-            );
-        }
-        if (!order.warehouseId)
-          throw new ServiceError("La orden no tiene almacén de destino");
-        const destinationWarehouseId = order.warehouseId;
-        const movement = await MovementsService.createInTransaction(
-          tx,
-          {
-            type: MovementType.ENTRY,
-            reason: MovementReason.PURCHASE,
-            referenceNumber: order.number,
-            notes: `Recepción de orden ${order.number}`,
-            warehouseDestinationId: order.warehouseId,
-            items: await Promise.all(
-              data.items.map(async (requested) => {
-                const line = existing.find(
-                  (i) => i.id === requested.purchaseOrderItemId
-                )!;
-                const [product] = await tx
-                  .select({ hasLots: products.hasLots })
-                  .from(products)
-                  .where(
-                    and(
-                      eq(products.id, line.productId),
-                      eq(products.companyId, companyId)
-                    )
-                  );
-                if (!product || !line.variantId)
-                  throw new ServiceError("Producto o variante no encontrado");
-                if (product.hasLots && !requested.lotId)
-                  throw new ServiceError(
-                    "Debe especificar un lote para este producto"
-                  );
-                if (requested.lotId) {
-                  const [lot] = await tx
-                    .select({ id: lots.id })
-                    .from(lots)
-                    .where(
-                      and(
-                        eq(lots.id, requested.lotId),
-                        eq(lots.companyId, companyId),
-                        eq(lots.productId, line.productId),
-                        eq(lots.variantId, line.variantId),
-                        eq(lots.warehouseId, destinationWarehouseId)
-                      )
-                    );
-                  if (!lot) throw new ServiceError("Lote no encontrado");
-                }
-                return {
-                  productId: line.productId,
-                  variantId: line.variantId,
-                  lotId: requested.lotId,
-                  quantity: requested.quantity,
-                  unitCostCents: centsToSoles(line.unitCostCents),
-                };
-              })
-            ),
-          },
-          companyId,
-          userId
-        );
-        const [receipt] = await tx
-          .insert(purchaseOrderReceipts)
-          .values({
-            companyId,
-            purchaseOrderId: id,
-            idempotencyKey: data.idempotencyKey,
-            movementId: movement.id,
-            receivedById: userId,
-          })
-          .returning();
-        if (!receipt) throw new ServiceError("Error al registrar recepción");
-        await tx.insert(purchaseOrderReceiptItems).values(
-          data.items.map((i) => ({
-            companyId,
-            receiptId: receipt.id,
-            purchaseOrderItemId: i.purchaseOrderItemId,
-            quantity: i.quantity,
-            lotId: i.lotId ?? null,
-          }))
-        );
-        for (const i of data.items)
-          await tx
-            .update(purchaseOrderItems)
-            .set({
-              receivedQuantity: sql`${purchaseOrderItems.receivedQuantity} + ${i.quantity}`,
-            })
-            .where(
-              and(
-                eq(purchaseOrderItems.id, i.purchaseOrderItemId),
-                eq(purchaseOrderItems.companyId, companyId)
-              )
-            );
-        const updatedLines = await tx
-          .select()
-          .from(purchaseOrderItems)
-          .where(
-            and(
-              eq(purchaseOrderItems.purchaseOrderId, id),
-              eq(purchaseOrderItems.companyId, companyId)
-            )
-          );
-        await tx
-          .update(purchaseOrders)
-          .set({
-            status: updatedLines.every(
-              (i) => i.receivedQuantity >= i.orderedQuantity
-            )
-              ? PurchaseOrderStatus.RECEIVED
-              : PurchaseOrderStatus.PARTIAL,
-          })
-          .where(
-            and(
-              eq(purchaseOrders.id, id),
-              eq(purchaseOrders.companyId, companyId)
-            )
-          );
-        return { receipt, movementId: movement.id, replayed: false };
-      });
+      return await db.transaction((tx) =>
+        this.receiveInTransaction(tx, id, data, companyId, userId)
+      );
     } catch (error) {
       if (!this.isReceiptKeyConflict(error)) throw error;
       const replay = await this.getReceiptReplay(db, id, data, companyId);
@@ -457,6 +329,156 @@ export abstract class PurchaseOrdersService {
         "La clave de idempotencia ya fue usada con otro contenido"
       );
     }
+  }
+
+  static async receiveInTransaction(
+    tx: Tx,
+    id: string,
+    data: ReceivePurchaseOrderSchema,
+    companyId: string,
+    userId: string
+  ) {
+    const order = await this.lockOrder(tx, id, companyId);
+    const replay = await this.getReceiptReplay(tx, id, data, companyId);
+    if (replay) return replay;
+    if (
+      ![PurchaseOrderStatus.SENT, PurchaseOrderStatus.PARTIAL].includes(
+        order.status
+      )
+    )
+      throw new ServiceError("La orden no admite recepciones");
+    const existing = await tx
+      .select()
+      .from(purchaseOrderItems)
+      .where(
+        and(
+          eq(purchaseOrderItems.purchaseOrderId, id),
+          eq(purchaseOrderItems.companyId, companyId)
+        )
+      )
+      .for("update");
+    for (const [itemId, quantity] of getReceiptQuantitiesByItem(data.items)) {
+      if (!existing.some((item) => item.id === itemId))
+        throw new ServiceError("Partida de orden no encontrada");
+      const line = existing.find((item) => item.id === itemId)!;
+      if (line.orderedQuantity - line.receivedQuantity < quantity)
+        throw new ServiceError(
+          "Cantidad recibida excede la cantidad pendiente"
+        );
+    }
+    if (!order.warehouseId)
+      throw new ServiceError("La orden no tiene almacén de destino");
+    const destinationWarehouseId = order.warehouseId;
+    const movement = await MovementsService.createInTransaction(
+      tx,
+      {
+        type: MovementType.ENTRY,
+        reason: MovementReason.PURCHASE,
+        referenceNumber: order.number,
+        notes: `Recepción de orden ${order.number}`,
+        warehouseDestinationId: order.warehouseId,
+        items: await Promise.all(
+          data.items.map(async (requested) => {
+            const line = existing.find(
+              (i) => i.id === requested.purchaseOrderItemId
+            )!;
+            const [product] = await tx
+              .select({ hasLots: products.hasLots })
+              .from(products)
+              .where(
+                and(
+                  eq(products.id, line.productId),
+                  eq(products.companyId, companyId)
+                )
+              );
+            if (!product || !line.variantId)
+              throw new ServiceError("Producto o variante no encontrado");
+            if (product.hasLots && !requested.lotId)
+              throw new ServiceError(
+                "Debe especificar un lote para este producto"
+              );
+            if (requested.lotId) {
+              const [lot] = await tx
+                .select({ id: lots.id })
+                .from(lots)
+                .where(
+                  and(
+                    eq(lots.id, requested.lotId),
+                    eq(lots.companyId, companyId),
+                    eq(lots.productId, line.productId),
+                    eq(lots.variantId, line.variantId),
+                    eq(lots.warehouseId, destinationWarehouseId)
+                  )
+                );
+              if (!lot) throw new ServiceError("Lote no encontrado");
+            }
+            return {
+              productId: line.productId,
+              variantId: line.variantId,
+              lotId: requested.lotId,
+              quantity: requested.quantity,
+              unitCostCents: centsToSoles(line.unitCostCents),
+            };
+          })
+        ),
+      },
+      companyId,
+      userId
+    );
+    const [receipt] = await tx
+      .insert(purchaseOrderReceipts)
+      .values({
+        companyId,
+        purchaseOrderId: id,
+        idempotencyKey: data.idempotencyKey,
+        movementId: movement.id,
+        receivedById: userId,
+      })
+      .returning();
+    if (!receipt) throw new ServiceError("Error al registrar recepción");
+    await tx.insert(purchaseOrderReceiptItems).values(
+      data.items.map((i) => ({
+        companyId,
+        receiptId: receipt.id,
+        purchaseOrderItemId: i.purchaseOrderItemId,
+        quantity: i.quantity,
+        lotId: i.lotId ?? null,
+      }))
+    );
+    for (const i of data.items)
+      await tx
+        .update(purchaseOrderItems)
+        .set({
+          receivedQuantity: sql`${purchaseOrderItems.receivedQuantity} + ${i.quantity}`,
+        })
+        .where(
+          and(
+            eq(purchaseOrderItems.id, i.purchaseOrderItemId),
+            eq(purchaseOrderItems.companyId, companyId)
+          )
+        );
+    const updatedLines = await tx
+      .select()
+      .from(purchaseOrderItems)
+      .where(
+        and(
+          eq(purchaseOrderItems.purchaseOrderId, id),
+          eq(purchaseOrderItems.companyId, companyId)
+        )
+      );
+    await tx
+      .update(purchaseOrders)
+      .set({
+        status: updatedLines.every(
+          (i) => i.receivedQuantity >= i.orderedQuantity
+        )
+          ? PurchaseOrderStatus.RECEIVED
+          : PurchaseOrderStatus.PARTIAL,
+      })
+      .where(
+        and(eq(purchaseOrders.id, id), eq(purchaseOrders.companyId, companyId))
+      );
+    return { receipt, movementId: movement.id, replayed: false };
   }
 
   private static async getReceiptReplay(

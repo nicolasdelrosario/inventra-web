@@ -3,6 +3,7 @@ import { ReasonPhrases, StatusCodes } from "http-status-codes";
 import { after } from "next/server";
 
 import { errorHandler } from "@/app/api/[[...slugs]]/error-handler";
+import { ServiceError } from "@/core/errors";
 import { env } from "@/env.mjs";
 import { AuthService } from "@/models/auth/mvc/service";
 import {
@@ -131,6 +132,11 @@ export const authController = new Elysia({
   .post(
     "/forgot-password",
     async (ctx) => {
+      if (ctx.session?.isDemo)
+        return ctx.status(StatusCodes.OK, {
+          message: "Si corresponde, recibirás un enlace de recuperación",
+        });
+
       let deliver: (() => Promise<void>) | undefined;
       try {
         deliver = await AuthService.forgotPassword(
@@ -163,6 +169,10 @@ export const authController = new Elysia({
   .post(
     "/reset-password",
     async (ctx) => {
+      if (ctx.session?.isDemo)
+        throw new ServiceError(
+          "El cambio de contraseña está deshabilitado en la demo"
+        );
       await AuthService.resetPassword(ctx.body, trustedClientIp(ctx.request));
 
       return ctx.status(StatusCodes.OK, {

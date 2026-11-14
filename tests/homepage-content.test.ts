@@ -21,9 +21,9 @@ test("homepage keeps its primary navigation and hero actions usable", async () =
   assert.match(landing, /href:\s*["']#features["']/);
   assert.match(landing, /href:\s*["']#faq["']/);
   assert.match(hero, /href=\{Routes\.login\.path\}/);
-  assert.match(hero, /href="?#features/);
+  assert.match(hero, /href=\{Routes\.demo\.path\}/);
+  assert.match(hero, /Probar demo/);
   assert.doesNotMatch(hero, /<canvas\b/i);
-  assert.doesNotMatch(hero + cta, /Ver demo/i);
   assert.match(hero, /getWhatsAppUrl\s*\(\s*WA_MSG_COMENZAR\s*\)/);
   assert.match(cta, /getWhatsAppUrl\s*\(\s*WA_MSG_COMENZAR\s*\)/);
   assert.match(header, /<header\b[^>]*className={`sticky/);

@@ -1,0 +1,78 @@
+# Spec Delta
+
+## Purpose
+
+Permite que visitantes prueben Inventra con información ficticia en espacios efímeros aislados, sin crear cuentas públicas ni entrar en contacto con datos de clientes.
+
+## ADDED Requirements
+
+### Requirement: Crear espacio ficticio independiente
+
+El sistema MUST crear para cada sesión pública un espacio demo nuevo, con identidad aleatoria no reutilizable y datos exclusivamente sintéticos.
+
+#### Scenario: Dos visitantes crean una demo
+
+- **WHEN** dos visitantes inician demos concurrentemente
+- **THEN** reciben espacios distintos y ninguna sesión puede consultar ni mutar el espacio de la otra
+
+#### Scenario: Datos iniciales de demo
+
+- **WHEN** una demo nueva queda disponible
+- **THEN** contiene catálogos, campos personalizados, productos y variantes, proveedores, almacenes, lotes y ejemplos de entradas, salidas, transferencias, ajustes y órdenes de compra parciales y completas
+
+#### Scenario: Acceso a demo desde la landing
+
+- **WHEN** un visitante llega a la página principal
+- **THEN** puede abrir `/demo` desde el CTA principal de prueba sin crear una cuenta
+
+### Requirement: Coherencia de inventario demo
+
+El sistema MUST crear y modificar datos de demo mediante las reglas y servicios existentes para mantener coherencia entre existencias, reservas, lotes, valoración, movimientos y kardex.
+
+#### Scenario: Operación de inventario en demo
+
+- **WHEN** el visitante registra una operación permitida
+- **THEN** el stock, lotes, kardex, auditoría y vistas derivadas reflejan la operación conforme a las reglas ordinarias
+
+#### Scenario: Dashboard y alertas útiles
+
+- **WHEN** se muestra dashboard, reportes o alertas de demo
+- **THEN** existen datos sintéticos que permiten ver bajo stock y lotes próximos a vencer sin datos reales
+
+### Requirement: Límites y caducidad
+
+El sistema MUST limitar la creación a 3 demos por IP en una hora cuando exista una IP de cliente configurada como confiable, y cada espacio MUST limitarse a 100 productos, 500 movimientos y 10 almacenes. Cada demo MUST expirar a las 2 horas de su creación.
+
+#### Scenario: Cuota de creación excedida
+
+- **WHEN** una IP confiable supera 3 creaciones dentro de una hora
+- **THEN** el sistema rechaza nuevas creaciones con una respuesta de límite y no crea espacios adicionales
+
+#### Scenario: Cuotas del espacio excedidas
+
+- **WHEN** una operación superaría el límite de productos, movimientos o almacenes
+- **THEN** se rechaza sin persistir cambios parciales
+
+#### Scenario: Demo expirada
+
+- **WHEN** una sesión solicita el espacio después de 2 horas
+- **THEN** el servidor deniega acceso y el proceso automático de limpieza elimina el espacio y sus datos asociados sin tocar otros tenants
+
+#### Scenario: Limpieza programada en Vercel
+
+- **WHEN** Vercel ejecuta el schedule de limpieza con `CRON_SECRET`
+- **THEN** envía un `POST` autenticado cada 15 minutos y el servicio elimina únicamente demos vencidas en lotes seguros
+
+### Requirement: Impedir efectos externos
+
+El sistema MUST identificar el contexto demo en el servidor y MUST NOT enviar correos, aceptar invitaciones ni ejecutar cambios de credenciales o efectos externos reales desde ese contexto.
+
+#### Scenario: Acción externa desde demo
+
+- **WHEN** una sesión demo solicita una invitación, correo o cambio de credenciales
+- **THEN** el servidor rechaza la operación antes de ejecutar efectos externos o mutaciones
+
+#### Scenario: Aviso visible de temporalidad
+
+- **WHEN** un visitante usa el espacio demo
+- **THEN** la interfaz identifica claramente que es una demostración temporal y comunica su caducidad

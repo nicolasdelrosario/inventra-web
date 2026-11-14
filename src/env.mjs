@@ -32,6 +32,7 @@ export const env = createEnv({
     SMTP_TLS_CA: z.string().optional(),
     APP_URL: z.url().optional(),
     TRUSTED_PROXY_IP_HEADER: z.string().regex(/^[a-z0-9-]+$/i).optional(),
+    CRON_SECRET: z.string().min(32).optional(),
     S3_BUCKET: z.string().trim().min(1).optional(),
     // Keep retired buckets accessible while their metadata or durable cleanup tombstones remain.
     S3_ALLOWED_BUCKETS: z.string().optional(),
@@ -68,6 +69,7 @@ export const env = createEnv({
     SMTP_TLS_CA: process.env.SMTP_TLS_CA,
     APP_URL: process.env.APP_URL,
     TRUSTED_PROXY_IP_HEADER: process.env.TRUSTED_PROXY_IP_HEADER,
+    CRON_SECRET: process.env.CRON_SECRET,
     S3_BUCKET: process.env.S3_BUCKET,
     S3_ALLOWED_BUCKETS: process.env.S3_ALLOWED_BUCKETS,
     S3_REGION: process.env.S3_REGION,

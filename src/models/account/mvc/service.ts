@@ -21,14 +21,23 @@ export abstract class AccountService {
     return user;
   }
 
-  static async updateProfile(session: Pick<Session, "userId" | "sessionVersion">, data: {
-    name: string;
-    paternalLastName: string;
-    maternalLastName: string;
-  }) {
+  static async updateProfile(
+    session: Pick<Session, "userId" | "sessionVersion" | "isDemo">,
+    data: {
+      name: string;
+      paternalLastName: string;
+      maternalLastName: string;
+    }
+  ) {
+    if (session.isDemo)
+      throw new ServiceError("El perfil no se puede modificar desde la demo");
+
     return db.transaction(async (tx) => {
       const [user] = await tx
-        .select({ isActive: users.isActive, sessionVersion: users.sessionVersion })
+        .select({
+          isActive: users.isActive,
+          sessionVersion: users.sessionVersion,
+        })
         .from(users)
         .where(eq(users.id, session.userId))
         .for("update");

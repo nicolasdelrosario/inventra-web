@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
-import { and, eq, gt, inArray, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, notExists, sql } from "drizzle-orm";
 
 import { RateLimitError, ServiceError } from "@/core/errors";
 import { Session } from "@/core/session";
@@ -16,6 +16,7 @@ import {
 import { db } from "@/server/db";
 import {
   companies,
+  demoSpaces,
   memberships,
   passwordRecoveryRateEvents,
   users,
@@ -42,9 +43,7 @@ function recoveryKey(scope: "email" | "ip" | "reset-ip", value: string) {
     .digest("hex");
 }
 
-async function consumeRecoveryLimits(
-  limits: { key: string; limit: number }[]
-) {
+async function consumeRecoveryLimits(limits: { key: string; limit: number }[]) {
   return db.transaction(async (tx) => {
     const ordered = [...limits].sort((left, right) =>
       left.key < right.key ? -1 : left.key > right.key ? 1 : 0
@@ -52,9 +51,9 @@ async function consumeRecoveryLimits(
     for (const { key } of ordered)
       await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${key}))`);
 
-    const [{ now: rawNow }] = (await tx.execute(
-      sql`SELECT clock_timestamp() AS now`
-    )).rows as [{ now: Date | string }];
+    const [{ now: rawNow }] = (
+      await tx.execute(sql`SELECT clock_timestamp() AS now`)
+    ).rows as [{ now: Date | string }];
     const now = rawNow instanceof Date ? rawNow : new Date(rawNow);
     const cutoff = new Date(now.getTime() - RECOVERY_WINDOW_MS);
     const keys = ordered.map(({ key }) => key);
@@ -75,15 +74,17 @@ async function consumeRecoveryLimits(
       )
       .groupBy(passwordRecoveryRateEvents.key);
     const countByKey = new Map(counts.map(({ key, count }) => [key, count]));
-    const allowed = ordered.every(({ key, limit }) => (countByKey.get(key) ?? 0) < limit);
+    const allowed = ordered.every(
+      ({ key, limit }) => (countByKey.get(key) ?? 0) < limit
+    );
 
     const belowLimit = ordered.filter(
       ({ key, limit }) => (countByKey.get(key) ?? 0) < limit
     );
     if (belowLimit.length)
-      await tx.insert(passwordRecoveryRateEvents).values(
-        belowLimit.map(({ key }) => ({ key, createdAt: now }))
-      );
+      await tx
+        .insert(passwordRecoveryRateEvents)
+        .values(belowLimit.map(({ key }) => ({ key, createdAt: now })));
     return allowed;
   });
 }
@@ -128,9 +129,9 @@ export abstract class AuthService {
       for (const { key } of keys)
         await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${key}))`);
 
-      const [{ now: rawNow }] = (await tx.execute(
-        sql`SELECT clock_timestamp() AS now`
-      )).rows as [{ now: Date | string }];
+      const [{ now: rawNow }] = (
+        await tx.execute(sql`SELECT clock_timestamp() AS now`)
+      ).rows as [{ now: Date | string }];
       const now = rawNow instanceof Date ? rawNow : new Date(rawNow);
       const cutoff = new Date(now.getTime() - LOGIN_WINDOW_MS);
       if (keys.length) {
@@ -148,7 +149,10 @@ export abstract class AuthService {
             .from(passwordRecoveryRateEvents)
             .where(
               and(
-                inArray(passwordRecoveryRateEvents.key, keys.map(({ key }) => key)),
+                inArray(
+                  passwordRecoveryRateEvents.key,
+                  keys.map(({ key }) => key)
+                ),
                 gt(passwordRecoveryRateEvents.createdAt, cutoff)
               )
             )
@@ -162,10 +166,15 @@ export abstract class AuthService {
         const retryAt = Math.max(
           ...exceeded.map(({ key }) => {
             const oldest = countByKey.get(key)?.oldest;
-            return (oldest instanceof Date ? oldest : new Date(oldest!)).getTime() + LOGIN_WINDOW_MS;
+            return (
+              (oldest instanceof Date ? oldest : new Date(oldest!)).getTime() +
+              LOGIN_WINDOW_MS
+            );
           })
         );
-        return { rateLimited: Math.max(1, Math.ceil((retryAt - now.getTime()) / 1000)) };
+        return {
+          rateLimited: Math.max(1, Math.ceil((retryAt - now.getTime()) / 1000)),
+        };
       }
 
       const matches = await tx
@@ -174,12 +183,14 @@ export abstract class AuthService {
         .where(sql`lower(${users.email}) = ${data.email}`)
         .limit(2);
       const user = matches.length === 1 ? matches[0] : undefined;
-      const ok = user ? await bcrypt.compare(data.password, user.password) : false;
+      const ok = user
+        ? await bcrypt.compare(data.password, user.password)
+        : false;
       if (!user || !ok || !user.isActive) {
         if (keys.length)
-          await tx.insert(passwordRecoveryRateEvents).values(
-            keys.map(({ key }) => ({ key, createdAt: now }))
-          );
+          await tx
+            .insert(passwordRecoveryRateEvents)
+            .values(keys.map(({ key }) => ({ key, createdAt: now })));
         return { invalid: true };
       }
 
@@ -194,7 +205,8 @@ export abstract class AuthService {
             eq(companies.isActive, true)
           )
         );
-      const activeCompany = userCompanies.length === 1 ? userCompanies[0] : undefined;
+      const activeCompany =
+        userCompanies.length === 1 ? userCompanies[0] : undefined;
       return {
         userId: user.id,
         email: user.email,
@@ -271,6 +283,15 @@ export abstract class AuthService {
   static async forgotPassword(email: string, ip: string | null) {
     if (!ip) return;
     const normalizedEmail = email.trim().toLowerCase();
+    const [demoUser] = await db
+      .select({ id: users.id })
+      .from(users)
+      .innerJoin(memberships, eq(memberships.userId, users.id))
+      .innerJoin(demoSpaces, eq(demoSpaces.companyId, memberships.companyId))
+      .where(sql`lower(${users.email}) = ${normalizedEmail}`)
+      .limit(1);
+    if (demoUser) return;
+
     const allowed = await consumeRecoveryLimits([
       { key: recoveryKey("email", normalizedEmail), limit: 5 },
       { key: recoveryKey("ip", ip), limit: 20 },
@@ -286,13 +307,17 @@ export abstract class AuthService {
           .where(sql`lower(${users.email}) = ${normalizedEmail}`)
           .limit(2)
       : [];
-    const [user] = matches.length === 1
-      ? await db
-          .update(users)
-          .set({ resetPasswordToken: tokenHash, resetPasswordExpires: expires })
-          .where(eq(users.id, matches[0]!.id))
-          .returning({ email: users.email })
-      : [];
+    const [user] =
+      matches.length === 1
+        ? await db
+            .update(users)
+            .set({
+              resetPasswordToken: tokenHash,
+              resetPasswordExpires: expires,
+            })
+            .where(eq(users.id, matches[0]!.id))
+            .returning({ email: users.email })
+        : [];
 
     if (!user) return;
     return async () => {
@@ -336,7 +361,17 @@ export abstract class AuthService {
       .where(
         and(
           eq(users.resetPasswordToken, tokenHash),
-          gt(users.resetPasswordExpires, new Date())
+          gt(users.resetPasswordExpires, new Date()),
+          notExists(
+            db
+              .select({ companyId: demoSpaces.companyId })
+              .from(memberships)
+              .innerJoin(
+                demoSpaces,
+                eq(demoSpaces.companyId, memberships.companyId)
+              )
+              .where(eq(memberships.userId, users.id))
+          )
         )
       )
       .returning({ id: users.id });
