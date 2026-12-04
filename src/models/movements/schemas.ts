@@ -15,6 +15,7 @@ import {
   parseAsTablePageSize,
 } from "@/lib/parsers";
 import { movementItemSchema } from "@/models/movement-items/schemas";
+import { stockLocationSchema } from "@/models/stocks/schemas";
 import { type Movement } from "@/server/db/schema";
 
 export const movementsSearchParamsCache = createSearchParamsCache({
@@ -131,3 +132,9 @@ export type GetMovementsSchema = Awaited<
 >;
 
 export type CreateMovementSchema = z.infer<typeof createMovementSchema>;
+
+export const movementLotOptionsSchema = stockLocationSchema.extend({
+  type: z.enum(MovementType),
+});
+
+export type MovementLotOptions = z.infer<typeof movementLotOptionsSchema>;

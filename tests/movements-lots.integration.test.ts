@@ -83,11 +83,11 @@ test("movement lot allocation is FEFO/FIFO, atomic on shortage, transferable and
     }).returning();
     assert.ok(variant);
 
-    const addLot = async (lotNumber: string, quantity: number, expirationDate: Date | null, createdAt: Date) => {
+    const addLot = async (lotNumber: string, quantity: number, expirationDate: Date | null, createdAt: Date, variantId = variant.id) => {
       const [lot] = await db.insert(schema.lots).values({
         companyId: company.id,
         productId: product.id,
-        variantId: variant.id,
+        variantId,
         warehouseId: origin.id,
         lotNumber,
         initialQuantity: 0,
@@ -102,7 +102,7 @@ test("movement lot allocation is FEFO/FIFO, atomic on shortage, transferable and
           type: MovementType.ENTRY,
           reason: MovementReason.PURCHASE,
           warehouseDestinationId: origin.id,
-          items: [{ productId: product.id, variantId: variant.id, lotId: lot.id, quantity, unitCostCents: 1 }],
+          items: [{ productId: product.id, variantId, lotId: lot.id, quantity, unitCostCents: 1 }],
         }, company.id, user.id);
       }
       return lot;
@@ -125,11 +125,21 @@ test("movement lot allocation is FEFO/FIFO, atomic on shortage, transferable and
     await addLot("undated-old", 2, null, new Date(now - 2_000));
     await addLot("undated-new", 3, null, new Date(now - 1_000));
 
-    const balance = await StocksService.getBalance({
-      productId: product.id,
-      variantId: variant.id,
-      warehouseId: origin.id,
-    }, company.id);
+    const location = { productId: product.id, variantId: variant.id, warehouseId: origin.id };
+    const empty = await addLot("empty", 0, null, new Date(now));
+    const entryOptions = await MovementsService.getLotOptions({ ...location, type: MovementType.ENTRY }, company.id);
+    assert.equal(entryOptions.find(({ id }) => id === empty.id)?.currentQuantity, 0);
+    assert.equal(entryOptions.find(({ id }) => id === expired.id)?.isExpired, true);
+    assert.equal(entryOptions.find(({ lotNumber }) => lotNumber === "today")?.isExpired, false);
+    const exitOptions = await MovementsService.getLotOptions({ ...location, type: MovementType.EXIT }, company.id);
+    assert.ok(!exitOptions.some(({ id }) => id === empty.id));
+    assert.ok(exitOptions.some(({ id }) => id === expired.id));
+    const [otherCompany] = await db.insert(schema.companies).values({ name: `${marker}-another`, country: "PE" }).returning();
+    assert.ok(otherCompany);
+    assert.deepEqual(await MovementsService.getLotOptions({ ...location, type: MovementType.ENTRY }, otherCompany.id), []);
+    assert.deepEqual(await MovementsService.getLotOptions({ ...location, warehouseId: destination.id, type: MovementType.ENTRY }, company.id), []);
+
+    const balance = await StocksService.getBalance(location, company.id);
     assert.equal(balance.quantity, 18);
     assert.equal(balance.transferableQuantity, 11);
 
@@ -195,6 +205,35 @@ test("movement lot allocation is FEFO/FIFO, atomic on shortage, transferable and
     assert.equal((await client.query("select count(*)::int count from movement_items where company_id=$1", [company.id])).rows[0].count, itemCountBeforeShortage);
     assert.equal((await client.query("select coalesce(sum(current_quantity),0)::int quantity from lots where company_id=$1 and warehouse_id=$2", [company.id, origin.id])).rows[0].quantity, balancesBeforeShortage);
 
+    const [mixedVariant] = await db.insert(schema.productVariants).values({
+      companyId: company.id,
+      productId: product.id,
+      name: `${marker}-mixed`,
+      sku: `${marker}-mixed`,
+    }).returning();
+    assert.ok(mixedVariant);
+    for (const type of [MovementType.EXIT, MovementType.TRANSFER] as const) {
+      const preferred = await addLot(`${type}-first`, 2, expirationOnDayOffset(0), new Date(now), mixedVariant.id);
+      const fallback = await addLot(`${type}-second`, 3, expirationOnDayOffset(1), new Date(now), mixedVariant.id);
+      const automatic = { productId: product.id, variantId: mixedVariant.id, quantity: 3 };
+      const explicit = { ...automatic, lotId: preferred.id, quantity: 2 };
+      const moving = type === MovementType.TRANSFER;
+      const mixed = await MovementsService.create({
+        type,
+        reason: moving ? MovementReason.MANUAL : MovementReason.SALE,
+        warehouseOriginId: origin.id,
+        warehouseDestinationId: moving ? destination.id : null,
+        items: moving ? [explicit, automatic] : [automatic, explicit],
+      }, company.id, user.id);
+      const { rows } = await client.query("select lot_id, quantity from movement_items where movement_id=$1", [mixed.id]);
+      assert.equal(rows.length, 2);
+      assert.deepEqual(new Map(rows.map(({ lot_id, quantity }) => [lot_id, quantity])), new Map([
+        [preferred.id, 2], [fallback.id, 3],
+      ]));
+      const sourceBalance = await StocksService.getBalance({ ...location, variantId: mixedVariant.id }, company.id);
+      assert.equal(sourceBalance.quantity, 0);
+    }
+
     const [concurrentProduct] = await db.insert(schema.products).values({
       companyId: company.id,
       name: `${marker}-concurrent`,
@@ -244,7 +283,6 @@ test("movement lot allocation is FEFO/FIFO, atomic on shortage, transferable and
 
     const raceLot = await addLot("entry-or-delete", 0, null, new Date());
     const spareLot = await addLot("second-delete-candidate", 0, null, new Date());
-    const location = { productId: product.id, variantId: variant.id, warehouseId: origin.id };
     const beforeRace = await StocksService.getBalance(location, company.id);
     const [deletion, entry] = await Promise.allSettled([
       LotsService.deleteMany([raceLot.id, spareLot.id], company.id),

@@ -5,7 +5,9 @@ import {
   desc,
   eq,
   getTableColumns,
+  gt,
   inArray,
+  lt,
   sql,
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -14,6 +16,7 @@ import { MovementType } from "@/core/constants";
 import { ServiceError } from "@/core/errors";
 import { filterColumns } from "@/lib/filter-columns";
 import { filterDateColumn } from "@/lib/filter-date-column";
+import { limaCalendarDate } from "@/lib/lima-calendar";
 import { solesToCents } from "@/lib/money";
 import { writeAuditEvent } from "@/models/audit/mvc/service";
 import { enforceDemoQuota } from "@/models/demo/quotas";
@@ -23,6 +26,7 @@ import { allocateLots } from "@/models/movements/lot-allocation";
 import {
   CreateMovementSchema,
   GetMovementsSchema,
+  MovementLotOptions,
 } from "@/models/movements/schemas";
 import { db } from "@/server/db";
 import {
@@ -43,6 +47,24 @@ const warehouseDestination = alias(warehouses, "warehouse_destination");
 const responsibleMembership = alias(memberships, "responsible_membership");
 
 export abstract class MovementsService {
+  static async getLotOptions(location: MovementLotOptions, companyId: string) {
+    return db.select({
+      id: lots.id,
+      lotNumber: lots.lotNumber,
+      currentQuantity: lots.currentQuantity,
+      isExpired: sql<boolean>`coalesce(${lt(lots.expirationDate, limaCalendarDate())}, false)`,
+    })
+      .from(lots)
+      .where(and(
+        eq(lots.companyId, companyId),
+        eq(lots.warehouseId, location.warehouseId),
+        eq(lots.productId, location.productId),
+        eq(lots.variantId, location.variantId),
+        location.type === MovementType.ENTRY ? undefined : gt(lots.currentQuantity, 0)
+      ))
+      .orderBy(asc(lots.lotNumber), asc(lots.id));
+  }
+
   static async get(companyId: string) {
     return db
       .select()
@@ -339,6 +361,8 @@ export abstract class MovementsService {
       throw new ServiceError("Almacén no encontrado");
     }
 
+    const trackedProducts = new Set<string>();
+    const reservedLotQuantities = new Map<string, number>();
     for (const item of data.items) {
       const [variant] = await tx
         .select({ id: productVariants.id, hasLots: products.hasLots })
@@ -358,6 +382,7 @@ export abstract class MovementsService {
           )
         );
       if (!variant) throw new ServiceError("Producto o variante no encontrado");
+      if (variant.hasLots) trackedProducts.add(item.productId);
       if (variant.hasLots && !item.lotId && data.type === MovementType.ENTRY) {
         throw new ServiceError("Debe especificar un lote para este producto");
       }
@@ -381,6 +406,12 @@ export abstract class MovementsService {
             )
           );
         if (!lot) throw new ServiceError("Lote no encontrado");
+        if (data.type !== MovementType.ENTRY) {
+          reservedLotQuantities.set(
+            item.lotId,
+            (reservedLotQuantities.get(item.lotId) ?? 0) + item.quantity
+          );
+        }
       }
     }
 
@@ -435,19 +466,9 @@ export abstract class MovementsService {
     }
 
     const items: CreateMovementSchema["items"] = [];
-    const reservedLotQuantities = new Map<string, number>();
     const eligibleLots = eligibleLotBalance();
     for (const item of data.items) {
-      const [product] = await tx
-        .select({ hasLots: products.hasLots })
-        .from(products)
-        .where(
-          and(
-            eq(products.id, item.productId),
-            eq(products.companyId, companyId)
-          )
-        );
-      if (!product?.hasLots || item.lotId || data.type === MovementType.ENTRY) {
+      if (!trackedProducts.has(item.productId) || item.lotId || data.type === MovementType.ENTRY) {
         items.push(item);
         continue;
       }
@@ -474,8 +495,7 @@ export abstract class MovementsService {
       const allocations = allocateLots(
         candidates.map((lot) => ({
           ...lot,
-          currentQuantity:
-            lot.currentQuantity - (reservedLotQuantities.get(lot.id) ?? 0),
+          currentQuantity: Math.max(0, lot.currentQuantity - (reservedLotQuantities.get(lot.id) ?? 0)),
         })),
         item.quantity
       );

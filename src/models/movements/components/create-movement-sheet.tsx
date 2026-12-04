@@ -74,7 +74,7 @@ export function CreateMovementSheet() {
           Nuevo movimiento
         </Button>
       </SheetTrigger>
-      <SheetContent className="flex flex-col gap-6 sm:max-w-lg">
+      <SheetContent className="gap-4 data-[side=right]:w-full data-[side=right]:sm:max-w-lg">
         <SheetHeader className="text-left">
           <SheetTitle>Registrar movimiento</SheetTitle>
           <SheetDescription>

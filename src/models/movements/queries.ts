@@ -3,7 +3,7 @@ import { createQuery } from "react-query-kit";
 
 import { getApiErrorMessage } from "@/lib/api-error";
 import { api } from "@/lib/eden";
-import { CreateMovementSchema } from "@/models/movements/schemas";
+import type { CreateMovementSchema, MovementLotOptions } from "@/models/movements/schemas";
 
 export const useMovements = createQuery({
   queryKey: ["movements"],
@@ -35,6 +35,17 @@ export const useMovement = createQuery({
   },
 });
 
+export const useMovementLotOptions = createQuery({
+  queryKey: ["lots", "movement-options"],
+  fetcher: async (query: MovementLotOptions) => {
+    const res = await api.v1.movements["lot-options"].get({ query });
+    if (res.error) {
+      throw new Error(getApiErrorMessage(res.error, "No se pudieron cargar los lotes"));
+    }
+    return res.data;
+  },
+});
+
 export function useCreateMovement() {
   const queryClient = useQueryClient();
 
@@ -54,6 +65,9 @@ export function useCreateMovement() {
       queryClient.invalidateQueries({ queryKey: ["movements"] });
       queryClient.invalidateQueries({ queryKey: ["stocks"] });
       queryClient.invalidateQueries({ queryKey: ["lots"] });
+    },
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: ["lots", "movement-options"] });
     },
   });
 }

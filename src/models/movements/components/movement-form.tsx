@@ -25,9 +25,9 @@ import {
   MOVEMENT_TYPE_DEFAULT_REASON,
   MOVEMENT_TYPE_LABEL,
   MOVEMENT_TYPE_REASONS,
-  MovementReason,
   MovementType,
 } from "@/core/constants";
+import { MovementLotField } from "@/models/movements/components/movement-lot-field";
 import type { MovementForm } from "@/models/movements/forms";
 import { useProductVariantsOptions } from "@/models/product-variants/queries";
 import { useProducts } from "@/models/products/queries";
@@ -41,8 +41,9 @@ type Props = {
 type MovementItemProps = {
   form: MovementForm;
   index: number;
-  products: { id: string; name: string }[];
+  products: { id: string; name: string; hasLots: boolean }[];
   type: MovementType;
+  warehouseId: string;
   showRemove: boolean;
   onRemove: () => void;
 };
@@ -52,6 +53,7 @@ function MovementItem({
   index,
   products,
   type,
+  warehouseId,
   showRemove,
   onRemove,
 }: MovementItemProps) {
@@ -59,6 +61,8 @@ function MovementItem({
     form.store,
     (s) => s.values.items[index]?.productId
   );
+  const variantId = useStore(form.store, (s) => s.values.items[index]?.variantId);
+  const hasLots = products.some((product) => product.id === productId && product.hasLots);
 
   const {
     data: variants,
@@ -76,7 +80,7 @@ function MovementItem({
         <span className="text-xs text-muted-foreground">Ítem {index + 1}</span>
 
         {showRemove && (
-          <Button type="button" size="icon" variant="ghost" onClick={onRemove}>
+          <Button type="button" size="icon" variant="ghost" aria-label={`Quitar ítem ${index + 1}`} onClick={onRemove}>
             <Trash2 className="size-4" />
           </Button>
         )}
@@ -85,16 +89,17 @@ function MovementItem({
       <form.Field name={`items[${index}].productId`}>
         {(field) => (
           <Field>
-            <FieldLabel>Producto</FieldLabel>
+            <FieldLabel htmlFor={field.name}>Producto</FieldLabel>
 
             <Select
               value={field.state.value}
               onValueChange={(value) => {
                 field.handleChange(value);
                 form.setFieldValue(`items[${index}].variantId`, "");
+                form.setFieldValue(`items[${index}].lotId`, null);
               }}
             >
-              <SelectTrigger>
+              <SelectTrigger id={field.name}>
                 <SelectValue placeholder="Seleccionar producto" />
               </SelectTrigger>
 
@@ -115,14 +120,17 @@ function MovementItem({
       <form.Field name={`items[${index}].variantId`}>
         {(field) => (
           <Field>
-            <FieldLabel>Variante</FieldLabel>
+            <FieldLabel htmlFor={field.name}>Variante</FieldLabel>
 
             <Select
               value={field.state.value}
-              onValueChange={field.handleChange}
+              onValueChange={(value) => {
+                field.handleChange(value);
+                form.setFieldValue(`items[${index}].lotId`, null);
+              }}
               disabled={!productId}
             >
-              <SelectTrigger>
+              <SelectTrigger id={field.name}>
                 <SelectValue placeholder="Seleccionar variante" />
               </SelectTrigger>
 
@@ -167,12 +175,21 @@ function MovementItem({
         )}
       </form.Field>
 
+      {hasLots && (
+        <MovementLotField
+          form={form}
+          index={index}
+          location={{ type, productId: productId ?? "", variantId: variantId ?? "", warehouseId }}
+        />
+      )}
+
       <form.Field name={`items[${index}].quantity`}>
         {(field) => (
           <Field>
-            <FieldLabel>Cantidad</FieldLabel>
+            <FieldLabel htmlFor={field.name}>Cantidad</FieldLabel>
 
             <Input
+              id={field.name}
               type="number"
               value={field.state.value}
               onChange={(e) =>
@@ -223,6 +240,13 @@ export function MovementForm({ form, children }: Props) {
   const { data: warehouses } = useWarehouses();
 
   const type = useStore(form.store, (s) => s.values.type) as MovementType;
+  const warehouseId = useStore(form.store, (s) => (
+    s.values.type === MovementType.ENTRY ? s.values.warehouseDestinationId : s.values.warehouseOriginId
+  )) ?? "";
+
+  function clearLots() {
+    form.setFieldValue("items", (items) => items.map((item) => item.lotId ? { ...item, lotId: null } : item));
+  }
 
   return (
     <form
@@ -240,13 +264,16 @@ export function MovementForm({ form, children }: Props) {
 
             return (
               <Field data-invalid={hasError}>
-                <FieldLabel>Tipo</FieldLabel>
+                <FieldLabel htmlFor={field.name}>Tipo</FieldLabel>
 
                 <Select
                   value={field.state.value}
                   onValueChange={(value) => {
                     const movementType = value as MovementType;
 
+                    if ((type === MovementType.ENTRY) !== (movementType === MovementType.ENTRY)) clearLots();
+                    if (movementType === MovementType.ENTRY) form.setFieldValue("warehouseOriginId", null);
+                    if (movementType === MovementType.EXIT) form.setFieldValue("warehouseDestinationId", null);
                     field.handleChange(movementType);
 
                     form.setFieldValue(
@@ -255,7 +282,7 @@ export function MovementForm({ form, children }: Props) {
                     );
                   }}
                 >
-                  <SelectTrigger onBlur={field.handleBlur}>
+                  <SelectTrigger id={field.name} onBlur={field.handleBlur}>
                     <SelectValue placeholder="Seleccionar tipo" />
                   </SelectTrigger>
 
@@ -280,15 +307,18 @@ export function MovementForm({ form, children }: Props) {
 
             return (
               <Field data-invalid={hasError}>
-                <FieldLabel>Motivo</FieldLabel>
+                <FieldLabel htmlFor={field.name}>Motivo</FieldLabel>
 
                 <Select
                   value={field.state.value}
-                  onValueChange={(value) =>
-                    field.handleChange(value as MovementReason)
-                  }
+                  onValueChange={(value) => {
+                    const reason = MOVEMENT_TYPE_REASONS[type].find(
+                      (allowed) => allowed === value
+                    );
+                    if (reason) field.handleChange(reason);
+                  }}
                 >
-                  <SelectTrigger onBlur={field.handleBlur}>
+                  <SelectTrigger id={field.name} onBlur={field.handleBlur}>
                     <SelectValue placeholder="Seleccionar motivo" />
                   </SelectTrigger>
 
@@ -311,13 +341,16 @@ export function MovementForm({ form, children }: Props) {
           <form.Field name="warehouseOriginId">
             {(field) => (
               <Field>
-                <FieldLabel>Almacén origen</FieldLabel>
+                <FieldLabel htmlFor={field.name}>Almacén origen</FieldLabel>
 
                 <Select
                   value={field.state.value ?? ""}
-                  onValueChange={(value) => field.handleChange(value || null)}
+                  onValueChange={(value) => {
+                    field.handleChange(value || null);
+                    clearLots();
+                  }}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger id={field.name}>
                     <SelectValue placeholder="Seleccionar almacén" />
                   </SelectTrigger>
 
@@ -340,13 +373,16 @@ export function MovementForm({ form, children }: Props) {
           <form.Field name="warehouseDestinationId">
             {(field) => (
               <Field>
-                <FieldLabel>Almacén destino</FieldLabel>
+                <FieldLabel htmlFor={field.name}>Almacén destino</FieldLabel>
 
                 <Select
                   value={field.state.value ?? ""}
-                  onValueChange={(value) => field.handleChange(value || null)}
+                  onValueChange={(value) => {
+                    field.handleChange(value || null);
+                    if (type === MovementType.ENTRY) clearLots();
+                  }}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger id={field.name}>
                     <SelectValue placeholder="Seleccionar almacén" />
                   </SelectTrigger>
 
@@ -368,9 +404,10 @@ export function MovementForm({ form, children }: Props) {
         <form.Field name="referenceNumber">
           {(field) => (
             <Field>
-              <FieldLabel>Número de referencia</FieldLabel>
+              <FieldLabel htmlFor={field.name}>Número de referencia</FieldLabel>
 
               <Input
+                id={field.name}
                 value={field.state.value ?? ""}
                 onChange={(e) => field.handleChange(e.target.value || null)}
                 onBlur={field.handleBlur}
@@ -384,9 +421,10 @@ export function MovementForm({ form, children }: Props) {
         <form.Field name="notes">
           {(field) => (
             <Field>
-              <FieldLabel>Notas</FieldLabel>
+              <FieldLabel htmlFor={field.name}>Notas</FieldLabel>
 
               <Input
+                id={field.name}
                 value={field.state.value ?? ""}
                 onChange={(e) => field.handleChange(e.target.value || null)}
                 onBlur={field.handleBlur}
@@ -425,12 +463,6 @@ export function MovementForm({ form, children }: Props) {
               </Button>
             </div>
 
-            {(type === MovementType.EXIT || type === MovementType.TRANSFER) && (
-              <p className="text-sm text-muted-foreground">
-                Si no eliges un lote, el servidor asignará primero los lotes vigentes más próximos a vencer; los lotes sin vencimiento se usarán después por antigüedad. La cantidad puede dividirse entre varios lotes.
-              </p>
-            )}
-
             {itemsField.state.value.map((_, index) => (
               <MovementItem
                 key={index}
@@ -438,6 +470,7 @@ export function MovementForm({ form, children }: Props) {
                 index={index}
                 products={products ?? []}
                 type={type}
+                warehouseId={warehouseId}
                 showRemove={itemsField.state.value.length > 1}
                 onRemove={() => itemsField.removeValue(index)}
               />

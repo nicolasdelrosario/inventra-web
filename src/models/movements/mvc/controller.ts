@@ -5,7 +5,7 @@ import { errorHandler } from "@/app/api/[[...slugs]]/error-handler";
 import { Permission } from "@/lib/rbac/permissions";
 import { idParamsSchema } from "@/lib/schemas";
 import { MovementsService } from "@/models/movements/mvc/service";
-import { createMovementSchema } from "@/models/movements/schemas";
+import { createMovementSchema, movementLotOptionsSchema } from "@/models/movements/schemas";
 import { authPlugin } from "@/server/plugins/auth";
 
 export const movementsController = new Elysia({
@@ -36,6 +36,21 @@ export const movementsController = new Elysia({
         summary: "Obtener movimientos",
         description: "Obtiene todos los movimientos de la empresa actual.",
       },
+    }
+  )
+
+  .get(
+    "/lot-options",
+    async (ctx) => {
+      if (!ctx.session?.companyId)
+        return ctx.status(StatusCodes.UNAUTHORIZED, { message: ReasonPhrases.UNAUTHORIZED });
+
+      return ctx.status(200, await MovementsService.getLotOptions(ctx.query, ctx.session.companyId));
+    },
+    {
+      requirePermission: Permission.READ_BATCH,
+      query: movementLotOptionsSchema,
+      detail: { summary: "Consultar lotes de una posición para un movimiento" },
     }
   )
 
