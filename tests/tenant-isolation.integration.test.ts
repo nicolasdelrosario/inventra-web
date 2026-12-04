@@ -1125,6 +1125,38 @@ test(
       ));
       assert.ok(lotHistory.some((row) => row.warehouseId === warehouseA.id && row.lotId === metadataLot.id));
       assert.ok(lotHistory.some((row) => row.warehouseId === warehouseA2.id && row.lotId === destinationLot.id));
+      for (const filterFlag of [undefined, "advancedFilters", "commandFilters"]) {
+        const query = kardexSearchParamsCache.parse({
+          lotId: metadataLot.id, filterFlag, perPage: "2",
+        });
+        const firstPage = await KardexService.getAll(query, companyA.id);
+        assert.equal(firstPage.pageCount, 2);
+        const secondPage = await KardexService.getAll({ ...query, page: 2 }, companyA.id);
+        const data = [...firstPage.data, ...secondPage.data];
+        assert.equal(data.length, 3);
+        assert.equal(new Set(data.map(({ id }) => id)).size, 3);
+        assert.ok(data.every((row) => row.lotId === metadataLot.id && row.warehouseId === warehouseA.id));
+      }
+
+      const [otherVariant] = await db.insert(schema.productVariants).values({
+        name: lotVariant.name, sku: `alt-${marker}`, companyId: companyA.id, productId: lotProduct.id,
+      }).returning();
+      assert.ok(otherVariant);
+      const otherVariantLot = await LotsService.create(createLotSchema.parse({
+        ...lotInput, variantId: otherVariant.id,
+      }), companyA.id);
+      const variantSort = lotsSearchParamsCache.parse({
+        lotNumber: metadataLot.lotNumber, warehouseId: warehouseA.id, perPage: "1",
+        sort: JSON.stringify([{ id: "variantLabel", desc: false }]),
+      });
+      const firstLot = await LotsService.getAll(variantSort, companyA.id);
+      assert.equal(firstLot.pageCount, 2);
+      assert.deepEqual(firstLot.data.map(({ variantLabel }) => variantLabel), [`${otherVariant.name} (${otherVariant.sku})`]);
+      const secondLot = await LotsService.getAll({ ...variantSort, page: 2 }, companyA.id);
+      assert.deepEqual(secondLot.data.map(({ variantLabel }) => variantLabel), [`${lotVariant.name} (${lotVariant.sku})`]);
+      const emptyHistory = kardexSearchParamsCache.parse({ lotId: otherVariantLot.id });
+      assert.deepEqual(await KardexService.getAll(emptyHistory, companyA.id), { data: [], pageCount: 0 });
+
       await assert.rejects(LotsService.delete(metadataLot.id, companyA.id), /saldo o historial/);
       const spareLot = await LotsService.create(createLotSchema.parse({
         productId: productA.id, variantId: variantA.id, warehouseId: warehouseA.id,
@@ -1226,6 +1258,10 @@ test(
       assert.equal(legacyStock?.available, 0);
       const kardexQuery = await kardexSearchParamsCache.parse({});
       assert.equal((await KardexService.getAll(kardexQuery, companyA.id)).data.some((entry) => entry.id === kardexB.id), false);
+      for (const lotId of [lotB.id, "not-a-lot-id"]) {
+        const scopedHistory = kardexSearchParamsCache.parse({ lotId, filterFlag: "advancedFilters" });
+        assert.deepEqual(await KardexService.getAll(scopedHistory, companyA.id), { data: [], pageCount: 0 });
+      }
 
       const advancedNameFilter = (id: string, value: string) => ({
         perPage: "1", filterFlag: "advancedFilters",

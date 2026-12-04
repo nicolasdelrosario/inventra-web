@@ -23,7 +23,7 @@ const exportColumns = {
     "available", "updatedAt",
   ],
   lots: [
-    "lotNumber", "productId", "warehouseId", "initialQuantity", "currentQuantity",
+    "lotNumber", "productId", "variantLabel", "warehouseId", "initialQuantity", "currentQuantity",
     "manufactureDate", "expirationDate", "createdAt",
   ],
   movements: [

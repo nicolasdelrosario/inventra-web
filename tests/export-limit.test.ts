@@ -76,7 +76,7 @@ test("all-results export projects the data columns of each listing", () => {
     stocks: getStockTableColumns({
       products: [], warehouses: [], setRowAction, canAdjust: true, canTransfer: true,
     }),
-    lots: getLotsTableColumns({ ...editable, products: [], warehouses: [] }),
+    lots: getLotsTableColumns({ ...editable, canReadKardex: true, products: [], warehouses: [] }),
     movements: getMovementsTableColumns({ members: [], warehouses: [], setRowAction }),
     kardex: getKardexTableColumns({ products: [], warehouses: [] }),
     members: getMembersTableColumns({ setRowAction }),
@@ -122,6 +122,16 @@ test("all-results export sends relation text and omits internal row properties",
     optionValues: [{ optionId: "option-1", value: "Rojo" }],
   });
   assert.equal(variant.optionValues, "Rojo");
+});
+
+test("lot exports distinguish variant SKUs without exposing variant IDs", () => {
+  const lot = projectExportRow("lots", {
+    lotNumber: "L-01",
+    variantId: "internal-variant-id",
+    variantLabel: "Azul (BOT-750-A)",
+  });
+  assert.equal(lot.variantLabel, "Azul (BOT-750-A)");
+  assert.equal("variantId" in lot, false);
 });
 
 test("all-results export matches computed table column values", () => {

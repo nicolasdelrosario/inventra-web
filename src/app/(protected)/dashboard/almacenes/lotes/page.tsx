@@ -32,9 +32,9 @@ export default function Page(props: Props) {
       <Suspense
         fallback={
           <DataTableSkeleton
-            columnCount={6}
+            columnCount={7}
             filterCount={2}
-            cellWidths={["10rem", "12rem", "12rem", "8rem", "8rem", "8rem"]}
+            cellWidths={["10rem", "12rem", "13rem", "12rem", "8rem", "8rem", "8rem"]}
             shrinkZero
           />
         }
@@ -71,6 +71,7 @@ async function LotsTableToggle({ searchParams }: Props) {
       <LotsTable
         promises={promises}
         canCreate={hasPermission(session.role, Permission.CREATE_BATCH)}
+        canReadKardex={hasPermission(session.role, Permission.READ_KARDEX)}
         canUpdate={hasPermission(session.role, Permission.UPDATE_BATCH)}
         canDelete={hasPermission(session.role, Permission.DELETE_BATCH)}
       />

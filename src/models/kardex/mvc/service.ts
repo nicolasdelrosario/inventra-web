@@ -13,6 +13,7 @@ import { alias } from "drizzle-orm/pg-core";
 import { ServiceError } from "@/core/errors";
 import { filterColumns } from "@/lib/filter-columns";
 import { filterDateColumn } from "@/lib/filter-date-column";
+import { idParamsSchema } from "@/lib/schemas";
 import { GetKardexSchema } from "@/models/kardex/schemas";
 import {
   getMovementCostCents,
@@ -152,7 +153,17 @@ export abstract class KardexService {
   }
 
   static async getAll(input: GetKardexSchema, companyId: string) {
+    if (input.lotId.some((id) => !idParamsSchema.safeParse({ id }).success)) {
+      return { data: [], pageCount: 0 };
+    }
+
     const offset = (input.page - 1) * input.perPage;
+    const scope = and(
+      eq(kardex.companyId, companyId),
+      input.lotId.length > 0
+        ? and(inArray(lots.id, input.lotId), eq(lots.warehouseId, kardex.warehouseId))
+        : undefined
+    );
 
     const advancedTable =
       input.filterFlag === "advancedFilters" ||
@@ -175,9 +186,9 @@ export abstract class KardexService {
     });
 
     const where = advancedTable
-      ? and(eq(kardex.companyId, companyId), advancedWhere)
+      ? and(scope, advancedWhere)
       : and(
-          eq(kardex.companyId, companyId),
+          scope,
 
           input.type.length > 0 ? inArray(kardex.type, input.type) : undefined,
 
@@ -195,10 +206,6 @@ export abstract class KardexService {
 
           input.warehouseId.length > 0
             ? inArray(kardex.warehouseId, input.warehouseId)
-            : undefined,
-
-          input.lotId.length > 0
-            ? inArray(kardex.lotId, input.lotId)
             : undefined,
 
           input.movementId.length > 0

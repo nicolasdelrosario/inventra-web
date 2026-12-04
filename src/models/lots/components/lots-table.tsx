@@ -28,6 +28,7 @@ type Lot = Lots["data"][number];
 type Props = {
   promises: Promise<[Lots, Products, Warehouses]>;
   canCreate: boolean;
+  canReadKardex: boolean;
   canUpdate: boolean;
   canDelete: boolean;
   queryKeys?: Partial<QueryKeys>;
@@ -36,6 +37,7 @@ type Props = {
 export function LotsTable({
   promises,
   canCreate,
+  canReadKardex,
   canUpdate,
   canDelete,
   queryKeys,
@@ -53,11 +55,12 @@ export function LotsTable({
       getLotsTableColumns({
         products: products ?? [],
         warehouses: warehouses ?? [],
+        canReadKardex,
         canUpdate,
         canDelete,
         setRowAction,
       }),
-    [canDelete, canUpdate, products, warehouses]
+    [canDelete, canReadKardex, canUpdate, products, warehouses]
   );
 
   const { table, shallow, debounceMs, throttleMs } = useDataTable({

@@ -9,6 +9,7 @@ import {
   ilike,
   inArray,
   lte,
+  sql,
 } from "drizzle-orm";
 
 import { ConflictError, ServiceError } from "@/core/errors";
@@ -135,20 +136,21 @@ export abstract class LotsService {
             : undefined
         );
 
-    const columns = getTableColumns(lots);
+    const variantLabel = sql<string>`${productVariants.name} || ' (' || ${productVariants.sku} || ')'`;
+    const columns = {
+      ...getTableColumns(lots),
+      productId: products.name,
+      productName: products.name,
+      warehouseId: warehouses.name,
+      warehouseName: warehouses.name,
+      variantLabel,
+    };
 
     const orderBy =
       input.sort.length > 0
         ? input.sort
             .map((item) => {
-              const column =
-                (item.id as string) === "productId" ||
-                (item.id as string) === "productName"
-                  ? products.name
-                  : (item.id as string) === "warehouseId" ||
-                      (item.id as string) === "warehouseName"
-                    ? warehouses.name
-                    : columns[item.id as keyof typeof columns];
+              const column = columns[item.id as keyof typeof columns];
 
               if (!column) return null;
 
@@ -162,6 +164,8 @@ export abstract class LotsService {
         ...getTableColumns(lots),
         productName: products.name,
         variantName: productVariants.name,
+        variantSku: productVariants.sku,
+        variantLabel,
         warehouseName: warehouses.name,
       })
       .from(lots)

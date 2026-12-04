@@ -2,6 +2,7 @@
 
 import type { ColumnDef } from "@tanstack/react-table";
 import { CalendarIcon, Ellipsis, Hash, Package, Warehouse } from "lucide-react";
+import Link from "next/link";
 import * as React from "react";
 
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
@@ -15,6 +16,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Routes } from "@/core/routes";
 import { formatDate } from "@/lib/format";
 import { formatLotDate } from "@/models/lots/calendar";
 import { LotsService } from "@/models/lots/mvc/service";
@@ -30,6 +32,7 @@ type Lot = Lots["data"][number];
 type Props = {
   products: Products;
   warehouses: Warehouses;
+  canReadKardex: boolean;
   canUpdate: boolean;
   canDelete: boolean;
   setRowAction: React.Dispatch<
@@ -40,6 +43,7 @@ type Props = {
 export function getLotsTableColumns({
   products = [],
   warehouses = [],
+  canReadKardex,
   canUpdate,
   canDelete,
   setRowAction,
@@ -77,7 +81,12 @@ export function getLotsTableColumns({
         <DataTableColumnHeader column={column} label="Número de lote" />
       ),
       cell: ({ row }) => (
-        <span className="font-mono text-sm">{row.getValue("lotNumber")}</span>
+        <div className="flex flex-col gap-0.5">
+          <span className="font-mono text-sm">{row.original.lotNumber}</span>
+          <span className="max-w-40 font-mono text-xs whitespace-normal text-muted-foreground wrap-anywhere sm:hidden">
+            {row.original.variantSku}
+          </span>
+        </div>
       ),
       meta: {
         label: "Número de lote",
@@ -104,6 +113,16 @@ export function getLotsTableColumns({
         icon: Package,
       },
       enableColumnFilter: true,
+    },
+
+    {
+      id: "variantLabel",
+      accessorKey: "variantLabel",
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} label="Variante" />
+      ),
+      cell: ({ row }) => <TypographySmall>{row.original.variantLabel}</TypographySmall>,
+      meta: { label: "Variante" },
     },
 
     {
@@ -215,12 +234,19 @@ export function getLotsTableColumns({
             <Button
               size="icon"
               variant="ghost"
-              aria-label={`Acciones del lote ${row.original.lotNumber}`}
+              aria-label={`Acciones del lote ${row.original.lotNumber} · ${row.original.variantLabel} · ${row.original.warehouseName}`}
             >
               <Ellipsis className="size-4" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
+            {canReadKardex && (
+              <DropdownMenuItem asChild>
+                <Link href={{ pathname: Routes.kardex.path, query: { lotId: row.original.id } }}>
+                  Ver en Kardex
+                </Link>
+              </DropdownMenuItem>
+            )}
             {canUpdate && (
               <DropdownMenuItem
                 onSelect={() => setRowAction({ row, variant: "update" })}
@@ -228,7 +254,7 @@ export function getLotsTableColumns({
                 Editar
               </DropdownMenuItem>
             )}
-            {canUpdate && canDelete && <DropdownMenuSeparator />}
+            {(canReadKardex || canUpdate) && canDelete && <DropdownMenuSeparator />}
             {canDelete && (
               <DropdownMenuItem
                 onSelect={() => setRowAction({ row, variant: "delete" })}
@@ -244,7 +270,7 @@ export function getLotsTableColumns({
     },
   ];
 
-  return canUpdate || canDelete
+  return canReadKardex || canUpdate || canDelete
     ? columns
     : columns.filter((column) => column.id !== "actions");
 }

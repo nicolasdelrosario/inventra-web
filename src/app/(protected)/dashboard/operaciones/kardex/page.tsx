@@ -1,8 +1,11 @@
+import Link from "next/link";
 import { Suspense } from "react";
 
 import { FeatureFlagsProvider } from "@/app/(protected)/dashboard/components/providers/feature-flags-provider";
 import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 import { Shell } from "@/components/shell";
+import { Button } from "@/components/ui/button";
+import { Routes } from "@/core/routes";
 import { verifySession } from "@/lib/dal";
 import { getValidFilters } from "@/lib/data-table";
 import { Permission } from "@/lib/rbac/permissions";
@@ -55,5 +58,17 @@ async function KardexTableToggle({ searchParams }: Props) {
     ProductsService.get(session.companyId),
   ]);
 
-  return <KardexTable promises={promises} />;
+  return (
+    <>
+      {search.lotId.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3">
+          <p className="text-sm font-medium">Vista filtrada por lote</p>
+          <Button asChild size="sm" variant="outline">
+            <Link href={Routes.kardex.path}>Ver todo el kardex</Link>
+          </Button>
+        </div>
+      )}
+      <KardexTable promises={promises} />
+    </>
+  );
 }
