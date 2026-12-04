@@ -723,6 +723,63 @@ test(
         companyId: a.id,
         role: movementConstants.UserRole.ADMIN,
       });
+
+      const [largeProduct] = await db
+        .insert(schema.products)
+        .values({
+          companyId: a.id,
+          name: `large stock ${marker}`,
+          sku: `large-${marker}`,
+          categoryId: category!.id,
+          minStock: 5,
+        })
+        .returning();
+      assert.ok(largeProduct);
+      const [largeVariant] = await db
+        .insert(schema.productVariants)
+        .values({
+          companyId: a.id,
+          productId: largeProduct.id,
+          name: "Unique",
+          sku: `large-var-${marker}`,
+        })
+        .returning();
+      assert.ok(largeVariant);
+      const { MovementsService } =
+        await import("../src/models/movements/mvc/service");
+      for (const warehouse of [warehouseA, warehouseOther]) {
+        await MovementsService.create(
+          {
+            type: movementConstants.MovementType.ENTRY,
+            reason: movementConstants.MovementReason.MANUAL,
+            warehouseDestinationId: warehouse.id,
+            items: [
+              {
+                productId: largeProduct.id,
+                variantId: largeVariant.id,
+                quantity: 2_000_000_000,
+                unitCostCents: null,
+              },
+            ],
+          },
+          a.id,
+          user.id
+        );
+      }
+      const largeQuery = {
+        report: "category",
+        productId: largeProduct.id,
+      } as const;
+      const { rows: largeRows } = await getReportRows(a.id, largeQuery);
+      assert.equal(largeRows[0]?.quantity, 4_000_000_000);
+      const { getInventoryAlertConditions } =
+        await import("../src/models/inventory-alerts/queries");
+      const conditions = await getInventoryAlertConditions(a.id, new Date());
+      assert.equal(
+        conditions.some((row) => row.productId === largeProduct.id),
+        false
+      );
+
       const { SignJWT } = await import("jose");
       const cookieToken = await new SignJWT({
         userId: user.id,
@@ -817,6 +874,7 @@ test(
         });
         assert.equal(dashboardPage.status, 200);
         const dashboardHtml = await dashboardPage.text();
+        assert.match(dashboardHtml, />4000000000</);
         for (const metric of [
           "Productos (total)",
           "Almacenes (total)",
@@ -829,6 +887,19 @@ test(
           );
         const reportUrl = `${origin}/dashboard/reportes?report=stock`;
         const exportUrl = `${origin}/dashboard/reportes/export?report=stock`;
+        const largeReportParams = new URLSearchParams(largeQuery);
+        const [largeReportPage, largeReportExport] = await Promise.all([
+          fetch(`${origin}/dashboard/reportes?${largeReportParams}`, {
+            headers: auth,
+          }),
+          fetch(`${origin}/dashboard/reportes/export?${largeReportParams}`, {
+            headers: auth,
+          }),
+        ]);
+        assert.equal(largeReportPage.status, 200);
+        assert.match(await largeReportPage.text(), />4000000000</);
+        assert.equal(largeReportExport.status, 200);
+        assert.match(await largeReportExport.text(), /,"4000000000"$/m);
         const unauthenticatedPage = await fetch(reportUrl, {
           redirect: "manual",
         });

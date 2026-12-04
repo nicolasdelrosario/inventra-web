@@ -36,7 +36,7 @@ export default async function Page() {
   ].filter((card): card is [string, number] => card[1] !== undefined);
   const chartMax = Math.max(
     1,
-    ...(metrics.activity ?? []).flatMap((item) => [item.entry, item.exit])
+    ...(metrics.activity ?? []).flatMap((item) => [Number(item.entry), Number(item.exit)])
   );
   const warehouseMax = Math.max(
     1,
@@ -91,15 +91,15 @@ export default async function Page() {
           <div aria-hidden="true" className="grid h-36 grid-cols-7 items-end gap-2">
             {metrics.activity.map((item) => (
               <div key={item.day} className="flex h-full items-end justify-center gap-1 border-b">
-                <div className="w-2 rounded-t bg-primary/50" style={{ height: `${(item.entry / chartMax) * 100}%` }} />
-                <div className="w-2 rounded-t bg-primary" style={{ height: `${(item.exit / chartMax) * 100}%` }} />
+                <div className="w-2 rounded-t bg-primary/50" style={{ height: `${(Number(item.entry) / chartMax) * 100}%` }} />
+                <div className="w-2 rounded-t bg-primary" style={{ height: `${(Number(item.exit) / chartMax) * 100}%` }} />
               </div>
             ))}
           </div>
           <table className="w-full text-sm">
             <caption className="sr-only">Tabla de entradas y salidas por día UTC</caption>
             <thead><tr><th scope="col" className="text-left">Día UTC</th><th scope="col" className="text-right">Entradas</th><th scope="col" className="text-right">Salidas</th></tr></thead>
-            <tbody>{metrics.activity.map((item) => <tr key={item.day} className="border-t"><th scope="row" className="py-2 text-left font-normal">{item.day}</th><td className="text-right tabular-nums">{item.entry}</td><td className="text-right tabular-nums">{item.exit}</td></tr>)}</tbody>
+            <tbody>{metrics.activity.map((item) => <tr key={item.day} className="border-t"><th scope="row" className="py-2 text-left font-normal">{item.day}</th><td className="text-right wrap-anywhere tabular-nums">{item.entry}</td><td className="text-right wrap-anywhere tabular-nums">{item.exit}</td></tr>)}</tbody>
           </table>
         </section>
       )}

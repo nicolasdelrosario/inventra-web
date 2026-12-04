@@ -10,6 +10,7 @@ import {
   stock,
   warehouses,
 } from "@/server/db/schema";
+import { decodeIntegerTotal } from "@/server/db/utils";
 
 export async function getDashboardMetrics(
   companyId: string,
@@ -70,7 +71,7 @@ export async function getDashboardMetrics(
         .select({
           day: sql<string>`to_char(date_trunc('day', ${movements.createdAt} AT TIME ZONE 'UTC'), 'YYYY-MM-DD')`,
           type: movements.type,
-          quantity: sql<number>`sum(${movementItems.quantity})::int`,
+          quantity: sql`sum(${movementItems.quantity})::text`.mapWith(decodeIntegerTotal),
         })
         .from(movements)
         .innerJoin(

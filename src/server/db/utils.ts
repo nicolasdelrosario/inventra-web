@@ -13,6 +13,11 @@ import { DATABASE_PREFIX } from "@/core/constants";
  */
 export const pgTable = pgTableCreator((name) => `${DATABASE_PREFIX}_${name}`);
 
+export function decodeIntegerTotal(value: string): number | string {
+  const total = Number(value);
+  return Number.isSafeInteger(total) ? total : value;
+}
+
 export function takeFirstOrNull<TData>(data: TData[]) {
   return data[0] ?? null;
 }

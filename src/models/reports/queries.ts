@@ -14,6 +14,7 @@ import {
   stock,
   warehouses,
 } from "@/server/db/schema";
+import { decodeIntegerTotal } from "@/server/db/utils";
 
 const origin = alias(warehouses, "report_origin");
 const destination = alias(warehouses, "report_destination");
@@ -219,7 +220,7 @@ export async function getReportRows(
     );
   }
 
-  const quantity = sql<number>`coalesce(sum(${stock.quantity}), 0)::int`;
+  const quantity = sql`coalesce(sum(${stock.quantity}), 0)::text`.mapWith(decodeIntegerTotal);
   const conditions = and(
     eq(stock.companyId, companyId),
     productFilter,

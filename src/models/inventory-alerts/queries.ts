@@ -19,7 +19,7 @@ export async function getInventoryAlertConditions(
     .select({
       productId: products.id,
       productName: products.name,
-      quantity: sql<number>`coalesce(sum(${stock.quantity}), 0)::int`,
+      quantity: sql`coalesce(sum(${stock.quantity}), 0)`.mapWith(Number),
       minStock: products.minStock,
     })
     .from(products)
