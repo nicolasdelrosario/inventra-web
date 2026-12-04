@@ -16,6 +16,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { formatDate } from "@/lib/format";
+import { formatLotDate } from "@/models/lots/calendar";
 import { LotsService } from "@/models/lots/mvc/service";
 import { ProductsService } from "@/models/products/mvc/service";
 import { WarehousesService } from "@/models/warehouses/mvc/service";
@@ -162,7 +163,7 @@ export function getLotsTableColumns({
       ),
       cell: ({ cell }) => {
         const value = cell.getValue<Date | null>();
-        return value ? formatDate(value) : "—";
+        return value ? formatLotDate(value) : "—";
       },
       meta: {
         label: "Fecha fabricación",
@@ -180,7 +181,7 @@ export function getLotsTableColumns({
       ),
       cell: ({ cell }) => {
         const value = cell.getValue<Date | null>();
-        return value ? formatDate(value) : "—";
+        return value ? formatLotDate(value) : "—";
       },
       meta: {
         label: "Fecha vencimiento",

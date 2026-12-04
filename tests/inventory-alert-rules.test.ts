@@ -8,6 +8,7 @@ import {
   getLotAlertType,
   isStockLow,
 } from "../src/models/inventory-alerts/alert-rules";
+import { currentLotCalendarDate, lotCalendarDay } from "../src/models/lots/calendar";
 
 test("stock threshold is strict and supports a zero balance", () => {
   assert.equal(isStockLow(4, 5), true);
@@ -15,24 +16,31 @@ test("stock threshold is strict and supports a zero balance", () => {
   assert.equal(isStockLow(0, 1), true);
 });
 
-test("lot expiry window uses UTC calendar days and includes day 30", () => {
-  const now = new Date("2026-11-01T18:00:00.000Z");
-  assert.equal(getLotAlertType(null, now), null);
+test("lot expiry window uses Lima calendar days and includes day 30", () => {
+  const today = lotCalendarDay(currentLotCalendarDate(new Date("2026-11-02T04:59:59.999Z")));
+  assert.equal(getLotAlertType(null, today), null);
   assert.equal(
-    getLotAlertType(new Date("2026-10-31T00:00:00.000Z"), now),
+    getLotAlertType(new Date("2026-10-31T00:00:00.000Z"), today),
     "lot_expired"
   );
   assert.equal(
-    getLotAlertType(new Date("2026-11-01T23:59:00.000Z"), now),
+    getLotAlertType(new Date("2026-11-01T23:59:00.000Z"), today),
     "lot_expiring"
   );
   assert.equal(
-    getLotAlertType(new Date("2026-12-01T00:00:00.000Z"), now),
+    getLotAlertType(new Date("2026-12-01T00:00:00.000Z"), today),
     "lot_expiring"
   );
   assert.equal(
-    getLotAlertType(new Date("2026-12-02T00:00:00.000Z"), now),
+    getLotAlertType(new Date("2026-12-02T00:00:00.000Z"), today),
     null
+  );
+  assert.equal(
+    getLotAlertType(
+      new Date("2026-11-01T00:00:00.000Z"),
+      lotCalendarDay(currentLotCalendarDate(new Date("2026-11-02T05:00:00.000Z")))
+    ),
+    "lot_expired"
   );
 });
 

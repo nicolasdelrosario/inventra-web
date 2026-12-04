@@ -1,3 +1,5 @@
+import { lotCalendarDay } from "@/models/lots/calendar";
+
 export type LotCandidate = {
   id: string;
   currentQuantity: number;
@@ -8,7 +10,7 @@ export type LotCandidate = {
 export function allocateLots(candidates: LotCandidate[], quantity: number) {
   const ordered = [...candidates].sort((a, b) => {
     if (a.expirationDate && b.expirationDate) {
-      const expirationOrder = a.expirationDate.getTime() - b.expirationDate.getTime();
+      const expirationOrder = lotCalendarDay(a.expirationDate) - lotCalendarDay(b.expirationDate);
       if (expirationOrder) return expirationOrder;
     } else if (a.expirationDate) return -1;
     else if (b.expirationDate) return 1;

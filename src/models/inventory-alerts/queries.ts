@@ -4,6 +4,7 @@ import {
   getLotAlertType,
   isStockLow,
 } from "@/models/inventory-alerts/alert-rules";
+import { currentLotCalendarDate, lotCalendarDay } from "@/models/lots/calendar";
 import { db } from "@/server/db";
 import { lots, products, stock } from "@/server/db/schema";
 
@@ -58,6 +59,7 @@ export async function getInventoryAlertConditions(
       )
     );
 
+  const today = lotCalendarDay(currentLotCalendarDate(now));
   return [
     ...lowStock
       .filter((row) => isStockLow(row.quantity, row.minStock))
@@ -69,7 +71,7 @@ export async function getInventoryAlertConditions(
         minStock: row.minStock,
       })),
     ...lotsWithStock.flatMap((lot) => {
-      const type = getLotAlertType(lot.expirationDate, now);
+      const type = getLotAlertType(lot.expirationDate, today);
       return type
         ? [
             {

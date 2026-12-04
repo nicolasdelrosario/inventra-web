@@ -186,12 +186,14 @@ test(
       assert.equal(stockRows.length, 3);
 
       const now = new Date();
-      const utcToday = Date.UTC(
-        now.getUTCFullYear(),
-        now.getUTCMonth(),
-        now.getUTCDate()
-      );
-      const expirationDate = new Date(utcToday + 30 * 24 * 60 * 60 * 1000);
+      const dateInLima = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "America/Lima",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).format(now);
+      const expirationDate = new Date(`${dateInLima}T00:00:00.000Z`);
+      expirationDate.setUTCDate(expirationDate.getUTCDate() + 30);
       const [expiringLot] = await db
         .insert(schema.lots)
         .values({

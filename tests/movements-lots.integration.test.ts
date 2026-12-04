@@ -43,11 +43,12 @@ test("movement lot allocation is FEFO/FIFO, atomic on shortage, transferable and
       }
     }
 
-    const [{ db }, schema, { MovementsService }, { MovementReason, MovementType, UserRole }] = await Promise.all([
+    const [{ db }, schema, { MovementsService }, { MovementReason, MovementType, UserRole }, { StocksService }] = await Promise.all([
       import("../src/server/db"),
       import("../src/server/db/schema"),
       import("../src/models/movements/mvc/service"),
       import("../src/core/constants"),
+      import("../src/models/stocks/mvc/service"),
     ]);
     appDb = db;
 
@@ -113,15 +114,23 @@ test("movement lot allocation is FEFO/FIFO, atomic on shortage, transferable and
       day: "2-digit",
     }).format(new Date(now));
     const expirationOnDayOffset = (offset: number) => {
-      const date = new Date(`${todayInLima}T12:00:00.000Z`);
+      const date = new Date(`${todayInLima}T00:00:00.000Z`);
       date.setUTCDate(date.getUTCDate() + offset);
-      return new Date(`${date.toISOString().slice(0, 10)}T05:00:00.000Z`);
+      return date;
     };
     const expired = await addLot("expired", 7, expirationOnDayOffset(-1), new Date(now - 5_000));
-    await addLot("soon", 2, expirationOnDayOffset(1), new Date(now - 4_000));
+    await addLot("today", 2, expirationOnDayOffset(0), new Date(now - 4_000));
     await addLot("later", 4, expirationOnDayOffset(20), new Date(now - 3_000));
     await addLot("undated-old", 2, null, new Date(now - 2_000));
     await addLot("undated-new", 3, null, new Date(now - 1_000));
+
+    const balance = await StocksService.getBalance({
+      productId: product.id,
+      variantId: variant.id,
+      warehouseId: origin.id,
+    }, company.id);
+    assert.equal(balance.quantity, 18);
+    assert.equal(balance.transferableQuantity, 11);
 
     const exit = (quantity: number) => MovementsService.create({
       type: MovementType.EXIT,
@@ -136,7 +145,7 @@ test("movement lot allocation is FEFO/FIFO, atomic on shortage, transferable and
       [company.id]
     );
     assert.deepEqual(firstAllocation.rows, [
-      { lot_number: "soon", quantity: 2 },
+      { lot_number: "today", quantity: 2 },
       { lot_number: "later", quantity: 1 },
     ]);
 

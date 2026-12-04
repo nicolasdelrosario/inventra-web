@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { MarkAlertReadButton } from "@/models/inventory-alerts/components/mark-alert-read-button";
 import { InventoryAlertsService } from "@/models/inventory-alerts/mvc/service";
+import { formatLotDate } from "@/models/lots/calendar";
 
 type Alerts = Awaited<ReturnType<typeof InventoryAlertsService.list>>;
 
@@ -10,7 +11,7 @@ function getAlertText(alert: Alerts[number]) {
     return `Stock bajo: ${alert.quantity ?? 0} disponibles; mínimo ${alert.minStock ?? 0}.`;
   }
 
-  const date = alert.expirationDate?.toLocaleDateString() ?? "sin fecha";
+  const date = formatLotDate(alert.expirationDate) || "sin fecha";
   return alert.type === "lot_expired"
     ? `Lote ${alert.lotNumber} vencido el ${date} (${alert.quantity} unidades).`
     : `Lote ${alert.lotNumber} vence el ${date} (${alert.quantity} unidades).`;

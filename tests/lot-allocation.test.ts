@@ -19,3 +19,23 @@ test("FEFO precedes undated FIFO lots and splits quantities", () => {
   );
   assert.equal(allocateLots([], 1), null);
 });
+
+test("FEFO breaks ties by creation date within the same expiry day", () => {
+  assert.deepEqual(
+    allocateLots([
+      {
+        id: "newer",
+        currentQuantity: 1,
+        expirationDate: new Date("2026-12-01T00:00:00.000Z"),
+        createdAt: new Date("2026-11-02"),
+      },
+      {
+        id: "older",
+        currentQuantity: 1,
+        expirationDate: new Date("2026-12-01T17:00:00.000Z"),
+        createdAt: new Date("2026-11-01"),
+      },
+    ], 1),
+    [{ id: "older", quantity: 1 }]
+  );
+});

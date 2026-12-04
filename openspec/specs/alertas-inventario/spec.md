@@ -87,3 +87,17 @@ El sistema SHALL reconciliar alertas al abrir las superficies de alertas, notifi
 
 - **WHEN** se compara la reconciliación con un conjunto determinista documentado de condiciones y tenant
 - **THEN** la verificación SHALL informar volumen y número de consultas antes/después, sin afirmar un umbral de duración no medido
+
+### Requirement: Calendario para alertas de vencimiento
+
+El sistema SHALL clasificar las alertas de vencimiento comparando la fecha registrada del lote con el día civil actual de `America/Lima`. La fecha actual y el día 30 siguiente SHALL estar incluidos en la ventana de próximo vencimiento.
+
+#### Scenario: Cambio de fecha en Lima
+
+- **WHEN** un lote con saldo vence el día actual de Lima y el calendario UTC ya indica el día siguiente
+- **THEN** la alerta sigue siendo de próximo vencimiento hasta que empiece el siguiente día en Lima
+
+#### Scenario: Límite de 30 días
+
+- **WHEN** la fecha registrada de un lote con saldo está a 30 días calendario del día actual de Lima
+- **THEN** el sistema muestra una alerta de próximo vencimiento
