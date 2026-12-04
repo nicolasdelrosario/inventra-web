@@ -11,7 +11,7 @@ import {
   lte,
 } from "drizzle-orm";
 
-import { ServiceError } from "@/core/errors";
+import { ConflictError, ServiceError } from "@/core/errors";
 import { filterColumns, parseNumericFilter } from "@/lib/filter-columns";
 import { idParamsSchema } from "@/lib/schemas";
 import { filterLotDate } from "@/models/lots/date-filters";
@@ -29,6 +29,7 @@ import {
   productVariants,
   warehouses,
 } from "@/server/db/schema";
+import { isForeignKeyViolation } from "@/server/db/utils";
 
 export abstract class LotsService {
   static async get(companyId: string) {
@@ -312,42 +313,46 @@ export abstract class LotsService {
   }
 
   static async delete(id: string, companyId: string) {
-    const [lot] = await db.transaction(async (tx) => {
-      const [existing] = await tx
+    const [lot] = await this.deleteMany([id], companyId);
+    return lot!;
+  }
+
+  static async deleteMany(ids: string[], companyId: string) {
+    const selectedIds = [...new Set(ids.map((id) => id.toLowerCase()))];
+    const scope = and(inArray(lots.id, selectedIds), eq(lots.companyId, companyId));
+    const notFound = selectedIds.length === 1
+      ? "Lote no encontrado"
+      : "Uno o más lotes de la selección no están disponibles.";
+    const conflict = "Se conservó la selección porque algún lote tiene saldo o historial. Retira ese lote de la selección para continuar.";
+
+    return db.transaction(async (tx) => {
+      const selected = await tx
         .select()
         .from(lots)
-        .where(and(eq(lots.id, id), eq(lots.companyId, companyId)))
+        .where(scope)
+        .orderBy(asc(lots.createdAt), asc(lots.id))
         .for("update");
-      if (!existing) throw new ServiceError("Lote no encontrado");
+      if (selected.length !== selectedIds.length) throw new ServiceError(notFound);
+      if (selected.some((lot) => lot.currentQuantity !== 0)) throw new ConflictError(conflict);
 
       const [movementReference] = await tx
         .select({ id: movementItems.id })
         .from(movementItems)
-        .where(eq(movementItems.lotId, id))
+        .where(inArray(movementItems.lotId, selectedIds))
         .limit(1);
       const [kardexReference] = await tx
         .select({ id: kardex.id })
         .from(kardex)
-        .where(eq(kardex.lotId, id))
+        .where(inArray(kardex.lotId, selectedIds))
         .limit(1);
-      if (
-        existing.currentQuantity > 0 ||
-        movementReference ||
-        kardexReference
-      ) {
-        throw new ServiceError(
-          "No se puede eliminar un lote con saldo o historial"
-        );
-      }
+      if (movementReference || kardexReference) throw new ConflictError(conflict);
 
-      return tx
-        .delete(lots)
-        .where(and(eq(lots.id, id), eq(lots.companyId, companyId)))
-        .returning();
+      const deleted = await tx.delete(lots).where(scope).returning().catch((error: unknown) => {
+        if (isForeignKeyViolation(error)) throw new ConflictError(conflict);
+        throw error;
+      });
+      if (deleted.length !== selectedIds.length) throw new ServiceError(notFound);
+      return deleted;
     });
-
-    if (!lot) throw new ServiceError("Lote no encontrado o error al eliminar");
-
-    return lot;
   }
 }

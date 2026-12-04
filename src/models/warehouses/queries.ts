@@ -76,17 +76,10 @@ export function useDeleteWarehouses() {
 
   return useMutation({
     mutationFn: async (ids: string[]) => {
-      await Promise.all(
-        ids.map(async (id) => {
-          const res = await api.v1.warehouses({ id }).delete();
-
-          if (res.error) {
-            throw new Error(
-              getApiErrorMessage(res.error, "Error al eliminar el proveedor")
-            );
-          }
-        })
-      );
+      const res = await api.v1.warehouses.bulk.delete({ ids });
+      if (res.error) {
+        throw new Error(getApiErrorMessage(res.error, "Error al eliminar los almacenes seleccionados"));
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["warehouses"] });

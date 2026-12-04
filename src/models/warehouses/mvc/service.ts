@@ -11,7 +11,7 @@ import {
   lte,
 } from "drizzle-orm";
 
-import { ServiceError } from "@/core/errors";
+import { ConflictError, ServiceError } from "@/core/errors";
 import { filterColumns } from "@/lib/filter-columns";
 import { enforceDemoQuota } from "@/models/demo/quotas";
 import {
@@ -21,6 +21,7 @@ import {
 } from "@/models/warehouses/schemas";
 import { db } from "@/server/db";
 import { memberships, users, warehouses } from "@/server/db/schema";
+import { isForeignKeyViolation } from "@/server/db/utils";
 
 export abstract class WarehousesService {
   private static async validateResponsibleUser(
@@ -197,13 +198,32 @@ export abstract class WarehousesService {
   }
 
   static async delete(id: string, companyId: string) {
-    const [deleted] = await db
-      .delete(warehouses)
-      .where(and(eq(warehouses.id, id), eq(warehouses.companyId, companyId)))
-      .returning();
+    const [warehouse] = await this.deleteMany([id], companyId);
+    return warehouse!;
+  }
 
-    if (!deleted) throw new ServiceError("Almacén no encontrado");
+  static async deleteMany(ids: string[], companyId: string) {
+    const selectedIds = [...new Set(ids.map((id) => id.toLowerCase()))];
+    const scope = and(inArray(warehouses.id, selectedIds), eq(warehouses.companyId, companyId));
+    const notFound = selectedIds.length === 1
+      ? "Almacén no encontrado"
+      : "Uno o más almacenes de la selección no están disponibles.";
 
-    return deleted;
+    return db.transaction(async (tx) => {
+      const selected = await tx.select({ id: warehouses.id }).from(warehouses)
+        .where(scope).orderBy(asc(warehouses.id)).for("update");
+      if (selected.length !== selectedIds.length) throw new ServiceError(notFound);
+
+      const deleted = await tx.delete(warehouses).where(scope).returning().catch((error: unknown) => {
+        if (isForeignKeyViolation(error)) {
+          throw new ConflictError(
+            "Se conservó la selección porque algún almacén tiene registros de stock, lotes, órdenes de compra o historial. Puedes desactivarlo desde Editar."
+          );
+        }
+        throw error;
+      });
+      if (deleted.length !== selectedIds.length) throw new ServiceError(notFound);
+      return deleted;
+    });
   }
 }

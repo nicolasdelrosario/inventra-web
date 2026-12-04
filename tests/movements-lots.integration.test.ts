@@ -43,12 +43,13 @@ test("movement lot allocation is FEFO/FIFO, atomic on shortage, transferable and
       }
     }
 
-    const [{ db }, schema, { MovementsService }, { MovementReason, MovementType, UserRole }, { StocksService }] = await Promise.all([
+    const [{ db }, schema, { MovementsService }, { MovementReason, MovementType, UserRole }, { StocksService }, { LotsService }] = await Promise.all([
       import("../src/server/db"),
       import("../src/server/db/schema"),
       import("../src/models/movements/mvc/service"),
       import("../src/core/constants"),
       import("../src/models/stocks/mvc/service"),
+      import("../src/models/lots/mvc/service"),
     ]);
     appDb = db;
 
@@ -240,6 +241,34 @@ test("movement lot allocation is FEFO/FIFO, atomic on shortage, transferable and
       [company.id, concurrentProduct.id]
     );
     assert.deepEqual(concurrentBalance.rows[0], { stock_quantity: 1, lot_quantity: 1 });
+
+    const raceLot = await addLot("entry-or-delete", 0, null, new Date());
+    const spareLot = await addLot("second-delete-candidate", 0, null, new Date());
+    const location = { productId: product.id, variantId: variant.id, warehouseId: origin.id };
+    const beforeRace = await StocksService.getBalance(location, company.id);
+    const [deletion, entry] = await Promise.allSettled([
+      LotsService.deleteMany([raceLot.id, spareLot.id], company.id),
+      MovementsService.create({
+        type: MovementType.ENTRY,
+        reason: MovementReason.PURCHASE,
+        warehouseDestinationId: origin.id,
+        items: [{ productId: product.id, variantId: variant.id, lotId: raceLot.id, quantity: 2, unitCostCents: 1 }],
+      }, company.id, user.id),
+    ]);
+    assert.notEqual(deletion.status, entry.status);
+    const afterRace = await StocksService.getBalance(location, company.id);
+    const raceLots = await client.query("select id, current_quantity from lots where id = any($1::uuid[])", [[raceLot.id, spareLot.id]]);
+    const raceHistory = await client.query("select count(*)::int as count from kardex where lot_id = $1", [raceLot.id]);
+    if (entry.status === "fulfilled") {
+      assert.equal(raceLots.rowCount, 2);
+      assert.equal(raceLots.rows.find(({ id }) => id === raceLot.id)?.current_quantity, 2);
+      assert.equal(afterRace.quantity, beforeRace.quantity + 2);
+      assert.equal(raceHistory.rows[0].count, 1);
+    } else {
+      assert.equal(raceLots.rowCount, 0);
+      assert.equal(afterRace.quantity, beforeRace.quantity);
+      assert.equal(raceHistory.rows[0].count, 0);
+    }
   } finally {
     if (appDb) {
       await client.query("delete from audit_events where company_id in (select id from companies where name=$1)", [marker]);

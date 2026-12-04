@@ -3,7 +3,7 @@ import { ReasonPhrases, StatusCodes } from "http-status-codes";
 
 import { errorHandler } from "@/app/api/[[...slugs]]/error-handler";
 import { Permission } from "@/lib/rbac/permissions";
-import { idParamsSchema } from "@/lib/schemas";
+import { bulkDeleteIdsSchema, idParamsSchema } from "@/lib/schemas";
 import { LotsService } from "@/models/lots/mvc/service";
 import { createLotSchema, updateLotSchema } from "@/models/lots/schemas";
 import { authPlugin } from "@/server/plugins/auth";
@@ -85,6 +85,23 @@ export const lotsController = new Elysia({
     }
   )
 
+  .delete(
+    "/bulk",
+    async (ctx) => {
+      if (!ctx.session?.companyId)
+        return ctx.status(StatusCodes.UNAUTHORIZED, {
+          message: ReasonPhrases.UNAUTHORIZED,
+        });
+
+      await LotsService.deleteMany(ctx.body.ids, ctx.session.companyId);
+      return ctx.status(StatusCodes.NO_CONTENT);
+    },
+    {
+      requirePermission: Permission.DELETE_BATCH,
+      body: bulkDeleteIdsSchema,
+      detail: { summary: "Eliminar una selección de lotes" },
+    }
+  )
   .delete(
     "/:id",
     async (ctx) => {

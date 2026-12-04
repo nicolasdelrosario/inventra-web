@@ -606,6 +606,13 @@ test(
       await assert.rejects(ProductsService.delete(costProduct!.id, companyA.id, userA.id), /Se conservó la selección/);
       await assert.rejects(ProductVariantsService.delete(costVariant!.id, companyA.id), /Se conservó la selección/);
       await assert.rejects(WarehousesService.delete(warehouseA.id, companyA.id));
+      const [spareWarehouse] = await db.insert(schema.warehouses).values({
+        companyId: companyA.id, name: `Libre para borrar ${marker}`,
+      }).returning();
+      assert.ok(spareWarehouse);
+      await assert.rejects(WarehousesService.deleteMany([spareWarehouse.id, warehouseA.id], companyA.id), /Se conservó la selección/);
+      await assert.rejects(WarehousesService.deleteMany([spareWarehouse.id, warehouseB.id], companyA.id), /no están disponibles/);
+      assert.deepEqual((await WarehousesService.deleteMany([spareWarehouse.id], companyA.id)).map(({ id }) => id), [spareWarehouse.id]);
 
       {
         const { and, eq, inArray } = await import("drizzle-orm");
@@ -963,6 +970,13 @@ test(
       assert.ok(lotHistory.some((row) => row.warehouseId === warehouseA.id && row.lotId === metadataLot.id));
       assert.ok(lotHistory.some((row) => row.warehouseId === warehouseA2.id && row.lotId === destinationLot.id));
       await assert.rejects(LotsService.delete(metadataLot.id, companyA.id), /saldo o historial/);
+      const spareLot = await LotsService.create(createLotSchema.parse({
+        productId: productA.id, variantId: variantA.id, warehouseId: warehouseA.id,
+        lotNumber: `libre-${marker}`, manufactureDate: null, expirationDate: null,
+      }), companyA.id);
+      await assert.rejects(LotsService.deleteMany([spareLot.id, metadataLot.id], companyA.id), /saldo o historial/);
+      await assert.rejects(LotsService.deleteMany([spareLot.id, lotB.id], companyA.id), /no están disponibles/);
+      assert.deepEqual((await LotsService.deleteMany([spareLot.id], companyA.id)).map(({ id }) => id), [spareLot.id]);
       const beforeLotMetadataUpdate = await LotsService.getById(destinationLot.id, companyA.id);
       await LotsService.update(destinationLot.id, updateLotSchema.parse({
         lotNumber: `${metadataLot.lotNumber}-renamed`, manufactureDate: null, expirationDate: null,

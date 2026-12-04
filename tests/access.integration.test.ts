@@ -145,6 +145,8 @@ test(
         { movementsController },
         { productsController },
         { productVariantsController },
+        { lotsController },
+        { warehousesController },
         { authPlugin },
         { AuthService },
         { MembershipsService },
@@ -160,6 +162,8 @@ test(
         import("../src/models/movements/mvc/controller"),
         import("../src/models/products/mvc/controller"),
         import("../src/models/product-variants/mvc/controller"),
+        import("../src/models/lots/mvc/controller"),
+        import("../src/models/warehouses/mvc/controller"),
         import("../src/server/plugins/auth"),
         import("../src/models/auth/mvc/service"),
         import("../src/models/memberships/mvc/service"),
@@ -174,7 +178,9 @@ test(
         .use(stocksController)
         .use(movementsController)
         .use(productsController)
-        .use(productVariantsController);
+        .use(productVariantsController)
+        .use(lotsController)
+        .use(warehousesController);
       const request = (
         path: string,
         init?: RequestInit,
@@ -649,7 +655,7 @@ test(
         headers: { cookie: viewerCookie },
       });
       assert.equal(deniedDelete.status, 403, "viewer cannot delete memberships");
-      for (const path of ["/products/bulk", "/product-variants/bulk"]) {
+      for (const path of ["/products/bulk", "/product-variants/bulk", "/lots/bulk", "/warehouses/bulk"]) {
         const denied = await request(path, {
           method: "DELETE",
           headers: { cookie: viewerCookie, "content-type": "application/json" },

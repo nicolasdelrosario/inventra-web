@@ -3,7 +3,7 @@ import { ReasonPhrases, StatusCodes } from "http-status-codes";
 
 import { errorHandler } from "@/app/api/[[...slugs]]/error-handler";
 import { Permission } from "@/lib/rbac/permissions";
-import { idParamsSchema } from "@/lib/schemas";
+import { bulkDeleteIdsSchema, idParamsSchema } from "@/lib/schemas";
 import { WarehousesService } from "@/models/warehouses/mvc/service";
 import {
   createWarehouseSchema,
@@ -91,6 +91,23 @@ export const warehousesController = new Elysia({
     }
   )
 
+  .delete(
+    "/bulk",
+    async (ctx) => {
+      if (!ctx.session?.companyId)
+        return ctx.status(StatusCodes.UNAUTHORIZED, {
+          message: ReasonPhrases.UNAUTHORIZED,
+        });
+
+      await WarehousesService.deleteMany(ctx.body.ids, ctx.session.companyId);
+      return ctx.status(StatusCodes.NO_CONTENT);
+    },
+    {
+      requirePermission: Permission.DELETE_WAREHOUSE,
+      body: bulkDeleteIdsSchema,
+      detail: { summary: "Eliminar una selección de almacenes" },
+    }
+  )
   .delete(
     "/:id",
     async (ctx) => {

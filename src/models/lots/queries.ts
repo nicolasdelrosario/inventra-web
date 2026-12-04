@@ -54,15 +54,10 @@ export function useDeleteLots() {
 
   return useMutation({
     mutationFn: async (ids: string[]) => {
-      await Promise.all(
-        ids.map(async (id) => {
-          const res = await api.v1.lots({ id }).delete();
-          if (res.error)
-            throw new Error(
-              getApiErrorMessage(res.error, "Error al eliminar lote")
-            );
-        })
-      );
+      const res = await api.v1.lots.bulk.delete({ ids });
+      if (res.error) {
+        throw new Error(getApiErrorMessage(res.error, "Error al eliminar los lotes seleccionados"));
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["lots"] });
