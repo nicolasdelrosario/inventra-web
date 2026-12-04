@@ -21,6 +21,17 @@ export const useProducts = createQuery({
   },
 });
 
+export const useProductOptions = createQuery({
+  queryKey: ["products", "options"],
+  fetcher: async (query: { id?: string; q?: string }, { signal }) => {
+    const res = await api.v1.products.options.get({ query, fetch: { signal } });
+    if (res.error) {
+      throw new Error(getApiErrorMessage(res.error, "Error al buscar productos"));
+    }
+    return res.data;
+  },
+});
+
 export function useCreateProduct() {
   const queryClient = useQueryClient();
 

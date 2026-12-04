@@ -16,10 +16,17 @@ async (page) => {
   let movementRequests = 0;
   const requests = [];
   const fixtures = {
-    "/api/v1/products": () => [{ id: position.productId, name: "Producto de prueba", hasLots: true }],
+    "/api/v1/products/options": (query) => {
+      const term = query.get("q");
+      const product = { id: position.productId, name: "Producto de prueba", sku: "PROD-123", hasLots: true };
+      if (query.has("id") || term === "VAR-123") return [product];
+      return term ? [] : [product, ...Array.from({ length: 19 }, (_, index) => ({
+        id: `item-${index}`, name: `Otro producto ${index}`, sku: `ALT-${index}`, hasLots: false,
+      }))];
+    },
     ["/api/v1/product-variants/" + position.productId]: () => [
-      { id: position.variantId, name: "Estándar", costPriceCents: 1250 },
-      { id: "55410dbc-98e2-4235-be04-4efd11d8192c", name: "Otra variante", costPriceCents: 0 },
+      { id: position.variantId, name: "Estándar", sku: "VAR-123", costPriceCents: 1250 },
+      { id: "55410dbc-98e2-4235-be04-4efd11d8192c", name: "Otra variante", sku: "VAR-456", costPriceCents: 0 },
     ],
     "/api/v1/warehouses": () => [{ id: position.warehouseId, name: "Depósito de prueba" }],
     "/api/v1/movements/lot-options": () => createdLot ? [createdLot] : [],
@@ -27,7 +34,10 @@ async (page) => {
   const fixtureRoute = (url) => url.origin === address.origin && Object.hasOwn(fixtures, url.pathname);
   const lots = address.origin + "/api/v1/lots";
   const movements = address.origin + "/api/v1/movements";
-  await page.route(fixtureRoute, (route) => route.fulfill({ json: fixtures[new URL(route.request().url()).pathname]() }));
+  await page.route(fixtureRoute, (route) => {
+    const url = new URL(route.request().url());
+    return route.fulfill({ json: fixtures[url.pathname](url.searchParams) });
+  });
   await page.route(lots, (route) => {
     if (route.request().method() !== "POST") return route.continue();
     const submitted = route.request().postDataJSON();
@@ -48,10 +58,24 @@ async (page) => {
     await page.reload();
     await page.getByRole("button", { name: "Nuevo movimiento", exact: true }).click();
     const entry = page.getByRole("dialog", { name: "Registrar movimiento" });
-    for (const [label, option] of [["Almacén destino", "Depósito de prueba"], ["Producto", "Producto de prueba"], ["Variante", "Estándar"]]) {
-      await entry.getByRole("combobox", { name: label, exact: true }).click();
-      await page.getByRole("option", { name: option, exact: true }).click();
-    }
+    await entry.getByRole("combobox", { name: "Almacén destino", exact: true }).click();
+    await page.getByRole("option", { name: "Depósito de prueba", exact: true }).click();
+    await entry.getByRole("button", { name: "Producto", exact: true }).press("Enter");
+    const productSearch = page.getByRole("combobox", { name: "Buscar producto", exact: true });
+    await page.getByRole("option", { name: /Producto de prueba.*PROD-123/ }).waitFor();
+    await page.getByRole("listbox").hover();
+    await page.mouse.wheel(0, 300);
+    await page.waitForFunction(() => document.querySelector('[data-slot="command-list"]')?.scrollTop > 0);
+    await productSearch.fill("sin coincidencias");
+    await page.getByText("No se encontraron coincidencias.", { exact: true }).waitFor();
+    await productSearch.fill("VAR-123");
+    await page.getByRole("option", { name: /Producto de prueba.*PROD-123/ }).waitFor();
+    await productSearch.press("Enter");
+    await entry.getByRole("button", { name: "Variante", exact: true }).press("Enter");
+    const variantSearch = page.getByRole("combobox", { name: "Buscar variante", exact: true });
+    await variantSearch.fill("VAR-123");
+    await page.getByRole("option", { name: /Estándar.*VAR-123/ }).waitFor();
+    await variantSearch.press("Enter");
     const quantity = entry.getByRole("spinbutton", { name: "Cantidad", exact: true });
     await quantity.fill("3");
     const cost = entry.getByRole("spinbutton", { name: "Costo unitario (S/)", exact: true });
@@ -76,8 +100,8 @@ async (page) => {
     }
     await entry.getByRole("combobox", { name: "Lote", exact: true }).click();
     await page.getByRole("option", { name: "LOTE-CORREGIDO", exact: true }).click();
-    await entry.getByRole("combobox", { name: "Variante", exact: true }).click();
-    await page.getByRole("option", { name: "Otra variante", exact: true }).click();
+    await entry.getByRole("button", { name: "Variante", exact: true }).click();
+    await page.getByRole("option", { name: /Otra variante.*VAR-456/ }).click();
     if (await cost.inputValue() !== "" || await quantity.inputValue() !== "3") {
       throw new Error("Cambiar la variante debe limpiar el costo y conservar la cantidad");
     }

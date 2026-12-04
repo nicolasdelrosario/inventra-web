@@ -20,6 +20,11 @@ import { type Product } from "@/server/db/schema";
 const maxInteger = 2_147_483_647;
 const stockThresholdSchema = z.number().int().min(0).max(maxInteger);
 
+export const productOptionsQuerySchema = z.object({
+  id: z.uuid().optional(),
+  q: z.string().trim().max(200).refine((term) => !term.includes("\0")).optional(),
+});
+
 export const productsSearchParamsCache = createSearchParamsCache({
   filterFlag: parseAsStringEnum(
     flagConfig.featureFlags.map((flag) => flag.value)

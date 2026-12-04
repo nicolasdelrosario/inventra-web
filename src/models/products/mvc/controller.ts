@@ -8,6 +8,7 @@ import { bulkDeleteIdsSchema, idParamsSchema } from "@/lib/schemas";
 import { ProductsService } from "@/models/products/mvc/service";
 import {
   createProductSchema,
+  productOptionsQuerySchema,
   updateProductSchema,
 } from "@/models/products/schemas";
 import { authPlugin } from "@/server/plugins/auth";
@@ -37,6 +38,23 @@ export const productsController = new Elysia({
         summary: "Obtener productos",
         description: "Obtiene todos los productos de la empresa actual.",
       },
+    }
+  )
+
+  .get(
+    "/options",
+    async (ctx) => {
+      if (!ctx.session?.companyId)
+        return ctx.status(StatusCodes.UNAUTHORIZED, {
+          message: ReasonPhrases.UNAUTHORIZED,
+        });
+
+      return ProductsService.getOptions(ctx.session.companyId, ctx.query);
+    },
+    {
+      requirePermission: Permission.READ_PRODUCT,
+      query: productOptionsQuerySchema,
+      detail: { summary: "Buscar opciones de productos activos" },
     }
   )
 

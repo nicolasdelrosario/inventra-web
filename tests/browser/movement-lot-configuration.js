@@ -13,8 +13,8 @@ async (page) => {
   let hasLots = true;
   const requests = [];
   const fixtures = {
-    "/api/v1/products": () => [{ id: productId, name: "Producto de prueba", hasLots }],
-    ["/api/v1/product-variants/" + productId]: () => [{ id: variantId, name: "Variante de prueba" }],
+    "/api/v1/products/options": () => [{ id: productId, name: "Producto de prueba", sku: "PROD-123", hasLots }],
+    ["/api/v1/product-variants/" + productId]: () => [{ id: variantId, name: "Variante de prueba", sku: "VAR-123" }],
     "/api/v1/warehouses": () => [{ id: warehouseId, name: "Almacén de prueba" }],
     "/api/v1/movements/lot-options": () => [{ id: lotId, lotNumber: "LOTE-PRUEBA" }],
   };
@@ -35,11 +35,13 @@ async (page) => {
     await page.reload();
     await page.getByRole("button", { name: "Nuevo movimiento", exact: true }).click();
     const sheet = page.getByRole("dialog", { name: "Registrar movimiento" });
-    for (const [label, option] of [
-      ["Almacén destino", "Almacén de prueba"], ["Producto", "Producto de prueba"],
-      ["Variante", "Variante de prueba"], ["Lote", "LOTE-PRUEBA"],
+    for (const [role, label, option] of [
+      ["combobox", "Almacén destino", "Almacén de prueba"],
+      ["button", "Producto", "Producto de prueba PROD-123"],
+      ["button", "Variante", "Variante de prueba VAR-123"],
+      ["combobox", "Lote", "LOTE-PRUEBA"],
     ]) {
-      await sheet.getByRole("combobox", { name: label, exact: true }).click();
+      await sheet.getByRole(role, { name: label, exact: true }).click();
       await page.getByRole("option", { name: option, exact: true }).click();
     }
     const quantity = sheet.getByRole("spinbutton", { name: "Cantidad", exact: true });

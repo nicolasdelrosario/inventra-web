@@ -31,12 +31,13 @@ import {
 } from "@/core/constants";
 import { Routes } from "@/core/routes";
 import { centsToSoles, formatSolesFromCents } from "@/lib/money";
+import { MovementCatalogPicker } from "@/models/movements/components/movement-catalog-picker";
 import { MovementLotField } from "@/models/movements/components/movement-lot-field";
 import type { MovementForm } from "@/models/movements/forms";
 import { getMovementItemAvailability } from "@/models/movements/item-availability";
 import { type MovementReferenceConflictError, useMovementLotOptions } from "@/models/movements/queries";
 import { useProductVariantsOptions } from "@/models/product-variants/queries";
-import { useProducts } from "@/models/products/queries";
+import { useProductOptions } from "@/models/products/queries";
 import { useStockBalance } from "@/models/stocks/queries";
 import { useWarehouses } from "@/models/warehouses/queries";
 
@@ -49,7 +50,6 @@ type Props = {
 type MovementItemProps = {
   form: MovementForm;
   index: number;
-  products: { id: string; name: string; hasLots: boolean }[];
   type: MovementType;
   warehouseId: string;
   warehouseName?: string;
@@ -60,7 +60,6 @@ type MovementItemProps = {
 function MovementItem({
   form,
   index,
-  products,
   type,
   warehouseId,
   warehouseName,
@@ -77,7 +76,13 @@ function MovementItem({
     variantId,
     warehouseId: entry ? "" : warehouseId,
   });
-  const product = products.find((product) => product.id === productId);
+  const selectedProduct = useProductOptions({
+    variables: { id: productId },
+    enabled: Boolean(productId),
+    staleTime: 0,
+  });
+  const product = selectedProduct.data?.[0];
+  const unavailableProduct = selectedProduct.isSuccess && !product;
   const productHasLots = stockBalance.data?.hasLots ?? product?.hasLots;
   const hasLots = productHasLots === true;
 
@@ -144,62 +149,60 @@ function MovementItem({
 
       <form.Field name={`items[${index}].productId`}>
         {(field) => (
-          <Field>
+          <Field data-invalid={!field.state.meta.isValid || unavailableProduct}>
             <FieldLabel htmlFor={field.name}>Producto</FieldLabel>
 
-            <Select
-              value={field.state.value}
-              onValueChange={(value) => {
+            <MovementCatalogPicker
+              id={field.name}
+              label="Producto"
+              selected={product}
+              errorId={!field.state.meta.isValid || unavailableProduct ? `${field.name}-error` : undefined}
+              onSelect={(value) => {
+                if (value === field.state.value) return;
                 field.handleChange(value);
                 form.setFieldValue(`items[${index}].variantId`, "");
                 form.setFieldValue(`items[${index}].lotId`, null);
                 form.setFieldValue(`items[${index}].unitCostCents`, null);
               }}
-            >
-              <SelectTrigger id={field.name}>
-                <SelectValue placeholder="Seleccionar producto" />
-              </SelectTrigger>
+            />
+            {selectedProduct.isError && (
+              <p role="alert" className="text-sm text-destructive">
+                No se pudo verificar el producto elegido.{" "}
+                <button
+                  type="button"
+                  onClick={() => void selectedProduct.refetch()}
+                  className="underline underline-offset-4"
+                >
+                  Reintentar
+                </button>
+              </p>
+            )}
 
-              <SelectContent>
-                {products.map((product) => (
-                  <SelectItem key={product.id} value={product.id}>
-                    {product.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            <FieldError errors={field.state.meta.errors} />
+            <FieldError id={`${field.name}-error`} errors={unavailableProduct
+              ? [{ message: "Elige un producto activo." }]
+              : field.state.meta.errors} />
           </Field>
         )}
       </form.Field>
 
       <form.Field name={`items[${index}].variantId`}>
         {(field) => (
-          <Field>
+          <Field data-invalid={!field.state.meta.isValid}>
             <FieldLabel htmlFor={field.name}>Variante</FieldLabel>
 
-            <Select
-              value={field.state.value}
-              onValueChange={(value) => {
+            <MovementCatalogPicker
+              id={field.name}
+              label="Variante"
+              selected={variant}
+              variants={variants ?? undefined}
+              disabled={!productId || unavailableProduct || !variants?.length}
+              errorId={field.state.meta.isValid ? undefined : `${field.name}-error`}
+              onSelect={(value) => {
                 field.handleChange(value);
                 form.setFieldValue(`items[${index}].lotId`, null);
                 form.setFieldValue(`items[${index}].unitCostCents`, null);
               }}
-              disabled={!productId}
-            >
-              <SelectTrigger id={field.name}>
-                <SelectValue placeholder="Seleccionar variante" />
-              </SelectTrigger>
-
-              <SelectContent>
-                {variants?.map((variant) => (
-                  <SelectItem key={variant.id} value={variant.id}>
-                    {variant.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            />
 
             {productId && isLoadingVariants && (
               <p role="status" className="text-sm text-muted-foreground">
@@ -247,7 +250,7 @@ function MovementItem({
                 </div>
               )}
 
-            <FieldError errors={field.state.meta.errors} />
+            <FieldError id={`${field.name}-error`} errors={field.state.meta.errors} />
           </Field>
         )}
       </form.Field>
@@ -378,7 +381,6 @@ export function MovementForm({ form, referenceError, children }: Props) {
     }
   }, [form, referenceError]);
 
-  const { data: products } = useProducts();
   const { data: warehouses } = useWarehouses();
 
   const type = useStore(form.store, (s) => s.values.type);
@@ -681,7 +683,6 @@ export function MovementForm({ form, referenceError, children }: Props) {
                 key={index}
                 form={form}
                 index={index}
-                products={products ?? []}
                 type={type}
                 warehouseId={warehouseId}
                 warehouseName={warehouseName}

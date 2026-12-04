@@ -4,11 +4,13 @@ import {
   count,
   desc,
   eq,
+  exists,
   getTableColumns,
   gte,
   ilike,
   inArray,
   lte,
+  or,
 } from "drizzle-orm";
 
 import { TagEntityType } from "@/core/constants";
@@ -52,6 +54,36 @@ export abstract class ProductsService {
       .where(
         and(eq(products.companyId, companyId), eq(products.isActive, true))
       );
+  }
+
+  static async getOptions(companyId: string, { id, q }: { id?: string; q?: string }) {
+    const search = id ? "" : (q ?? "").trim().replace(/[\\%_]/g, "\\$&");
+    const variantSkuMatches = (pattern: string) => exists(
+      db.select({ id: productVariants.id }).from(productVariants).where(and(
+        eq(productVariants.companyId, companyId),
+        eq(productVariants.productId, products.id),
+        eq(productVariants.isActive, true),
+        ilike(productVariants.sku, pattern)
+      ))
+    );
+    const pattern = `%${search}%`;
+    const exactSkuMatch = search
+      ? or(ilike(products.sku, search), variantSkuMatches(search))
+      : undefined;
+
+    return db
+      .select({ id: products.id, name: products.name, sku: products.sku, hasLots: products.hasLots })
+      .from(products)
+      .where(and(
+        eq(products.companyId, companyId),
+        eq(products.isActive, true),
+        id ? eq(products.id, id) : undefined,
+        search ? or(
+          ilike(products.name, pattern), ilike(products.sku, pattern), variantSkuMatches(pattern)
+        ) : undefined
+      ))
+      .orderBy(...(exactSkuMatch ? [desc(exactSkuMatch)] : []), asc(products.name), asc(products.id))
+      .limit(20);
   }
 
   static async getAll(
