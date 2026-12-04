@@ -163,6 +163,7 @@ test("movement lot allocation is FEFO/FIFO, atomic on shortage, transferable and
     const entryOptions = await MovementsService.getLotOptions({ ...location, type: MovementType.ENTRY }, company.id);
     assert.equal(entryOptions.find(({ id }) => id === empty.id)?.currentQuantity, 0);
     assert.equal(entryOptions.find(({ id }) => id === expired.id)?.isExpired, true);
+    assert.deepEqual(entryOptions.find(({ id }) => id === expired.id)?.expirationDate, expired.expirationDate);
     assert.equal(entryOptions.find(({ lotNumber }) => lotNumber === "today")?.isExpired, false);
     const exitOptions = await MovementsService.getLotOptions({ ...location, type: MovementType.EXIT }, company.id);
     assert.ok(!exitOptions.some(({ id }) => id === empty.id));
@@ -656,6 +657,24 @@ test("movement lot allocation is FEFO/FIFO, atomic on shortage, transferable and
         ...position, warehouseId: closing.id, quantity: 3, reservedQuantity: 0,
       }, company.id, user.id);
       assert.equal(adjusted.quantity, 3);
+    });
+
+    await context.test("lot writes accept the same calendar day and reject earlier dates", async () => {
+      const dates = {
+        lotNumber: "same-day",
+        manufactureDate: new Date("2026-12-04T18:00:00Z"),
+        expirationDate: new Date("2026-12-04T00:00:00Z"),
+      };
+      const lot = await LotsService.create({ ...location, ...dates }, company.id);
+      assert.deepEqual(lot.manufactureDate, dates.manufactureDate);
+      assert.deepEqual(lot.expirationDate, dates.expirationDate);
+      const invalid = { ...dates, lotNumber: "earlier-day", expirationDate: new Date("2026-12-03T23:59:59Z") };
+      const error = /mismo día de fabricación/;
+      await assert.rejects(LotsService.create({ ...location, ...invalid }, company.id), error);
+      await assert.rejects(LotsService.update(lot.id, invalid, company.id), error);
+      assert.deepEqual((await db.select().from(schema.lots).where(eq(schema.lots.id, lot.id)))[0], lot);
+      const updated = await LotsService.update(lot.id, { ...dates, expirationDate: null }, company.id);
+      assert.equal(updated.expirationDate, null);
     });
 
     await context.test("a counted lot of a retired variant can be corrected", async () => {

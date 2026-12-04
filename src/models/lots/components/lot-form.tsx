@@ -5,6 +5,7 @@ import * as React from "react";
 
 import {
   Field,
+  FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
@@ -224,7 +225,7 @@ export function CreateLotFormComponent({ form, children, fixedPosition = false }
                 <Input
                   id={id}
                   aria-invalid={hasError}
-                  aria-describedby={hasError ? `${id}-error` : undefined}
+                  aria-describedby={hasError ? `${id}-help ${id}-error` : `${id}-help`}
                   type="date"
                   value={
                     field.state.value
@@ -238,6 +239,9 @@ export function CreateLotFormComponent({ form, children, fixedPosition = false }
                   }
                   onBlur={field.handleBlur}
                 />
+                <FieldDescription id={`${id}-help`}>
+                  El lote vence al terminar ese día, según la hora de Lima.
+                </FieldDescription>
                 <FieldError id={`${id}-error`} errors={field.state.meta.errors} />
               </Field>
             );
@@ -323,7 +327,7 @@ export function UpdateLotFormComponent({ form, children }: UpdateProps) {
                 <Input
                   id={id}
                   aria-invalid={hasError}
-                  aria-describedby={hasError ? `${id}-error` : undefined}
+                  aria-describedby={hasError ? `${id}-help ${id}-error` : `${id}-help`}
                   type="date"
                   value={
                     field.state.value
@@ -337,6 +341,9 @@ export function UpdateLotFormComponent({ form, children }: UpdateProps) {
                   }
                   onBlur={field.handleBlur}
                 />
+                <FieldDescription id={`${id}-help`}>
+                  El lote vence al terminar ese día, según la hora de Lima.
+                </FieldDescription>
                 <FieldError id={`${id}-error`} errors={field.state.meta.errors} />
               </Field>
             );

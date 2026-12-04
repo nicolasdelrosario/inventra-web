@@ -7,7 +7,6 @@ import {
   getTableColumns,
   gt,
   inArray,
-  lt,
   sql,
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -16,12 +15,11 @@ import { MovementReason, MovementType } from "@/core/constants";
 import { ConflictError, ServiceError } from "@/core/errors";
 import { filterColumns } from "@/lib/filter-columns";
 import { filterDateColumn } from "@/lib/filter-date-column";
-import { limaCalendarDate } from "@/lib/lima-calendar";
 import { solesToCents } from "@/lib/money";
 import { writeAuditEvent } from "@/models/audit/mvc/service";
 import { enforceDemoQuota } from "@/models/demo/quotas";
 import { KardexService } from "@/models/kardex/mvc/service";
-import { eligibleLotBalance } from "@/models/lots/availability";
+import { eligibleLotBalance, lotExpirationFields } from "@/models/lots/availability";
 import { lotCalendarDay } from "@/models/lots/calendar";
 import { allocateLots } from "@/models/movements/lot-allocation";
 import {
@@ -67,7 +65,7 @@ export abstract class MovementsService {
       id: lots.id,
       lotNumber: lots.lotNumber,
       currentQuantity: lots.currentQuantity,
-      isExpired: sql<boolean>`coalesce(${lt(lots.expirationDate, limaCalendarDate())}, false)`,
+      ...lotExpirationFields(),
     })
       .from(lots)
       .where(and(

@@ -126,6 +126,11 @@ El sistema MUST interpretar las fechas de lote como el día UTC del valor guarda
 - **WHEN** una persona abre la tabla de lotes o una alerta desde una zona horaria distinta a la del servidor
 - **THEN** ve el mismo día que se guardó desde el formulario
 
+#### Scenario: Fabricación y vencimiento el mismo día
+
+- **WHEN** el vencimiento y la fabricación corresponden al mismo día UTC, aunque sus horas sean distintas
+- **THEN** el formulario y el servidor SHALL admitir la combinación. Un vencimiento en un día UTC anterior a la fabricación SHALL rechazarse junto al campo correspondiente
+
 ### Requirement: Filtrado por fecha registrada de lote
 
 Los filtros de fabricación y vencimiento MUST comparar el día UTC registrado del lote con el día seleccionado y MUST usar la misma condición para el listado y su CSV. Los operadores de extremos inclusivos y los rangos MUST incluir todo el día indicado. Los filtros relativos que usan un desfase MUST tomar como referencia el día civil actual de Lima.
@@ -243,3 +248,17 @@ Las transferencias SHALL reutilizar un lote del mismo número, producto y varian
 #### Scenario: Alta y transferencia concurrentes hacia el mismo lote
 - **WHEN** un alta manual y una transferencia intentan crear el mismo lote en destino
 - **THEN** las escrituras SHALL serializarse por producto sin interbloqueo y conservar un único lote en destino con las fechas verificadas
+
+### Requirement: Vencimiento visible al seleccionar lotes
+
+Las opciones de lote para movimientos y recepciones SHALL mostrar la fecha de vencimiento registrada si existe e indicar si el lote está vencido en Lima. La fecha y el estado de la selección SHALL permanecer visibles junto al control. La consulta MUST respetar la empresa y la posición autorizadas.
+
+#### Scenario: Elegir un lote que vence hoy
+
+- **WHEN** un lote vence en el día actual de Lima y se ofrece como opción
+- **THEN** el selector SHALL mostrar la fecha como vigente durante ese día
+
+#### Scenario: Seleccionar un lote vencido en una recepción
+
+- **WHEN** una persona elige explícitamente un lote vencido en el almacén de la orden
+- **THEN** el formulario SHALL mostrar su fecha y estado junto al campo y permitir registrar la recepción según sus reglas vigentes

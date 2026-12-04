@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/select";
 import { Routes } from "@/core/routes";
 import { Permission } from "@/lib/rbac/permissions";
+import { formatLotExpiration } from "@/models/lots/calendar";
 import {
   CreateLotSheet,
   type LotPosition,
@@ -60,9 +61,10 @@ export function MovementLotField({
     >
       {(field) => {
         if (!hasLots) return null;
-        const lotChosen = lots?.some((lot) => lot.id === field.state.value);
-        const value = lotChosen
-          ? (field.state.value ?? "")
+        const chosenLot = lots?.find((lot) => lot.id === field.state.value);
+        const expiration = chosenLot ? formatLotExpiration(chosenLot) : "";
+        const value = chosenLot
+          ? chosenLot.id
           : !entry && !field.state.value
             ? automaticLot
             : "";
@@ -92,24 +94,32 @@ export function MovementLotField({
                 }
                 aria-invalid={!field.state.meta.isValid}
               >
-                <SelectValue placeholder="Seleccionar lote" />
+                <SelectValue placeholder="Seleccionar lote">
+                  {chosenLot && (
+                    <span className="truncate">
+                      {chosenLot.lotNumber}{!entry && ` · ${chosenLot.currentQuantity} en lote`}
+                    </span>
+                  )}
+                </SelectValue>
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent position="popper" align="start" className="max-w-[calc(100vw-2rem)]">
                 {!entry && (
                   <SelectItem value={automaticLot}>
                     Asignación automática
                   </SelectItem>
                 )}
                 {lots?.map((lot) => (
-                  <SelectItem key={lot.id} value={lot.id}>
-                    {lot.lotNumber}
-                    {lot.isExpired ? " · Vencido" : ""}
-                    {entry ? "" : ` · ${lot.currentQuantity} en lote`}
+                  <SelectItem key={lot.id} value={lot.id} className="whitespace-normal wrap-anywhere">
+                    {[lot.lotNumber, formatLotExpiration(lot), !entry && `${lot.currentQuantity} en lote`]
+                      .filter(Boolean).join(" · ")}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
             <FieldDescription id={descriptionId} className="empty:hidden">
+              {expiration && (
+                <span className={chosenLot?.isExpired ? "text-destructive" : undefined}>{expiration}</span>
+              )}
               {!hasLocation &&
                 "Selecciona un almacén y una variante para consultar lotes."}
               {hasLocation && isPending && (

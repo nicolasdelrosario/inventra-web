@@ -16,6 +16,7 @@ import { ConflictError, ServiceError } from "@/core/errors";
 import { filterColumns, parseNumericFilter } from "@/lib/filter-columns";
 import { filterDateColumn } from "@/lib/filter-date-column";
 import { idParamsSchema } from "@/lib/schemas";
+import { lotDateOrderError } from "@/models/lots/calendar";
 import {
   CreateLotSchema,
   GetLotsSchema,
@@ -260,6 +261,9 @@ export abstract class LotsService {
   }
 
   static async create(data: CreateLotSchema, companyId: string) {
+    const dateError = lotDateOrderError(data);
+    if (dateError) throw new ServiceError(dateError);
+
     const [lot] = await db.transaction(async (tx) => {
       // Bloquear el producto antes de insertar evita un interbloqueo con una transferencia.
       const [product] = await tx
@@ -315,6 +319,9 @@ export abstract class LotsService {
   }
 
   static async update(id: string, data: UpdateLotSchema, companyId: string) {
+    const dateError = lotDateOrderError(data);
+    if (dateError) throw new ServiceError(dateError);
+
     const [lot] = await db
       .update(lots)
       .set(data)

@@ -1,7 +1,14 @@
-import { and, gt, gte, isNull, or } from "drizzle-orm";
+import { and, gt, gte, isNull, lt, or, sql } from "drizzle-orm";
 
 import { limaCalendarDate } from "@/lib/lima-calendar";
 import { lots } from "@/server/db/schema";
+
+export function lotExpirationFields() {
+  return {
+    expirationDate: lots.expirationDate,
+    isExpired: sql<boolean>`coalesce(${lt(lots.expirationDate, limaCalendarDate())}, false)`,
+  };
+}
 
 export function eligibleLotBalance() {
   return and(

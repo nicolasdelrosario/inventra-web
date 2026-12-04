@@ -8,6 +8,7 @@ import {
 import { ConflictError, ServiceError } from "@/core/errors";
 import { centsToSoles } from "@/lib/money";
 import { KardexUnvaluedBalanceError } from "@/models/kardex/mvc/service";
+import { lotExpirationFields } from "@/models/lots/availability";
 import {
   MovementLotConfigurationError,
   MovementLotUnavailableError,
@@ -312,6 +313,7 @@ export abstract class PurchaseOrdersService {
         productId: lots.productId,
         variantId: lots.variantId,
         lotNumber: lots.lotNumber,
+        ...lotExpirationFields(),
       })
       .from(lots)
       .innerJoin(

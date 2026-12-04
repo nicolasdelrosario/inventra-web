@@ -5,6 +5,8 @@ import test from "node:test";
 
 import { and, eq, inArray } from "drizzle-orm";
 
+import { limaCalendarDate } from "../src/lib/lima-calendar";
+
 const databaseUrl = process.env.TEST_DATABASE_URL;
 
 test(
@@ -837,6 +839,47 @@ test(
         assert.equal(received.status, PurchaseOrderStatus.RECEIVED);
         assert.equal(received.warehouseId, closing.id);
         assert.equal(received.items[0]?.receivedQuantity, 2);
+      });
+
+      await context.test("receipt options distinguish today's lot from expired stock", async () => {
+        const { StocksService } = await import("../src/models/stocks/mvc/service");
+        const [tracked] = await db.insert(schema.products).values({
+          companyId, name: "Expiry test", sku: `expiry-${marker}`, hasLots: true,
+        }).returning();
+        assert.ok(tracked);
+        const [trackedVariant] = await db.insert(schema.productVariants).values({
+          companyId, productId: tracked.id, name: "Standard", sku: `expiry-${marker}`,
+        }).returning();
+        assert.ok(trackedVariant);
+        const position = { productId: tracked.id, variantId: trackedVariant.id, warehouseId };
+        const today = limaCalendarDate();
+        const yesterday = new Date(today.getTime() - 3_600_000);
+        const [expired, expiresToday] = await db.insert(schema.lots).values([
+          { ...position, companyId, lotNumber: "Earlier", initialQuantity: 0, currentQuantity: 0, expirationDate: yesterday },
+          { ...position, companyId, lotNumber: "Today", initialQuantity: 0, currentQuantity: 0, expirationDate: today },
+        ]).returning();
+        assert.ok(expired && expiresToday);
+
+        const order = await PurchaseOrdersService.create({
+          supplierId: replacement.id, warehouseId,
+          items: [{ productId: tracked.id, variantId: trackedVariant.id, orderedQuantity: 1, unitCostCents: 500 }],
+        }, companyId, userId);
+        await PurchaseOrdersService.send(order.id, companyId, order.updatedAt.toISOString());
+        const [line] = (await PurchaseOrdersService.get(order.id, companyId)).items;
+        assert.ok(line);
+        const options = await PurchaseOrdersService.getLotsForOrder(order.id, companyId);
+        assert.deepEqual(options.map(({ id, expirationDate, isExpired }) => ({ id, expirationDate, isExpired })), [
+          { id: expired.id, expirationDate: yesterday, isExpired: true },
+          { id: expiresToday.id, expirationDate: today, isExpired: false },
+        ]);
+
+        await PurchaseOrdersService.receive(order.id, {
+          idempotencyKey: `expired-lot-${marker}`,
+          items: [{ purchaseOrderItemId: line.id, quantity: 1, lotId: expired.id }],
+        }, companyId, userId);
+        const balance = await StocksService.getBalance(position, companyId);
+        assert.equal(balance.quantity, 1);
+        assert.equal(balance.transferableQuantity, 0);
       });
     } finally {
       await integrationDb?.$client.end();

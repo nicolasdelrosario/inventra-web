@@ -31,6 +31,7 @@ import { PurchaseOrderDraftConflict } from "@/models/purchase-orders/components/
 import {
   PurchaseOrderReceiptFields,
   type ReceiptAllocation,
+  type ReceiptLotOption,
 } from "@/models/purchase-orders/components/purchase-order-receipt-fields";
 import { PurchaseOrderDraftConflictError } from "@/models/purchase-orders/errors";
 import {
@@ -63,12 +64,7 @@ type Props = {
   warehouse: { id: string; name: string; isActive: boolean } | null;
   receiptStorageKey: string;
   items: Item[];
-  lots: {
-    id: string;
-    productId: string;
-    variantId: string;
-    lotNumber: string;
-  }[];
+  lots: ReceiptLotOption[];
 };
 
 const noopSubscribe = () => () => {};

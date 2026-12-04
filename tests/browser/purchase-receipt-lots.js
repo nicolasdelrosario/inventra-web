@@ -35,14 +35,18 @@ async (page) => {
 
     await lots.first().click();
     const options = page.getByRole("option");
-    const firstLot = await options.first().innerText();
+    const firstOptionLabel = await options.first().innerText();
     await options.first().click();
+    const firstLot = await lots.first().locator('[data-slot="select-value"]').innerText();
     await lots.nth(1).click();
-    if (await page.getByRole("option", { name: firstLot, exact: true }).count()) {
+    if (await page.getByRole("option", { name: firstOptionLabel, exact: true }).count()) {
       throw new Error("Un lote ya asignado sigue disponible en otra fila");
     }
-    const secondLot = await options.first().innerText();
     await options.first().click();
+    const secondLot = await lots.nth(1).locator('[data-slot="select-value"]').innerText();
+    if (!firstLot || !secondLot || firstLot === secondLot) {
+      throw new Error("Los selectores no muestran dos lotes distintos");
+    }
 
     const remaining = Number(await quantities.first().getAttribute("max"));
     if (remaining < 3) throw new Error("La partida de prueba requiere tres unidades pendientes");

@@ -19,16 +19,21 @@ import {
 } from "@/components/ui/select";
 import { Routes } from "@/core/routes";
 import { Permission } from "@/lib/rbac/permissions";
+import { cn } from "@/lib/utils";
+import { formatLotExpiration } from "@/models/lots/calendar";
 import {
   CreateLotSheet,
   type LotPosition,
 } from "@/models/lots/components/create-lot-sheet";
+import type { PurchaseOrdersService } from "@/models/purchase-orders/mvc/service";
 
 export type ReceiptAllocation = {
   id: string;
   quantity: string;
   lotId: string;
 };
+
+export type ReceiptLotOption = Awaited<ReturnType<typeof PurchaseOrdersService.getLotsForOrder>>[number];
 
 type Props = {
   item: {
@@ -40,7 +45,7 @@ type Props = {
   remaining: number;
   allocated: number;
   allocations: ReceiptAllocation[];
-  availableLots: { id: string; lotNumber: string }[];
+  availableLots: ReceiptLotOption[];
   canReadLots: boolean;
   lotPosition?: LotPosition;
   disabled: boolean;
@@ -132,96 +137,111 @@ export function PurchaseOrderReceiptFields({
           </FieldDescription>
         ) : (
           <div className="@container/receipt-fields grid min-w-0 gap-3">
-            {allocations.map((row, index) => (
-              <div
-                key={row.id}
-                className="grid min-w-0 items-end gap-3 not-first:border-t not-first:pt-3 @sm/receipt-fields:grid-cols-[minmax(0,8rem)_minmax(0,1fr)_auto]"
-              >
-                <Field>
-                  <FieldLabel htmlFor={`receipt-quantity-${row.id}`}>
-                    Cantidad recibida
-                    {hasSeveralRows && (
-                      <span className="sr-only">{` del lote ${index + 1}`}</span>
-                    )}
-                  </FieldLabel>
-                  <Input
-                    ref={(input) => {
-                      if (input && allocationToFocus.current === row.id) {
-                        input.focus();
-                        allocationToFocus.current = null;
-                      }
-                    }}
-                    id={`receipt-quantity-${row.id}`}
-                    aria-describedby={
-                      overLimit ? `${labelId} ${limitId}` : labelId
-                    }
-                    aria-invalid={overLimit || undefined}
-                    type="number"
-                    min="0"
-                    max={remaining}
-                    step="1"
-                    disabled={disabled}
-                    value={row.quantity}
-                    placeholder="0"
-                    onChange={(event) =>
-                      updateAllocation(row.id, {
-                        quantity: event.currentTarget.value,
-                      })
-                    }
-                  />
-                </Field>
-                {item.productHasLots && (
-                  <Field className="min-w-0">
-                    <FieldLabel htmlFor={`receipt-lot-${row.id}`}>
-                      Lote
+            {allocations.map((row, index) => {
+              const selectedLot = availableLots.find(({ id }) => id === row.lotId);
+              const expiration = selectedLot ? formatLotExpiration(selectedLot) : "";
+              const expirationId = `receipt-expiration-${row.id}`;
+              return (
+                <div
+                  key={row.id}
+                  className="grid min-w-0 items-end gap-3 not-first:border-t not-first:pt-3 @sm/receipt-fields:grid-cols-[minmax(0,8rem)_minmax(0,1fr)_auto]"
+                >
+                  <Field>
+                    <FieldLabel htmlFor={`receipt-quantity-${row.id}`}>
+                      Cantidad recibida
                       {hasSeveralRows && (
-                        <span className="sr-only">{` ${index + 1}`}</span>
+                        <span className="sr-only">{` del lote ${index + 1}`}</span>
                       )}
                     </FieldLabel>
-                    <Select
-                      value={row.lotId}
-                      required={Number(row.quantity) > 0}
-                      disabled={disabled}
-                      onValueChange={(lotId) =>
-                        updateAllocation(row.id, { lotId })
+                    <Input
+                      ref={(input) => {
+                        if (input && allocationToFocus.current === row.id) {
+                          input.focus();
+                          allocationToFocus.current = null;
+                        }
+                      }}
+                      id={`receipt-quantity-${row.id}`}
+                      aria-describedby={
+                        overLimit ? `${labelId} ${limitId}` : labelId
                       }
-                    >
-                      <SelectTrigger
-                        id={`receipt-lot-${row.id}`}
-                        aria-describedby={labelId}
-                        className="w-full min-w-0"
-                      >
-                        <SelectValue placeholder="Seleccionar lote" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {availableLots
-                          .filter(
-                            (lot) =>
-                              lot.id === row.lotId || !chosenLots.has(lot.id)
-                          )
-                          .map((lot) => (
-                            <SelectItem key={lot.id} value={lot.id}>
-                              {lot.lotNumber}
-                            </SelectItem>
-                          ))}
-                      </SelectContent>
-                    </Select>
+                      aria-invalid={overLimit || undefined}
+                      type="number"
+                      min="0"
+                      max={remaining}
+                      step="1"
+                      disabled={disabled}
+                      value={row.quantity}
+                      placeholder="0"
+                      onChange={(event) =>
+                        updateAllocation(row.id, {
+                          quantity: event.currentTarget.value,
+                        })
+                      }
+                    />
                   </Field>
-                )}
-                {hasSeveralRows && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="justify-self-start"
-                    disabled={disabled}
-                    aria-label={`Quitar lote ${index + 1}`}
-                    onClick={() => removeAllocation(index)}
-                  >
-                    Quitar
-                  </Button>
-                )}
-              </div>
-            ))}
+                  {item.productHasLots && (
+                    <Field className="min-w-0">
+                      <FieldLabel htmlFor={`receipt-lot-${row.id}`}>
+                        Lote
+                        {hasSeveralRows && (
+                          <span className="sr-only">{` ${index + 1}`}</span>
+                        )}
+                      </FieldLabel>
+                      <Select
+                        value={row.lotId}
+                        required={Number(row.quantity) > 0}
+                        disabled={disabled}
+                        onValueChange={(lotId) =>
+                          updateAllocation(row.id, { lotId })
+                        }
+                      >
+                        <SelectTrigger
+                          id={`receipt-lot-${row.id}`}
+                          aria-describedby={expiration ? `${labelId} ${expirationId}` : labelId}
+                          className="w-full min-w-0"
+                        >
+                          <SelectValue placeholder="Seleccionar lote">
+                            {selectedLot && <span className="truncate">{selectedLot.lotNumber}</span>}
+                          </SelectValue>
+                        </SelectTrigger>
+                        <SelectContent position="popper" align="start" className="max-w-[calc(100vw-2rem)]">
+                          {availableLots
+                            .filter(
+                              (lot) =>
+                                lot.id === row.lotId || !chosenLots.has(lot.id)
+                            )
+                            .map((lot) => (
+                              <SelectItem key={lot.id} value={lot.id} className="whitespace-normal wrap-anywhere">
+                                {[lot.lotNumber, formatLotExpiration(lot)].filter(Boolean).join(" · ")}
+                              </SelectItem>
+                            ))}
+                        </SelectContent>
+                      </Select>
+                    </Field>
+                  )}
+                  {expiration && (
+                    <FieldDescription
+                      id={expirationId}
+                      className={cn("-mt-1 @sm/receipt-fields:col-start-2 @sm/receipt-fields:row-start-2", selectedLot?.isExpired && "text-destructive")}
+                    >
+                      {expiration}
+                    </FieldDescription>
+                  )}
+                  {hasSeveralRows && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="justify-self-start @sm/receipt-fields:col-start-3 @sm/receipt-fields:row-start-1"
+                      disabled={disabled}
+                      aria-label={`Quitar lote ${index + 1}`}
+                      onClick={() => removeAllocation(index)}
+                    >
+                      Quitar
+                    </Button>
+                  )}
+                </div>
+              );
+            })}
             {overLimit && (
               <FieldError id={limitId}>
                 Reduce el total para que no supere la cantidad pendiente.

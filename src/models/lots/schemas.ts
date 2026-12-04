@@ -13,6 +13,7 @@ import {
   parseAsTablePage,
   parseAsTablePageSize,
 } from "@/lib/parsers";
+import { lotDateOrderError } from "@/models/lots/calendar";
 import { type Lot } from "@/server/db/schema";
 
 export const lotsSearchParamsCache = createSearchParamsCache({
@@ -42,185 +43,45 @@ export const lotsSearchParamsCache = createSearchParamsCache({
   joinOperator: parseAsStringEnum(["and", "or"]).withDefault("and"),
 });
 
-export const createLotSchema = z
-  .object({
-    productId: z.uuid().meta({
-      description: "ID del producto",
-    }),
+const lotPositionFields = {
+  productId: z.uuid().meta({ description: "ID del producto" }),
+  variantId: z.uuid().meta({ description: "ID de la variante" }),
+  warehouseId: z.uuid().meta({ description: "ID del almacén" }),
+};
 
-    variantId: z.uuid().meta({
-      description: "ID de la variante",
-    }),
+const lotNumber = z.string().min(1, { error: "Número de lote es requerido" })
+  .meta({ description: "Número de lote" });
+const isoLotDate = z.iso.datetime().transform((date) => new Date(date)).nullable();
 
-    warehouseId: z.uuid().meta({
-      description: "ID del almacén",
-    }),
+const apiDates = {
+  manufactureDate: isoLotDate.meta({ description: "Fecha de fabricación (ISO string)" }),
+  expirationDate: isoLotDate.meta({ description: "Fecha de expiración (ISO string)" }),
+};
 
-    lotNumber: z
-      .string()
-      .min(1, {
-        error: "Número de lote es requerido",
-      })
-      .meta({
-        description: "Número de lote",
-      }),
+const formDates = {
+  manufactureDate: z.date().nullable().meta({ description: "Fecha de fabricación" }),
+  expirationDate: z.date().nullable().meta({ description: "Fecha de expiración" }),
+};
 
-    manufactureDate: z.iso.datetime().nullable().meta({
-      description: "Fecha de fabricación (ISO string)",
-    }),
+function validateLotDateOrder(data: Parameters<typeof lotDateOrderError>[0], ctx: z.RefinementCtx) {
+  const message = lotDateOrderError(data);
+  if (message) ctx.addIssue({ code: "custom", path: ["expirationDate"], message });
+}
 
-    expirationDate: z.iso.datetime().nullable().meta({
-      description: "Fecha de expiración (ISO string)",
-    }),
-  })
-  .transform((data) => ({
-    ...data,
+export const createLotSchema = z.object({ ...lotPositionFields, lotNumber, ...apiDates })
+  .superRefine(validateLotDateOrder);
 
-    manufactureDate: data.manufactureDate
-      ? new Date(data.manufactureDate)
-      : null,
+export const updateLotSchema = z.object({ lotNumber, ...apiDates })
+  .superRefine(validateLotDateOrder);
 
-    expirationDate: data.expirationDate ? new Date(data.expirationDate) : null,
-  }))
-  .superRefine((data, ctx) => {
-    if (
-      data.manufactureDate &&
-      data.expirationDate &&
-      data.expirationDate <= data.manufactureDate
-    ) {
-      ctx.addIssue({
-        code: "custom",
-        message: "La fecha de expiración debe ser mayor a la de fabricación",
-        path: ["expirationDate"],
-      });
-    }
-  });
+export const createLotFormSchema = z.object({ ...lotPositionFields, lotNumber, ...formDates })
+  .superRefine(validateLotDateOrder);
 
-export const updateLotSchema = z
-  .object({
-    lotNumber: z
-      .string()
-      .min(1, {
-        error: "Número de lote es requerido",
-      })
-      .meta({
-        description: "Número de lote",
-      }),
+export const updateLotFormSchema = z.object({ lotNumber, ...formDates })
+  .superRefine(validateLotDateOrder);
 
-    manufactureDate: z.iso.datetime().nullable().meta({
-      description: "Fecha de fabricación (ISO string)",
-    }),
-
-    expirationDate: z.iso.datetime().nullable().meta({
-      description: "Fecha de expiración (ISO string)",
-    }),
-  })
-  .transform((data) => ({
-    ...data,
-
-    manufactureDate: data.manufactureDate
-      ? new Date(data.manufactureDate)
-      : null,
-
-    expirationDate: data.expirationDate ? new Date(data.expirationDate) : null,
-  }))
-  .superRefine((data, ctx) => {
-    if (
-      data.manufactureDate &&
-      data.expirationDate &&
-      data.expirationDate <= data.manufactureDate
-    ) {
-      ctx.addIssue({
-        code: "custom",
-        message: "La fecha de expiración debe ser mayor a la de fabricación",
-        path: ["expirationDate"],
-      });
-    }
-  });
-
-export type GetLotsSchema = Awaited<
-  ReturnType<typeof lotsSearchParamsCache.parse>
->;
+export type GetLotsSchema = Awaited<ReturnType<typeof lotsSearchParamsCache.parse>>;
 export type CreateLotSchema = z.infer<typeof createLotSchema>;
 export type UpdateLotSchema = z.infer<typeof updateLotSchema>;
-
-export const createLotFormSchema = z
-  .object({
-    productId: z.uuid().meta({
-      description: "ID del producto",
-    }),
-
-    variantId: z.uuid().meta({
-      description: "ID de la variante",
-    }),
-
-    warehouseId: z.uuid().meta({
-      description: "ID del almacén",
-    }),
-
-    lotNumber: z
-      .string()
-      .min(1, {
-        error: "Número de lote es requerido",
-      })
-      .meta({
-        description: "Número de lote",
-      }),
-
-    manufactureDate: z.date().nullable().meta({
-      description: "Fecha de fabricación",
-    }),
-
-    expirationDate: z.date().nullable().meta({
-      description: "Fecha de expiración",
-    }),
-  })
-  .superRefine((data, ctx) => {
-    if (
-      data.manufactureDate &&
-      data.expirationDate &&
-      data.expirationDate <= data.manufactureDate
-    ) {
-      ctx.addIssue({
-        code: "custom",
-        message: "La fecha de expiración debe ser mayor a la de fabricación",
-        path: ["expirationDate"],
-      });
-    }
-  });
-
-export const updateLotFormSchema = z
-  .object({
-    lotNumber: z
-      .string()
-      .min(1, {
-        error: "Número de lote es requerido",
-      })
-      .meta({
-        description: "Número de lote",
-      }),
-
-    manufactureDate: z.date().nullable().meta({
-      description: "Fecha de fabricación",
-    }),
-
-    expirationDate: z.date().nullable().meta({
-      description: "Fecha de expiración",
-    }),
-  })
-  .superRefine((data, ctx) => {
-    if (
-      data.manufactureDate &&
-      data.expirationDate &&
-      data.expirationDate <= data.manufactureDate
-    ) {
-      ctx.addIssue({
-        code: "custom",
-        message: "La fecha de expiración debe ser mayor a la de fabricación",
-        path: ["expirationDate"],
-      });
-    }
-  });
-
 export type CreateLotFormSchema = z.infer<typeof createLotFormSchema>;
 export type UpdateLotFormSchema = z.infer<typeof updateLotFormSchema>;
