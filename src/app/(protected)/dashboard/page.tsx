@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
+import { Routes } from "@/core/routes";
 import { verifySession } from "@/lib/dal";
 import { formatSolesFromCents } from "@/lib/money";
 import { Permission } from "@/lib/rbac/permissions";
@@ -67,11 +68,18 @@ export default async function Page() {
               {formatSolesFromCents(metrics.valuationCents)}
             </p>
           ) : (
-            <div role="status" className="mt-3 text-sm">
-              <p className="font-medium">Valoración incompleta</p>
-              <p className="mt-1 text-muted-foreground">
-                Hay existencias con costo desconocido o con diferencias en el saldo de Kardex.
-              </p>
+            <div className="mt-3 grid justify-items-start gap-3">
+              <div role="status" className="text-sm">
+                <p className="font-medium">Valoración incompleta</p>
+                <p className="mt-1 text-muted-foreground">
+                  Hay existencias con costo desconocido o con diferencias en el saldo de Kardex.
+                </p>
+              </div>
+              {hasPermission(session.role, Permission.READ_KARDEX) && (
+                <Button asChild variant="outline" size="sm">
+                  <Link href={Routes.kardexValuation.path} prefetch={false}>Revisar valoración</Link>
+                </Button>
+              )}
             </div>
           )}
         </section>

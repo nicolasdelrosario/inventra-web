@@ -21,11 +21,15 @@ type Props = {
   searchParams: Promise<SearchParams>;
 };
 
-export default function Page(props: Props) {
+export default async function Page(props: Props) {
+  await verifySession(Permission.READ_KARDEX);
   return (
     <Shell className="min-w-0 px-4 pt-8 sm:px-6 sm:pt-10">
-      <header className="border-b pb-7">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b pb-7">
         <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Kardex</h1>
+        <Button asChild size="sm" variant="outline">
+          <Link href={Routes.kardexValuation.path} prefetch={false}>Diagnóstico de valoración</Link>
+        </Button>
       </header>
       <Suspense
         fallback={

@@ -1,9 +1,9 @@
 import { and, asc, count, eq, gt, gte, lt, sql } from "drizzle-orm";
 
 import { selectLowStockProducts } from "@/models/inventory-alerts/queries";
+import { selectValuationPositions } from "@/models/kardex/valuation-positions";
 import { db } from "@/server/db";
 import {
-  kardex,
   movementItems,
   movements,
   products,
@@ -30,6 +30,9 @@ export async function getDashboardMetrics(
   start.setUTCDate(start.getUTCDate() - 6);
   const end = new Date(start);
   end.setUTCDate(end.getUTCDate() + 7);
+  const valuationPositions = visible.valuation
+    ? selectValuationPositions(companyId).as("valuation_positions")
+    : undefined;
 
   const [
     productCount,
@@ -104,27 +107,13 @@ export async function getDashboardMetrics(
           .groupBy(warehouses.id, warehouses.name)
           .orderBy(asc(warehouses.name))
       : undefined,
-    visible.valuation
+    valuationPositions
       ? db
           .select({
-            complete: sql<boolean>`coalesce(bool_and((
-              ${kardex.balanceQuantity} = ${stock.quantity}
-              and ${kardex.balanceValueCents} > 0
-            ) is true), true)`,
-            cents: sql<string>`coalesce(sum(${kardex.balanceValueCents}), 0)::text`,
+            complete: sql<boolean>`coalesce(bool_and(${valuationPositions.issue} is null), true)`,
+            cents: sql<string>`coalesce(sum(${valuationPositions.balanceValueCents}), 0)::text`,
           })
-          .from(stock)
-          .leftJoin(
-            kardex,
-            and(
-              eq(kardex.companyId, stock.companyId),
-              eq(kardex.productId, stock.productId),
-              eq(kardex.variantId, stock.variantId),
-              eq(kardex.warehouseId, stock.warehouseId),
-              eq(kardex.sequence, stock.kardexSequence)
-            )
-          )
-          .where(and(eq(stock.companyId, companyId), gt(stock.quantity, 0)))
+          .from(valuationPositions)
       : undefined,
   ]);
 

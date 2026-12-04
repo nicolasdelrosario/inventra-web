@@ -847,6 +847,10 @@ test(
         role: movementConstants.UserRole.ADMIN,
       });
       const legacyPosition = { companyId: b.id, productId: productB!.id, variantId: variantB.id };
+      const { KardexService } = await import("../src/models/kardex/mvc/service");
+      const [missingHistory] = (await KardexService.getValuationIssues(b.id, 1)).issues;
+      assert.equal(missingHistory?.variantId, variantB.id);
+      assert.equal(missingHistory?.issue, "missing_history");
       const movementKind = { type: movementConstants.MovementType.EXIT, reason: movementConstants.MovementReason.MANUAL };
       const [legacyExit] = await db.insert(schema.movements).values({
         ...movementKind, companyId: b.id, warehouseOriginId: warehouseB.id,
@@ -895,11 +899,39 @@ test(
       assert.equal(completeValue.valuationCents, sum);
 
       const alteredPosition = stockPosition(valuedVariants[0]!.id);
+      const [recordedBalance] = await db.select().from(schema.kardex).where(and(
+        eq(schema.kardex.companyId, b.id), eq(schema.kardex.variantId, valuedVariants[0]!.id)
+      ));
+      assert.ok(recordedBalance);
+      const [nextBalance] = await db.insert(schema.kardex).values({
+        ...recordedBalance,
+        id: randomUUID(),
+        sequence: 2,
+        balanceValueCents: recordedBalance.balanceValueCents + BigInt(1),
+      }).returning();
+      assert.ok(nextBalance);
+      const staleSequence = await valuation();
+      assert.equal(staleSequence.valuationCents, undefined, "an older matching balance cannot back the valuation");
+      const staleIssues = await KardexService.getValuationIssues(b.id, 1);
+      assert.deepEqual(staleIssues.issues.map(({ variantId, issue }) => [variantId, issue]), [
+        [valuedVariants[0]!.id, "sequence_mismatch"],
+      ]);
+      await db.delete(schema.kardex).where(eq(schema.kardex.id, nextBalance.id));
+
       await db.update(schema.stock).set({ quantity: maxInt - 1 }).where(alteredPosition);
       const mismatchedValue = await valuation();
       assert.equal(mismatchedValue.valuationComplete, false);
       assert.equal(mismatchedValue.valuationCents, undefined);
+      const [quantityIssue] = (await KardexService.getValuationIssues(b.id, 1)).issues;
+      assert.equal(quantityIssue?.issue, "quantity_mismatch");
+      assert.deepEqual([quantityIssue?.stockQuantity, quantityIssue?.kardexQuantity], [maxInt - 1, maxInt]);
       await db.update(schema.stock).set({ quantity: maxInt }).where(alteredPosition);
+
+      const localIssues = (await KardexService.getValuationIssues(a.id, 1)).issues;
+      assert.equal(localIssues.find(({ stockId }) => stockA.id === stockId)?.issue, "sequence_mismatch");
+      assert.equal(localIssues.find(({ variantId }) => largeVariant.id === variantId)?.issue, "unvalued_balance");
+      assert.ok(localIssues.every(({ productId }) => productId !== productB!.id));
+      assert.deepEqual(await KardexService.getValuationIssues(b.id, 1), { issues: [], hasNext: false });
 
       const { SignJWT } = await import("jose");
       const signSession = (account: typeof user, companyId: string, role: string) =>
@@ -1001,6 +1033,15 @@ test(
         assert.match(dashboardHtml, /<th scope="col"[^>]*>Día UTC<\/th>/);
         assert.match(dashboardHtml, />Valoración incompleta</);
         assert.match(dashboardHtml, /Hay existencias con costo desconocido o con diferencias en el saldo de Kardex\./);
+        const diagnosisPath = "/dashboard/operaciones/kardex/valoracion";
+        assert.ok(dashboardHtml.includes(`href="${diagnosisPath}"`));
+        const diagnosis = await fetch(`${origin}${diagnosisPath}`, { headers: auth });
+        assert.equal(diagnosis.status, 200);
+        const diagnosisHtml = await diagnosis.text();
+        assert.ok(diagnosisHtml.includes(`href="/dashboard/almacenes/stock?stockId=${stockA.id}"`));
+        assert.ok(diagnosisHtml.includes(`aria-describedby="posicion-${stockA.id}"`));
+        assert.match(diagnosisHtml, /El saldo del Kardex carece de valor positivo/);
+        assert.ok(!diagnosisHtml.includes(productB!.name));
         const valuationToken = await signSession(user, b.id, movementConstants.UserRole.ADMIN);
         const valuedDashboard = await fetch(`${origin}/dashboard`, {
           headers: { cookie: `session=${valuationToken}` },
@@ -1108,6 +1149,12 @@ test(
         });
         assert.equal(viewerPage.status, 200);
         assert.equal(viewerExport.status, 403);
+        const viewerAuth = { cookie: `session=${viewerToken}` };
+        const viewerDiagnosis = await fetch(`${origin}${diagnosisPath}`, { headers: viewerAuth, redirect: "manual" });
+        assert.equal(viewerDiagnosis.status, 307);
+        assert.equal(viewerDiagnosis.headers.get("location"), "/dashboard/acceso-restringido");
+        const viewerSummary = await fetch(`${origin}/dashboard`, { headers: viewerAuth }).then((response) => response.text());
+        assert.ok(!viewerSummary.includes(`href="${diagnosisPath}"`));
 
         for (const key of ["productId", "warehouseId"] as const) {
           const foreignId: string =

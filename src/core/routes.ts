@@ -95,6 +95,9 @@ export const Routes = {
   kardex: {
     path: "/dashboard/operaciones/kardex",
   },
+  kardexValuation: {
+    path: "/dashboard/operaciones/kardex/valoracion",
+  },
 
   // Suppliers
   suppliers: {

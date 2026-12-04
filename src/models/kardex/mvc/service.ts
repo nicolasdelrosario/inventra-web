@@ -7,6 +7,7 @@ import {
   getTableColumns,
   ilike,
   inArray,
+  isNotNull,
   sql,
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -21,6 +22,7 @@ import {
   getWeightedAverageUnitCostCents,
   hasUnknownPositiveValue,
 } from "@/models/kardex/valuation";
+import { selectValuationPositions, type ValuationIssue } from "@/models/kardex/valuation-positions";
 import { db } from "@/server/db";
 import {
   kardex,
@@ -50,6 +52,40 @@ const responsibleMembership = alias(
 );
 
 export abstract class KardexService {
+  static async getValuationIssues(companyId: string, page: number) {
+    const pageSize = 20;
+    const positions = selectValuationPositions(companyId).as("valuation_positions");
+    const rows = await db
+      .select({
+        stockId: positions.stockId,
+        productId: positions.productId,
+        variantId: positions.variantId,
+        warehouseId: positions.warehouseId,
+        productName: products.name,
+        variantName: productVariants.name,
+        variantSku: productVariants.sku,
+        warehouseName: warehouses.name,
+        stockQuantity: positions.stockQuantity,
+        stockSequence: positions.stockSequence,
+        kardexQuantity: positions.kardexQuantity,
+        kardexSequence: positions.kardexSequence,
+        issue: sql<ValuationIssue>`${positions.issue}`,
+      })
+      .from(positions)
+      .leftJoin(products, and(eq(products.id, positions.productId), eq(products.companyId, companyId)))
+      .leftJoin(productVariants, and(
+        eq(productVariants.id, positions.variantId),
+        eq(productVariants.productId, products.id),
+        eq(productVariants.companyId, companyId)
+      ))
+      .leftJoin(warehouses, and(eq(warehouses.id, positions.warehouseId), eq(warehouses.companyId, companyId)))
+      .where(isNotNull(positions.issue))
+      .orderBy(asc(products.name), asc(productVariants.sku), asc(warehouses.name), asc(positions.stockId))
+      .limit(pageSize + 1)
+      .offset((page - 1) * pageSize);
+    return { issues: rows.slice(0, pageSize), hasNext: rows.length > pageSize };
+  }
+
   static async getDiagnostics(
     companyId: string,
     { page, perPage }: { page: number; perPage: number }
