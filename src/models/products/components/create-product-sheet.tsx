@@ -17,6 +17,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
+import { Routes } from "@/core/routes";
 import { ProductForm } from "@/models/products/components/product-form";
 import { useProductForm } from "@/models/products/forms";
 import { useCreateProduct } from "@/models/products/queries";
@@ -50,7 +51,12 @@ export function CreateProductSheet() {
       form.reset();
       setOpen(false);
       router.refresh();
-      toast.success("Producto creado");
+      toast.success("Producto creado", {
+        action: {
+          label: values.hasVariants ? "Configurar variantes" : "Ver ficha",
+          onClick: () => router.push(`${Routes.products.path}/${created.id}#variantes`),
+        },
+      });
     },
   });
 
@@ -76,7 +82,7 @@ export function CreateProductSheet() {
             Completa los datos para crear un nuevo producto
           </SheetDescription>
         </SheetHeader>
-        <ProductForm form={form} resetKey={`create-${formReset}`} submitError={error?.message}>
+        <ProductForm form={form} isCreating resetKey={`create-${formReset}`} submitError={error?.message}>
           <SheetFooter className="gap-2 pt-2 sm:space-x-0">
             <SheetClose asChild>
               <Button type="button" variant="outline">

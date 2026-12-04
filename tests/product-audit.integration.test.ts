@@ -50,6 +50,11 @@ test("product creation and audit event roll back together in PostgreSQL", {
       minStock: 0, maxStock: 1, costPriceCents: 1, salePriceCents: 2, isActive: true,
     });
     const product = await ProductsService.create(input, company.id, user.id);
+    const standardVariants = await ProductVariantsService.getOptionsByProduct(product.id, company.id);
+    assert.deepEqual(
+      standardVariants.map(({ name, sku, costPriceCents, salePriceCents }) => ({ name, sku, costPriceCents, salePriceCents })),
+      [{ name: "Estándar", sku: input.sku, costPriceCents: input.costPriceCents, salePriceCents: input.salePriceCents }]
+    );
     const events = await client.query("select actor_type, actor_id, action, entity_type, entity_id, before_data, after_data from audit_events where entity_id=$1", [product.id]);
     assert.deepEqual(events.rows[0], {
       actor_type: "user", actor_id: user.id, action: "create", entity_type: "products", entity_id: product.id,
@@ -61,15 +66,18 @@ test("product creation and audit event roll back together in PostgreSQL", {
     assert.ok(foreignCompany);
     const catalogCode = { sku: input.sku, barcode: `${marker}-barcode` };
     const foreignProduct = await ProductsService.create({ ...input, ...catalogCode }, foreignCompany.id, user.id);
+    assert.equal((await ProductVariantsService.getOptionsByProduct(foreignProduct.id, foreignCompany.id))[0]?.sku, input.sku);
+    assert.deepEqual(await ProductVariantsService.getOptionsByProduct(foreignProduct.id, company.id), []);
     await assert.rejects(ProductsService.update(foreignProduct.id, { ...input, name: "Cross-tenant attempt" }, company.id, user.id), /Producto no encontrado/);
     assert.equal((await client.query("select count(*)::int as count from audit_events where company_id=$1 and entity_id=$2", [company.id, foreignProduct.id])).rows[0].count, 0);
     assert.equal((await client.query("select name from products where id=$1", [foreignProduct.id])).rows[0].name, "Audit product");
 
     const otherProduct = await ProductsService.create(
-      { ...input, ...catalogCode, sku: `${marker}-other-sku` },
+      { ...input, ...catalogCode, sku: `${marker}-other-sku`, hasVariants: true },
       company.id,
       user.id
     );
+    assert.deepEqual(await ProductVariantsService.getOptionsByProduct(otherProduct.id, company.id), []);
     await assert.rejects(
       ProductsService.create(input, company.id, user.id),
       (error) => error instanceof ConflictError && error.message.includes(input.sku)
@@ -95,6 +103,12 @@ test("product creation and audit event roll back together in PostgreSQL", {
     await ProductVariantsService.create(otherProduct.id, variant, company.id);
     await ProductVariantsService.create(foreignProduct.id, variant, foreignCompany.id);
     await assert.rejects(
+      ProductsService.create({ ...input, sku: variant.sku }, company.id, user.id),
+      (error) => error instanceof ConflictError && error.message.includes(variant.sku)
+    );
+    assert.equal(await auditCount(), beforeConflict);
+    assert.equal((await client.query("select count(*)::int as count from products where company_id=$1 and sku=$2", [company.id, variant.sku])).rows[0].count, 0);
+    await assert.rejects(
       ProductVariantsService.create(otherProduct.id, variant, company.id),
       (error) => error instanceof ConflictError && error.message.includes(variant.sku)
     );
@@ -117,7 +131,7 @@ test("product creation and audit event roll back together in PostgreSQL", {
       "select sku from product_variants where company_id=$1 order by sku",
       [company.id]
     )).rows.map(({ sku }) => sku);
-    assert.deepEqual(variants, [otherVariant.sku, variant.sku]);
+    assert.deepEqual(variants, [input.sku, otherVariant.sku, variant.sku].sort());
 
     await db.insert(schema.attachments).values({ companyId: company.id, productId: product.id, bucketName: "test", objectKey: `${marker}/file`, fileName: "file.pdf", mimeType: "application/pdf", sizeBytes: 1, status: "ready" });
 
@@ -165,6 +179,7 @@ test("product creation and audit event roll back together in PostgreSQL", {
       (error) => String((error as Error).cause).includes("audit unavailable")
     );
     assert.equal((await client.query("select count(*)::int as count from products where sku=$1", [`${marker}-rollback`])).rows[0].count, 0);
+    assert.equal((await client.query("select count(*)::int as count from product_variants where sku=$1", [`${marker}-rollback`])).rows[0].count, 0);
     await client.query("DROP TRIGGER reject_product_audit ON audit_events");
     await client.query("DROP FUNCTION reject_product_audit()");
     await ProductsService.delete(product.id, company.id, user.id);

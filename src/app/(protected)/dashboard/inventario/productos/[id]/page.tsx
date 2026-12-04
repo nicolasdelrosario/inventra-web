@@ -124,7 +124,7 @@ export default async function Page(props: Props) {
               />
             }
           >
-            <section aria-labelledby="product-variants-heading" className="grid min-w-0 gap-3">
+            <section id="variantes" aria-labelledby="product-variants-heading" className="grid min-w-0 scroll-mt-16 gap-3">
               <h2 id="product-variants-heading" className="border-b pb-2 text-sm font-medium">Variantes</h2>
               <FeatureFlagsProvider queryKeys={productVariantsQueryKeys}>
                 <ProductVariantsTableWrapper {...sectionProps} />

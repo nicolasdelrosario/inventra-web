@@ -3,6 +3,7 @@ import { ReasonPhrases, StatusCodes } from "http-status-codes";
 
 import { errorHandler } from "@/app/api/[[...slugs]]/error-handler";
 import { Permission } from "@/lib/rbac/permissions";
+import { hasPermission } from "@/lib/rbac/roles";
 import { bulkDeleteIdsSchema, idParamsSchema } from "@/lib/schemas";
 import { ProductsService } from "@/models/products/mvc/service";
 import {
@@ -46,6 +47,15 @@ export const productsController = new Elysia({
         return ctx.status(StatusCodes.UNAUTHORIZED, {
           message: ReasonPhrases.UNAUTHORIZED,
         });
+
+      if (
+        !ctx.body.hasVariants &&
+        (!ctx.session.role || !hasPermission(ctx.session.role, Permission.CREATE_VARIANT))
+      ) {
+        return ctx.status(StatusCodes.FORBIDDEN, {
+          message: "No tienes permiso para crear la variante estándar del producto",
+        });
+      }
 
       const product = await ProductsService.create(
         ctx.body,

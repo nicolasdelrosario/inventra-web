@@ -36,10 +36,11 @@ type Props = {
   form: ProductForm;
   children: React.ReactNode;
   submitError?: string;
+  isCreating?: boolean;
   resetKey: string | number;
 };
 
-export function ProductForm({ form, children, resetKey, submitError }: Props) {
+export function ProductForm({ form, children, resetKey, submitError, isCreating = false }: Props) {
   const { data: categories } = useCategories();
   const { data: units } = useUnitsOfMeasure();
   const { data: definitions = [] } = useProductCustomFieldDefinitions();
@@ -310,12 +311,16 @@ export function ProductForm({ form, children, resetKey, submitError }: Props) {
           {(field) => (
             <Field className="flex flex-row items-center justify-between rounded-lg border p-3">
               <div className="space-y-0.5">
-                <FieldLabel>Tiene variantes</FieldLabel>
-                <FieldDescription>
-                  El producto maneja tallas, colores u otras variantes
+                <FieldLabel htmlFor={`${formId}-${field.name}`}>Tiene variantes</FieldLabel>
+                <FieldDescription id={`${formId}-${field.name}-help`}>
+                  {isCreating && !field.state.value
+                    ? "Se creará una variante Estándar con el SKU y los precios de este producto."
+                    : "El producto maneja tallas, colores u otras variantes."}
                 </FieldDescription>
               </div>
               <Switch
+                id={`${formId}-${field.name}`}
+                aria-describedby={`${formId}-${field.name}-help`}
                 checked={field.state.value}
                 onCheckedChange={field.handleChange}
               />

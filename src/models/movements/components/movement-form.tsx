@@ -2,6 +2,7 @@
 
 import { useStore } from "@tanstack/react-form-nextjs";
 import { Plus, Trash2 } from "lucide-react";
+import Link from "next/link";
 import * as React from "react";
 
 import { Button } from "@/components/ui/button";
@@ -28,6 +29,7 @@ import {
   MOVEMENT_TYPE_REASONS,
   MovementType,
 } from "@/core/constants";
+import { Routes } from "@/core/routes";
 import { MovementLotField } from "@/models/movements/components/movement-lot-field";
 import type { MovementForm } from "@/models/movements/forms";
 import { getMovementItemAvailability } from "@/models/movements/item-availability";
@@ -105,6 +107,7 @@ function MovementItem({
   const {
     data: variants,
     isPending: isLoadingVariants,
+    isFetching: isFetchingVariants,
     isError: hasVariantLoadError,
     refetch: refetchVariants,
   } = useProductVariantsOptions({
@@ -202,10 +205,29 @@ function MovementItem({
               !isLoadingVariants &&
               !hasVariantLoadError &&
               variants?.length === 0 && (
-                <p role="status" className="text-sm text-muted-foreground">
-                  Este producto no tiene variantes activas. El sistema requiere
-                  una variante para registrar movimientos.
-                </p>
+                <div className="grid gap-1 text-sm text-muted-foreground">
+                  <p role="status">Este producto no tiene variantes activas.</p>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <Link
+                      href={`${Routes.products.path}/${productId}#variantes`}
+                      target="_blank"
+                      rel="noopener"
+                      prefetch={false}
+                      aria-label="Abrir ficha del producto en otra pestaña"
+                      className="underline underline-offset-4"
+                    >
+                      Abrir ficha del producto
+                    </Link>
+                    <button
+                      type="button"
+                      className="underline underline-offset-4 disabled:no-underline"
+                      disabled={isFetchingVariants}
+                      onClick={() => void refetchVariants()}
+                    >
+                      {isFetchingVariants ? "Actualizando…" : "Actualizar variantes"}
+                    </button>
+                  </div>
+                </div>
               )}
 
             <FieldError errors={field.state.meta.errors} />

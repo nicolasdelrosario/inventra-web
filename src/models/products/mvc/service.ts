@@ -32,6 +32,7 @@ import {
   lots,
   productCustomFieldValues,
   products,
+  productVariants,
   stock,
   taggings,
   tags,
@@ -455,6 +456,20 @@ export abstract class ProductsService {
         .catch((error: unknown) => rethrowCatalogWriteError(error, values.sku));
 
       if (!product) throw new ServiceError("Error al crear producto");
+      if (!product.hasVariants) {
+        await tx
+          .insert(productVariants)
+          .values({
+            companyId,
+            productId: product.id,
+            name: "Estándar",
+            sku: product.sku,
+            costPriceCents: product.costPriceCents,
+            salePriceCents: product.salePriceCents,
+            isActive: true,
+          })
+          .catch((error: unknown) => rethrowCatalogWriteError(error, product.sku));
+      }
       await CustomFieldsService.saveProductValues(
         tx,
         product.id,
