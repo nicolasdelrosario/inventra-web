@@ -7,7 +7,7 @@ Esta capacidad establece el ciclo de vida de lotes por producto, variante y alma
 ## Requirements
 
 ### Requirement: Lote válido por ámbito y producto
-El sistema MUST asegurar que un lote usado en una operación corresponde al mismo tenant, producto, variante y almacén de esa operación. Las entradas de productos configurados con lotes MUST identificarlo explícitamente. En salidas y transferencias, el sistema MUST permitir asignar lotes automáticamente cuando no se indique uno: FEFO entre lotes con fecha vigente y FIFO para lotes sin fecha, después de los fechados. Los lotes vencidos se excluyen; la fecha de hoy es válida durante el día calendario `America/Lima`. Empates se resuelven por `createdAt,id`. Una cantidad puede dividirse entre lotes consecutivos, creando una partida por lote. La selección explícita se conserva y la selección automática, movimientos, existencias y kardex MUST ser atómicos. La validación de tenant/producto/variante/almacén MUST mantenerse. El cambio de configuración de `hasLots` MUST preservar la coherencia entre lotes y existencias, con comprobación y actualización atómicas frente a operaciones concurrentes.
+El sistema MUST verificar que el lote corresponde al tenant, producto, variante y almacén de la operación. Las entradas de productos con lotes MUST especificar un lote. Las salidas y transferencias MUST conservar la selección explícita o asignar lotes automáticamente cuando no se indique uno. La asignación, los movimientos, las existencias y el kardex MUST actualizarse de forma atómica, al igual que la comprobación y el cambio de `hasLots`.
 
 #### Scenario: Movimiento de producto con lotes sin lote
 - **WHEN** se intenta ingresar existencias de un producto `hasLots` sin lote identificado
@@ -51,7 +51,8 @@ El sistema MUST asegurar que un lote usado en una operación corresponde al mism
 
 #### Scenario: Lotes vencidos o sin vencimiento
 - **WHEN** se asigna automáticamente un producto con lotes
-- **THEN** los vencidos no son elegibles, las fechas de hoy son válidas todo el día en `America/Lima`, y los lotes sin vencimiento siguen detrás de los fechados por FIFO
+- **THEN** el servidor MUST aplicar FEFO a los lotes con fecha vigente y FIFO a los lotes sin fecha después de los fechados, con desempate por `createdAt, id`
+- **AND** los lotes vencidos quedan excluidos y las fechas de hoy son válidas todo el día en `America/Lima`
 
 #### Scenario: Saldo distribuido en varios lotes
 - **WHEN** el primer lote elegible no alcanza la cantidad solicitada, pero otros elegibles suman el saldo suficiente
@@ -77,11 +78,15 @@ El saldo de cada lote MUST cambiar atómicamente con el stock del mismo producto
 - **THEN** el sistema MUST rechazar la operación y preservar stock, saldo del lote e historial
 
 ### Requirement: Alta y conservación de lotes
-La creación de metadatos de lote MUST NOT crear stock por sí sola y MUST inicializar sus cantidades en cero. `initialQuantity` MUST registrar la cantidad de la primera entrada de inventario real de esa fila de lote, sin poder ser provista por el cliente ni editada manualmente. El sistema MUST impedir borrar lotes con saldo o referenciados por historial y MUST impedir editar su saldo fuera de operaciones registradas. Datos descriptivos podrán actualizarse sin alterar cantidades ni referencias históricas.
+El alta de metadatos de lote MUST inicializar sus cantidades en cero sin crear stock. El sistema MUST impedir borrar lotes con saldo o referencias históricas y limitar las modificaciones de saldo a operaciones registradas.
 
 #### Scenario: Alta sin entrada
 - **WHEN** se crea un lote sin una entrada de inventario asociada
 - **THEN** el sistema MUST dejar el stock sin cambios y no atribuir saldo inicial al lote
+
+#### Scenario: Primera entrada de una fila de lote
+- **WHEN** se registra la primera entrada real de inventario en una fila de lote
+- **THEN** el sistema MUST fijar `initialQuantity` a esa cantidad y MUST NOT admitir un valor proporcionado por el cliente ni una edición manual
 
 #### Scenario: Borrar lote con saldo o referencias
 - **WHEN** se solicita borrar un lote con saldo o presente en movimientos/historial

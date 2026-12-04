@@ -1,7 +1,7 @@
 # navegacion-sidebar Specification
 
 ## Purpose
-TBD - created by archiving change animar-submenus-sidebar. Update Purpose after archive.
+La navegación lateral permite recorrer el espacio de trabajo, reconocer la página activa y abrir los grupos por teclado o desde el panel móvil. Los cambios de estado respetan la preferencia de movimiento reducido.
 
 ## Requirements
 

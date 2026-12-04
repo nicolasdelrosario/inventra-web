@@ -7,7 +7,7 @@ Permite a una empresa preparar órdenes de compra, enviarlas al proveedor y regi
 ## Requirements
 
 ### Requirement: Gestión aislada de órdenes de compra
-El sistema SHALL permitir a usuarios autorizados crear y consultar órdenes y partidas únicamente dentro de su empresa, asociando proveedor, almacén, producto y una variante existente de ese producto, cantidad ordenada y costo unitario en céntimos. Las partidas SHALL requerir variante, pues las operaciones de inventario actuales no admiten una variante nula. El estado SHALL usar los valores existentes `draft`, `sent`, `partial`, `received` y `cancelled`. Solo las órdenes `draft` SHALL ser editables o cancelables; las órdenes `sent` podrán recibirse, pero no editarse ni cancelarse, y `partial`, `received` y `cancelled` no podrán editarse ni cancelarse.
+El sistema SHALL permitir a usuarios autorizados crear y consultar órdenes y partidas de su empresa. Cada orden SHALL asociar proveedor y almacén. Cada partida SHALL identificar producto, una variante existente de ese producto, cantidad ordenada y costo unitario en céntimos. Los estados válidos son `draft`, `sent`, `partial`, `received` y `cancelled`.
 
 #### Scenario: Acceso a órdenes de otra empresa
 - **WHEN** un usuario consulta o modifica una orden que pertenece a otra empresa
@@ -24,6 +24,10 @@ El sistema SHALL permitir a usuarios autorizados crear y consultar órdenes y pa
 #### Scenario: Editar o cancelar borrador
 - **WHEN** un usuario autorizado modifica o cancela una orden `draft`
 - **THEN** el sistema SHALL aplicar el cambio y, al cancelarla, pasarla a `cancelled`
+
+#### Scenario: Registrar una recepción de una orden enviada
+- **WHEN** un usuario autorizado registra una recepción válida para una orden `sent`
+- **THEN** el sistema SHALL permitir la recepción según las reglas de inventario y cantidades pendientes
 
 #### Scenario: Mutar orden posterior al borrador
 - **WHEN** se intenta editar o cancelar una orden `sent`, `partial`, `received` o `cancelled`

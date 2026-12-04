@@ -31,7 +31,6 @@ El sistema SHALL registrar para mutaciones de productos, empresas, membresías y
 
 ### Requirement: Protección y minimización de auditoría
 El sistema SHALL permitir la lectura únicamente a administradores autorizados, filtrar consultas por empresa y excluir de persistencia y respuestas todos los secretos y valores sensibles, incluso cuando estén anidados o presentados en campos no reconocidos.
-Para actualizaciones de empresas y productos, el sistema SHALL registrar únicamente `changedFields` como nombres de campos textuales de una lista fija por entidad, calculados en servidor comparando los valores persistidos anterior y posterior; SHALL omitir valores textuales y SHALL NOT reportar un campo cuyo valor no cambió. La redacción SHALL filtrar esos nombres por la lista fija de entidad tanto al escribir como al leer.
 
 #### Scenario: Consultar auditoría de otra empresa
 - **WHEN** un usuario intenta consultar eventos pertenecientes a una empresa ajena
@@ -43,7 +42,8 @@ Para actualizaciones de empresas y productos, el sistema SHALL registrar únicam
 
 #### Scenario: Cambio de campo textual
 - **WHEN** se modifica el nombre u otro campo textual permitido de una empresa o producto
-- **THEN** persistencia y respuesta SHALL identificar únicamente el nombre del campo cambiado, sin valor, hash ni longitud
+- **THEN** el servidor SHALL calcular `changedFields` comparando los valores persistidos anterior y posterior
+- **AND** la auditoría SHALL filtrar los nombres por la lista fija de cada entidad tanto al guardar como al leer y conservar solo los nombres de campos modificados, sin valor, hash ni longitud
 
 #### Scenario: Valor textual reenviado sin cambios
 - **WHEN** el valor textual enviado coincide con el valor persistido

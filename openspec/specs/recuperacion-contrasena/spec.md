@@ -32,19 +32,32 @@ El sistema MUST generar tokens impredecibles, almacenar solo una representación
 - **THEN** el sistema rechaza el intento sin cambiar la contraseña
 
 ### Requirement: Páginas de recuperación privadas
-Las páginas MUST permitir solicitar y completar recuperación sin sesión. El token de reset MUST retirarse del URL antes de renderizar contenido, permanecer en una cookie HttpOnly SameSite=Lax de corta duración y MUST NOT serializarse en HTML, React props ni JavaScript. El redirect puede conservar solo un marcador no secreto que distinga refresh/handoff de una visita sin token. La cookie MUST mantenerse para refresh/reintento y limpiarse al completar, expirar o recibir un parámetro token vacío/ambiguo o una visita sin marcador. El POST de la página MUST ser same-origin, validar `Origin` contra el origen canónico y usar el rate limiter/IP confiable de reset; el endpoint API público existente conserva su contrato token-body. La página MUST establecer `Referrer-Policy: no-referrer`, `Cache-Control: no-store` y `noindex`. Las rutas exactas de recuperación MUST permanecer accesibles aunque exista una cookie de sesión.
+Las páginas de recuperación MUST estar disponibles con o sin sesión. El sistema MUST retirar el token de la URL antes de renderizar y guardarlo en una cookie HttpOnly SameSite=Lax de corta duración. El token MUST NOT serializarse en HTML, propiedades de React ni JavaScript.
 
 #### Scenario: Abrir enlace de reset
 - **WHEN** se abre un enlace de recuperación con token
 - **THEN** el navegador redirige a una URL limpia, conserva el token solo para completar el POST de reset y no lo envía como referrer
+- **AND** la nueva URL solo puede conservar un marcador no secreto para reconocer el traspaso o la recarga
 
 #### Scenario: Solicitud de reset same-site
 - **WHEN** se completa el formulario desde la página de reset
-- **THEN** el servidor valida el origen, obtiene el token desde cookie HttpOnly, ejecuta el rate limit por IP y no expone el token en HTML ni JavaScript
+- **THEN** el POST MUST ser del mismo origen y el servidor MUST validar `Origin` contra el origen canónico, obtener el token de la cookie HttpOnly y aplicar el limitador de reset con la IP confiable
+
+#### Scenario: Restablecer desde el endpoint público
+- **WHEN** se solicita un restablecimiento desde el endpoint API público existente
+- **THEN** el endpoint MUST conservar el contrato que recibe el token en el cuerpo
 
 #### Scenario: Reintento o refresh
 - **WHEN** la página se actualiza o una contraseña no supera la validación
 - **THEN** la cookie permanece disponible sin volver a poner el token en el URL
+
+#### Scenario: Fin del traspaso de recuperación
+- **WHEN** el reset se completa, el token expira, llega un parámetro token vacío o ambiguo, o se visita la página sin token ni marcador
+- **THEN** el sistema MUST limpiar la cookie del token
+
+#### Scenario: Respuesta de una página de recuperación
+- **WHEN** el sistema sirve una página de recuperación
+- **THEN** la respuesta MUST establecer `Referrer-Policy: no-referrer`, `Cache-Control: no-store` y `noindex`
 
 #### Scenario: Cookie de sesión presente
 - **WHEN** se abre una página de solicitud o reset con una cookie de sesión
@@ -58,11 +71,7 @@ El sistema MUST consumir cada token de recuperación de forma atómica junto con
 - **THEN** como máximo una cambia la contraseña y las siguientes son rechazadas
 
 ### Requirement: Mitigación del abuso
-El sistema MUST limitar solicitudes y validaciones de recuperación para reducir automatización y abuso, sin crear una diferencia observable que permita enumerar cuentas.
-
-El sistema MUST aceptar como máximo 5 solicitudes por cuenta y 20 solicitudes por dirección IP en cada ventana de 15 minutos. La respuesta pública MUST ser genérica tanto al alcanzar cualquiera de esos límites como cuando no se alcanza.
-
-Las solicitudes MUST aceptar como máximo 5 eventos por cuenta y 20 por IP en cada ventana móvil de 15 minutos. Cada validación de token/contraseña MUST además aceptar como máximo 20 eventos por IP en una ventana móvil de 15 minutos, en un bucket separado de las solicitudes. Estos límites MUST evaluarse compartidos por todas las instancias mediante PostgreSQL; el reloj MUST obtenerse de PostgreSQL después de adquirir los advisory locks y la decisión MUST serializarse ante solicitudes concurrentes con orden determinista de locks. Las claves MUST derivarse con HMAC de email normalizado o IP, sin persistir esos identificadores en claro. Solicitudes para cuentas inexistentes MUST contar de igual forma. Los eventos por clave MUST mantenerse acotados a su límite: al alcanzar el límite no se agregan filas adicionales para esa clave; aun cuando una dimensión niegue la operación, una dimensión diferente que aún esté bajo su límite MUST contar el intento. Los eventos vencidos MUST eliminarse. Un error del limitador MUST fallar cerrado con respuesta genérica.
+El sistema MUST aceptar hasta 5 solicitudes por cuenta y 20 por IP en una ventana móvil de 15 minutos. Las validaciones de token y contraseña MUST tener un límite independiente de 20 por IP en una ventana móvil de 15 minutos. PostgreSQL MUST coordinar los límites entre instancias. La respuesta pública de solicitud MUST ser genérica con independencia de la cuota disponible y de la existencia de la cuenta.
 
 #### Scenario: Límite por cuenta
 - **WHEN** se solicita recuperación más de 5 veces para la misma cuenta durante 15 minutos
@@ -75,6 +84,19 @@ Las solicitudes MUST aceptar como máximo 5 eventos por cuenta y 20 por IP en ca
 #### Scenario: Límite por validaciones de recuperación
 - **WHEN** se intenta validar un token más de 20 veces desde una IP confiable durante 15 minutos
 - **THEN** los intentos se rechazan con el mismo mensaje genérico de token inválido y no se ejecuta el hash de contraseña después de alcanzar el límite
+
+#### Scenario: Solicitudes o validaciones concurrentes
+- **WHEN** una o varias instancias comprueban cuotas de recuperación concurrentemente
+- **THEN** el limitador MUST serializar las decisiones en PostgreSQL con advisory locks en orden determinista y tomar la hora de PostgreSQL después de adquirirlos
+
+#### Scenario: Contabilizar un intento y conservar solo eventos vigentes
+- **WHEN** el limitador evalúa una solicitud o validación de recuperación
+- **THEN** MUST derivar las claves mediante HMAC del email normalizado o IP, sin guardar esos identificadores en claro, y contabilizar cuentas inexistentes igual que las existentes
+- **AND** MUST contar el intento en toda clave que conserve cupo aunque otra dimensión lo deniegue, evitar filas adicionales para claves que alcancen el límite y eliminar los eventos vencidos
+
+#### Scenario: Error al evaluar una cuota
+- **WHEN** el limitador de recuperación falla
+- **THEN** la operación MUST fallar cerrada y la respuesta MUST ser genérica
 
 ### Requirement: Configuración segura de SMTP
 El sistema MUST permitir configurar el envío de correo mediante SMTP con variables de entorno, MUST exigir TLS con validación de certificado y timeouts de conexión, y MUST NOT guardar credenciales en el repositorio ni exponerlas en respuestas o logs. El origen del enlace MUST proceder de una configuración canónica confiable, nunca del encabezado Host. La entrega MUST programarse después de la respuesta dentro del ciclo de vida del Route Handler de Next.js, sin promesas detached.
@@ -91,11 +113,12 @@ El sistema MUST enviar el enlace al correo asociado a la cuenta sin exigir una v
 - **THEN** el sistema intenta enviar el enlace sin requerir otro atributo o paso de verificación de correo
 
 ### Requirement: Dirección IP desde ingreso confiable
-La aplicación MUST aceptar una dirección IP para rate limiting solo desde un encabezado explícitamente configurado para el proxy de ingreso. El proxy MUST sobrescribir ese encabezado con un valor IP literal único; valores malformados o multi-valor MUST rechazarse. El despliegue MUST impedir el acceso directo que eluda al proxy. Si la configuración o el valor IP falta o no es válido, la solicitud de recuperación MUST fallar cerrada con la respuesta pública genérica y MUST NOT enviar correo; la validación de token MUST fallar con el mensaje genérico de token inválido.
+El limitador MUST obtener la IP de un encabezado configurado explícitamente para el proxy de ingreso. El proxy MUST sobrescribirlo con una única IP literal y el despliegue MUST impedir el acceso directo que eluda al proxy. El sistema MUST rechazar valores malformados o múltiples.
 
 #### Scenario: IP de proxy ausente o inválida
 - **WHEN** el encabezado de IP de proxy confiable no está configurado o contiene un valor ausente/no-IP
-- **THEN** no se inicia el flujo de recuperación ni se confía en encabezados de cliente alternativos, y la respuesta permanece genérica
+- **THEN** la solicitud MUST fallar cerrada con la respuesta pública genérica, sin enviar correo ni confiar en encabezados alternativos
+- **AND** la validación de token MUST fallar con el mensaje genérico de token inválido
 
 ### Requirement: Revocación de sesiones tras recuperación
 Tras un restablecimiento exitoso, el sistema MUST incrementar la versión de sesión persistida del usuario en la misma transacción que cambia la contraseña y consume el token. Todos los JWT emitidos antes del incremento MUST ser rechazados en API y SSR; los emisores MUST incluir la versión actual y los validadores MUST compararla con DB. La versión no sustituye la validación vigente de empresa, membresía ni rol.

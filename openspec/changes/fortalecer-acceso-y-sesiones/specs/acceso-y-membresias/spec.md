@@ -1,11 +1,15 @@
 ## MODIFIED Requirements
 
 ### Requirement: Validación de sesión y alcance
-El sistema MUST validar en cada solicitud autenticada de API y SSR que la cuenta está activa y que la versión de sesión del JWT coincide con la versión vigente persistida. Las operaciones de cuenta que no requieren empresa activa —incluidos onboarding/crear empresa, listar empresas propias, seleccionar empresa y logout— MUST aceptar una cuenta válida sin membresía activa. Las operaciones del espacio de trabajo MUST además validar desde la base de datos empresa activa, membresía activa y rol vigente. La versión de sesión MUST NOT sustituir estas lecturas de empresa, membresía o rol. Las rutas de acceso autenticado MUST redirigir de forma coherente: una cookie inválida o revocada no MUST crear un ciclo entre login y dashboard y MUST tratarse como sesión no autenticada.
+El sistema MUST validar en cada solicitud autenticada de API y SSR que la cuenta está activa y que la versión de sesión del JWT coincide con la versión vigente persistida. Las operaciones del espacio de trabajo MUST además verificar en la base de datos que la empresa y la membresía están activas, y comprobar el rol vigente.
 
 #### Scenario: Cuenta sin empresa completa onboarding
 - **WHEN** una cuenta autenticada y activa aún no tiene membresía activa
 - **THEN** puede crear una empresa y listar las empresas propias, pero no acceder a operaciones de workspace o inventario
+
+#### Scenario: Operaciones de cuenta sin empresa previamente activa
+- **WHEN** una cuenta válida solicita crear empresa, listar sus empresas, seleccionar una empresa o cerrar sesión
+- **THEN** el servidor MUST admitir la operación sin exigir una membresía activa previamente seleccionada y aplicar las condiciones propias de la operación
 
 #### Scenario: Selección entre varias empresas
 - **WHEN** una cuenta autenticada tiene varias membresías
@@ -25,7 +29,7 @@ El sistema MUST validar en cada solicitud autenticada de API y SSR que la cuenta
 
 #### Scenario: Cookie revocada al navegar entre login y dashboard
 - **WHEN** el navegador presenta una cookie cuya sesión ya no es válida al visitar login o dashboard
-- **THEN** se elimina o ignora esa cookie y la navegación termina en una página coherente sin redirección circular
+- **THEN** el servidor MUST tratar la sesión como no autenticada, eliminar o ignorar esa cookie y terminar la navegación sin redirección circular
 
 ## ADDED Requirements
 
@@ -41,7 +45,7 @@ El sistema MUST limitar la consulta de auditoría a los roles administradores de
 - **THEN** el sistema permite consultar sus eventos conforme a la especificación vigente
 
 ### Requirement: Protección contra abuso de autenticación
-El sistema MUST aplicar controles compartidos y coordinados ante intentos repetidos de login y registro si este se habilita. El login MUST permitir como máximo 5 fallos por email normalizado e IP y 50 fallos por IP dentro de ventanas móviles de 15 minutos. El registro MUST permitir como máximo 5 intentos por IP dentro de una ventana móvil de una hora si se habilita. Un login correcto MUST NOT reiniciar contadores; solicitudes rechazadas por cuota MUST NOT extender ventanas. Al superar límites, el sistema MUST responder 429 con `Retry-After` y un mensaje que no revele si existe la cuenta. Los contadores MUST almacenarse de forma compartida y coordinarse entre instancias. El sistema MUST NOT confiar en headers de IP no configurados explícitamente como origen confiable.
+El sistema MUST compartir y coordinar entre instancias los contadores de login y de registro cuando esté habilitado. El login MUST admitir hasta 5 fallos por email normalizado e IP y 50 fallos por IP en ventanas móviles de 15 minutos. El registro habilitado MUST admitir hasta 5 intentos por IP en una ventana móvil de una hora.
 
 #### Scenario: Intentos repetidos de autenticación
 - **WHEN** una cuenta+IP supera 5 fallos o una IP supera 50 fallos en 15 minutos
@@ -49,7 +53,11 @@ El sistema MUST aplicar controles compartidos y coordinados ante intentos repeti
 
 #### Scenario: Registro repetido
 - **WHEN** el registro está habilitado y una IP supera 5 intentos en una hora
-- **THEN** el sistema limita coordinadamente esas solicitudes sin crear cuentas duplicadas ni filtrar información de cuentas existentes
+- **THEN** el sistema MUST responder 429 con `Retry-After`, sin extender la ventana por el rechazo, crear cuentas duplicadas ni revelar la existencia de una cuenta
+
+#### Scenario: Encabezado de IP sin origen confiable
+- **WHEN** llega un encabezado de IP que no está configurado explícitamente como origen confiable
+- **THEN** el sistema MUST ignorar ese valor para las cuotas de autenticación
 
 #### Scenario: Login correcto no reinicia fallos
 - **WHEN** un login correcto ocurre después de fallos previos para la misma identidad e IP

@@ -7,7 +7,7 @@ Esta capacidad define un kardex ordenable de forma estable y protege la continui
 ## Requirements
 
 ### Requirement: Orden total y saldos consecutivos
-El sistema MUST mantener una secuencia monotónica persistida por clave de inventario (empresa, producto, variante y almacén). La asignación/incremento MUST ocurrir en la sección serializada que actualiza el saldo y en la misma transacción que registra el evento kardex. Para eventos con secuencia de una misma clave, el cálculo del balance y su historial MUST usarla como orden de verdad; `createdAt` y UUID MUST NOT sustituirla. La secuencia MUST NOT interpretarse como orden global entre claves distintas.
+El sistema MUST mantener una secuencia monotónica persistida por clave de inventario (empresa, producto, variante y almacén). MUST incrementar y asignar la secuencia en la sección serializada que actualiza el saldo y en la misma transacción que registra el kardex. El cálculo del balance y la presentación del historial MUST usar esa secuencia como orden de los eventos secuenciados de cada clave.
 
 #### Scenario: Varias partidas de la misma clave en una transacción
 - **WHEN** una transacción procesa varias partidas que modifican la misma clave de inventario
