@@ -10,6 +10,7 @@ import {
 import { ServiceError } from "@/core/errors";
 import { verifySession } from "@/lib/dal";
 import { formatDate } from "@/lib/format";
+import { formatSolesFromCents } from "@/lib/money";
 import { parseAsTablePage } from "@/lib/parsers";
 import { Permission } from "@/lib/rbac/permissions";
 import { hasPermission } from "@/lib/rbac/roles";
@@ -106,7 +107,7 @@ export default async function PurchaseOrderDetailPage({
                 <th className="p-3">Producto / variante</th>
                 <th className="p-3">Cantidad</th>
                 <th className="p-3">Recibido</th>
-                <th className="p-3">Costo (céntimos)</th>
+                <th className="p-3">Costo unitario</th>
               </tr>
             </thead>
             <tbody>
@@ -118,7 +119,7 @@ export default async function PurchaseOrderDetailPage({
                   </td>
                   <td className="p-3">{item.orderedQuantity}</td>
                   <td className="p-3">{item.receivedQuantity}</td>
-                  <td className="p-3">{item.unitCostCents}</td>
+                  <td className="p-3 tabular-nums">{formatSolesFromCents(item.unitCostCents)}</td>
                 </tr>
               ))}
             </tbody>
@@ -135,12 +136,15 @@ export default async function PurchaseOrderDetailPage({
               id: order.id,
               supplierId: order.supplierId,
               warehouseId: order.warehouseId ?? "",
+              warehouseName: order.warehouseName,
               expectedDate: order.expectedDate,
               notes: order.notes,
               items: order.items.map(
-                ({ productId, variantId, orderedQuantity, unitCostCents }) => ({
+                ({ productId, productName, variantId, variantName, orderedQuantity, unitCostCents }) => ({
                   productId,
+                  productName,
                   variantId: variantId ?? "",
+                  variantName,
                   orderedQuantity,
                   unitCostCents,
                 })

@@ -1,5 +1,7 @@
 import { CENTS_PER_SOL, PEN_CURRENCY, PEN_LOCALE } from "@/core/constants";
 
+export const SOLES_AMOUNT_PATTERN = /^(?:\d+(?:[.,]\d{1,2})?|[.,]\d{1,2})$/;
+
 const fractionDigits = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
 const solesWithSymbol = new Intl.NumberFormat(PEN_LOCALE, {
   ...fractionDigits,

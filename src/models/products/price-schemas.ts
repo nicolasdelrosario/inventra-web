@@ -1,6 +1,6 @@
 import * as z from "zod";
 
-import { solesToCents } from "@/lib/money";
+import { SOLES_AMOUNT_PATTERN, solesToCents } from "@/lib/money";
 
 export const catalogPriceCentsSchema = z
   .number()
@@ -11,7 +11,7 @@ export const catalogPriceCentsSchema = z
 export const catalogPriceInSolesSchema = z
   .string()
   .trim()
-  .regex(/^(?:\d+(?:[.,]\d{1,2})?|[.,]\d{1,2})$/, {
+  .regex(SOLES_AMOUNT_PATTERN, {
     error: "Ingresa un precio con hasta dos decimales",
   })
   .transform(solesToCents)

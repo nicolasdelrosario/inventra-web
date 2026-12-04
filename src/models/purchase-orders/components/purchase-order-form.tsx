@@ -1,12 +1,16 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { FieldError } from "@/components/ui/field";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import { Routes } from "@/core/routes";
+import { centsToSoles } from "@/lib/money";
+import { purchaseOrderCostInSolesSchema } from "@/models/purchase-order-items/schemas";
+import { PurchaseOrderVariantPicker } from "@/models/purchase-orders/components/purchase-order-variant-picker";
 import type {
   PurchaseOrderFormOptions,
   PurchaseOrderFormValues,
@@ -18,40 +22,63 @@ import {
 
 type Props = {
   options: PurchaseOrderFormOptions;
-  order?: PurchaseOrderFormValues & { id: string };
+  order?: Omit<PurchaseOrderFormValues, "items"> & {
+    id: string;
+    warehouseName?: string;
+    items: (PurchaseOrderFormValues["items"][number] & {
+      productName: string;
+      variantName: string | null;
+    })[];
+  };
+};
+
+type LineDraft = {
+  id: number;
+  productId: string;
+  variantId: string;
+  variantLabel?: string;
+  quantity: string;
+  cost: string;
+};
+
+const emptyLine: Omit<LineDraft, "id"> = {
+  productId: "",
+  variantId: "",
+  quantity: "1",
+  cost: "",
 };
 
 export function PurchaseOrderForm({ options, order }: Props) {
-  const firstVariant = options.variants[0];
-  const [supplierId, setSupplierId] = useState(
-    order?.supplierId ?? options.suppliers[0]?.id ?? ""
-  );
-  const [warehouseId, setWarehouseId] = useState(
-    order?.warehouseId ?? options.warehouses[0]?.id ?? ""
-  );
+  const formId = useId();
+  const nextLineId = useRef(order?.items.length ?? 1);
+  const [supplierId, setSupplierId] = useState(order?.supplierId ?? "");
+  const [warehouseId, setWarehouseId] = useState(order?.warehouseId ?? "");
   const [expectedDate, setExpectedDate] = useState(
     order?.expectedDate?.toISOString().slice(0, 10) ?? ""
   );
   const [notes, setNotes] = useState(order?.notes ?? "");
   const [error, setError] = useState<string | null>(null);
-  const [items, setItems] = useState(
-    order?.items ??
-      (firstVariant
-        ? [
-            {
-              productId: firstVariant.productId,
-              variantId: firstVariant.id,
-              orderedQuantity: 1,
-              unitCostCents: firstVariant.costPriceCents,
-            },
-          ]
-        : [])
+  const [issue, setIssue] = useState<{ id: string; message: string }>();
+  const [items, setItems] = useState<LineDraft[]>(
+    () =>
+      order?.items.map((item, id) => ({
+        id,
+        productId: item.productId,
+        variantId: item.variantId,
+        variantLabel: item.variantId
+          ? [item.productName, item.variantName].filter(Boolean).join(" · ")
+          : undefined,
+        quantity: String(item.orderedQuantity),
+        cost: centsToSoles(item.unitCostCents).toFixed(2),
+      })) ?? (options.variants.length ? [{ ...emptyLine, id: 0 }] : [])
   );
   const createOrder = useCreatePurchaseOrder();
   const updateOrder = useUpdatePurchaseOrder();
   const router = useRouter();
   const isPending = createOrder.isPending || updateOrder.isPending;
-  const activeSupplierId = options.suppliers.some((supplier) => supplier.id === supplierId)
+  const activeSupplierId = options.suppliers.some(
+    (supplier) => supplier.id === supplierId
+  )
     ? supplierId
     : "";
   const supplierHelp = !options.suppliers.length
@@ -59,29 +86,62 @@ export function PurchaseOrderForm({ options, order }: Props) {
     : order && !activeSupplierId
       ? "El proveedor asignado está inactivo. Selecciona un proveedor activo."
       : null;
+  const unlistedWarehouse =
+    order?.warehouseId &&
+    !options.warehouses.some(({ id }) => id === order.warehouseId);
 
   function addItem() {
-    if (!firstVariant) return;
-    setItems((current) => [
-      ...current,
-      {
-        productId: firstVariant.productId,
-        variantId: firstVariant.id,
-        orderedQuantity: 1,
-        unitCostCents: firstVariant.costPriceCents,
-      },
-    ]);
+    const id = nextLineId.current++;
+    setItems((current) => [...current, { ...emptyLine, id }]);
+  }
+
+  function updateItem(id: number, changes: Partial<LineDraft>) {
+    setItems((current) =>
+      current.map((line) => (line.id === id ? { ...line, ...changes } : line))
+    );
+    setIssue(undefined);
+  }
+
+  function inputId(id: number, field: "variant" | "quantity" | "cost") {
+    return `${formId}-${id}-${field}`;
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isPending || !activeSupplierId || !warehouseId || !items.length) return;
     setError(null);
+    setIssue(undefined);
+    const reportIssue = (id: string, message: string) => {
+      setIssue({ id, message });
+      event.currentTarget.ownerDocument.getElementById(id)?.focus();
+    };
+    const lines: PurchaseOrderFormValues["items"] = [];
+    for (const item of items) {
+      if (!item.variantId) {
+        reportIssue(
+          inputId(item.id, "variant"),
+          "Selecciona una variante para la partida."
+        );
+        return;
+      }
+      const result = purchaseOrderCostInSolesSchema.safeParse(item.cost);
+      if (!result.success) {
+        reportIssue(inputId(item.id, "cost"), result.error.issues[0]!.message);
+        return;
+      }
+      lines.push({
+        productId: item.productId,
+        variantId: item.variantId,
+        orderedQuantity: Number(item.quantity),
+        unitCostCents: result.data,
+      });
+    }
     const data: PurchaseOrderFormValues = {
       supplierId: activeSupplierId,
       warehouseId,
       expectedDate: expectedDate ? new Date(expectedDate) : null,
       notes: notes || null,
-      items,
+      items: lines,
     };
     try {
       if (order) {
@@ -113,11 +173,16 @@ export function PurchaseOrderForm({ options, order }: Props) {
           id="purchase-order-supplier"
           required
           value={activeSupplierId}
-          aria-describedby={supplierHelp ? "purchase-order-supplier-help" : undefined}
+          disabled={isPending}
+          aria-describedby={
+            supplierHelp ? "purchase-order-supplier-help" : undefined
+          }
           onChange={(event) => setSupplierId(event.target.value)}
           className="h-9 min-w-0 rounded-md border bg-background px-2"
         >
-          <option value="" disabled>Selecciona un proveedor activo</option>
+          <option value="" disabled>
+            Selecciona un proveedor activo
+          </option>
           {options.suppliers.map((supplier) => (
             <option key={supplier.id} value={supplier.id}>
               {supplier.name}
@@ -125,7 +190,12 @@ export function PurchaseOrderForm({ options, order }: Props) {
           ))}
         </select>
         {supplierHelp && (
-          <span id="purchase-order-supplier-help" className="text-sm text-muted-foreground">{supplierHelp}</span>
+          <span
+            id="purchase-order-supplier-help"
+            className="text-sm text-muted-foreground"
+          >
+            {supplierHelp}
+          </span>
         )}
       </div>
       <label className="grid gap-1 text-sm">
@@ -133,9 +203,18 @@ export function PurchaseOrderForm({ options, order }: Props) {
         <select
           required
           value={warehouseId}
+          disabled={isPending}
           onChange={(event) => setWarehouseId(event.target.value)}
           className="h-9 min-w-0 rounded-md border bg-background px-2"
         >
+          <option value="" disabled>
+            Selecciona un almacén
+          </option>
+          {unlistedWarehouse && (
+            <option value={order.warehouseId}>
+              {order.warehouseName ?? "Almacén asignado"}
+            </option>
+          )}
           {options.warehouses.map((warehouse) => (
             <option key={warehouse.id} value={warehouse.id}>
               {warehouse.name}
@@ -148,103 +227,125 @@ export function PurchaseOrderForm({ options, order }: Props) {
         <input
           type="date"
           value={expectedDate}
+          disabled={isPending}
           onChange={(event) => setExpectedDate(event.target.value)}
           className="h-9 rounded-md border bg-background px-2"
         />
       </label>
       <div className="grid gap-3">
         <h3 className="text-sm font-medium">Partidas</h3>
-        {items.map((item, index) => (
-          <div
-            key={index}
-            className="grid gap-2 rounded-md border p-3 sm:grid-cols-[minmax(0,1fr)_7rem_9rem_auto]"
-          >
-            <select
-              aria-label="Variante"
-              required
-              value={item.variantId}
-              onChange={(event) => {
-                const variant = options.variants.find(
-                  (option) => option.id === event.target.value
-                );
-                if (!variant) return;
-                setItems((current) =>
-                  current.map((line, lineIndex) =>
-                    lineIndex === index
-                      ? {
-                          ...line,
-                          productId: variant.productId,
-                          variantId: variant.id,
-                          unitCostCents: variant.costPriceCents,
-                        }
-                      : line
-                  )
-                );
-              }}
-              className="h-9 min-w-0 rounded-md border bg-background px-2"
+        {items.map((item, index) => {
+          const variantId = inputId(item.id, "variant");
+          const quantityId = inputId(item.id, "quantity");
+          const costId = inputId(item.id, "cost");
+          const variantInvalid = issue?.id === variantId;
+          const costInvalid = issue?.id === costId;
+          const selected = options.variants.find(
+            ({ id }) => id === item.variantId
+          );
+          const selectedLabel = selected
+            ? `${selected.productName} · ${selected.name} (${selected.sku})`
+            : item.variantLabel;
+
+          return (
+            <div
+              key={item.id}
+              role="group"
+              aria-label={`Partida ${index + 1}`}
+              className="grid min-w-0 grid-cols-1 gap-3 rounded-md border p-3 sm:grid-cols-[minmax(0,1fr)_6rem_10rem_auto]"
             >
-              {options.variants.map((variant) => (
-                <option key={variant.id} value={variant.id}>
-                  {variant.productName} · {variant.name} ({variant.sku})
-                </option>
-              ))}
-            </select>
-            <input
-              aria-label="Cantidad"
-              type="number"
-              min="1"
-              step="1"
-              required
-              value={item.orderedQuantity}
-              onChange={(event) =>
-                setItems((current) =>
-                  current.map((line, lineIndex) =>
-                    lineIndex === index
-                      ? { ...line, orderedQuantity: Number(event.target.value) }
-                      : line
-                  )
-                )
-              }
-              className="h-9 rounded-md border bg-background px-2"
-            />
-            <input
-              aria-label="Costo unitario en céntimos"
-              type="number"
-              min="0"
-              step="1"
-              required
-              value={item.unitCostCents}
-              onChange={(event) =>
-                setItems((current) =>
-                  current.map((line, lineIndex) =>
-                    lineIndex === index
-                      ? { ...line, unitCostCents: Number(event.target.value) }
-                      : line
-                  )
-                )
-              }
-              className="h-9 rounded-md border bg-background px-2"
-            />
-            {items.length > 1 && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() =>
-                  setItems((current) =>
-                    current.filter((_, lineIndex) => lineIndex !== index)
-                  )
-                }
-              >
-                Quitar
-              </Button>
-            )}
-          </div>
-        ))}
+              <Field className="min-w-0" data-invalid={variantInvalid}>
+                <FieldLabel htmlFor={variantId}>Variante</FieldLabel>
+                <PurchaseOrderVariantPicker
+                  id={variantId}
+                  value={item.variantId}
+                  selectedLabel={selectedLabel}
+                  variants={options.variants}
+                  disabled={isPending || !options.variants.length}
+                  errorId={variantInvalid ? `${variantId}-error` : undefined}
+                  onSelect={(variant) =>
+                    updateItem(item.id, {
+                      productId: variant.productId,
+                      variantId: variant.id,
+                      variantLabel: `${variant.productName} · ${variant.name} (${variant.sku})`,
+                      cost: centsToSoles(variant.costPriceCents).toFixed(2),
+                    })
+                  }
+                />
+                {variantInvalid && (
+                  <FieldError id={`${variantId}-error`}>
+                    {issue.message}
+                  </FieldError>
+                )}
+              </Field>
+              <Field>
+                <FieldLabel htmlFor={quantityId}>Cantidad</FieldLabel>
+                <Input
+                  id={quantityId}
+                  type="number"
+                  min="1"
+                  max="2147483647"
+                  step="1"
+                  required
+                  disabled={isPending}
+                  value={item.quantity}
+                  onChange={(event) =>
+                    updateItem(item.id, { quantity: event.target.value })
+                  }
+                  className="h-9"
+                />
+              </Field>
+              <Field data-invalid={costInvalid}>
+                <FieldLabel htmlFor={costId}>Costo unitario (S/)</FieldLabel>
+                <Input
+                  id={costId}
+                  inputMode="decimal"
+                  aria-required="true"
+                  aria-invalid={costInvalid || undefined}
+                  aria-describedby={costInvalid ? `${costId}-error` : undefined}
+                  disabled={isPending}
+                  value={item.cost}
+                  onChange={(event) =>
+                    updateItem(item.id, { cost: event.target.value })
+                  }
+                  className="h-9"
+                />
+                {costInvalid && (
+                  <FieldError id={`${costId}-error`}>
+                    {issue.message}
+                  </FieldError>
+                )}
+              </Field>
+              {items.length > 1 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  aria-label={`Quitar partida ${index + 1}`}
+                  disabled={isPending}
+                  className="justify-self-start sm:mt-6"
+                  onClick={() => {
+                    setItems((current) =>
+                      current.filter((line) => line.id !== item.id)
+                    );
+                    setIssue(undefined);
+                  }}
+                >
+                  Quitar
+                </Button>
+              )}
+            </div>
+          );
+        })}
+        {!options.variants.length && (
+          <p className="text-sm text-muted-foreground">
+            No hay variantes activas para añadir partidas.
+          </p>
+        )}
         <Button
           type="button"
           variant="outline"
           onClick={addItem}
-          disabled={!options.variants.length}
+          disabled={isPending || !options.variants.length}
         >
           Añadir partida
         </Button>
@@ -253,6 +354,7 @@ export function PurchaseOrderForm({ options, order }: Props) {
         Notas
         <textarea
           value={notes}
+          disabled={isPending}
           onChange={(event) => setNotes(event.target.value)}
           className="min-h-20 rounded-md border bg-background p-2"
         />
@@ -261,10 +363,7 @@ export function PurchaseOrderForm({ options, order }: Props) {
       <Button
         type="submit"
         disabled={
-          isPending ||
-          !activeSupplierId ||
-          !options.warehouses.length ||
-          !items.length
+          isPending || !activeSupplierId || !warehouseId || !items.length
         }
       >
         {isPending
