@@ -1,4 +1,4 @@
-import { and, asc, eq, exists, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, inArray, lt, sql } from "drizzle-orm";
 
 import {
   MovementReason,
@@ -19,6 +19,7 @@ import type {
 import { db } from "@/server/db";
 import {
   lots,
+  movements,
   products,
   productVariants,
   purchaseOrderItems,
@@ -30,6 +31,7 @@ import {
 } from "@/server/db/schema";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+const RECEIPT_HISTORY_PAGE_SIZE = 20;
 
 export abstract class PurchaseOrdersService {
   static async list(companyId: string) {
@@ -160,6 +162,93 @@ export abstract class PurchaseOrdersService {
       supplierActive: supplier[0]?.isActive ?? false,
       warehouseName: warehouse[0]?.name,
       items,
+    };
+  }
+
+  static async getReceiptHistory(
+    orderId: string,
+    companyId: string,
+    page: number,
+    { includeLots, includeMovements }: {
+      includeLots: boolean;
+      includeMovements: boolean;
+    }
+  ) {
+    const headers = await db
+      .select({
+        id: purchaseOrderReceipts.id,
+        createdAt: purchaseOrderReceipts.createdAt,
+        movementId: movements.id,
+      })
+      .from(purchaseOrderReceipts)
+      .leftJoin(
+        movements,
+        and(
+          includeMovements ? eq(movements.id, purchaseOrderReceipts.movementId) : sql`false`,
+          eq(movements.companyId, companyId)
+        )
+      )
+      .where(
+        and(
+          eq(purchaseOrderReceipts.companyId, companyId),
+          eq(purchaseOrderReceipts.purchaseOrderId, orderId)
+        )
+      )
+      .orderBy(
+        desc(purchaseOrderReceipts.createdAt),
+        desc(purchaseOrderReceipts.id)
+      )
+      .limit(RECEIPT_HISTORY_PAGE_SIZE + 1)
+      .offset((page - 1) * RECEIPT_HISTORY_PAGE_SIZE);
+
+    const receipts = headers.slice(0, RECEIPT_HISTORY_PAGE_SIZE);
+    const lines = receipts.length > 0
+      ? await db
+          .select({
+            id: purchaseOrderReceiptItems.id,
+            receiptId: purchaseOrderReceiptItems.receiptId,
+            orderItemId: purchaseOrderReceiptItems.purchaseOrderItemId,
+            quantity: purchaseOrderReceiptItems.quantity,
+            lotNumber: lots.lotNumber,
+          })
+          .from(purchaseOrderReceiptItems)
+          .innerJoin(
+            purchaseOrderItems,
+            and(
+              eq(purchaseOrderItems.id, purchaseOrderReceiptItems.purchaseOrderItemId),
+              eq(purchaseOrderItems.companyId, companyId),
+              eq(purchaseOrderItems.purchaseOrderId, orderId)
+            )
+          )
+          .leftJoin(
+            lots,
+            and(
+              includeLots ? eq(lots.id, purchaseOrderReceiptItems.lotId) : sql`false`,
+              eq(lots.companyId, companyId),
+              eq(lots.productId, purchaseOrderItems.productId),
+              eq(lots.variantId, purchaseOrderItems.variantId)
+            )
+          )
+          .where(
+            and(
+              eq(purchaseOrderReceiptItems.companyId, companyId),
+              inArray(purchaseOrderReceiptItems.receiptId, receipts.map(({ id }) => id))
+            )
+          )
+          .orderBy(asc(purchaseOrderItems.id), asc(purchaseOrderReceiptItems.id))
+      : [];
+
+    const itemsByReceipt: Record<string, typeof lines> = {};
+    for (const line of lines) {
+      (itemsByReceipt[line.receiptId] ??= []).push(line);
+    }
+
+    return {
+      receipts: receipts.map((receipt) => ({
+        ...receipt,
+        items: itemsByReceipt[receipt.id] ?? [],
+      })),
+      hasNext: headers.length > RECEIPT_HISTORY_PAGE_SIZE,
     };
   }
 

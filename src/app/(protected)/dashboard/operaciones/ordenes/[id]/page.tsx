@@ -10,16 +10,24 @@ import {
 import { ServiceError } from "@/core/errors";
 import { verifySession } from "@/lib/dal";
 import { formatDate } from "@/lib/format";
+import { parseAsTablePage } from "@/lib/parsers";
 import { Permission } from "@/lib/rbac/permissions";
 import { hasPermission } from "@/lib/rbac/roles";
 import { EntityAttachments } from "@/models/attachments/components/entity-attachments";
 import { PurchaseOrderActions } from "@/models/purchase-orders/components/purchase-order-actions";
 import { PurchaseOrderForm } from "@/models/purchase-orders/components/purchase-order-form";
+import { PurchaseOrderReceiptHistory } from "@/models/purchase-orders/components/purchase-order-receipt-history";
 import { PurchaseOrdersService } from "@/models/purchase-orders/mvc/service";
 
-type Props = { params: Promise<{ id: string }> };
+type Props = {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ recepciones?: string | string[] }>;
+};
 
-export default async function PurchaseOrderDetailPage({ params }: Props) {
+export default async function PurchaseOrderDetailPage({
+  params,
+  searchParams,
+}: Props) {
   const { id } = await params;
   const session = await verifySession(Permission.READ_ORDER);
   let order: Awaited<ReturnType<typeof PurchaseOrdersService.get>>;
@@ -40,14 +48,24 @@ export default async function PurchaseOrderDetailPage({ params }: Props) {
     order.status === PurchaseOrderStatus.DRAFT &&
     hasPermission(session.role, Permission.DELETE_ORDER);
   const canReceive = hasPermission(session.role, Permission.RECEIVE_ORDER);
+  const canReadLots = hasPermission(session.role, Permission.READ_BATCH);
+  const receiptPage = parseAsTablePage.parseServerSide(
+    (await searchParams).recepciones
+  );
   const receiptStorageKey = `inventra:receipt:${session.companyId}:${session.userId}:${id}`;
-  const [options, lots] = await Promise.all([
+  const [options, lots, history] = await Promise.all([
     canEdit
       ? PurchaseOrdersService.getFormOptions(session.companyId)
       : Promise.resolve(null),
     canReceive && [PurchaseOrderStatus.SENT, PurchaseOrderStatus.PARTIAL].includes(order.status)
       ? PurchaseOrdersService.getLotsForOrder(id, session.companyId)
       : Promise.resolve([]),
+    order.status === PurchaseOrderStatus.PARTIAL || order.status === PurchaseOrderStatus.RECEIVED
+      ? PurchaseOrdersService.getReceiptHistory(id, session.companyId, receiptPage, {
+          includeLots: canReadLots,
+          includeMovements: hasPermission(session.role, Permission.READ_MOVEMENT),
+        })
+      : Promise.resolve(null),
   ]);
 
   return (
@@ -138,11 +156,19 @@ export default async function PurchaseOrderDetailPage({ params }: Props) {
           canSend={canSend}
           canCancel={canCancel}
           canReceive={canReceive}
-          canReadLots={hasPermission(session.role, Permission.READ_BATCH)}
+          canReadLots={canReadLots}
           receiptStorageKey={receiptStorageKey}
           items={order.items}
           lots={lots}
         />
+        {history && (
+          <PurchaseOrderReceiptHistory
+            orderId={id}
+            page={receiptPage}
+            history={history}
+            items={order.items}
+          />
+        )}
       </div>
     </Shell>
   );

@@ -412,6 +412,29 @@ test(
       const repeatedCompletion = await PurchaseOrdersService.receive(sameOrderId, completion, companyId, userId);
       assert.equal(repeatedCompletion.replayed, true);
       assert.equal(repeatedCompletion.movementId, completedReceipt.movementId);
+      const historyOptions = { includeLots: true, includeMovements: true };
+      const { receipts: history, hasNext } = await PurchaseOrdersService.getReceiptHistory(
+        sameOrderId, companyId, 1, historyOptions
+      );
+      assert.equal(hasNext, false);
+      assert.deepEqual(
+        history.map(({ movementId }) => movementId),
+        [completedReceipt.movementId, retries[0]?.movementId]
+      );
+      assert.deepEqual(new Map(history[0]?.items.map(({ lotNumber, quantity }) => [lotNumber, quantity])), new Map([
+        [lot.lotNumber, 1], [secondLot.lotNumber, 1],
+      ]));
+      assert.equal(history[0]?.items.every(({ orderItemId }) => orderItemId === sameOrder.id), true);
+      const limitedHistory = await PurchaseOrdersService.getReceiptHistory(sameOrderId, companyId, 1, {
+        includeLots: false, includeMovements: false,
+      });
+      assert.deepEqual(limitedHistory.receipts, history.map((receipt) => ({
+        ...receipt, movementId: null, items: receipt.items.map((item) => ({ ...item, lotNumber: null })),
+      })));
+      assert.deepEqual(
+        await PurchaseOrdersService.getReceiptHistory(sameOrderId, otherCompany.id, 1, historyOptions),
+        { receipts: [], hasNext: false }
+      );
       await assert.rejects(
         PurchaseOrdersService.receive(
           sameOrderId,
@@ -495,6 +518,29 @@ test(
       const remainingSuppliers = await db.select({ id: schema.suppliers.id }).from(schema.suppliers)
         .where(inArray(schema.suppliers.id, [racing.id, besideRacing.id]));
       assert.equal(remainingSuppliers.length, createRace.status === "fulfilled" ? 2 : 0);
+
+      const pagedOrder = await PurchaseOrdersService.create({
+        ...input,
+        supplierId: replacement.id,
+        items: [{ productId, variantId, orderedQuantity: 21, unitCostCents: 1234 }],
+      }, companyId, userId);
+      await PurchaseOrdersService.send(pagedOrder.id, companyId);
+      const [pagedLine] = (await PurchaseOrdersService.get(pagedOrder.id, companyId)).items;
+      assert.ok(pagedLine);
+      const receiptIds: string[] = [];
+      for (let index = 0; index < 21; index++) {
+        const accepted = await PurchaseOrdersService.receive(pagedOrder.id, {
+          idempotencyKey: `paged-${marker}-${index}`,
+          items: [{ purchaseOrderItemId: pagedLine.id, quantity: 1, lotId: lot.id }],
+        }, companyId, userId);
+        receiptIds.unshift(accepted.receipt.id);
+      }
+      const recent = await PurchaseOrdersService.getReceiptHistory(pagedOrder.id, companyId, 1, historyOptions);
+      const older = await PurchaseOrdersService.getReceiptHistory(pagedOrder.id, companyId, 2, historyOptions);
+      assert.equal(recent.hasNext, true);
+      assert.equal(older.hasNext, false);
+      assert.deepEqual(recent.receipts.map(({ id }) => id), receiptIds.slice(0, 20));
+      assert.deepEqual(older.receipts.map(({ id }) => id), receiptIds.slice(20));
     } finally {
       await integrationDb?.$client.end();
       await client.end();
