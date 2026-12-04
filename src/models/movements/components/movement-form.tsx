@@ -30,6 +30,7 @@ import {
   MovementType,
 } from "@/core/constants";
 import { Routes } from "@/core/routes";
+import { centsToSoles, formatSolesFromCents } from "@/lib/money";
 import { MovementLotField } from "@/models/movements/components/movement-lot-field";
 import type { MovementForm } from "@/models/movements/forms";
 import { getMovementItemAvailability } from "@/models/movements/item-availability";
@@ -117,6 +118,7 @@ function MovementItem({
     enabled: !!productId,
   });
   const variant = variants?.find((variant) => variant.id === variantId);
+  const catalogCostCents = variant?.costPriceCents ?? 0;
   const lotPosition = entry && product && variant && warehouseId && warehouseName
     ? {
       productId,
@@ -151,6 +153,7 @@ function MovementItem({
                 field.handleChange(value);
                 form.setFieldValue(`items[${index}].variantId`, "");
                 form.setFieldValue(`items[${index}].lotId`, null);
+                form.setFieldValue(`items[${index}].unitCostCents`, null);
               }}
             >
               <SelectTrigger id={field.name}>
@@ -181,6 +184,7 @@ function MovementItem({
               onValueChange={(value) => {
                 field.handleChange(value);
                 form.setFieldValue(`items[${index}].lotId`, null);
+                form.setFieldValue(`items[${index}].unitCostCents`, null);
               }}
               disabled={!productId}
             >
@@ -331,16 +335,32 @@ function MovementItem({
                 type="number"
                 step="0.01"
                 aria-invalid={!field.state.meta.isValid}
-                aria-describedby={field.state.meta.isValid ? undefined : `${field.name}-error`}
+                aria-describedby={field.state.meta.isValid
+                  ? `${field.name}-help`
+                  : `${field.name}-help ${field.name}-error`}
                 value={field.state.value ?? ""}
                 onChange={(e) =>
                   field.handleChange(
-                    e.target.value === "" ? 0 : Number(e.target.value)
+                    e.target.value === "" ? null : Number(e.target.value)
                   )
                 }
                 onBlur={field.handleBlur}
               />
 
+              <FieldDescription id={`${field.name}-help`}>
+                Si dejas el campo vacío, se registra un costo de cero.
+              </FieldDescription>
+              {catalogCostCents > 0 && (
+                <Button
+                  type="button"
+                  variant="link"
+                  size="sm"
+                  className="w-fit px-0"
+                  onClick={() => field.handleChange(centsToSoles(catalogCostCents))}
+                >
+                  Usar {formatSolesFromCents(catalogCostCents)} del catálogo
+                </Button>
+              )}
               <FieldError id={`${field.name}-error`} errors={field.state.meta.errors} />
             </Field>
           )}

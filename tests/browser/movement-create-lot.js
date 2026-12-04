@@ -17,7 +17,10 @@ async (page) => {
   const requests = [];
   const fixtures = {
     "/api/v1/products": () => [{ id: position.productId, name: "Producto de prueba", hasLots: true }],
-    ["/api/v1/product-variants/" + position.productId]: () => [{ id: position.variantId, name: "Estándar" }],
+    ["/api/v1/product-variants/" + position.productId]: () => [
+      { id: position.variantId, name: "Estándar", costPriceCents: 1250 },
+      { id: "55410dbc-98e2-4235-be04-4efd11d8192c", name: "Otra variante", costPriceCents: 0 },
+    ],
     "/api/v1/warehouses": () => [{ id: position.warehouseId, name: "Depósito de prueba" }],
     "/api/v1/movements/lot-options": () => createdLot ? [createdLot] : [],
   };
@@ -51,6 +54,11 @@ async (page) => {
     }
     const quantity = entry.getByRole("spinbutton", { name: "Cantidad", exact: true });
     await quantity.fill("3");
+    const cost = entry.getByRole("spinbutton", { name: "Costo unitario (S/)", exact: true });
+    if (await cost.inputValue() !== "") throw new Error("Se aplicó el costo sin confirmación");
+    await entry.getByRole("button", { name: /^Usar .*del catálogo$/ }).press("Enter");
+    if (await cost.inputValue() !== "12.5") throw new Error("El costo de catálogo debe copiarse en soles");
+    await cost.fill("11.95");
     await entry.getByRole("button", { name: "Crear lote", exact: true }).click();
     const sheet = page.getByRole("dialog", { name: "Crear lote", exact: true });
     if (await sheet.getByRole("combobox").count()) throw new Error("La posición del lote se puede cambiar");
@@ -62,17 +70,22 @@ async (page) => {
     await number.fill("LOTE-CORREGIDO");
     await sheet.getByRole("button", { name: "Crear", exact: true }).click();
     await sheet.waitFor({ state: "hidden" });
-    if (await quantity.inputValue() !== "3" || movementRequests || requests.length !== 2 ||
+    if (await quantity.inputValue() !== "3" || await cost.inputValue() !== "11.95" || movementRequests || requests.length !== 2 ||
         requests.some((request) => Object.entries(position).some(([key, value]) => request[key] !== value))) {
       throw new Error("El alta cambió el borrador, la posición o el estado del movimiento");
     }
     await entry.getByRole("combobox", { name: "Lote", exact: true }).click();
     await page.getByRole("option", { name: "LOTE-CORREGIDO", exact: true }).click();
+    await entry.getByRole("combobox", { name: "Variante", exact: true }).click();
+    await page.getByRole("option", { name: "Otra variante", exact: true }).click();
+    if (await cost.inputValue() !== "" || await quantity.inputValue() !== "3") {
+      throw new Error("Cambiar la variante debe limpiar el costo y conservar la cantidad");
+    }
     await entry.getByRole("button", { name: "Cancelar", exact: true }).click();
   } finally {
     await page.unroute(fixtureRoute);
     await page.unroute(lots);
     await page.unroute(movements);
   }
-  return "Alta de lote en la posición de la entrada y recuperación del duplicado verificadas";
+  return "Alta de lote, recuperación del duplicado y costo de catálogo de la entrada verificados";
 }

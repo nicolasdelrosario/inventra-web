@@ -437,6 +437,48 @@ test("movement lot allocation is FEFO/FIFO, atomic on shortage, transferable and
     const corrected = await register(`${reference}-corrected`);
     assert.equal(corrected.referenceNumber, `${reference}-corrected`);
     assert.equal((await StocksService.getBalance(location, company.id)).quantity, beforeReference.quantity + 4);
+
+    const [roundedProduct] = await db.insert(schema.products).values({
+      companyId: company.id, name: "Rounded transfer", sku: `${marker}-rounded`,
+    }).returning();
+    assert.ok(roundedProduct);
+    const [roundedVariant] = await db.insert(schema.productVariants).values({
+      companyId: company.id, productId: roundedProduct.id, name: "Rounded transfer", sku: `${marker}-rounded-variant`,
+    }).returning();
+    assert.ok(roundedVariant);
+    const roundedPosition = { productId: roundedProduct.id, variantId: roundedVariant.id };
+    const addValue = (warehouseId: string, quantity: number, unitCostCents?: number) => MovementsService.create({
+      type: MovementType.ENTRY, reason: MovementReason.PURCHASE,
+      warehouseDestinationId: warehouseId, items: [{ ...roundedPosition, quantity, unitCostCents }],
+    }, company.id, user.id);
+    await addValue(origin.id, 1, 0.01);
+    await addValue(origin.id, 3);
+    await addValue(destination.id, 1);
+    const valuedTransfer = () => StocksService.transfer({
+      ...roundedPosition, fromWarehouseId: origin.id, toWarehouseId: destination.id, quantity: 4,
+    }, company.id, user.id);
+    const transferFootprint = async () => (await client.query(`
+      select warehouse_id, quantity, kardex_sequence,
+        (select count(*) from kardex k where k.company_id=s.company_id and k.variant_id=s.variant_id and k.warehouse_id=s.warehouse_id) as events
+      from stock s where company_id=$1 and variant_id=$2 order by warehouse_id
+    `, [company.id, roundedVariant.id])).rows;
+    const beforeRoundedTransfer = await transferFootprint();
+    await assert.rejects(valuedTransfer(), /destino.*sin valoración/);
+    assert.deepEqual(await transferFootprint(), beforeRoundedTransfer);
+
+    await MovementsService.create({
+      type: MovementType.EXIT, reason: MovementReason.SALE,
+      warehouseOriginId: destination.id, items: [{ ...roundedPosition, quantity: 1 }],
+    }, company.id, user.id);
+    const acceptedTransfer = await valuedTransfer();
+    const tinyAmounts = await client.query(
+      "select unit_cost_cents, total_cost_cents from kardex where movement_id=$1",
+      [acceptedTransfer.id]
+    );
+    assert.deepEqual(tinyAmounts.rows, [
+      { unit_cost_cents: 0, total_cost_cents: "1" },
+      { unit_cost_cents: 0, total_cost_cents: "1" },
+    ]);
   } finally {
     if (appDb) {
       await client.query("delete from audit_events where company_id in (select id from companies where name=$1)", [marker]);

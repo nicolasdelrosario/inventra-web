@@ -36,6 +36,9 @@ import {
 import { decodeIntegerTotal } from "@/server/db/utils";
 
 type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+export class KardexUnvaluedBalanceError extends ServiceError {}
+
 const historyColumns = {
   ...getTableColumns(kardex),
   totalCostCents: sql`${kardex.totalCostCents}::text`.mapWith(decodeIntegerTotal),
@@ -526,13 +529,34 @@ export abstract class KardexService {
       previousBalanceQuantity ?? lastEntry?.balanceQuantity ?? 0;
 
     const previousBalanceValue = lastEntry?.balanceValueCents ?? BigInt(0);
+    const transfersValue = (explicitTotalCostCents ?? BigInt(0)) > BigInt(0);
 
     if (
       hasUnknownPositiveValue(previousQuantity, previousBalanceValue) &&
-      unitCostCents > 0
+      (unitCostCents > 0 || transfersValue)
     ) {
-      throw new ServiceError(
-        "No se puede registrar costo sobre stock con kardex sin secuencia y saldo monetario inicial aprobado"
+      if (!lastEntry) {
+        throw new KardexUnvaluedBalanceError(
+          "No se puede registrar costo sobre stock con kardex sin secuencia y saldo monetario inicial aprobado"
+        );
+      }
+      const [item] = await tx
+        .select({ productName: products.name, variantName: productVariants.name })
+        .from(productVariants)
+        .innerJoin(
+          products,
+          and(eq(products.id, productVariants.productId), eq(products.companyId, companyId))
+        )
+        .where(
+          and(
+            eq(productVariants.companyId, companyId),
+            eq(productVariants.productId, productId),
+            eq(productVariants.id, variantId)
+          )
+        );
+      const label = item ? ` de «${item.productName} · ${item.variantName}»` : "";
+      throw new KardexUnvaluedBalanceError(
+        `El almacén de ${isEntry ? "destino" : "origen"} tiene existencias${label} sin valoración. Revisa el saldo en el Kardex.`
       );
     }
 

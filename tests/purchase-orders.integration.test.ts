@@ -69,9 +69,10 @@ test(
         schema,
         { PurchaseOrdersService },
         { createPurchaseOrderSchema, purchaseOrdersSearchParamsCache },
-        { PurchaseOrderStatus },
+        { MovementReason, MovementType, PurchaseOrderStatus },
         { ConflictError },
         { ProductsService },
+        { MovementsService },
         { SuppliersService },
         { updateSupplierSchema },
       ] = await Promise.all([
@@ -82,6 +83,7 @@ test(
         import("../src/core/constants"),
         import("../src/core/errors"),
         import("../src/models/products/mvc/service"),
+        import("../src/models/movements/mvc/service"),
         import("../src/models/suppliers/mvc/service"),
         import("../src/models/suppliers/schemas"),
       ]);
@@ -630,6 +632,36 @@ test(
         bySupplier.orders.map(({ id }) => id).sort(),
         [pendingDraft.id, listingOrders[21]!.id].sort()
       );
+
+      const unvaluedPosition = { productId, variantId: unrelatedVariant.id };
+      const unvaluedOrder = await PurchaseOrdersService.create({
+        ...input,
+        supplierId: replacement.id,
+        items: [{ ...unvaluedPosition, orderedQuantity: 2, unitCostCents: 1234 }],
+      }, companyId, userId);
+      await PurchaseOrdersService.send(unvaluedOrder.id, companyId);
+      const [unvaluedItem] = (await PurchaseOrdersService.get(unvaluedOrder.id, companyId)).items;
+      assert.ok(unvaluedItem);
+      await MovementsService.create({
+        type: MovementType.ENTRY,
+        reason: MovementReason.PURCHASE,
+        warehouseDestinationId: warehouseId,
+        items: [{ ...unvaluedPosition, lotId: unrelatedLot.id, quantity: 1 }],
+      }, companyId, userId);
+      await assert.rejects(PurchaseOrdersService.receive(unvaluedOrder.id, {
+        idempotencyKey: `unvalued-${marker}`,
+        items: [{ purchaseOrderItemId: unvaluedItem.id, lotId: unrelatedLot.id, quantity: 2 }],
+      }, companyId, userId), (error) =>
+        error instanceof ConflictError &&
+        /destino.*sin valoración/.test(error.message) &&
+        error.message.includes(unrelatedVariant.name)
+      );
+      assert.equal((await PurchaseOrdersService.get(unvaluedOrder.id, companyId)).items[0]?.receivedQuantity, 0);
+      assert.deepEqual(await PurchaseOrdersService.getReceiptHistory(unvaluedOrder.id, companyId, 1, historyOptions), {
+        receipts: [], hasNext: false,
+      });
+      const [unvaluedLot] = await db.select().from(schema.lots).where(eq(schema.lots.id, unrelatedLot.id));
+      assert.equal(unvaluedLot?.currentQuantity, 1);
     } finally {
       await integrationDb?.$client.end();
       await client.end();

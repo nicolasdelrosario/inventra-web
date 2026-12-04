@@ -7,6 +7,7 @@ import {
 } from "@/core/constants";
 import { ConflictError, ServiceError } from "@/core/errors";
 import { centsToSoles } from "@/lib/money";
+import { KardexUnvaluedBalanceError } from "@/models/kardex/mvc/service";
 import {
   MovementLotConfigurationError,
   MovementLotUnavailableError,
@@ -542,7 +543,10 @@ export abstract class PurchaseOrdersService {
       companyId,
       userId
     ).catch((error: unknown) => {
-      if (error instanceof MovementLotConfigurationError) {
+      if (
+        error instanceof MovementLotConfigurationError ||
+        error instanceof KardexUnvaluedBalanceError
+      ) {
         throw new ConflictError(error.message);
       }
       if (error instanceof MovementLotUnavailableError) {
