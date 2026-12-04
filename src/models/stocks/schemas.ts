@@ -1,18 +1,22 @@
 import {
   createSearchParamsCache,
   parseAsArrayOf,
-  parseAsInteger,
   parseAsString,
   parseAsStringEnum,
 } from "nuqs/server";
 import * as z from "zod";
 
-import { getFiltersStateParser, getSortingStateParser } from "@/lib/parsers";
+import {
+  getFiltersStateParser,
+  getSortingStateParser,
+  parseAsTablePage,
+  parseAsTablePageSize,
+} from "@/lib/parsers";
 import { type Stock } from "@/server/db/schema";
 
 export const stockSearchParamsCache = createSearchParamsCache({
-  page: parseAsInteger.withDefault(1),
-  perPage: parseAsInteger.withDefault(10),
+  page: parseAsTablePage,
+  perPage: parseAsTablePageSize,
   sort: getSortingStateParser<Stock>().withDefault([
     {
       id: "updatedAt",

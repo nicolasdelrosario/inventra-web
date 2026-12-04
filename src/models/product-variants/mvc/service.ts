@@ -197,7 +197,7 @@ export abstract class ProductVariantsService {
         .select(getTableColumns(productVariants))
         .from(productVariants)
         .where(where)
-        .orderBy(...orderBy)
+        .orderBy(...orderBy, asc(productVariants.id))
         .limit(input.perPage)
         .offset(offset);
 

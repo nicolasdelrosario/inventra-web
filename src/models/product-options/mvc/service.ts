@@ -156,7 +156,7 @@ export abstract class ProductOptionsService {
         .select(getTableColumns(productOptions))
         .from(productOptions)
         .where(where)
-        .orderBy(...orderBy)
+        .orderBy(...orderBy, asc(productOptions.id))
         .limit(input.perPage)
         .offset(offset);
 

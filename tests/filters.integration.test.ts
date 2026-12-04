@@ -316,6 +316,28 @@ test(
       assert.equal(stockResult.data.length, 1);
       assert.equal(stockResult.pageCount, 1);
       assert.equal(stockResult.data[0]?.productId, productA.id);
+
+      const tiedName = `Orden compartido ${marker}`;
+      const tiedProducts = await db.insert(schema.products).values(
+        Array.from({ length: 25 }, (_, index) => ({
+          companyId: a.id,
+          name: tiedName,
+          sku: `tied-${marker}-${index}`,
+          createdAt: new Date("2026-01-01T12:00:00Z"),
+        }))
+      ).returning({ id: schema.products.id });
+      const tieQuery = await productsSearchParamsCache.parse({ name: tiedName, perPage: "10" });
+      const orders: (typeof tieQuery.sort)[] = [tieQuery.sort, [{ id: "name", desc: false }]];
+      for (const sort of orders) {
+        const pages: Awaited<ReturnType<typeof ProductsService.getAll>>[] = await Promise.all(
+          [1, 2, 3].map((page) => ProductsService.getAll({ ...tieQuery, page, sort }, a.id))
+        );
+        assert.deepEqual(pages.map(({ pageCount }) => pageCount), [3, 3, 3]);
+        assert.deepEqual(
+          pages.flatMap(({ data }) => data.map(({ id }) => id)),
+          tiedProducts.map(({ id }) => id).sort()
+        );
+      }
     } finally {
       await integrationDb?.$client.end();
       await client.end();

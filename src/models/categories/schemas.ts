@@ -8,15 +8,20 @@ import {
 import * as z from "zod";
 
 import { flagConfig } from "@/config/flag";
-import { getFiltersStateParser, getSortingStateParser } from "@/lib/parsers";
+import {
+  getFiltersStateParser,
+  getSortingStateParser,
+  parseAsTablePage,
+  parseAsTablePageSize,
+} from "@/lib/parsers";
 import { type Category } from "@/server/db/schema";
 
 export const categoriesSearchParamsCache = createSearchParamsCache({
   filterFlag: parseAsStringEnum(
     flagConfig.featureFlags.map((flag) => flag.value)
   ),
-  page: parseAsInteger.withDefault(1),
-  perPage: parseAsInteger.withDefault(10),
+  page: parseAsTablePage,
+  perPage: parseAsTablePageSize,
   sort: getSortingStateParser<Category>().withDefault([
     { id: "createdAt", desc: true },
   ]),

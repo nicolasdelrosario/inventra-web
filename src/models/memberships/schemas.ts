@@ -9,7 +9,12 @@ import * as z from "zod";
 
 import { flagConfig } from "@/config/flag";
 import { UserRole } from "@/core/constants";
-import { getFiltersStateParser, getSortingStateParser } from "@/lib/parsers";
+import {
+  getFiltersStateParser,
+  getSortingStateParser,
+  parseAsTablePage,
+  parseAsTablePageSize,
+} from "@/lib/parsers";
 import { createUserSchema } from "@/models/users/schemas";
 import { type User } from "@/server/db/schema";
 
@@ -17,8 +22,8 @@ export const membersSearchParamsCache = createSearchParamsCache({
   filterFlag: parseAsStringEnum(
     flagConfig.featureFlags.map((flag) => flag.value)
   ),
-  page: parseAsInteger.withDefault(1),
-  perPage: parseAsInteger.withDefault(10),
+  page: parseAsTablePage,
+  perPage: parseAsTablePageSize,
   sort: getSortingStateParser<User>().withDefault([
     { id: "createdAt", desc: true },
   ]),

@@ -187,7 +187,7 @@ export abstract class LotsService {
       .limit(input.perPage)
       .offset(offset)
       .where(where)
-      .orderBy(...orderBy);
+      .orderBy(...orderBy, asc(lots.id));
 
     const total = await db
       .select({ count: count() })

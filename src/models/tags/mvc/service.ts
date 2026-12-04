@@ -108,7 +108,7 @@ export abstract class TagsService {
         .limit(input.perPage)
         .offset(offset)
         .where(where)
-        .orderBy(...orderBy);
+        .orderBy(...orderBy, asc(tags.id));
 
       const total = await tx
         .select({ count: count() })

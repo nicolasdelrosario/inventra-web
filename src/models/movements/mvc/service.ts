@@ -191,7 +191,7 @@ export abstract class MovementsService {
         )
         .leftJoin(users, eq(responsibleMembership.userId, users.id))
         .where(where)
-        .orderBy(...orderBy)
+        .orderBy(...orderBy, asc(movements.id))
         .limit(input.perPage)
         .offset(offset);
 

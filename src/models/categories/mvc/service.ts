@@ -154,7 +154,7 @@ export abstract class CategoriesService {
         .limit(input.perPage)
         .offset(offset)
         .where(where)
-        .orderBy(...orderBy);
+        .orderBy(...orderBy, asc(categories.id));
 
       const total = await tx
         .select({ count: count() })

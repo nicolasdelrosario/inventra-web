@@ -9,15 +9,20 @@ import * as z from "zod";
 
 import { flagConfig } from "@/config/flag";
 import { solesToCents } from "@/lib/money";
-import { getFiltersStateParser, getSortingStateParser } from "@/lib/parsers";
+import {
+  getFiltersStateParser,
+  getSortingStateParser,
+  parseAsTablePage,
+  parseAsTablePageSize,
+} from "@/lib/parsers";
 import { type MovementItem } from "@/server/db/schema";
 
 export const movementItemsSearchParamsCache = createSearchParamsCache({
   filterFlag: parseAsStringEnum(
     flagConfig.featureFlags.map((flag) => flag.value)
   ),
-  page: parseAsInteger.withDefault(1),
-  perPage: parseAsInteger.withDefault(10),
+  page: parseAsTablePage,
+  perPage: parseAsTablePageSize,
   sort: getSortingStateParser<MovementItem>().withDefault([
     { id: "createdAt", desc: true },
   ]),

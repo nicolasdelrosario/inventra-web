@@ -143,7 +143,7 @@ export abstract class MovementItemsService {
           )
         )
         .where(where)
-        .orderBy(...orderBy)
+        .orderBy(...orderBy, asc(movementItems.id))
         .limit(input.perPage)
         .offset(offset);
 

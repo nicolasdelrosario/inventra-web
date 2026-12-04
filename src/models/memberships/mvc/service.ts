@@ -250,7 +250,7 @@ export abstract class MembershipsService {
         .where(where)
         .limit(input.perPage)
         .offset((input.page - 1) * input.perPage)
-        .orderBy(...orderBy);
+        .orderBy(...orderBy, asc(memberships.id));
       const [total] = await tx
         .select({ count: count() })
         .from(memberships)

@@ -9,7 +9,12 @@ import z from "zod";
 
 import { flagConfig } from "@/config/flag";
 import { MovementReason, MovementType } from "@/core/constants";
-import { getFiltersStateParser, getSortingStateParser } from "@/lib/parsers";
+import {
+  getFiltersStateParser,
+  getSortingStateParser,
+  parseAsTablePage,
+  parseAsTablePageSize,
+} from "@/lib/parsers";
 import { movementItemSchema } from "@/models/movement-items/schemas";
 import { type Movement } from "@/server/db/schema";
 
@@ -17,8 +22,8 @@ export const movementsSearchParamsCache = createSearchParamsCache({
   filterFlag: parseAsStringEnum(
     flagConfig.featureFlags.map((flag) => flag.value)
   ),
-  page: parseAsInteger.withDefault(1),
-  perPage: parseAsInteger.withDefault(10),
+  page: parseAsTablePage,
+  perPage: parseAsTablePageSize,
   sort: getSortingStateParser<Movement>().withDefault([
     {
       id: "createdAt",

@@ -6,7 +6,10 @@ import type { Table } from "@tanstack/react-table";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
+import { DataTable } from "../src/components/data-table/data-table";
 import { DataTablePagination } from "../src/components/data-table/data-table-pagination";
+import { parseAsTablePage, parseAsTablePageSize } from "../src/lib/parsers";
+import { productsSearchParamsCache } from "../src/models/products/schemas";
 
 const dataTable = await readFile(
   new URL("../src/components/data-table/data-table.tsx", import.meta.url),
@@ -66,4 +69,31 @@ test("pagination distinguishes zero pages from unknown and positive page counts"
   assert.equal(isDisabled(unknownPages, "Ir a la página siguiente"), false);
   assert.equal(isDisabled(unknownPages, "Ir a la página anterior"), false);
   assert.equal(isDisabled(unknownPages, "Ir a la última página"), true);
+});
+
+test("a bookmarked page beyond the results shows a direct recovery action", () => {
+  const table = {
+    getHeaderGroups: () => [],
+    getRowModel: () => ({ rows: [] }),
+    getAllColumns: () => [{ id: "name" }],
+    getPageCount: () => 3,
+    getState: () => ({ pagination: { pageIndex: 99, pageSize: 10 } }),
+  } as unknown as Table<unknown>;
+  const markup = renderToStaticMarkup(createElement(DataTable, { table }));
+  assert.match(markup, /Esta página ya no está disponible/);
+  assert.match(markup, /<button[^>]*>Ir a la página 3<\/button>/);
+});
+
+test("pagination parses only positive, safe integers and caps interactive page size", async () => {
+  for (const invalid of ["", "-1", "0", "2.5", "3abc", "1e2", "9007199254740992"]) {
+    assert.equal(parseAsTablePage.parseServerSide(invalid), 1);
+    assert.equal(parseAsTablePageSize.parseServerSide(invalid), 10);
+  }
+
+  const lastPage = Math.floor(Number.MAX_SAFE_INTEGER / 100);
+  assert.equal(parseAsTablePage.parseServerSide(String(lastPage)), lastPage);
+  assert.equal(parseAsTablePage.parseServerSide(String(lastPage + 1)), 1);
+  const products = await productsSearchParamsCache.parse({ page: "2", perPage: "1001" });
+  assert.equal(products.page, 2);
+  assert.equal(products.perPage, 100);
 });

@@ -17,18 +17,20 @@ import {
   type VisibilityState,
 } from "@tanstack/react-table";
 import {
+  debounce,
   parseAsArrayOf,
-  parseAsInteger,
   parseAsString,
   type SingleParser,
-  useQueryState,
   type UseQueryStateOptions,
   useQueryStates,
 } from "nuqs";
 import * as React from "react";
 
-import { useDebouncedCallback } from "@/hooks/use-debounced-callback";
-import { getSortingStateParser } from "@/lib/parsers";
+import {
+  getSortingStateParser,
+  parseAsTablePage,
+  parseAsTablePageSize,
+} from "@/lib/parsers";
 import type { ExtendedColumnSort, QueryKeys } from "@/types/data-table";
 
 const PAGE_KEY = "page";
@@ -117,62 +119,11 @@ export function useDataTable<TData>(props: UseDataTableProps<TData>) {
   const [columnVisibility, setColumnVisibility] =
     React.useState<VisibilityState>(initialState?.columnVisibility ?? {});
 
-  const [page, setPage] = useQueryState(
-    pageKey,
-    parseAsInteger.withOptions(queryStateOptions).withDefault(1)
-  );
-  const [perPage, setPerPage] = useQueryState(
-    perPageKey,
-    parseAsInteger
-      .withOptions(queryStateOptions)
-      .withDefault(initialState?.pagination?.pageSize ?? 10)
-  );
-
-  const pagination: PaginationState = React.useMemo(() => {
-    return {
-      pageIndex: page - 1, // zero-based index -> one-based index
-      pageSize: perPage,
-    };
-  }, [page, perPage]);
-
-  const onPaginationChange = React.useCallback(
-    (updaterOrValue: Updater<PaginationState>) => {
-      if (typeof updaterOrValue === "function") {
-        const newPagination = updaterOrValue(pagination);
-        void setPage(newPagination.pageIndex + 1);
-        void setPerPage(newPagination.pageSize);
-      } else {
-        void setPage(updaterOrValue.pageIndex + 1);
-        void setPerPage(updaterOrValue.pageSize);
-      }
-    },
-    [pagination, setPage, setPerPage]
-  );
-
   const columnIds = React.useMemo(() => {
     return new Set(
       columns.map((column) => column.id).filter(Boolean) as string[]
     );
   }, [columns]);
-
-  const [sorting, setSorting] = useQueryState(
-    sortKey,
-    getSortingStateParser<TData>(columnIds)
-      .withOptions(queryStateOptions)
-      .withDefault(initialState?.sorting ?? [])
-  );
-
-  const onSortingChange = React.useCallback(
-    (updaterOrValue: Updater<SortingState>) => {
-      if (typeof updaterOrValue === "function") {
-        const newSorting = updaterOrValue(sorting);
-        setSorting(newSorting as ExtendedColumnSort<TData>[]);
-      } else {
-        setSorting(updaterOrValue as ExtendedColumnSort<TData>[]);
-      }
-    },
-    [sorting, setSorting]
-  );
 
   const filterableColumns = React.useMemo(() => {
     if (enableAdvancedFilter) return [];
@@ -181,8 +132,6 @@ export function useDataTable<TData>(props: UseDataTableProps<TData>) {
   }, [columns, enableAdvancedFilter]);
 
   const filterParsers = React.useMemo(() => {
-    if (enableAdvancedFilter) return {};
-
     return filterableColumns.reduce<
       Record<string, SingleParser<string> | SingleParser<string[]>>
     >((acc, column) => {
@@ -194,74 +143,80 @@ export function useDataTable<TData>(props: UseDataTableProps<TData>) {
         acc[column.id ?? ""] = parseAsArrayOf(
           parseAsString,
           ARRAY_SEPARATOR
-        ).withOptions(queryStateOptions);
+        );
       } else {
-        acc[column.id ?? ""] = parseAsString.withOptions(queryStateOptions);
+        acc[column.id ?? ""] = parseAsString;
       }
       return acc;
     }, {});
-  }, [filterableColumns, queryStateOptions, enableAdvancedFilter]);
+  }, [filterableColumns]);
 
-  const [filterValues, setFilterValues] = useQueryStates(filterParsers);
-
-  const debouncedSetFilterValues = useDebouncedCallback(
-    (values: typeof filterValues) => {
-      void setPage(1);
-      void setFilterValues(values);
+  const [query, setQuery] = useQueryStates(
+    {
+      ...filterParsers,
+      page: parseAsTablePage,
+      perPage: parseAsTablePageSize.withDefault(initialState?.pagination?.pageSize ?? 10),
+      sort: getSortingStateParser<TData>(columnIds).withDefault(
+        initialState?.sorting ?? []
+      ),
     },
-    debounceMs
+    {
+      ...queryStateOptions,
+      urlKeys: { page: pageKey, perPage: perPageKey, sort: sortKey },
+    }
   );
 
-  const initialColumnFilters: ColumnFiltersState = React.useMemo(() => {
-    if (enableAdvancedFilter) return [];
+  const { page, perPage, sort: sorting } = query;
+  const pagination = React.useMemo<PaginationState>(
+    () => ({ pageIndex: page - 1, pageSize: perPage }),
+    [page, perPage]
+  );
 
-    return Object.entries(filterValues).reduce<ColumnFiltersState>(
-      (filters, [key, value]) => {
-        if (value !== null) {
-          filters.push({
-            id: key,
-            value,
-          });
-        }
-        return filters;
-      },
-      []
-    );
-  }, [filterValues, enableAdvancedFilter]);
+  const onPaginationChange = React.useCallback(
+    (updaterOrValue: Updater<PaginationState>) => {
+      const next = typeof updaterOrValue === "function"
+        ? updaterOrValue(pagination)
+        : updaterOrValue;
+      void setQuery({ page: next.pageIndex + 1, perPage: next.pageSize });
+    },
+    [pagination, setQuery]
+  );
 
-  const [columnFilters, setColumnFilters] =
-    React.useState<ColumnFiltersState>(initialColumnFilters);
+  const onSortingChange = React.useCallback(
+    (updaterOrValue: Updater<SortingState>) => {
+      const next = typeof updaterOrValue === "function"
+        ? updaterOrValue(sorting)
+        : updaterOrValue;
+      void setQuery({ sort: next as ExtendedColumnSort<TData>[], page: 1 });
+    },
+    [setQuery, sorting]
+  );
+
+  const columnFilters = React.useMemo<ColumnFiltersState>(
+    () => Object.keys(filterParsers).flatMap((id) => {
+      const value = query[id as keyof typeof query];
+      return value == null ? [] : [{ id, value }];
+    }),
+    [filterParsers, query]
+  );
 
   const onColumnFiltersChange = React.useCallback(
     (updaterOrValue: Updater<ColumnFiltersState>) => {
       if (enableAdvancedFilter) return;
 
-      setColumnFilters((prev) => {
-        const next =
-          typeof updaterOrValue === "function"
-            ? updaterOrValue(prev)
-            : updaterOrValue;
-
-        const filterUpdates = next.reduce<
-          Record<string, string | string[] | null>
-        >((acc, filter) => {
-          if (filterableColumns.find((column) => column.id === filter.id)) {
-            acc[filter.id] = filter.value as string | string[];
-          }
-          return acc;
-        }, {});
-
-        for (const prevFilter of prev) {
-          if (!next.some((filter) => filter.id === prevFilter.id)) {
-            filterUpdates[prevFilter.id] = null;
-          }
-        }
-
-        debouncedSetFilterValues(filterUpdates);
-        return next;
-      });
+      const next = typeof updaterOrValue === "function"
+        ? updaterOrValue(columnFilters)
+        : updaterOrValue;
+      const filterUpdates = Object.fromEntries(Object.keys(filterParsers).map((id) => {
+        const value = next.find((filter) => filter.id === id)?.value as string | string[] | undefined;
+        return [id, value ?? null];
+      }));
+      void setQuery(
+        { ...filterUpdates, page: 1 },
+        shallow ? undefined : { limitUrlUpdates: debounce(debounceMs) }
+      );
     },
-    [debouncedSetFilterValues, filterableColumns, enableAdvancedFilter]
+    [columnFilters, debounceMs, enableAdvancedFilter, filterParsers, setQuery, shallow]
   );
 
   // eslint-disable-next-line react-hooks/incompatible-library

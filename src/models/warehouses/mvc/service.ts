@@ -149,7 +149,7 @@ export abstract class WarehousesService {
         .limit(input.perPage)
         .offset(offset)
         .where(where)
-        .orderBy(...orderBy);
+        .orderBy(...orderBy, asc(warehouses.id));
 
       const total = await tx
         .select({ count: count() })

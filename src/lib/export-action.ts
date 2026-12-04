@@ -40,8 +40,6 @@ import { unitsOfMeasureSearchParamsCache } from "@/models/units-of-measure/schem
 import { WarehousesService } from "@/models/warehouses/mvc/service";
 import { warehousesSearchParamsCache } from "@/models/warehouses/schemas";
 
-const LIMIT = EXPORT_ROW_LIMIT;
-
 const exports = {
   categories: {
     permission: Permission.READ_CATEGORY,
@@ -222,15 +220,13 @@ export async function getAllExportRows(
     await verifySession(Permission.READ_SUPPLIER);
   }
   const searchParams = exportSearchParams(query);
-  const parsedInput = await config.cache.parse({
-    ...searchParams,
-    page: "1",
-    perPage: String(LIMIT + 1),
-  });
-  const input =
-    "filters" in parsedInput
-      ? { ...parsedInput, filters: getValidFilters(parsedInput.filters) }
-      : parsedInput;
+  const parsedInput = await config.cache.parse(searchParams);
+  const input = {
+    ...parsedInput,
+    page: 1,
+    perPage: EXPORT_ROW_LIMIT + 1,
+    filters: getValidFilters(parsedInput.filters),
+  };
   const result = await config.list(input as never, session.companyId, scopeId);
   const data = result.data as Record<string, unknown>[];
   let permittedFields = new Set(

@@ -2,6 +2,7 @@ import { flexRender, type Table as TanstackTable } from "@tanstack/react-table";
 import type * as React from "react";
 
 import { DataTablePagination } from "@/components/data-table/data-table-pagination";
+import { Button } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -25,6 +26,9 @@ export function DataTable<TData>({
   className,
   ...props
 }: DataTableProps<TData>) {
+  const pageCount = table.getPageCount();
+  const pageUnavailable = pageCount > 0 && table.getState().pagination.pageIndex >= pageCount;
+
   return (
     <div
       className={cn("flex w-full min-w-0 flex-col gap-2.5", className)}
@@ -88,20 +92,31 @@ export function DataTable<TData>({
           </TableBody>
         </Table>
         {!table.getRowModel().rows?.length && (
-          <div
-            className="pointer-events-none absolute inset-x-0 bottom-0 flex h-24 items-center justify-center text-sm text-muted-foreground"
-            role="status"
-          >
-            Sin resultados.
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 flex h-24 flex-col items-center justify-center gap-2 px-4 text-center text-sm text-muted-foreground">
+            <p role="status">
+              {pageUnavailable ? "Esta página ya no está disponible." : "Sin resultados."}
+            </p>
+            {pageUnavailable && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="pointer-events-auto text-foreground"
+                onClick={() => table.setPageIndex(pageCount - 1)}
+              >
+                Ir a la página {pageCount}
+              </Button>
+            )}
           </div>
         )}
       </div>
-      <div className="flex flex-col gap-2.5">
-        <DataTablePagination table={table} />
-        {actionBar &&
-          table.getFilteredSelectedRowModel().rows.length > 0 &&
-          actionBar}
-      </div>
+      {!pageUnavailable && (
+        <div className="flex flex-col gap-2.5">
+          <DataTablePagination table={table} />
+          {actionBar &&
+            table.getFilteredSelectedRowModel().rows.length > 0 &&
+            actionBar}
+        </div>
+      )}
     </div>
   );
 }

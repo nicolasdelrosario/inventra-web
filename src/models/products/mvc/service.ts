@@ -222,7 +222,7 @@ export abstract class ProductsService {
         .limit(input.perPage)
         .offset(offset)
         .where(where)
-        .orderBy(...orderBy);
+        .orderBy(...orderBy, asc(products.id));
 
       const total = await tx
         .select({ count: count() })

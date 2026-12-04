@@ -1,6 +1,6 @@
 "use client";
 
-import { useQueryState } from "nuqs";
+import { parseAsStringEnum, useQueryStates } from "nuqs";
 import * as React from "react";
 
 import { TypographyMuted } from "@/components/typography";
@@ -11,11 +11,12 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { type FlagConfig, flagConfig } from "@/config/flag";
+import { parseAsTablePage } from "@/lib/parsers";
 
 type FilterFlag = FlagConfig["featureFlags"][number]["value"];
 
 interface FeatureFlagsContextValue {
-  filterFlag: FilterFlag;
+  filterFlag: FilterFlag | null;
   enableAdvancedFilter: boolean;
 }
 
@@ -37,29 +38,19 @@ interface FeatureFlagsProviderProps {
 }
 
 export function FeatureFlagsProvider({ children }: FeatureFlagsProviderProps) {
-  const [filterFlag, setFilterFlag] = useQueryState<FilterFlag | null>(
-    "filterFlag",
+  const [{ filterFlag }, setQuery] = useQueryStates(
     {
-      parse: (value) => {
-        if (!value) return null;
-        const validValues = flagConfig.featureFlags.map((flag) => flag.value);
-        return validValues.includes(value as FilterFlag)
-          ? (value as FilterFlag)
-          : null;
-      },
-      serialize: (value) => value ?? "",
-      defaultValue: null,
-      clearOnDefault: true,
-      shallow: false,
-      eq: (a, b) => (!a && !b) || a === b,
-    }
+      filterFlag: parseAsStringEnum(flagConfig.featureFlags.map((flag) => flag.value)),
+      page: parseAsTablePage,
+    },
+    { shallow: false }
   );
 
   const onFilterFlagChange = React.useCallback(
-    (value: FilterFlag) => {
-      setFilterFlag(value);
+    (value: FilterFlag | "") => {
+      void setQuery({ filterFlag: value || null, page: 1 });
     },
-    [setFilterFlag]
+    [setQuery]
   );
 
   const contextValue = React.useMemo<FeatureFlagsContextValue>(
@@ -78,7 +69,7 @@ export function FeatureFlagsProvider({ children }: FeatureFlagsProviderProps) {
           type="single"
           variant="outline"
           size="sm"
-          value={filterFlag}
+          value={filterFlag ?? ""}
           onValueChange={onFilterFlagChange}
           className="w-fit gap-0"
         >

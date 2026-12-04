@@ -27,6 +27,12 @@ export function DataTablePagination<TData>({
   className,
   ...props
 }: DataTablePaginationProps<TData>) {
+  const { pageIndex, pageSize } = table.getState().pagination;
+  const pageCount = table.getPageCount();
+  const sizes = pageSizeOptions.includes(pageSize)
+    ? pageSizeOptions
+    : [...pageSizeOptions, pageSize].sort((a, b) => a - b);
+
   return (
     <div
       className={cn(
@@ -45,7 +51,7 @@ export function DataTablePagination<TData>({
             Filas por página
           </p>
           <Select
-            value={`${table.getState().pagination.pageSize}`}
+            value={`${pageSize}`}
             onValueChange={(value) => {
               table.setPageSize(Number(value));
             }}
@@ -54,24 +60,23 @@ export function DataTablePagination<TData>({
               aria-label="Filas por página"
               className="h-8 w-18 data-size:h-8"
             >
-              <SelectValue placeholder={table.getState().pagination.pageSize} />
+              <SelectValue placeholder={pageSize} />
             </SelectTrigger>
             <SelectContent side="top">
-              {pageSizeOptions.map((pageSize) => (
-                <SelectItem key={pageSize} value={`${pageSize}`}>
-                  {pageSize}
+              {sizes.map((size) => (
+                <SelectItem key={size} value={`${size}`}>
+                  {size}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
         </div>
-        <div className="max-w-full text-center text-sm font-medium [overflow-wrap:anywhere]">
-          {table.getPageCount() === 0 ? (
+        <div aria-live="polite" className="max-w-full text-center text-sm font-medium [overflow-wrap:anywhere]">
+          {pageCount === 0 ? (
             "Página 0 de 0"
           ) : (
             <>
-              Página {table.getState().pagination.pageIndex + 1} de{" "}
-              {table.getPageCount() === -1 ? "—" : table.getPageCount()}
+              Página {pageIndex + 1} de {pageCount === -1 ? "—" : pageCount}
             </>
           )}
         </div>
@@ -82,7 +87,7 @@ export function DataTablePagination<TData>({
             size="icon"
             className="hidden size-8 lg:flex"
             onClick={() => table.setPageIndex(0)}
-            disabled={table.getPageCount() === 0 || !table.getCanPreviousPage()}
+            disabled={pageCount === 0 || !table.getCanPreviousPage()}
           >
             <ChevronsLeft />
           </Button>
@@ -92,7 +97,7 @@ export function DataTablePagination<TData>({
             size="icon"
             className="size-8"
             onClick={() => table.previousPage()}
-            disabled={table.getPageCount() === 0 || !table.getCanPreviousPage()}
+            disabled={pageCount === 0 || !table.getCanPreviousPage()}
           >
             <ChevronLeft />
           </Button>
@@ -102,7 +107,7 @@ export function DataTablePagination<TData>({
             size="icon"
             className="size-8"
             onClick={() => table.nextPage()}
-            disabled={table.getPageCount() === 0 || !table.getCanNextPage()}
+            disabled={pageCount === 0 || !table.getCanNextPage()}
           >
             <ChevronRight />
           </Button>
@@ -111,8 +116,8 @@ export function DataTablePagination<TData>({
             variant="outline"
             size="icon"
             className="hidden size-8 lg:flex"
-            onClick={() => table.setPageIndex(table.getPageCount() - 1)}
-            disabled={table.getPageCount() <= 0 || !table.getCanNextPage()}
+            onClick={() => table.setPageIndex(pageCount - 1)}
+            disabled={pageCount <= 0 || !table.getCanNextPage()}
           >
             <ChevronsRight />
           </Button>

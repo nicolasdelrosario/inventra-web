@@ -7,6 +7,31 @@ import type {
   ExtendedColumnSort,
 } from "@/types/data-table";
 
+const MAX_TABLE_PAGE_SIZE = 100;
+const MAX_TABLE_PAGE = Math.floor(Number.MAX_SAFE_INTEGER / MAX_TABLE_PAGE_SIZE);
+
+function parsePositiveInteger(value: string) {
+  if (!/^\d+$/.test(value)) return null;
+  const integer = Number(value);
+  return Number.isSafeInteger(integer) && integer > 0 ? integer : null;
+}
+
+export const parseAsTablePage = createParser({
+  parse: (value) => {
+    const page = parsePositiveInteger(value);
+    return page !== null && page <= MAX_TABLE_PAGE ? page : null;
+  },
+  serialize: String,
+}).withDefault(1);
+
+export const parseAsTablePageSize = createParser({
+  parse: (value) => {
+    const size = parsePositiveInteger(value);
+    return size === null ? null : Math.min(size, MAX_TABLE_PAGE_SIZE);
+  },
+  serialize: String,
+}).withDefault(10);
+
 const sortingItemSchema = z.object({
   id: z.string(),
   desc: z.boolean(),

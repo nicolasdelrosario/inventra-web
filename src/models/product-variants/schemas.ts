@@ -8,7 +8,12 @@ import {
 import * as z from "zod";
 
 import { flagConfig } from "@/config/flag";
-import { getFiltersStateParser, getSortingStateParser } from "@/lib/parsers";
+import {
+  getFiltersStateParser,
+  getSortingStateParser,
+  parseAsTablePage,
+  parseAsTablePageSize,
+} from "@/lib/parsers";
 import { ProductVariant } from "@/server/db/schema";
 
 const priceCentsSchema = z.number().int().positive().max(2_147_483_647);
@@ -17,8 +22,8 @@ export const productVariantsSearchParamsCache = createSearchParamsCache({
   filterFlag: parseAsStringEnum(
     flagConfig.featureFlags.map((flag) => flag.value)
   ),
-  page: parseAsInteger.withDefault(1),
-  perPage: parseAsInteger.withDefault(10),
+  page: parseAsTablePage,
+  perPage: parseAsTablePageSize,
   sort: getSortingStateParser<ProductVariant>().withDefault([
     { id: "createdAt", desc: true },
   ]),

@@ -119,7 +119,7 @@ export abstract class SuppliersService {
         .limit(input.perPage)
         .offset(offset)
         .where(where)
-        .orderBy(...orderBy);
+        .orderBy(...orderBy, asc(suppliers.id));
 
       const total = await tx
         .select({ count: count() })

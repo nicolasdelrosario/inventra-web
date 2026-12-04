@@ -9,7 +9,6 @@ import {
   ListFilter,
   Trash2,
 } from "lucide-react";
-import { parseAsStringEnum, useQueryState } from "nuqs";
 import * as React from "react";
 
 import { DataTableRangeFilter } from "@/components/data-table/data-table-range-filter";
@@ -56,11 +55,10 @@ import {
   SortableOverlay,
 } from "@/components/ui/sortable";
 import { dataTableConfig } from "@/config/data-table";
-import { useDebouncedCallback } from "@/hooks/use-debounced-callback";
+import { useAdvancedTableFilters } from "@/hooks/use-advanced-table-filters";
 import { getDefaultFilterOperator, getFilterOperators } from "@/lib/data-table";
 import { formatDate } from "@/lib/format";
 import { generateId } from "@/lib/id";
-import { getFiltersStateParser } from "@/lib/parsers";
 import { cn } from "@/lib/utils";
 import type {
   ExtendedColumnFilter,
@@ -103,80 +101,46 @@ export function DataTableFilterList<TData>({
       .filter((column) => column.columnDef.enableColumnFilter);
   }, [table]);
 
-  const [filters, setFilters] = useQueryState(
-    table.options.meta?.queryKeys?.filters ?? "filters",
-    getFiltersStateParser<TData>(columns.map((field) => field.id))
-      .withDefault([])
-      .withOptions({
-        clearOnDefault: true,
-        shallow,
-        throttleMs,
-      })
-  );
-  const debouncedSetFilters = useDebouncedCallback(setFilters, debounceMs);
-
-  const [joinOperator, setJoinOperator] = useQueryState(
-    table.options.meta?.queryKeys?.joinOperator ?? "",
-    parseAsStringEnum(["and", "or"]).withDefault("and").withOptions({
-      clearOnDefault: true,
-      shallow,
-    })
-  );
+  const { filters, setFilters, joinOperator, setJoinOperator, resetFilters: onFiltersReset } =
+    useAdvancedTableFilters(table, columns.map((column) => column.id), { shallow, debounceMs, throttleMs });
 
   const onFilterAdd = React.useCallback(() => {
     const column = columns[0];
 
     if (!column) return;
 
-    debouncedSetFilters([
-      ...filters,
-      {
-        id: column.id as Extract<keyof TData, string>,
-        value: "",
-        variant: column.columnDef.meta?.variant ?? "text",
-        operator: getDefaultFilterOperator(
-          column.columnDef.meta?.variant ?? "text"
-        ),
-        filterId: generateId({ length: 8 }),
-      },
-    ]);
-  }, [columns, filters, debouncedSetFilters]);
+    const variant = column.columnDef.meta?.variant ?? "text";
+    const filter: ExtendedColumnFilter<TData> = {
+      id: column.id as Extract<keyof TData, string>,
+      value: "",
+      variant,
+      operator: getDefaultFilterOperator(variant),
+      filterId: generateId({ length: 8 }),
+    };
+    setFilters((previous) => [...previous, filter]);
+  }, [columns, setFilters]);
 
   const onFilterUpdate = React.useCallback(
     (
       filterId: string,
       updates: Partial<Omit<ExtendedColumnFilter<TData>, "filterId">>
     ) => {
-      debouncedSetFilters((prevFilters) => {
-        const updatedFilters = prevFilters.map((filter) => {
-          if (filter.filterId === filterId) {
-            return { ...filter, ...updates } as ExtendedColumnFilter<TData>;
-          }
-          return filter;
-        });
-        return updatedFilters;
-      });
+      setFilters((previous) => previous.map((filter) => (
+        filter.filterId === filterId ? { ...filter, ...updates } : filter
+      )), true);
     },
-    [debouncedSetFilters]
+    [setFilters]
   );
 
   const onFilterRemove = React.useCallback(
     (filterId: string) => {
-      const updatedFilters = filters.filter(
-        (filter) => filter.filterId !== filterId
-      );
-      void setFilters(updatedFilters);
+      setFilters((previous) => previous.filter((filter) => filter.filterId !== filterId));
       requestAnimationFrame(() => {
         addButtonRef.current?.focus();
       });
     },
-    [filters, setFilters]
+    [setFilters]
   );
-
-  const onFiltersReset = React.useCallback(() => {
-    void setFilters(null);
-    void setJoinOperator("and");
-  }, [setFilters, setJoinOperator]);
 
   React.useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {

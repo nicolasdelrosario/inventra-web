@@ -194,7 +194,7 @@ export abstract class StocksService {
         .limit(input.perPage)
         .offset(offset)
         .where(where)
-        .orderBy(...orderBy);
+        .orderBy(...orderBy, asc(stock.id));
 
       const total = await tx
         .select({ count: count() })

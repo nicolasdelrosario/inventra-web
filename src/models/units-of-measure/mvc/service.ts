@@ -114,7 +114,7 @@ export abstract class UnitsOfMeasureService {
         .limit(input.perPage)
         .offset(offset)
         .where(where)
-        .orderBy(...orderBy);
+        .orderBy(...orderBy, asc(unitsOfMeasure.id));
 
       const total = await tx
         .select({ count: count() })

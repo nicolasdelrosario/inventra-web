@@ -270,7 +270,7 @@ export abstract class KardexService {
           desc(kardex.createdAt),
           desc(kardex.id),
         ]
-      : requestedOrderBy;
+      : [...requestedOrderBy, asc(kardex.id)];
 
     return db.transaction(async (tx) => {
       const data = await tx

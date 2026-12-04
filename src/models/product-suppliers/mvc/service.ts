@@ -125,7 +125,7 @@ export abstract class ProductSuppliersService {
           )
         )
         .where(where)
-        .orderBy(...orderBy)
+        .orderBy(...orderBy, asc(productSuppliers.id))
         .limit(input.perPage)
         .offset(offset);
 

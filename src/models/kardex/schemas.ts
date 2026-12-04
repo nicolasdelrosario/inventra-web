@@ -8,7 +8,12 @@ import {
 
 import { flagConfig } from "@/config/flag";
 import { MovementReason, MovementType } from "@/core/constants";
-import { getFiltersStateParser, getSortingStateParser } from "@/lib/parsers";
+import {
+  getFiltersStateParser,
+  getSortingStateParser,
+  parseAsTablePage,
+  parseAsTablePageSize,
+} from "@/lib/parsers";
 import { type Kardex } from "@/server/db/schema";
 
 export const kardexSearchParamsCache = createSearchParamsCache({
@@ -16,9 +21,9 @@ export const kardexSearchParamsCache = createSearchParamsCache({
     flagConfig.featureFlags.map((flag) => flag.value)
   ),
 
-  page: parseAsInteger.withDefault(1),
+  page: parseAsTablePage,
 
-  perPage: parseAsInteger.withDefault(10),
+  perPage: parseAsTablePageSize,
 
   sort: getSortingStateParser<Kardex>().withDefault([
     {
