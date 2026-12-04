@@ -19,3 +19,37 @@ Los submenús SHALL abrirse y cerrarse con una transición breve que comunique e
 
 - **WHEN** el sistema indica `prefers-reduced-motion: reduce`
 - **THEN** la apertura y el cierre no realizan movimiento animado
+
+### Requirement: Alternancia accesible de grupos del sidebar
+El sidebar SHALL permitir alternar cada grupo con hijos entre abierto y cerrado al activar su control; solo un grupo SHALL estar abierto a la vez. La interacción SHALL funcionar con teclado y reflejar el estado accesible correcto. La navegación a una URL hija SHALL mostrar su grupo activo abierto, y las animaciones SHALL respetar `prefers-reduced-motion`.
+
+#### Scenario: Alternar un grupo
+- **WHEN** el usuario activa un grupo abierto
+- **THEN** el submenú queda cerrado
+
+#### Scenario: Exclusividad
+- **WHEN** el usuario abre otro grupo
+- **THEN** el primero queda cerrado y el segundo abierto
+
+#### Scenario: URL de una ruta hija
+- **WHEN** la persona entra a una URL hija, sigue un enlace o vuelve a esa ruta desde el historial
+- **THEN** el grupo correspondiente se muestra abierto y el hijo activo
+- **AND** el enlace de página actual tiene `aria-current="page"` cuando coincide con la URL
+
+#### Scenario: Movimiento reducido
+- **WHEN** el sistema solicita movimiento reducido
+- **THEN** abrir y cerrar no reproduce animación
+
+### Requirement: Panel de navegación en móvil
+
+El panel de navegación móvil SHALL permitir regresar al contenido mediante un control de cierre visible y cerrar cuando la persona navega en la pestaña actual desde uno de sus enlaces.
+
+#### Scenario: Navegar desde el panel
+
+- **WHEN** la persona elige un destino en la navegación móvil
+- **THEN** se muestra la página elegida y se cierra el panel
+
+#### Scenario: Cerrar sin cambiar la ruta
+
+- **WHEN** la persona usa el botón de cerrar o presiona Escape
+- **THEN** el panel se cierra y la ruta actual se conserva

@@ -1,0 +1,4 @@
+schema: spec-driven
+created: 2026-11-12
+goal: Los grupos del sidebar deben alternar apertura/cierre con animación y
+  accesibilidad correctas.
