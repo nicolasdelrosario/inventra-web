@@ -1,20 +1,13 @@
 "use client";
 
 import type { ColumnDef } from "@tanstack/react-table";
-import { CalendarIcon, DollarSign, Ellipsis, Hash, Text } from "lucide-react";
+import { CalendarIcon, DollarSign, Hash, Text } from "lucide-react";
 import * as React from "react";
 
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
+import { getEditDeleteColumns } from "@/components/data-table/data-table-row-actions";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { formatDate } from "@/lib/format";
 import { centsToSoles, formatSolesFromCents } from "@/lib/money";
 import { ProductVariantsService } from "@/models/product-variants/mvc/service";
@@ -26,12 +19,16 @@ type ProductVariants = Awaited<
 type ProductVariant = ProductVariants["data"][number];
 
 interface Props {
+  canUpdate: boolean;
+  canDelete: boolean;
   setRowAction: React.Dispatch<
     React.SetStateAction<DataTableRowAction<ProductVariant> | null>
   >;
 }
 
 export function getProductVariantsTableColumns({
+  canUpdate,
+  canDelete,
   setRowAction,
 }: Props): ColumnDef<ProductVariant>[] {
   return [
@@ -189,32 +186,6 @@ export function getProductVariantsTableColumns({
       },
     },
 
-    {
-      id: "actions",
-      cell: ({ row }) => (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button size="icon" variant="ghost">
-              <Ellipsis className="size-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem
-              onSelect={() => setRowAction({ row, variant: "update" })}
-            >
-              Editar
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              onSelect={() => setRowAction({ row, variant: "delete" })}
-              className="text-destructive focus:text-destructive"
-            >
-              Eliminar
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      ),
-      size: 40,
-    },
+    ...getEditDeleteColumns({ canUpdate, canDelete, setRowAction }),
   ];
 }

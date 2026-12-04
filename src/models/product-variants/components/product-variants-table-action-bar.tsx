@@ -4,6 +4,7 @@ import type { Table } from "@tanstack/react-table";
 import { Download, X } from "lucide-react";
 import { useCallback } from "react";
 
+import IfAllowed from "@/components/common/if-allowed";
 import {
   ActionBar,
   ActionBarClose,
@@ -13,6 +14,7 @@ import {
   ActionBarSeparator,
 } from "@/components/ui/action-bar";
 import { exportTableToCSV } from "@/lib/export";
+import { Permission } from "@/lib/rbac/permissions";
 import { DeleteProductVariantsDialog } from "@/models/product-variants/components/delete-product-variants-dialog";
 import { ProductVariantsService } from "@/models/product-variants/mvc/service";
 
@@ -43,31 +45,37 @@ export function ProductVariantsTableActionBar({ table }: Props) {
   }, [table]);
 
   return (
-    <ActionBar open={rows.length > 0} onOpenChange={onOpenChange}>
+    <ActionBar
+      open={rows.length > 0}
+      onOpenChange={onOpenChange}
+      className="w-max max-w-[calc(100vw-1rem)] flex-wrap"
+    >
       <ActionBarSelection>
         <span className="font-medium">{rows.length}</span>
         <span>{rows.length === 1 ? "seleccionado" : "seleccionados"}</span>
 
         <ActionBarSeparator />
 
-        <ActionBarClose>
-          <X />
+        <ActionBarClose aria-label="Limpiar selección">
+          <X aria-hidden="true" />
         </ActionBarClose>
       </ActionBarSelection>
 
-      <ActionBarSeparator />
+      <ActionBarSeparator className="hidden sm:block" />
 
-      <ActionBarGroup>
+      <ActionBarGroup className="min-w-0 flex-wrap">
         <ActionBarItem onClick={onExport}>
           <Download />
           Exportar selección visible
         </ActionBarItem>
 
         {rows.length > 0 && (
-          <DeleteProductVariantsDialog
-            productVariants={selectedProductOptions}
-            onSuccess={() => table.toggleAllRowsSelected(false)}
-          />
+          <IfAllowed permission={Permission.DELETE_VARIANT}>
+            <DeleteProductVariantsDialog
+              productVariants={selectedProductOptions}
+              onSuccess={() => table.toggleAllRowsSelected(false)}
+            />
+          </IfAllowed>
         )}
       </ActionBarGroup>
     </ActionBar>

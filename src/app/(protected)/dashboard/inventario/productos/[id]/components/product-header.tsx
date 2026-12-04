@@ -8,6 +8,8 @@ import { TypographyInlineCode } from "@/components/typography";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { colorOptions } from "@/lib/colors";
+import { Permission } from "@/lib/rbac/permissions";
+import { useRBACContext } from "@/models/auth/components/rbac-context";
 import { UpdateProductSheet } from "@/models/products/components/update-product-sheet";
 import type { ProductsService } from "@/models/products/mvc/service";
 
@@ -18,6 +20,8 @@ type Props = {
 };
 
 export function ProductHeader({ product }: Props) {
+  const { can } = useRBACContext();
+  const canUpdate = can(Permission.UPDATE_PRODUCT);
   const [sheetOpen, setSheetOpen] = React.useState(false);
 
   return (
@@ -73,16 +77,20 @@ export function ProductHeader({ product }: Props) {
           </div>
         </div>
 
-        <Button variant="outline" size="sm" onClick={() => setSheetOpen(true)}>
-          Editar
-        </Button>
+        {canUpdate && (
+          <Button variant="outline" size="sm" onClick={() => setSheetOpen(true)}>
+            Editar
+          </Button>
+        )}
       </header>
 
-      <UpdateProductSheet
-        open={sheetOpen}
-        onOpenChange={setSheetOpen}
-        product={product}
-      />
+      {canUpdate && (
+        <UpdateProductSheet
+          open={sheetOpen}
+          onOpenChange={setSheetOpen}
+          product={product}
+        />
+      )}
     </>
   );
 }

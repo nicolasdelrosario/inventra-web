@@ -5,6 +5,9 @@ import test from "node:test";
 import { UserRole } from "@/core/constants";
 import { Permission } from "@/lib/rbac/permissions";
 import { hasAnyPermission, hasPermission } from "@/lib/rbac/roles";
+import { getProductOptionsTableColumns } from "@/models/product-options/components/product-options-table-columns";
+import { getProductSuppliersTableColumns } from "@/models/product-suppliers/components/product-suppliers-table-columns";
+import { getProductVariantsTableColumns } from "@/models/product-variants/components/product-variants-table-columns";
 
 const listings = {
   products: [
@@ -61,6 +64,40 @@ test("listing actions follow admin, viewer and partial warehouse permissions", (
     ]),
     true
   );
+});
+
+test("product detail tables keep selection available when row writes are disallowed", () => {
+  for (const role of [UserRole.VIEWER, UserRole.CLERK, UserRole.MANAGER]) {
+    const setRowAction = () => {};
+    const canUpdateProduct = hasPermission(role, Permission.UPDATE_PRODUCT);
+    const variantPermissions = {
+      setRowAction,
+      canUpdate: hasPermission(role, Permission.UPDATE_VARIANT),
+      canDelete: hasPermission(role, Permission.DELETE_VARIANT),
+    };
+    const tables = [
+      getProductSuppliersTableColumns({
+        setRowAction,
+        canUpdate: canUpdateProduct,
+        canDelete: canUpdateProduct,
+      }),
+      getProductOptionsTableColumns(variantPermissions),
+      getProductVariantsTableColumns(variantPermissions),
+    ];
+
+    for (const columns of tables) {
+      assert.ok(columns.some(({ id }) => id === "select"));
+      assert.equal(columns.some(({ id }) => id === "actions"), role === UserRole.MANAGER);
+    }
+  }
+});
+
+test("a single write permission is sufficient to show a row menu", () => {
+  const setRowAction = () => {};
+  const editable = getProductVariantsTableColumns({ canUpdate: true, canDelete: false, setRowAction });
+  const removable = getProductOptionsTableColumns({ canUpdate: false, canDelete: true, setRowAction });
+  assert.ok(editable.some(({ id }) => id === "actions"));
+  assert.ok(removable.some(({ id }) => id === "actions"));
 });
 
 test("each listing gates toolbar, row and selection writes while retaining export", () => {

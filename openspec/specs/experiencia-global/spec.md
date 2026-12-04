@@ -7,7 +7,8 @@ Proveer una experiencia comprensible, accesible y consistente en las superficies
 ## Requirements
 
 ### Requirement: Interacción accesible y adaptable
-Las páginas MUST permitir navegar los controles interactivos con teclado, exponer su estado a tecnologías de asistencia y adaptar el contenido al ancho de pantalla sin desplazamiento horizontal. Las toolbars compartidas MUST alinear «Opciones de vista» junto a las demás acciones cuando se apilan en contenedores estrechos, conservar su alineación derecha cuando hay espacio amplio y mantener el tamaño estándar de los botones. El layout protegido MUST evitar scroll vertical vacío causado únicamente por la altura mínima del contenedor y sus márgenes, conservando el desplazamiento de contenido largo y el sidebar en móvil y escritorio.
+
+Las páginas MUST admitir navegación por teclado, exponer su estado a tecnologías de asistencia y adaptarse sin desbordamiento horizontal. Las toolbars MUST mantener el tamaño de sus botones y alinear «Opciones de vista» con las demás acciones en espacios estrechos y a la derecha en espacios amplios. El layout protegido MUST evitar scroll vacío por altura mínima y márgenes, y conservar el scroll del contenido y el sidebar en móvil y escritorio.
 
 #### Scenario: Opciones de vista en toolbar estrecha
 - **WHEN** una toolbar compartida se adapta a un contenedor estrecho
@@ -215,3 +216,27 @@ El sistema SHALL mostrar los instantes de las vistas operativas en `America/Lima
 
 - **WHEN** se abre una tabla con instantes cercanos a medianoche desde una zona distinta a la del servidor
 - **THEN** la tabla muestra el mismo día y hora de Lima antes y después de la hidratación
+
+### Requirement: Permisos de consulta y acciones en la ficha de producto
+
+La ficha SHALL exigir permiso de lectura del producto y cargar cada sección relacionada solo con el permiso de lectura correspondiente. Los controles, hojas y acciones colectivas de escritura SHALL requerir el mismo permiso efectivo que su operación de servidor. La selección y la exportación SHALL estar disponibles para las filas autorizadas.
+
+#### Scenario: Persona con acceso de solo lectura al catálogo
+
+- **WHEN** una persona con permisos de lectura del catálogo abre una ficha, navega sus tablas o selecciona filas
+- **THEN** puede consultar, filtrar y exportar los datos autorizados sin que aparezcan controles de escritura que su rol no permite
+
+#### Scenario: Selección en una pantalla estrecha
+
+- **WHEN** una persona selecciona filas visibles de una tabla de la ficha en móvil
+- **THEN** puede acceder a la exportación y limpiar la selección mediante controles que caben en el área visible
+
+#### Scenario: Ficha con permisos parciales
+
+- **WHEN** una persona puede leer el producto y solo una parte de sus recursos relacionados
+- **THEN** la ficha conserva los datos del producto y muestra únicamente las secciones y acciones autorizadas
+
+#### Scenario: Persona autorizada para escribir en catálogo
+
+- **WHEN** la persona tiene permiso para crear, actualizar o eliminar en la ficha
+- **THEN** la interfaz muestra las acciones correspondientes y la API continúa comprobando los permisos de cada operación

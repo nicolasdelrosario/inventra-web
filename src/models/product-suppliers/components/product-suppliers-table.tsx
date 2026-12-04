@@ -10,6 +10,8 @@ import { DataTableFilterMenu } from "@/components/data-table/data-table-filter-m
 import { DataTableSortList } from "@/components/data-table/data-table-sort-list";
 import { DataTableToolbar } from "@/components/data-table/data-table-toolbar";
 import { useDataTable } from "@/hooks/use-data-table";
+import { Permission } from "@/lib/rbac/permissions";
+import { useRBACContext } from "@/models/auth/components/rbac-context";
 import { DeleteProductSuppliersDialog } from "@/models/product-suppliers/components/delete-product-suppliers-dialog";
 import { ProductSuppliersTableActionBar } from "@/models/product-suppliers/components/product-suppliers-table-actiton-bar";
 import { getProductSuppliersTableColumns } from "@/models/product-suppliers/components/product-suppliers-table-columns";
@@ -35,6 +37,9 @@ export function ProductSuppliersTable({
   queryKeys,
 }: Props) {
   const { enableAdvancedFilter, filterFlag } = useFeatureFlags();
+  const { can } = useRBACContext();
+  const canUpdate = can(Permission.UPDATE_PRODUCT);
+  const canDelete = canUpdate;
 
   const [{ data, pageCount }] = use(promises);
 
@@ -42,11 +47,8 @@ export function ProductSuppliersTable({
     useState<DataTableRowAction<ProductSupplier> | null>(null);
 
   const columns = useMemo(
-    () =>
-      getProductSuppliersTableColumns({
-        setRowAction,
-      }),
-    []
+    () => getProductSuppliersTableColumns({ canUpdate, canDelete, setRowAction }),
+    [canUpdate, canDelete]
   );
 
   const { table, shallow, debounceMs, throttleMs } = useDataTable({
@@ -56,7 +58,7 @@ export function ProductSuppliersTable({
     enableAdvancedFilter,
     initialState: {
       sorting: [{ id: "createdAt", desc: true }],
-      columnPinning: { right: ["actions"] },
+      columnPinning: { right: canUpdate || canDelete ? ["actions"] : [] },
     },
     queryKeys,
     getRowId: (originalRow) => originalRow.id,
@@ -107,21 +109,25 @@ export function ProductSuppliersTable({
         )}
       </DataTable>
 
-      <UpdateProductSupplierSheet
-        open={rowAction?.variant === "update"}
-        onOpenChange={() => setRowAction(null)}
-        productSupplier={rowAction?.row.original ?? null}
-      />
+      {canUpdate && (
+        <UpdateProductSupplierSheet
+          open={rowAction?.variant === "update"}
+          onOpenChange={() => setRowAction(null)}
+          productSupplier={rowAction?.row.original ?? null}
+        />
+      )}
 
-      <DeleteProductSuppliersDialog
-        open={rowAction?.variant === "delete"}
-        onOpenChange={() => setRowAction(null)}
-        productSuppliers={
-          rowAction?.row.original ? [rowAction.row.original] : []
-        }
-        showTrigger={false}
-        onSuccess={() => rowAction?.row.toggleSelected(false)}
-      />
+      {canDelete && (
+        <DeleteProductSuppliersDialog
+          open={rowAction?.variant === "delete"}
+          onOpenChange={() => setRowAction(null)}
+          productSuppliers={
+            rowAction?.row.original ? [rowAction.row.original] : []
+          }
+          showTrigger={false}
+          onSuccess={() => rowAction?.row.toggleSelected(false)}
+        />
+      )}
     </>
   );
 }

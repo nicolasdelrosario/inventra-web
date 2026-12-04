@@ -1,20 +1,13 @@
 "use client";
 
 import type { ColumnDef } from "@tanstack/react-table";
-import { CalendarIcon, Ellipsis, Tag } from "lucide-react";
+import { CalendarIcon, Tag } from "lucide-react";
 import * as React from "react";
 
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
+import { getEditDeleteColumns } from "@/components/data-table/data-table-row-actions";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { formatDate } from "@/lib/format";
 import { ProductOptionsService } from "@/models/product-options/mvc/service";
 import type { DataTableRowAction } from "@/types/data-table";
@@ -25,12 +18,16 @@ type ProductOptions = Awaited<
 type ProductOption = ProductOptions["data"][number];
 
 interface Props {
+  canUpdate: boolean;
+  canDelete: boolean;
   setRowAction: React.Dispatch<
     React.SetStateAction<DataTableRowAction<ProductOption> | null>
   >;
 }
 
 export function getProductOptionsTableColumns({
+  canUpdate,
+  canDelete,
   setRowAction,
 }: Props): ColumnDef<ProductOption>[] {
   return [
@@ -117,32 +114,6 @@ export function getProductOptionsTableColumns({
       enableColumnFilter: true,
     },
 
-    {
-      id: "actions",
-      cell: ({ row }) => (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button size="icon" variant="ghost">
-              <Ellipsis className="size-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem
-              onSelect={() => setRowAction({ row, variant: "update" })}
-            >
-              Editar
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              onSelect={() => setRowAction({ row, variant: "delete" })}
-              className="text-destructive focus:text-destructive"
-            >
-              Eliminar
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      ),
-      size: 40,
-    },
+    ...getEditDeleteColumns({ canUpdate, canDelete, setRowAction }),
   ];
 }

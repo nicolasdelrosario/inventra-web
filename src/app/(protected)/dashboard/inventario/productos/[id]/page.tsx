@@ -13,6 +13,7 @@ import { Routes } from "@/core/routes";
 import { verifySession } from "@/lib/dal";
 import { getValidFilters } from "@/lib/data-table";
 import { Permission } from "@/lib/rbac/permissions";
+import { hasPermission } from "@/lib/rbac/roles";
 import { EntityAttachments } from "@/models/attachments/components/entity-attachments";
 import { ProductOptionsTable } from "@/models/product-options/components/product-options-table";
 import { ProductOptionsService } from "@/models/product-options/mvc/service";
@@ -32,7 +33,10 @@ type Props = {
   searchParams: Promise<SearchParams>;
 };
 
+type SectionProps = Props & { companyId: string };
+
 export default async function Page(props: Props) {
+  const { companyId, role } = await verifySession(Permission.READ_PRODUCT);
   const scoped = scopeLegacyProductDetailParams(await props.searchParams);
   if (scoped) {
     const { id } = await props.params;
@@ -47,96 +51,104 @@ export default async function Page(props: Props) {
     redirect(`${Routes.products.path}/${encodeURIComponent(id)}${payload}`);
   }
 
+  const sectionProps = { ...props, companyId };
+  const canReadSuppliers = hasPermission(role, Permission.READ_SUPPLIER);
+  const canReadVariants = hasPermission(role, Permission.READ_VARIANT);
+
   return (
     <Shell className="min-w-0 px-4 pt-8 sm:px-6 sm:pt-10">
       <Suspense fallback={<ProductHeaderSkeleton />}>
-        <ProductHeaderWrapper params={props.params} />
+        <ProductHeaderWrapper params={props.params} companyId={companyId} />
       </Suspense>
 
       <Suspense fallback={<ProductInfoCardSkeleton />}>
-        <ProductInfoCardWrapper params={props.params} />
+        <ProductInfoCardWrapper params={props.params} companyId={companyId} />
       </Suspense>
 
-      <Suspense
-        fallback={
-          <DataTableSkeleton
-            columnCount={6}
-            filterCount={3}
-            cellWidths={["12rem", "12rem", "10rem", "10rem", "8rem", "6rem"]}
-            shrinkZero
-          />
-        }
-      >
-        <section aria-labelledby="product-suppliers-heading" className="grid min-w-0 gap-3">
-          <h2 id="product-suppliers-heading" className="border-b pb-2 text-sm font-medium">Proveedores</h2>
-          <FeatureFlagsProvider queryKeys={productSuppliersQueryKeys}>
-            <ProductSuppliersTableWrapper {...props} />
-          </FeatureFlagsProvider>
-        </section>
-      </Suspense>
+      {canReadSuppliers && (
+        <Suspense
+          fallback={
+            <DataTableSkeleton
+              columnCount={6}
+              filterCount={3}
+              cellWidths={["12rem", "12rem", "10rem", "10rem", "8rem", "6rem"]}
+              shrinkZero
+            />
+          }
+        >
+          <section aria-labelledby="product-suppliers-heading" className="grid min-w-0 gap-3">
+            <h2 id="product-suppliers-heading" className="border-b pb-2 text-sm font-medium">Proveedores</h2>
+            <FeatureFlagsProvider queryKeys={productSuppliersQueryKeys}>
+              <ProductSuppliersTableWrapper {...sectionProps} />
+            </FeatureFlagsProvider>
+          </section>
+        </Suspense>
+      )}
 
-      <Suspense
-        fallback={
-          <DataTableSkeleton
-            columnCount={2}
-            filterCount={0}
-            cellWidths={["12rem", "auto"]}
-            shrinkZero
-          />
-        }
-      >
-        <section aria-labelledby="product-options-heading" className="grid min-w-0 gap-3">
-          <h2 id="product-options-heading" className="border-b pb-2 text-sm font-medium">Opciones</h2>
-          <FeatureFlagsProvider queryKeys={productOptionsQueryKeys}>
-            <ProductOptionsTableWrapper {...props} />
-          </FeatureFlagsProvider>
-        </section>
-      </Suspense>
+      {canReadVariants && (
+        <>
+          <Suspense
+            fallback={
+              <DataTableSkeleton
+                columnCount={2}
+                filterCount={0}
+                cellWidths={["12rem", "auto"]}
+                shrinkZero
+              />
+            }
+          >
+            <section aria-labelledby="product-options-heading" className="grid min-w-0 gap-3">
+              <h2 id="product-options-heading" className="border-b pb-2 text-sm font-medium">Opciones</h2>
+              <FeatureFlagsProvider queryKeys={productOptionsQueryKeys}>
+                <ProductOptionsTableWrapper {...sectionProps} />
+              </FeatureFlagsProvider>
+            </section>
+          </Suspense>
 
-      <Suspense
-        fallback={
-          <DataTableSkeleton
-            columnCount={8}
-            filterCount={0}
-            cellWidths={[
-              "3rem",
-              "12rem",
-              "8rem",
-              "10rem",
-              "8rem",
-              "8rem",
-              "6rem",
-              "3rem",
-            ]}
-            shrinkZero
-          />
-        }
-      >
-        <section aria-labelledby="product-variants-heading" className="grid min-w-0 gap-3">
-          <h2 id="product-variants-heading" className="border-b pb-2 text-sm font-medium">Variantes</h2>
-          <FeatureFlagsProvider queryKeys={productVariantsQueryKeys}>
-            <ProductVariantsTableWrapper {...props} />
-          </FeatureFlagsProvider>
-        </section>
-      </Suspense>
+          <Suspense
+            fallback={
+              <DataTableSkeleton
+                columnCount={8}
+                filterCount={0}
+                cellWidths={[
+                  "3rem",
+                  "12rem",
+                  "8rem",
+                  "10rem",
+                  "8rem",
+                  "8rem",
+                  "6rem",
+                  "3rem",
+                ]}
+                shrinkZero
+              />
+            }
+          >
+            <section aria-labelledby="product-variants-heading" className="grid min-w-0 gap-3">
+              <h2 id="product-variants-heading" className="border-b pb-2 text-sm font-medium">Variantes</h2>
+              <FeatureFlagsProvider queryKeys={productVariantsQueryKeys}>
+                <ProductVariantsTableWrapper {...sectionProps} />
+              </FeatureFlagsProvider>
+            </section>
+          </Suspense>
+        </>
+      )}
     </Shell>
   );
 }
 
-async function ProductHeaderWrapper({ params }: Pick<Props, "params">) {
+async function ProductHeaderWrapper({ params, companyId }: Pick<SectionProps, "params" | "companyId">) {
   const { id: productId } = await params;
-  const session = await verifySession(Permission.READ_PRODUCT);
 
-  const product = await getProductOrNotFound(productId, session.companyId);
+  const product = await getProductOrNotFound(productId, companyId);
 
   return <ProductHeader product={product} />;
 }
 
-async function ProductInfoCardWrapper({ params }: Pick<Props, "params">) {
+async function ProductInfoCardWrapper({ params, companyId }: Pick<SectionProps, "params" | "companyId">) {
   const { id: productId } = await params;
-  const session = await verifySession(Permission.READ_PRODUCT);
 
-  const product = await getProductOrNotFound(productId, session.companyId);
+  const product = await getProductOrNotFound(productId, companyId);
 
   return (
     <>
@@ -158,57 +170,51 @@ const getProductOrNotFound = cache(async (productId: string, companyId: string) 
   }
 });
 
-async function ProductSuppliersTableWrapper({ params, searchParams }: Props) {
+async function ProductSuppliersTableWrapper({ params, searchParams, companyId }: SectionProps) {
   const { id: productId } = await params;
   const search = productSuppliersSearchParamsCache.parse(await searchParams);
   const validFilters = getValidFilters(search.filters);
-  const session = await verifySession(Permission.READ_PRODUCT);
-  await verifySession(Permission.READ_SUPPLIER);
 
   const promises = Promise.all([
     ProductSuppliersService.getByProduct(
       productId,
       { ...search, filters: validFilters },
-      session.companyId
+      companyId
     ),
   ]);
 
   return <ProductSuppliersTable promises={promises} productId={productId} queryKeys={productSuppliersQueryKeys} />;
 }
 
-async function ProductOptionsTableWrapper({ params, searchParams }: Props) {
+async function ProductOptionsTableWrapper({ params, searchParams, companyId }: SectionProps) {
   const { id: productId } = await params;
   const search = productOptionsSearchParamsCache.parse(await searchParams);
   const validFilters = getValidFilters(search.filters);
-  const session = await verifySession(Permission.READ_PRODUCT);
-  await verifySession(Permission.READ_VARIANT);
 
   const promise = Promise.all([
     ProductOptionsService.getByProduct(
       productId,
       { ...search, filters: validFilters },
-      session.companyId
+      companyId
     ),
   ]);
 
   return <ProductOptionsTable promises={promise} productId={productId} queryKeys={productOptionsQueryKeys} />;
 }
 
-async function ProductVariantsTableWrapper({ params, searchParams }: Props) {
+async function ProductVariantsTableWrapper({ params, searchParams, companyId }: SectionProps) {
   const { id: productId } = await params;
   const search = productVariantsSearchParamsCache.parse(await searchParams);
   const validFilters = getValidFilters(search.filters);
-  const session = await verifySession(Permission.READ_PRODUCT);
-  await verifySession(Permission.READ_VARIANT);
 
   const promises = Promise.all([
     ProductVariantsService.getByProduct(
       productId,
       { ...search, filters: validFilters },
-      session.companyId
+      companyId
     ),
-    ProductOptionsService.getAllByProduct(productId, session.companyId),
-    getProductOrNotFound(productId, session.companyId),
+    ProductOptionsService.getAllByProduct(productId, companyId),
+    getProductOrNotFound(productId, companyId),
   ]);
 
   return <ProductVariantsTable promises={promises} productId={productId} queryKeys={productVariantsQueryKeys} />;

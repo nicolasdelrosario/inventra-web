@@ -10,6 +10,8 @@ import { DataTableFilterMenu } from "@/components/data-table/data-table-filter-m
 import { DataTableSortList } from "@/components/data-table/data-table-sort-list";
 import { DataTableToolbar } from "@/components/data-table/data-table-toolbar";
 import { useDataTable } from "@/hooks/use-data-table";
+import { Permission } from "@/lib/rbac/permissions";
+import { useRBACContext } from "@/models/auth/components/rbac-context";
 import { ProductOptionsService } from "@/models/product-options/mvc/service";
 import { DeleteProductVariantsDialog } from "@/models/product-variants/components/delete-product-variants-dialog";
 import { ProductVariantsTableActionBar } from "@/models/product-variants/components/product-variants-table-action-bar";
@@ -43,6 +45,9 @@ export function ProductVariantsTable({
   queryKeys,
 }: Props) {
   const { enableAdvancedFilter, filterFlag } = useFeatureFlags();
+  const { can } = useRBACContext();
+  const canUpdate = can(Permission.UPDATE_VARIANT);
+  const canDelete = can(Permission.DELETE_VARIANT);
 
   const [{ data, pageCount }, options, product] = use(promises);
 
@@ -50,8 +55,8 @@ export function ProductVariantsTable({
     useState<DataTableRowAction<ProductVariant> | null>(null);
 
   const columns = useMemo(
-    () => getProductVariantsTableColumns({ setRowAction }),
-    []
+    () => getProductVariantsTableColumns({ canUpdate, canDelete, setRowAction }),
+    [canUpdate, canDelete]
   );
 
   const { table, shallow, debounceMs, throttleMs } = useDataTable({
@@ -61,7 +66,7 @@ export function ProductVariantsTable({
     enableAdvancedFilter,
     initialState: {
       sorting: [{ id: "createdAt", desc: true }],
-      columnPinning: { right: ["actions"] },
+      columnPinning: { right: canUpdate || canDelete ? ["actions"] : [] },
     },
     queryKeys,
     getRowId: (originalRow) => originalRow.id,
@@ -115,22 +120,26 @@ export function ProductVariantsTable({
           </DataTableToolbar>
         )}
       </DataTable>
-      <UpdateProductVariantSheet
-        open={rowAction?.variant === "update"}
-        onOpenChange={() => setRowAction(null)}
-        productVariant={rowAction?.row.original ?? null}
-        productId={productId}
-      />
+      {canUpdate && (
+        <UpdateProductVariantSheet
+          open={rowAction?.variant === "update"}
+          onOpenChange={() => setRowAction(null)}
+          productVariant={rowAction?.row.original ?? null}
+          productId={productId}
+        />
+      )}
 
-      <DeleteProductVariantsDialog
-        open={rowAction?.variant === "delete"}
-        onOpenChange={() => setRowAction(null)}
-        productVariants={
-          rowAction?.row.original ? [rowAction.row.original] : []
-        }
-        showTrigger={false}
-        onSuccess={() => rowAction?.row.toggleSelected(false)}
-      />
+      {canDelete && (
+        <DeleteProductVariantsDialog
+          open={rowAction?.variant === "delete"}
+          onOpenChange={() => setRowAction(null)}
+          productVariants={
+            rowAction?.row.original ? [rowAction.row.original] : []
+          }
+          showTrigger={false}
+          onSuccess={() => rowAction?.row.toggleSelected(false)}
+        />
+      )}
     </>
   );
 }

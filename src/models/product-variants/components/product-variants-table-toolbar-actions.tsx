@@ -2,7 +2,9 @@
 
 import type { Table } from "@tanstack/react-table";
 
+import IfAllowed from "@/components/common/if-allowed";
 import { TableExportActions } from "@/components/data-table/table-export-actions";
+import { Permission } from "@/lib/rbac/permissions";
 import { ProductOptionsService } from "@/models/product-options/mvc/service";
 import { CreateProductVariantSheet } from "@/models/product-variants/components/create-product-variant-sheet";
 import { DeleteProductVariantsDialog } from "@/models/product-variants/components/delete-product-variants-dialog";
@@ -38,17 +40,21 @@ export function ProductVariantsTableToolbarActions({
   return (
     <div className="flex flex-wrap items-center gap-2">
       {selected.length > 0 && (
-        <DeleteProductVariantsDialog
-          productVariants={selected.map((row) => row.original)}
-          onSuccess={() => table.toggleAllRowsSelected(false)}
-        />
+        <IfAllowed permission={Permission.DELETE_VARIANT}>
+          <DeleteProductVariantsDialog
+            productVariants={selected.map((row) => row.original)}
+            onSuccess={() => table.toggleAllRowsSelected(false)}
+          />
+        </IfAllowed>
       )}
-      <GenerateProductVariantsDialog
-        productId={productId}
-        product={product}
-        options={options}
-      />
-      <CreateProductVariantSheet productId={productId} />
+      <IfAllowed permission={Permission.CREATE_VARIANT}>
+        <GenerateProductVariantsDialog
+          productId={productId}
+          product={product}
+          options={options}
+        />
+        <CreateProductVariantSheet productId={productId} />
+      </IfAllowed>
       <TableExportActions table={table} resource="variants" filename="variantes-del-producto" scopeId={productId} />
     </div>
   );

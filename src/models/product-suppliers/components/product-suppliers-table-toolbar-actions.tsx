@@ -2,7 +2,9 @@
 
 import type { Table } from "@tanstack/react-table";
 
+import IfAllowed from "@/components/common/if-allowed";
 import { TableExportActions } from "@/components/data-table/table-export-actions";
+import { Permission } from "@/lib/rbac/permissions";
 import { CreateProductSupplierSheet } from "@/models/product-suppliers/components/create-product-supplier-sheet";
 import { DeleteProductSuppliersDialog } from "@/models/product-suppliers/components/delete-product-suppliers-dialog";
 import { ProductSuppliersService } from "@/models/product-suppliers/mvc/service";
@@ -26,13 +28,17 @@ export function ProductSuppliersTableToolbarActions({
   return (
     <div className="flex flex-wrap items-center gap-2">
       {selected.length > 0 && (
-        <DeleteProductSuppliersDialog
-          productSuppliers={selected.map((row) => row.original)}
-          onSuccess={() => table.toggleAllRowsSelected(false)}
-        />
+        <IfAllowed permission={Permission.UPDATE_PRODUCT}>
+          <DeleteProductSuppliersDialog
+            productSuppliers={selected.map((row) => row.original)}
+            onSuccess={() => table.toggleAllRowsSelected(false)}
+          />
+        </IfAllowed>
       )}
 
-      <CreateProductSupplierSheet productId={productId} />
+      <IfAllowed permission={Permission.UPDATE_PRODUCT}>
+        <CreateProductSupplierSheet productId={productId} />
+      </IfAllowed>
 
       <TableExportActions table={table} resource="productSuppliers" filename="proveedores-del-producto" scopeId={productId} />
     </div>
