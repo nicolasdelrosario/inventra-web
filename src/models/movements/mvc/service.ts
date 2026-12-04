@@ -13,7 +13,7 @@ import {
 import { alias } from "drizzle-orm/pg-core";
 
 import { MovementType } from "@/core/constants";
-import { ServiceError } from "@/core/errors";
+import { ConflictError, ServiceError } from "@/core/errors";
 import { filterColumns } from "@/lib/filter-columns";
 import { filterDateColumn } from "@/lib/filter-date-column";
 import { limaCalendarDate } from "@/lib/lima-calendar";
@@ -41,6 +41,7 @@ import {
   users,
   warehouses,
 } from "@/server/db/schema";
+import { getUniqueViolationConstraint } from "@/server/db/utils";
 
 type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 const warehouseOrigin = alias(warehouses, "warehouse_origin");
@@ -535,7 +536,13 @@ export abstract class MovementsService {
         warehouseOriginId: data.warehouseOriginId,
         warehouseDestinationId: data.warehouseDestinationId,
       })
-      .returning();
+      .returning()
+      .catch((error: unknown) => {
+        if (getUniqueViolationConstraint(error) === "movements_reference_company_unique_idx") {
+          throw new ConflictError("Ya existe un movimiento con este número de referencia en la empresa.");
+        }
+        throw error;
+      });
 
     if (!movement) {
       throw new ServiceError("Error al crear movimiento");

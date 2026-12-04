@@ -3,6 +3,8 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
 
+import { ConflictError } from "../src/core/errors";
+
 const databaseUrl = process.env.TEST_MOVEMENTS_LOTS_DATABASE_URL;
 
 test("movement lot allocation is FEFO/FIFO, atomic on shortage, transferable and serialized", {
@@ -371,6 +373,33 @@ test("movement lot allocation is FEFO/FIFO, atomic on shortage, transferable and
       assert.equal(afterRace.quantity, beforeRace.quantity);
       assert.equal(raceHistory.rows[0].count, 0);
     }
+
+    const referenceLot = await addLot("reference-conflict", 0, null, new Date());
+    const beforeReference = await StocksService.getBalance(location, company.id);
+    const register = (referenceNumber: string) => MovementsService.create({
+      type: MovementType.ENTRY,
+      reason: MovementReason.PURCHASE,
+      referenceNumber,
+      warehouseDestinationId: origin.id,
+      items: [{ productId: product.id, variantId: variant.id, lotId: referenceLot.id, quantity: 2, unitCostCents: 1 }],
+    }, company.id, user.id);
+    const reference = `${marker}-reference`;
+    const attempts = await Promise.allSettled([register(reference), register(reference)]);
+    assert.deepEqual(attempts.map(({ status }) => status).sort(), ["fulfilled", "rejected"]);
+    const rejected = attempts.find((result) => result.status === "rejected");
+    assert.ok(rejected?.reason instanceof ConflictError);
+    assert.match(rejected.reason.message, /número de referencia/);
+    const referenceFootprint = await client.query(
+      `select l.current_quantity, (select count(*)::int from kardex k where k.lot_id = l.id) as entries
+       from lots l where l.id = $1`,
+      [referenceLot.id]
+    );
+    assert.deepEqual(referenceFootprint.rows, [{ current_quantity: 2, entries: 1 }]);
+    const afterReference = await StocksService.getBalance(location, company.id);
+    assert.equal(afterReference.quantity, beforeReference.quantity + 2);
+    const corrected = await register(`${reference}-corrected`);
+    assert.equal(corrected.referenceNumber, `${reference}-corrected`);
+    assert.equal((await StocksService.getBalance(location, company.id)).quantity, beforeReference.quantity + 4);
   } finally {
     if (appDb) {
       await client.query("delete from audit_events where company_id in (select id from companies where name=$1)", [marker]);

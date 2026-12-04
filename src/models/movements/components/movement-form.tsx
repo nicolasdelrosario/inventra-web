@@ -31,7 +31,7 @@ import {
 import { MovementLotField } from "@/models/movements/components/movement-lot-field";
 import type { MovementForm } from "@/models/movements/forms";
 import { getMovementItemAvailability } from "@/models/movements/item-availability";
-import { useMovementLotOptions } from "@/models/movements/queries";
+import { type MovementReferenceConflictError, useMovementLotOptions } from "@/models/movements/queries";
 import { useProductVariantsOptions } from "@/models/product-variants/queries";
 import { useProducts } from "@/models/products/queries";
 import { useStockBalance } from "@/models/stocks/queries";
@@ -39,6 +39,7 @@ import { useWarehouses } from "@/models/warehouses/queries";
 
 type Props = {
   form: MovementForm;
+  referenceError?: MovementReferenceConflictError;
   children: React.ReactNode;
 };
 
@@ -306,7 +307,14 @@ function MovementItem({
   );
 }
 
-export function MovementForm({ form, children }: Props) {
+export function MovementForm({ form, referenceError, children }: Props) {
+  const referenceInput = React.useRef<HTMLInputElement>(null);
+  React.useEffect(() => {
+    if (referenceError && referenceError.referenceNumber === form.getFieldValue("referenceNumber")) {
+      referenceInput.current?.focus();
+    }
+  }, [form, referenceError]);
+
   const { data: products } = useProducts();
   const { data: warehouses } = useWarehouses();
 
@@ -532,20 +540,31 @@ export function MovementForm({ form, children }: Props) {
         )}
 
         <form.Field name="referenceNumber">
-          {(field) => (
-            <Field>
-              <FieldLabel htmlFor={field.name}>Número de referencia</FieldLabel>
+          {(field) => {
+            const errors = referenceError && referenceError.referenceNumber === field.state.value
+              ? [{ message: referenceError.message }]
+              : field.state.meta.errors;
+            const invalid = errors.length > 0;
+            const errorId = `${field.name}-error`;
 
-              <Input
-                id={field.name}
-                value={field.state.value ?? ""}
-                onChange={(e) => field.handleChange(e.target.value || null)}
-                onBlur={field.handleBlur}
-              />
+            return (
+              <Field data-invalid={invalid}>
+                <FieldLabel htmlFor={field.name}>Número de referencia</FieldLabel>
 
-              <FieldError errors={field.state.meta.errors} />
-            </Field>
-          )}
+                <Input
+                  id={field.name}
+                  ref={referenceInput}
+                  value={field.state.value ?? ""}
+                  onChange={(e) => field.handleChange(e.target.value || null)}
+                  onBlur={field.handleBlur}
+                  aria-invalid={invalid || undefined}
+                  aria-describedby={invalid ? errorId : undefined}
+                />
+
+                <FieldError id={errorId} errors={errors} />
+              </Field>
+            );
+          }}
         </form.Field>
 
         <form.Field name="notes">

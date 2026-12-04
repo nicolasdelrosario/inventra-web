@@ -46,6 +46,12 @@ export const useMovementLotOptions = createQuery({
   },
 });
 
+export class MovementReferenceConflictError extends Error {
+  constructor(message: string, readonly referenceNumber: CreateMovementSchema["referenceNumber"]) {
+    super(message);
+  }
+}
+
 export function useCreateMovement() {
   const queryClient = useQueryClient();
 
@@ -54,9 +60,11 @@ export function useCreateMovement() {
       const res = await api.v1.movements.post(data);
 
       if (res.error) {
-        throw new Error(
-          getApiErrorMessage(res.error, "Error al crear movimiento")
-        );
+        const message = getApiErrorMessage(res.error, "Error al crear movimiento");
+        if (res.status === 409) {
+          throw new MovementReferenceConflictError(message, data.referenceNumber);
+        }
+        throw new Error(message);
       }
 
       return res.data;

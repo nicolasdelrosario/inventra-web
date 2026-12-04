@@ -21,12 +21,13 @@ import { Spinner } from "@/components/ui/spinner";
 import { MovementReason, MovementType } from "@/core/constants";
 import { MovementForm } from "@/models/movements/components/movement-form";
 import { useCreateMovementForm } from "@/models/movements/forms";
-import { useCreateMovement } from "@/models/movements/queries";
+import { MovementReferenceConflictError, useCreateMovement } from "@/models/movements/queries";
 import { CreateMovementSchema } from "@/models/movements/schemas";
 
 export function CreateMovementSheet() {
   const [open, setOpen] = React.useState(false);
   const { mutateAsync, isPending, error } = useCreateMovement();
+  const referenceError = error instanceof MovementReferenceConflictError ? error : undefined;
   const router = useRouter();
 
   const form = useCreateMovementForm({
@@ -81,8 +82,8 @@ export function CreateMovementSheet() {
             Registra una entrada, salida o transferencia de inventario
           </SheetDescription>
         </SheetHeader>
-        <MovementForm form={form}>
-          <FieldError>{error?.message}</FieldError>
+        <MovementForm form={form} referenceError={referenceError}>
+          <FieldError>{referenceError ? undefined : error?.message}</FieldError>
           <SheetFooter className="gap-2 pt-2 sm:space-x-0">
             <SheetClose asChild>
               <Button type="button" variant="outline">
