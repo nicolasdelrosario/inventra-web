@@ -107,10 +107,11 @@ export async function getDashboardMetrics(
     visible.valuation
       ? db
           .select({
-            quantity: stock.quantity,
-            sequence: kardex.sequence,
-            balanceQuantity: kardex.balanceQuantity,
-            balanceValueCents: kardex.balanceValueCents,
+            complete: sql<boolean>`coalesce(bool_and((
+              ${kardex.balanceQuantity} = ${stock.quantity}
+              and ${kardex.balanceValueCents} > 0
+            ) is true), true)`,
+            cents: sql<string>`coalesce(sum(${kardex.balanceValueCents}), 0)::text`,
           })
           .from(stock)
           .leftJoin(
@@ -123,7 +124,7 @@ export async function getDashboardMetrics(
               eq(kardex.sequence, stock.kardexSequence)
             )
           )
-          .where(eq(stock.companyId, companyId))
+          .where(and(eq(stock.companyId, companyId), gt(stock.quantity, 0)))
       : undefined,
   ]);
 
@@ -137,13 +138,7 @@ export async function getDashboardMetrics(
       exit: movementRows.find((row) => row.day === day && row.type === "exit")?.quantity ?? 0,
     };
   });
-  const valuationComplete = valuationRows !== undefined && valuationRows.every(
-    (row) => row.quantity <= 0 ||
-      (row.sequence !== null && row.balanceQuantity === row.quantity && (row.balanceValueCents ?? 0) > 0)
-  );
-  const valuationCents = valuationComplete
-    ? valuationRows.reduce((total, row) => total + (row.balanceValueCents ?? BigInt(0)), BigInt(0))
-    : undefined;
+  const valuation = valuationRows?.[0];
 
   return {
     products: productCount?.[0]?.value,
@@ -151,7 +146,7 @@ export async function getDashboardMetrics(
     lowStock: lowStockCount?.[0]?.value,
     activity,
     stockByWarehouse,
-    valuationCents,
-    valuationComplete,
+    valuationCents: valuation?.complete ? BigInt(valuation.cents) : undefined,
+    valuationComplete: valuation?.complete ?? false,
   };
 }

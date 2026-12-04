@@ -125,6 +125,8 @@ La demo presenta una acción principal de 44 px de alto y explica la duración d
 
 El área protegida conserva una navegación lateral con marca y empresa activa, ruta visible en la cabecera y menú móvil desplegable. El resumen usa un título claro, métricas reales en columnas separadas por reglas finas y una sección de alertas; en móvil las métricas pasan a dos columnas. La composición es plana y prioriza lectura y acciones operativas sobre decoración.
 
+La valoración interna presenta el importe con sus decimales exactos. Cuando faltan datos para calcularlo, muestra «Valoración incompleta» y explica qué información de costo o Kardex falta.
+
 ## Elevation & Depth
 
 El sistema es principalmente plano: bordes y cambios tonales estructuran secciones. La muestra de inventario del hero es una excepción con sombra amplia teñida de morado; no generalizar esa elevación al resto de paneles.

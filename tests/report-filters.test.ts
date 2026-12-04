@@ -808,18 +808,81 @@ test(
         false
       );
 
-      const { SignJWT } = await import("jose");
-      const cookieToken = await new SignJWT({
+      const { and, eq } = await import("drizzle-orm");
+      await db.insert(schema.memberships).values({
         userId: user.id,
-        email: user.email,
-        name: user.name,
-        sessionVersion: user.sessionVersion,
-        companyId: a.id,
+        companyId: b.id,
         role: movementConstants.UserRole.ADMIN,
-      })
-        .setProtectedHeader({ alg: "HS256" })
-        .setExpirationTime("10m")
-        .sign(new TextEncoder().encode(process.env.JWT_SECRET));
+      });
+      const legacyPosition = { companyId: b.id, productId: productB!.id, variantId: variantB.id };
+      const movementKind = { type: movementConstants.MovementType.EXIT, reason: movementConstants.MovementReason.MANUAL };
+      const [legacyExit] = await db.insert(schema.movements).values({
+        ...movementKind, companyId: b.id, warehouseOriginId: warehouseB.id,
+      }).returning();
+      const [legacyItem] = await db.insert(schema.movementItems).values({
+        ...legacyPosition, movementId: legacyExit!.id, quantity: 1,
+      }).returning();
+      await db.insert(schema.kardex).values({
+        ...legacyPosition, ...movementKind, warehouseId: warehouseB.id,
+        movementId: legacyExit!.id, movementItemId: legacyItem!.id,
+        sequence: 1, exitQuantity: 1, balanceQuantity: 0, balanceValueCents: BigInt(19),
+      });
+      const valuation = () => getDashboardMetrics(b.id, {
+        products: false, warehouses: false, lowStock: false, valuation: true,
+      });
+      const stockPosition = (variantId: string) => and(
+        eq(schema.stock.companyId, b.id),
+        eq(schema.stock.warehouseId, warehouseB.id),
+        eq(schema.stock.variantId, variantId)
+      );
+      await db.update(schema.stock).set({ quantity: 0, kardexSequence: 1 })
+        .where(stockPosition(variantB.id));
+      const depleted = await valuation();
+      assert.equal(depleted.valuationComplete, true);
+      assert.equal(depleted.valuationCents, BigInt(0), "depleted legacy stock must not contribute residual value");
+
+      const valuedVariants = await db.insert(schema.productVariants).values(
+        Array.from({ length: 3 }, (_, index) => ({
+          companyId: b.id, productId: productB!.id, name: `Valued ${index + 1}`,
+          sku: `valued-${index + 1}-${marker}`,
+        }))
+      ).returning();
+      const maxInt = 2_147_483_647;
+      const maxUnitCostInSoles = maxInt / 100;
+      await MovementsService.create({
+        type: movementConstants.MovementType.ENTRY,
+        reason: movementConstants.MovementReason.MANUAL,
+        warehouseDestinationId: warehouseB.id,
+        items: valuedVariants.map((variant) => ({
+          productId: productB!.id, variantId: variant.id, quantity: maxInt, unitCostCents: maxUnitCostInSoles,
+        })),
+      }, b.id, user.id);
+      const sum = BigInt(maxInt) * BigInt(maxInt) * BigInt(3);
+      const completeValue = await valuation();
+      assert.equal(completeValue.valuationComplete, true);
+      assert.equal(completeValue.valuationCents, sum);
+
+      const alteredPosition = stockPosition(valuedVariants[0]!.id);
+      await db.update(schema.stock).set({ quantity: maxInt - 1 }).where(alteredPosition);
+      const mismatchedValue = await valuation();
+      assert.equal(mismatchedValue.valuationComplete, false);
+      assert.equal(mismatchedValue.valuationCents, undefined);
+      await db.update(schema.stock).set({ quantity: maxInt }).where(alteredPosition);
+
+      const { SignJWT } = await import("jose");
+      const signSession = (account: typeof user, companyId: string, role: string) =>
+        new SignJWT({
+          userId: account.id,
+          email: account.email,
+          name: account.name,
+          sessionVersion: account.sessionVersion,
+          companyId,
+          role,
+        })
+          .setProtectedHeader({ alg: "HS256" })
+          .setExpirationTime("10m")
+          .sign(new TextEncoder().encode(process.env.JWT_SECRET));
+      const cookieToken = await signSession(user, a.id, movementConstants.UserRole.ADMIN);
       const portServer = createServer();
       await new Promise<void>((resolve, reject) => {
         portServer.once("error", reject);
@@ -904,6 +967,16 @@ test(
         const dashboardHtml = await dashboardPage.text();
         assert.match(dashboardHtml, />4,000,000,000</);
         assert.match(dashboardHtml, /<th scope="col"[^>]*>Día UTC<\/th>/);
+        assert.match(dashboardHtml, />Valoración incompleta</);
+        assert.match(dashboardHtml, /Hay existencias con costo desconocido o con diferencias en el saldo de Kardex\./);
+        const valuationToken = await signSession(user, b.id, movementConstants.UserRole.ADMIN);
+        const valuedDashboard = await fetch(`${origin}/dashboard`, {
+          headers: { cookie: `session=${valuationToken}` },
+        });
+        assert.equal(valuedDashboard.status, 200);
+        const valuedHtml = await valuedDashboard.text();
+        assert.match(valuedHtml, /138,350,580,423,972,618\.27/);
+        assert.doesNotMatch(dashboardHtml, /138,350,580,423,972,618\.27/);
         for (const metric of [
           "Productos (total)",
           "Almacenes (total)",
@@ -979,22 +1052,17 @@ test(
           })
           .returning();
         assert.ok(viewer);
-        await db.insert(schema.memberships).values({
-          userId: viewer.id,
-          companyId: a.id,
-          role: movementConstants.UserRole.VIEWER,
+        await db.insert(schema.memberships).values([
+          { userId: viewer.id, companyId: a.id, role: movementConstants.UserRole.VIEWER },
+          { userId: viewer.id, companyId: b.id, role: movementConstants.UserRole.CLERK },
+        ]);
+        const viewerToken = await signSession(viewer, a.id, movementConstants.UserRole.VIEWER);
+        const clerkToken = await signSession(viewer, b.id, movementConstants.UserRole.CLERK);
+        const clerkDashboard = await fetch(`${origin}/dashboard`, {
+          headers: { cookie: `session=${clerkToken}` },
         });
-        const viewerToken = await new SignJWT({
-          userId: viewer.id,
-          email: viewer.email,
-          name: viewer.name,
-          sessionVersion: viewer.sessionVersion,
-          companyId: a.id,
-          role: movementConstants.UserRole.VIEWER,
-        })
-          .setProtectedHeader({ alg: "HS256" })
-          .setExpirationTime("10m")
-          .sign(new TextEncoder().encode(process.env.JWT_SECRET));
+        assert.equal(clerkDashboard.status, 200);
+        assert.doesNotMatch(await clerkDashboard.text(), /Valoración interna|138,350,580,423,972,618\.27/);
         const viewerPage = await fetch(reportUrl, {
           headers: { cookie: `session=${viewerToken}` },
           redirect: "manual",

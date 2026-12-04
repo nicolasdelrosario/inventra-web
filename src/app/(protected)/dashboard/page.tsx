@@ -67,7 +67,12 @@ export default async function Page() {
               {formatSolesFromCents(metrics.valuationCents)}
             </p>
           ) : (
-            <p role="status" className="mt-3 text-sm font-medium">Valoración incompleta</p>
+            <div role="status" className="mt-3 text-sm">
+              <p className="font-medium">Valoración incompleta</p>
+              <p className="mt-1 text-muted-foreground">
+                Hay existencias con costo desconocido o con diferencias en el saldo de Kardex.
+              </p>
+            </div>
           )}
         </section>
       )}
