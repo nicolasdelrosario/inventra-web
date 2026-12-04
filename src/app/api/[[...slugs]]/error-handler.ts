@@ -3,8 +3,6 @@ import type { ErrorHandler } from "elysia";
 import { RateLimitError, ServiceError } from "@/core/errors";
 
 export const errorHandler = (ctx: Parameters<ErrorHandler>[0]) => {
-  console.error(ctx.error);
-
   if (ctx.error instanceof RateLimitError) {
     ctx.set.headers["Retry-After"] = String(ctx.error.retryAfterSeconds);
     return ctx.status(429, { message: ctx.error.message });
@@ -17,6 +15,11 @@ export const errorHandler = (ctx: Parameters<ErrorHandler>[0]) => {
   }
 
   if (ctx.code === "INTERNAL_SERVER_ERROR" || ctx.code === "UNKNOWN") {
+    console.error("api_request_failed", {
+      code: ctx.code,
+      method: ctx.request.method,
+      route: ctx.route,
+    });
     return ctx.status(500, {
       message: "Ha ocurrido un error interno del servidor",
     });
