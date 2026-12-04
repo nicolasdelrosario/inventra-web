@@ -9,9 +9,13 @@ export function formatRangeFilterValue(value: string | number | undefined) {
 export function valueForOperator(
   value: string | string[],
   variant: FilterVariant,
-  operator: FilterOperator
+  operator: FilterOperator,
+  previousOperator?: FilterOperator
 ): string | string[] {
   if (operator === "isEmpty" || operator === "isNotEmpty") return "";
+  if (operator === "isRelativeToToday" || previousOperator === "isRelativeToToday") {
+    return "";
+  }
   if (variant !== "number" && variant !== "range") return value;
 
   if (operator === "isBetween") {

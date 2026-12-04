@@ -1,6 +1,6 @@
 import { and, type AnyColumn, gte, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 
-import { currentLotCalendarDate } from "@/models/lots/calendar";
+import { getRelativeDateRange } from "@/lib/relative-date-filter";
 import type { FilterOperator } from "@/types/data-table";
 
 function utcDay(value: string | undefined) {
@@ -24,15 +24,9 @@ export function filterLotDate(
 ) {
   if (operator === "isEmpty") return isNull(column);
   if (operator === "isNotEmpty") return isNotNull(column);
-  if (operator === "isRelativeToToday" && typeof value === "string") {
-    const [amount, unit] = value.split(" ");
-    const period = unit === "days" ? 1 : unit === "weeks" ? 7 : unit === "months" ? 30 : 0;
-    const offset = Number(amount);
-    if (!period || !amount || !Number.isSafeInteger(offset)) return undefined;
-    const start = shiftUtcDays(currentLotCalendarDate(), offset * period);
-    const end = shiftUtcDays(start, period);
-    if (Number.isNaN(end.getTime())) return sql`false`;
-    return and(gte(column, start), lt(column, end));
+  if (operator === "isRelativeToToday") {
+    const range = getRelativeDateRange(value);
+    return range ? and(gte(column, range.start), lt(column, range.end)) : sql`false`;
   }
 
   const [from, to] = Array.isArray(value) ? value : [value];

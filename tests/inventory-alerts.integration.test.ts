@@ -14,7 +14,7 @@ test(
       ? "Set TEST_DATABASE_URL to a disposable loopback tenant_test PostgreSQL database"
       : false,
   },
-  async () => {
+  async (t) => {
     const target = new URL(databaseUrl!);
     assert.ok(["127.0.0.1", "localhost", "::1"].includes(target.hostname));
     assert.equal(target.pathname, "/tenant_test");
@@ -237,17 +237,21 @@ test(
 
       const nextDay = new Date(expirationDate);
       nextDay.setUTCDate(nextDay.getUTCDate() + 1);
+      const todayStart = new Date(`${dateInLima}T05:00:00.000Z`);
+      const tomorrowStart = new Date(todayStart.getTime() + 24 * 60 * 60 * 1000);
       const [lateLot, tomorrowLot] = await db.insert(schema.lots).values([
         {
           companyId: company.id, productId: product.id, variantId: variant.id,
           warehouseId: warehouseA.id, lotNumber: `late-${marker}`,
           expirationDate: new Date(nextDay.getTime() - 1),
+          createdAt: new Date(todayStart.getTime() - 1),
           initialQuantity: 0, currentQuantity: 0,
         },
         {
           companyId: company.id, productId: product.id, variantId: variant.id,
           warehouseId: warehouseA.id, lotNumber: `tomorrow-${marker}`,
           expirationDate: nextDay, initialQuantity: 0, currentQuantity: 0,
+          createdAt: todayStart,
         },
       ]).returning({ id: schema.lots.id });
       const dayKey = String(expirationDate.getTime());
@@ -267,6 +271,26 @@ test(
           const result = await LotsService.getAll(search, company.id);
           assert.deepEqual(result.data.map((lot) => lot.id).sort(), expected);
         }
+      }
+
+      await db.update(schema.lots).set({ createdAt: tomorrowStart })
+        .where(eq(schema.lots.id, expiringLot.id));
+      const relativeMatches = async (id: string, value: string) => {
+        const filters = [{ id, variant: "dateRange", operator: "isRelativeToToday", value, filterId: "relative" }];
+        const search = lotsSearchParamsCache.parse({ filterFlag: "advancedFilters", filters: JSON.stringify(filters) });
+        const result = await LotsService.getAll(search, company.id);
+        return result.data.map((lot) => lot.id).sort();
+      };
+      t.mock.timers.enable({ apis: ["Date"], now: new Date(`${dateInLima}T12:00:00.000Z`) });
+      try {
+        assert.deepEqual(await relativeMatches("expirationDate", "30 days"), expectedLots);
+        const createdToday = await relativeMatches("createdAt", "0 days");
+        assert.ok(createdToday.includes(tomorrowLot!.id));
+        assert.ok(!createdToday.includes(lateLot!.id));
+        assert.ok(!createdToday.includes(expiringLot.id));
+        assert.deepEqual(await relativeMatches("createdAt", dayKey), []);
+      } finally {
+        t.mock.timers.reset();
       }
 
       const alerts = await InventoryAlertsService.list(

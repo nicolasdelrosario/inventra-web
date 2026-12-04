@@ -2,13 +2,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { UserRole } from "../src/core/constants";
+import { limaCalendarDate } from "../src/lib/lima-calendar";
 import { Permission } from "../src/lib/rbac/permissions";
 import { hasPermission } from "../src/lib/rbac/roles";
 import {
   getLotAlertType,
   isStockLow,
 } from "../src/models/inventory-alerts/alert-rules";
-import { currentLotCalendarDate, lotCalendarDay } from "../src/models/lots/calendar";
+import { lotCalendarDay } from "../src/models/lots/calendar";
 
 test("stock threshold is strict and supports a zero balance", () => {
   assert.equal(isStockLow(4, 5), true);
@@ -17,7 +18,7 @@ test("stock threshold is strict and supports a zero balance", () => {
 });
 
 test("lot expiry window uses Lima calendar days and includes day 30", () => {
-  const today = lotCalendarDay(currentLotCalendarDate(new Date("2026-11-02T04:59:59.999Z")));
+  const today = lotCalendarDay(limaCalendarDate(new Date("2026-11-02T04:59:59.999Z")));
   assert.equal(getLotAlertType(null, today), null);
   assert.equal(
     getLotAlertType(new Date("2026-10-31T00:00:00.000Z"), today),
@@ -38,7 +39,7 @@ test("lot expiry window uses Lima calendar days and includes day 30", () => {
   assert.equal(
     getLotAlertType(
       new Date("2026-11-01T00:00:00.000Z"),
-      lotCalendarDay(currentLotCalendarDate(new Date("2026-11-02T05:00:00.000Z")))
+      lotCalendarDay(limaCalendarDate(new Date("2026-11-02T05:00:00.000Z")))
     ),
     "lot_expired"
   );

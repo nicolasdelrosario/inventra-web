@@ -57,6 +57,7 @@ import {
 import { dataTableConfig } from "@/config/data-table";
 import { useAdvancedTableFilters } from "@/hooks/use-advanced-table-filters";
 import { getDefaultFilterOperator, getFilterOperators } from "@/lib/data-table";
+import { valueForOperator } from "@/lib/filter-values";
 import { formatDate } from "@/lib/format";
 import { generateId } from "@/lib/id";
 import { parseTableFilterDate, serializeTableFilterDate } from "@/lib/table-filter-date";
@@ -66,6 +67,8 @@ import type {
   FilterOperator,
   JoinOperator,
 } from "@/types/data-table";
+
+import { DataTableRelativeDateFilter } from "./data-table-relative-date-filter";
 
 const DEBOUNCE_MS = 300;
 const THROTTLE_MS = 50;
@@ -465,10 +468,7 @@ function DataTableFilterItem<TData>({
           onValueChange={(value: FilterOperator) =>
             onFilterUpdate(filter.filterId, {
               operator: value,
-              value:
-                value === "isEmpty" || value === "isNotEmpty"
-                  ? ""
-                  : filter.value,
+              value: valueForOperator(filter.value, filter.variant, value, filter.operator),
             })
           }
         >
@@ -703,6 +703,20 @@ function onFilterInputRender<TData>({
 
     case "date":
     case "dateRange": {
+      if (filter.operator === "isRelativeToToday") {
+        return (
+          <DataTableRelativeDateFilter
+            id={inputId}
+            label={columnMeta?.label ?? column.id}
+            value={filter.value}
+            className="w-full"
+            open={showValueSelector}
+            onOpenChange={setShowValueSelector}
+            onApply={(value) => onFilterUpdate(filter.filterId, { value })}
+          />
+        );
+      }
+
       const inputListboxId = `${inputId}-listbox`;
 
       const [from, to] = Array.isArray(filter.value) ? filter.value : [filter.value];

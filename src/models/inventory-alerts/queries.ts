@@ -1,10 +1,11 @@
 import { and, eq, gt, isNotNull, sql } from "drizzle-orm";
 
+import { limaCalendarDate } from "@/lib/lima-calendar";
 import {
   getLotAlertType,
   isStockLow,
 } from "@/models/inventory-alerts/alert-rules";
-import { currentLotCalendarDate, lotCalendarDay } from "@/models/lots/calendar";
+import { lotCalendarDay } from "@/models/lots/calendar";
 import { db } from "@/server/db";
 import { lots, products, stock } from "@/server/db/schema";
 
@@ -59,7 +60,7 @@ export async function getInventoryAlertConditions(
       )
     );
 
-  const today = lotCalendarDay(currentLotCalendarDate(now));
+  const today = lotCalendarDay(limaCalendarDate(now));
   return [
     ...lowStock
       .filter((row) => isStockLow(row.quantity, row.minStock))

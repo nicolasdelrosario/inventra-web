@@ -44,6 +44,8 @@ import { parseTableFilterDate, serializeTableFilterDate } from "@/lib/table-filt
 import { cn } from "@/lib/utils";
 import type { ExtendedColumnFilter, FilterOperator } from "@/types/data-table";
 
+import { DataTableRelativeDateFilter } from "./data-table-relative-date-filter";
+
 const DEBOUNCE_MS = 300;
 const THROTTLE_MS = 50;
 const FILTER_SHORTCUT_KEY = "f";
@@ -432,7 +434,7 @@ function DataTableFilterItem<TData>({
           onValueChange={(value: FilterOperator) =>
             onFilterUpdate(filter.filterId, {
               operator: value,
-              value: valueForOperator(filter.value, filter.variant, value),
+              value: valueForOperator(filter.value, filter.variant, value, filter.operator),
             })
           }
         >
@@ -765,6 +767,20 @@ function onFilterInputRender<TData>({
 
     case "date":
     case "dateRange": {
+      if (filter.operator === "isRelativeToToday") {
+        return (
+          <DataTableRelativeDateFilter
+            id={inputId}
+            label={column.columnDef.meta?.label ?? column.id}
+            value={filter.value}
+            className="max-w-32 rounded-none dark:bg-input/30"
+            open={showValueSelector}
+            onOpenChange={setShowValueSelector}
+            onApply={(value) => onFilterUpdate(filter.filterId, { value })}
+          />
+        );
+      }
+
       const inputListboxId = `${inputId}-listbox`;
 
       const [from, to] = Array.isArray(filter.value) ? filter.value : [filter.value];

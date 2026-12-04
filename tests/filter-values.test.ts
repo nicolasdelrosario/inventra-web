@@ -6,6 +6,7 @@ import {
   valueForOperator,
 } from "../src/lib/filter-values";
 import { getFiltersStateParser } from "../src/lib/parsers";
+import { getRelativeDateRange, parseRelativeDateFilter } from "../src/lib/relative-date-filter";
 import type { ExtendedColumnFilter } from "../src/types/data-table";
 
 test("range filter values retain decimals without locale separators", () => {
@@ -48,4 +49,29 @@ test("URL parser round-trips numeric ranges with empty bounds", () => {
   ];
 
   assert.deepEqual(parser.parse(parser.serialize(filters)), filters);
+});
+
+test("switching between absolute and relative date filters clears the previous value", () => {
+  assert.equal(valueForOperator("1796256000000", "date", "isRelativeToToday", "eq"), "");
+  assert.equal(valueForOperator("-1 days", "dateRange", "isBetween", "isRelativeToToday"), "");
+});
+
+test("relative ranges follow Lima midnight and preserve whole-day periods", () => {
+  const beforeMidnight = new Date("2026-12-04T04:59:59.999Z");
+  const afterMidnight = new Date("2026-12-04T05:00:00.000Z");
+  assert.deepEqual(getRelativeDateRange("0 days", beforeMidnight), {
+    start: new Date("2026-12-03T00:00:00.000Z"),
+    end: new Date("2026-12-04T00:00:00.000Z"),
+  });
+  assert.deepEqual(getRelativeDateRange("-1 weeks", afterMidnight), {
+    start: new Date("2026-11-27T00:00:00.000Z"),
+    end: new Date("2026-12-04T00:00:00.000Z"),
+  });
+  assert.deepEqual(getRelativeDateRange("+1 months", afterMidnight), {
+    start: new Date("2027-01-03T00:00:00.000Z"),
+    end: new Date("2027-02-02T00:00:00.000Z"),
+  });
+  assert.equal(parseRelativeDateFilter("1796256000000"), null);
+  assert.equal(parseRelativeDateFilter("1.5 weeks"), null);
+  assert.equal(getRelativeDateRange("40000000 months", afterMidnight), null);
 });

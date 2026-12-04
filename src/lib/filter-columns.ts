@@ -1,4 +1,3 @@
-import { addDays, endOfDay, startOfDay } from "date-fns";
 import {
   and,
   type AnyColumn,
@@ -16,10 +15,13 @@ import {
   notInArray,
   or,
   type SQL,
+  sql,
   type Table,
 } from "drizzle-orm";
 
+import { LIMA_TIME_ZONE } from "@/lib/lima-calendar";
 import { solesToCents } from "@/lib/money";
+import { getRelativeDateRange } from "@/lib/relative-date-filter";
 import { isEmpty } from "@/server/db/utils";
 import type { ExtendedColumnFilter, JoinOperator } from "@/types/data-table";
 
@@ -280,44 +282,16 @@ export function filterColumns<T extends Table>({
         }
         return undefined;
 
-      case "isRelativeToToday":
-        if (
-          (filter.variant === "date" || filter.variant === "dateRange") &&
-          typeof filter.value === "string"
-        ) {
-          const today = new Date();
-          const [amount, unit] = filter.value.split(" ") ?? [];
-          let startDate: Date;
-          let endDate: Date;
-
-          if (!amount || !unit) return undefined;
-
-          switch (unit) {
-            case "days":
-              startDate = startOfDay(
-                addDays(today, Number.parseInt(amount, 10))
-              );
-              endDate = endOfDay(startDate);
-              break;
-            case "weeks":
-              startDate = startOfDay(
-                addDays(today, Number.parseInt(amount, 10) * 7)
-              );
-              endDate = endOfDay(addDays(startDate, 6));
-              break;
-            case "months":
-              startDate = startOfDay(
-                addDays(today, Number.parseInt(amount, 10) * 30)
-              );
-              endDate = endOfDay(addDays(startDate, 29));
-              break;
-            default:
-              return undefined;
-          }
-
-          return and(gte(column, startDate), lte(column, endDate));
-        }
-        return undefined;
+      case "isRelativeToToday": {
+        const range = getRelativeDateRange(filter.value);
+        if (!range || column.dataType !== "date") return sql`false`;
+        const startDay = range.start.toISOString().slice(0, 10);
+        const endDay = range.end.toISOString().slice(0, 10);
+        return and(
+          gte(column, sql`(${startDay}::date::timestamp AT TIME ZONE ${LIMA_TIME_ZONE})`),
+          lt(column, sql`(${endDay}::date::timestamp AT TIME ZONE ${LIMA_TIME_ZONE})`)
+        );
+      }
 
       case "isEmpty":
         return isEmpty(column);
