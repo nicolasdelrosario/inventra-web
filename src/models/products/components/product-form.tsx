@@ -24,7 +24,7 @@ import { useCategories } from "@/models/categories/queries";
 import { CustomFieldDefinitions } from "@/models/custom-fields/components/custom-field-definitions";
 import { ProductCustomFields } from "@/models/custom-fields/components/product-custom-fields";
 import { useProductCustomFieldDefinitions } from "@/models/custom-fields/queries";
-import { validateCustomFieldValue } from "@/models/custom-fields/validation";
+import { getProductCustomFieldErrors } from "@/models/custom-fields/validation";
 import { CatalogPriceField } from "@/models/products/components/catalog-price-field";
 import type { ProductForm } from "@/models/products/forms";
 import { useUnitsOfMeasure } from "@/models/units-of-measure/queries";
@@ -41,14 +41,6 @@ export function ProductForm({ form, children, resetKey, submitError }: Props) {
   const { data: units } = useUnitsOfMeasure();
   const { data: definitions = [] } = useProductCustomFieldDefinitions();
   const { session } = useRBACContext();
-  const customValues = (form.getFieldValue("customFieldValues") ?? {}) as Record<string, string | number | boolean | null>;
-  const setCustomValues = form.setFieldValue as unknown as (name: string, value: Record<string, string | number | boolean | null>) => void;
-  const customValueErrors = Object.fromEntries(definitions.flatMap((field) => {
-    const value = customValues[field.id];
-    if (value === undefined || value === null || validateCustomFieldValue(field.fieldType, value).success) return [];
-    return [[field.id, `Ingresa un valor válido de tipo ${field.fieldType}`]];
-  }));
-
   const formId = React.useId();
 
   return (
@@ -64,13 +56,25 @@ export function ProductForm({ form, children, resetKey, submitError }: Props) {
       className="flex flex-col gap-4 overflow-y-auto px-4"
     >
       <FieldGroup>
-        <ProductCustomFields
-          resetKey={resetKey}
-          definitions={definitions.map((field) => ({ id: field.id, name: field.name, type: field.fieldType as "text" | "number" | "date" | "boolean" }))}
-          values={Object.fromEntries(Object.entries(customValues).map(([id, value]) => [id, value ?? undefined]))}
-          onChange={(id, value) => setCustomValues("customFieldValues", { ...customValues, [id]: value ?? null })}
-          errors={customValueErrors}
-        />
+        <form.Field
+          name="customFieldValues"
+          validators={{
+            onSubmit: ({ value }) => Object.values(getProductCustomFieldErrors(definitions, value))[0],
+          }}
+        >
+          {(field) => (
+            <ProductCustomFields
+              resetKey={resetKey}
+              definitions={definitions}
+              values={field.state.value ?? {}}
+              onChange={(id, value) => field.handleChange((previous) => ({
+                ...previous,
+                [id]: value ?? null,
+              }))}
+              errors={getProductCustomFieldErrors(definitions, field.state.value)}
+            />
+          )}
+        </form.Field>
         {session?.role && ["admin", "super_admin"].includes(session.role) && <CustomFieldDefinitions />}
         <form.Field name="name">
           {(field) => {

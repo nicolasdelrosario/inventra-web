@@ -13,14 +13,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import type { ProductCustomFieldDefinition } from "@/models/custom-fields/queries";
 
-export type ProductCustomFieldDefinition = {
-  id: string;
-  name: string;
-  type: "text" | "number" | "date" | "boolean";
-};
-
-export type ProductCustomFieldValue = string | number | boolean;
+type ProductCustomFieldValue = string | number | boolean;
 
 export function parseProductCustomFieldNumberDraft(value: string) {
   if (value === "") return undefined;
@@ -35,7 +30,7 @@ export function parseProductCustomFieldNumberDraft(value: string) {
 type Props = {
   resetKey: string | number;
   definitions: ProductCustomFieldDefinition[];
-  values: Record<string, ProductCustomFieldValue | undefined>;
+  values: Record<string, ProductCustomFieldValue | null | undefined>;
   onChange: (id: string, value: ProductCustomFieldValue | undefined) => void;
   errors?: Record<string, string | undefined>;
 };
@@ -62,14 +57,14 @@ function ProductCustomFieldsInner({
       {definitions.map((definition) => {
         const error = errors[definition.id];
         const errorId = `${definition.id}-error`;
-        const value = values[definition.id];
+        const value = values[definition.id] ?? undefined;
 
         return (
           <Field key={definition.id} data-invalid={Boolean(error)}>
             <FieldLabel htmlFor={`custom-field-${definition.id}`}>
               {definition.name}
             </FieldLabel>
-            {definition.type === "boolean" ? (
+            {definition.fieldType === "boolean" ? (
               <Select
                 value={value === undefined ? "unset" : String(value)}
                 onValueChange={(next) =>
@@ -94,7 +89,7 @@ function ProductCustomFieldsInner({
                   </SelectGroup>
                 </SelectContent>
               </Select>
-            ) : definition.type === "number" ? (
+            ) : definition.fieldType === "number" ? (
               <Input
                 id={`custom-field-${definition.id}`}
                 type="text"
@@ -140,7 +135,7 @@ function ProductCustomFieldsInner({
             ) : (
               <Input
                 id={`custom-field-${definition.id}`}
-                type={definition.type === "text" ? "text" : "date"}
+                type={definition.fieldType === "text" ? "text" : "date"}
                 value={value === undefined ? "" : String(value)}
                 aria-invalid={Boolean(error)}
                 aria-describedby={error ? errorId : undefined}
@@ -148,14 +143,14 @@ function ProductCustomFieldsInner({
                   const next = event.target.value;
                   onChange(
                     definition.id,
-                    next === "" && definition.type === "date"
+                    next === "" && definition.fieldType === "date"
                       ? undefined
                       : next
                   );
                 }}
               />
             )}
-            {definition.type === "text" && (
+            {definition.fieldType === "text" && (
               <Button
                 type="button"
                 variant="ghost"

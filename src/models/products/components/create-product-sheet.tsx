@@ -56,6 +56,7 @@ export function CreateProductSheet() {
 
   return (
     <Sheet open={open} onOpenChange={(next) => {
+      if (!next) form.reset();
       if (next && !open) {
         resetMutation();
         setFormReset((value) => value + 1);

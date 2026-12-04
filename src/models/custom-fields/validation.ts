@@ -39,6 +39,27 @@ export function validateCustomFieldValue(
     : customFieldValueSchemas[type].safeParse(value);
 }
 
+const customFieldErrorMessages = {
+  text: "Ingresa un texto válido.",
+  number: "Ingresa un número válido.",
+  date: "Ingresa una fecha válida.",
+  boolean: "Selecciona un valor válido.",
+};
+
+export function getProductCustomFieldErrors(
+  definitions: readonly { id: string; fieldType: z.infer<typeof customFieldTypeSchema> }[],
+  values: Record<string, unknown> | undefined
+) {
+  const errors: Record<string, string> = {};
+  for (const { id, fieldType } of definitions) {
+    const value = values?.[id];
+    if (value !== null && !validateCustomFieldValue(fieldType, value).success) {
+      errors[id] = customFieldErrorMessages[fieldType];
+    }
+  }
+  return errors;
+}
+
 export function canChangeCustomFieldType(
   current: z.infer<typeof customFieldTypeSchema>,
   next: z.infer<typeof customFieldTypeSchema>

@@ -107,6 +107,7 @@ export function ProductsTable({ promises, canCreate, canUpdate, canDelete, query
         )}
       </DataTable>
       {canUpdate && <UpdateProductSheet
+        key={rowAction?.row.original.id}
         open={rowAction?.variant === "update"}
         onOpenChange={() => setRowAction(null)}
         product={rowAction?.row.original ?? null}

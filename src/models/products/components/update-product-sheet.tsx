@@ -65,7 +65,10 @@ export function UpdateProductSheet({ product, ...props }: Props) {
   return (
     <Sheet {...props} onOpenChange={(next) => {
       if (next && !props.open) setFormReset((value) => value + 1);
-      if (!next) resetMutation();
+      if (!next) {
+        form.reset();
+        resetMutation();
+      }
       props.onOpenChange?.(next);
     }}>
       <SheetContent className="flex flex-col gap-6 sm:max-w-md">

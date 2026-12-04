@@ -9,6 +9,7 @@ import {
   canChangeCustomFieldType,
   canDeleteCustomField,
   customFieldDefinitionSchema,
+  getProductCustomFieldErrors,
   validateCustomFieldValue,
 } from "../src/models/custom-fields/validation";
 
@@ -57,6 +58,25 @@ test("custom values accept omission and exact supported types only", () => {
 test("record entries explicitly set to undefined are accepted as omitted values", () => {
   const fieldId = "00000000-0000-4000-8000-000000000001";
   assert.deepEqual(productCustomFieldValuesSchema.parse({ [fieldId]: undefined }), { [fieldId]: undefined });
+});
+
+test("product form flags invalid drafts while preserving exact values and explicit clearing", () => {
+  const fields = [
+    { id: "description", fieldType: "text" },
+    { id: "amount", fieldType: "number" },
+    { id: "expiration", fieldType: "date" },
+    { id: "returnable", fieldType: "boolean" },
+  ] as const;
+  assert.deepEqual(getProductCustomFieldErrors(fields, undefined), {});
+  assert.deepEqual(getProductCustomFieldErrors(fields, {
+    description: "", amount: 0, expiration: "2024-02-29", returnable: false,
+  }), {});
+  assert.deepEqual(getProductCustomFieldErrors(fields, {
+    description: null, amount: "1e", expiration: "2024-02-30", returnable: false,
+  }), {
+    amount: "Ingresa un número válido.",
+    expiration: "Ingresa una fecha válida.",
+  });
 });
 
 test("field type changes and deletion with values are rejected", () => {
