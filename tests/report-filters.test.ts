@@ -8,6 +8,7 @@ import { join, resolve } from "node:path";
 import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 
+import { reportColumns } from "../src/models/reports/columns";
 import {
   parseReportFilters,
   reportFiltersSchema,
@@ -245,7 +246,7 @@ test(
         assert.equal(nonexistentRejected, false);
         assert.equal(foreignRejected, nonexistentRejected);
       }
-      await db.insert(schema.stock).values([
+      const [stockA, stockOther] = await db.insert(schema.stock).values([
         {
           companyId: a.id,
           productId: productA!.id,
@@ -268,7 +269,8 @@ test(
           warehouseId: warehouseB.id,
           quantity: 1,
         },
-      ]);
+      ]).returning({ id: schema.stock.id });
+      assert.ok(stockA && stockOther);
       await db.insert(schema.lots).values([
         {
           companyId: a.id,
@@ -297,6 +299,7 @@ test(
       });
       const stockRows = stockResult.rows;
       assert.deepEqual(stockRows.map((row) => row.quantity).sort(), [1, 2]);
+      assert.deepEqual(stockRows.map((row) => row.stockId), [stockA.id, stockOther.id]);
       assert.equal(stockResult.truncated, false);
       assert.deepEqual(
         await getDashboardMetrics(a.id, {
@@ -393,7 +396,7 @@ test(
         []
       );
       const records = stockRows as Record<string, unknown>[];
-      const headers = Object.keys(records[0]!);
+      const headers = [...reportColumns.stock];
       const csv = buildCSV(
         headers,
         records.map((row) => headers.map((key) => row[key]))
@@ -638,7 +641,7 @@ test(
         if (originalTimezone === undefined) delete process.env.TZ;
         else process.env.TZ = originalTimezone;
       }
-      const movementHeaders = Object.keys(transferDestination.rows[0]!);
+      const movementHeaders = [...reportColumns.movements];
       assert.deepEqual(movementHeaders, [
         "date",
         "type",
@@ -673,6 +676,7 @@ test(
         string,
         unknown
       >;
+      assert.equal(transferRecord.movementId, transfer.id);
       assert.equal(
         buildCSV(movementHeaders, [
           movementHeaders.map((key) => transferRecord[key]),
@@ -1167,10 +1171,29 @@ test(
           assert.match(pageText, />Cantidad física<\/th>/);
           assert.match(pageText, />Reservado<\/th>/);
           assert.match(pageText, />Transferible<\/th>/);
+          assert.ok(pageText.includes(`href="/dashboard/almacenes/stock?stockId=${stockA.id}"`));
           if (key === "productId") assert.equal(csvText, csv);
           assert.equal(pageText.includes(productB!.name), false);
           assert.equal(csvText.includes(productB!.name), false);
         }
+
+        const lowStockPage = await fetch(`${origin}/dashboard/reportes?report=low-stock`, { headers: auth });
+        assert.equal(lowStockPage.status, 200);
+        assert.ok((await lowStockPage.text()).includes(`href="/dashboard/almacenes/stock?stockProductId=${productA!.id}"`));
+
+        const movementQuery = new URLSearchParams({
+          ...transferDateFilter,
+          productId: productA!.id,
+          warehouseId: warehouseOther.id,
+        });
+        const [movementPage, movementExport] = await Promise.all([
+          fetch(`${origin}/dashboard/reportes?${movementQuery}`, { headers: auth }),
+          fetch(`${origin}/dashboard/reportes/export?${movementQuery}`, { headers: auth }),
+        ]);
+        assert.equal(movementPage.status, 200);
+        assert.ok((await movementPage.text()).includes(`href="/dashboard/operaciones/movimientos/${transfer.id}"`));
+        assert.equal(movementExport.status, 200);
+        assert.equal(await movementExport.text(), expectedTransferCsv);
       } finally {
         if (server) {
           server.kill("SIGTERM");

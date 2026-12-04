@@ -25,6 +25,7 @@ async function bounded<T>(query: PromiseLike<T[]>) {
 }
 
 type MovementReportRow = {
+  movementId: string;
   date: Date;
   type: Movement["type"];
   reason: Movement["reason"];
@@ -144,6 +145,7 @@ export async function getReportRows(
     return bounded(
       db
         .select({
+          movementId: movements.id,
           date: movements.createdAt,
           type: kardex.type,
           reason: kardex.reason,
@@ -236,6 +238,7 @@ export async function getReportRows(
     return bounded(
       db
         .select({
+          stockId: stock.id,
           warehouse: warehouses.name,
           product: products.name,
           sku: products.sku,

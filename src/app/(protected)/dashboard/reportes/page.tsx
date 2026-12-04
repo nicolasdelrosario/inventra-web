@@ -33,8 +33,43 @@ const labels = {
 
 const selectClass = "h-8 w-full min-w-0 rounded-lg border border-input bg-background px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm";
 const numericColumns = new Set(["quantity", "minStock", "reservedQuantity", "available"]);
+const reportLinkClass = "inline-block max-w-52 whitespace-normal text-primary underline underline-offset-4 wrap-anywhere";
 
-function formatReportCell(column: keyof typeof reportColumnLabels, value: unknown) {
+function renderReportCell(
+  column: keyof typeof reportColumnLabels,
+  row: Record<string, unknown>,
+  canRead: { stock: boolean; movement: boolean }
+) {
+  const value = row[column];
+  if (column === "product" && canRead.stock && typeof value === "string") {
+    const stockId = typeof row.stockId === "string" ? row.stockId : undefined;
+    const productId = typeof row.productId === "string" ? row.productId : undefined;
+    if (stockId || productId) {
+      return (
+        <Link
+          href={{ pathname: Routes.stock.path, query: stockId ? { stockId } : { stockProductId: productId } }}
+          aria-label={stockId ? `Ver stock de ${value}, ${row.variant}, ${row.warehouse}` : `Ver stock de ${value}`}
+          className={reportLinkClass}
+          prefetch={false}
+        >
+          {value}
+        </Link>
+      );
+    }
+  }
+  if (column === "reference" && canRead.movement && typeof row.movementId === "string") {
+    const reference = typeof value === "string" ? value.trim() : "";
+    return (
+      <Link
+        href={`${Routes.movements.path}/${row.movementId}`}
+        aria-label={reference ? `Ver movimiento ${reference}` : undefined}
+        className={reportLinkClass}
+        prefetch={false}
+      >
+        {reference || "Ver movimiento"}
+      </Link>
+    );
+  }
   if (column === "date" && value instanceof Date)
     return formatDate(value, { timeZone: "UTC", hour: "2-digit", minute: "2-digit" });
   if (column === "type" && typeof value === "string")
@@ -46,6 +81,10 @@ function formatReportCell(column: keyof typeof reportColumnLabels, value: unknow
 
 export default async function ReportsPage({ searchParams }: Props) {
   const session = await verifySession(Permission.VIEW_REPORTS);
+  const canRead = {
+    stock: hasPermission(session.role, Permission.READ_STOCK),
+    movement: hasPermission(session.role, Permission.READ_MOVEMENT),
+  };
   const input = readReportFilterParams(await searchParams);
   const parsed = reportFiltersSchema.safeParse(input);
   const filters = parsed.success ? parsed.data : null;
@@ -197,7 +236,7 @@ export default async function ReportsPage({ searchParams }: Props) {
                           <TableCell key={column}
                             className={numericColumns.has(column) ? "text-right tabular-nums" : undefined}
                           >
-                            {formatReportCell(column, row[column])}
+                            {renderReportCell(column, row, canRead)}
                           </TableCell>
                         ))}
                       </TableRow>
