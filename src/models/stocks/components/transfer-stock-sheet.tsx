@@ -5,6 +5,7 @@ import * as React from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field";
 import {
   Sheet,
   SheetClose,
@@ -29,7 +30,7 @@ type Props = React.ComponentPropsWithRef<typeof Sheet> & {
 };
 
 export function TransferStockSheet({ stock, ...props }: Props) {
-  const { mutateAsync, isPending } = useTransferStock();
+  const { mutateAsync, isPending, error, reset } = useTransferStock();
   const router = useRouter();
 
   const form = useTransferStockForm({
@@ -41,47 +42,60 @@ export function TransferStockSheet({ stock, ...props }: Props) {
       quantity: 0,
     },
     onSubmit: async (values: TransferStockSchema) => {
-      await mutateAsync(values, {
-        onSuccess: () => {
-          form.reset();
-          props.onOpenChange?.(false);
-          router.refresh();
-          toast.success("Stock transferido");
-        },
-        onError: (err) => {
-          toast.error(err.message);
-        },
-      });
+      try {
+        await mutateAsync(values);
+      } catch {
+        return;
+      }
+      form.reset();
+      props.onOpenChange?.(false);
+      router.refresh();
+      toast.success("Stock transferido");
     },
   });
 
   return (
-    <Sheet {...props}>
+    <Sheet
+      {...props}
+      onOpenChange={(open) => {
+        if (!open) {
+          if (isPending) return;
+          form.reset();
+          reset();
+        }
+        props.onOpenChange?.(open);
+      }}
+    >
       <SheetContent className="flex flex-col gap-6 sm:max-w-md">
         <SheetHeader className="text-left">
           <SheetTitle>Transferir stock</SheetTitle>
           <SheetDescription>
-            Mueve unidades de un almacén a otro
+            Consulta el saldo de origen antes de mover unidades.
           </SheetDescription>
         </SheetHeader>
-        <TransferStockForm form={form}>
-          <SheetFooter className="gap-2 pt-2 sm:space-x-0">
-            <SheetClose asChild>
-              <Button type="button" variant="outline" disabled={isPending}>
-                Cancelar
-              </Button>
-            </SheetClose>
-            <Button type="submit" disabled={isPending}>
-              {isPending ? (
-                <span className="flex items-center gap-2">
-                  <Spinner />
-                  Transfiriendo...
-                </span>
-              ) : (
-                <span>Transferir</span>
-              )}
-            </Button>
-          </SheetFooter>
+        <TransferStockForm form={form} isPending={isPending} onResetError={reset}>
+          {(canSubmit) => (
+            <>
+              <FieldError>{error?.message}</FieldError>
+              <SheetFooter className="gap-2 pt-2 sm:space-x-0">
+                <SheetClose asChild>
+                  <Button type="button" variant="outline" disabled={isPending}>
+                    Cancelar
+                  </Button>
+                </SheetClose>
+                <Button type="submit" disabled={isPending || !canSubmit}>
+                  {isPending ? (
+                    <span className="flex items-center gap-2">
+                      <Spinner />
+                      Transfiriendo…
+                    </span>
+                  ) : (
+                    <span>Transferir</span>
+                  )}
+                </Button>
+              </SheetFooter>
+            </>
+          )}
         </TransferStockForm>
       </SheetContent>
     </Sheet>

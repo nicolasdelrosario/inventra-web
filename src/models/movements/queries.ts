@@ -52,7 +52,7 @@ export function useCreateMovement() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["movements"] });
-      queryClient.invalidateQueries({ queryKey: ["stock"] });
+      queryClient.invalidateQueries({ queryKey: ["stocks"] });
       queryClient.invalidateQueries({ queryKey: ["lots"] });
     },
   });

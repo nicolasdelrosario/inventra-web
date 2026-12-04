@@ -3,9 +3,12 @@ import { ReasonPhrases, StatusCodes } from "http-status-codes";
 
 import { errorHandler } from "@/app/api/[[...slugs]]/error-handler";
 import { Permission } from "@/lib/rbac/permissions";
+import { errorResponseSchema } from "@/lib/schemas";
 import { StocksService } from "@/models/stocks/mvc/service";
 import {
   adjustStockSchema,
+  stockBalanceResponseSchema,
+  stockLocationSchema,
   transferStockSchema,
 } from "@/models/stocks/schemas";
 import { authPlugin } from "@/server/plugins/auth";
@@ -35,6 +38,23 @@ export const stocksController = new Elysia({
         summary: "Obtener stocks",
         description: "Obtiene los niveles de stock para todos los productos.",
       },
+    }
+  )
+
+  .get(
+    "/balance",
+    async (ctx) => {
+      if (!ctx.session?.companyId)
+        return ctx.status(StatusCodes.UNAUTHORIZED, { message: ReasonPhrases.UNAUTHORIZED });
+
+      const balance = await StocksService.getBalance(ctx.query, ctx.session.companyId);
+      return ctx.status(200, balance);
+    },
+    {
+      requirePermission: Permission.READ_STOCK,
+      query: stockLocationSchema,
+      response: { 200: stockBalanceResponseSchema, 401: errorResponseSchema },
+      detail: { summary: "Consultar saldo y disponibilidad de una posición" },
     }
   )
 

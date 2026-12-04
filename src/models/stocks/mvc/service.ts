@@ -8,19 +8,24 @@ import {
   gte,
   inArray,
   lte,
+  sql,
 } from "drizzle-orm";
 
 import { MovementReason, MovementType } from "@/core/constants";
 import { ServiceError } from "@/core/errors";
 import { filterColumns, parseNumericFilter } from "@/lib/filter-columns";
+import { lockDemoSpace } from "@/models/demo/quotas";
+import { eligibleLotBalance } from "@/models/lots/availability";
 import { MovementsService } from "@/models/movements/mvc/service";
 import {
   AdjustStockSchema,
   GetStockSchema,
+  StockLocation,
   TransferStockSchema,
 } from "@/models/stocks/schemas";
 import { db } from "@/server/db";
 import {
+  lots,
   products,
   productVariants,
   stock,
@@ -40,6 +45,55 @@ const stockResponseColumns = {
 };
 
 export abstract class StocksService {
+  static async getBalance(location: StockLocation, companyId: string) {
+    const { productId, variantId, warehouseId } = location;
+    const quantity = sql<number>`coalesce(${stock.quantity}, 0)`;
+    const reserved = sql<number>`coalesce(${stock.reservedQuantity}, 0)`;
+    const available = sql`greatest(${quantity} - ${reserved}, 0)`;
+    const lotsAvailable = db
+      .select({ quantity: sql`coalesce(sum(${lots.currentQuantity}), 0)` })
+      .from(lots)
+      .where(and(
+        eq(lots.companyId, companyId),
+        eq(lots.productId, productId),
+        eq(lots.variantId, variantId),
+        eq(lots.warehouseId, warehouseId),
+        eligibleLotBalance()
+      ));
+
+    const [balance] = await db
+      .select({
+        quantity,
+        reservedQuantity: reserved,
+        hasLots: products.hasLots,
+        transferableQuantity: sql`case when ${products.hasLots}
+          then least(${available}, (${lotsAvailable})) else ${available} end`.mapWith(Number),
+      })
+      .from(productVariants)
+      .innerJoin(products, and(
+        eq(products.id, productVariants.productId),
+        eq(products.companyId, companyId)
+      ))
+      .innerJoin(warehouses, and(
+        eq(warehouses.id, warehouseId),
+        eq(warehouses.companyId, companyId)
+      ))
+      .leftJoin(stock, and(
+        eq(stock.companyId, companyId),
+        eq(stock.productId, products.id),
+        eq(stock.variantId, productVariants.id),
+        eq(stock.warehouseId, warehouses.id)
+      ))
+      .where(and(
+        eq(productVariants.companyId, companyId),
+        eq(productVariants.id, variantId),
+        eq(products.id, productId)
+      ));
+
+    if (!balance) throw new ServiceError("Producto, variante o almacén no encontrado");
+    return balance;
+  }
+
   static async get(companyId: string) {
     return db
       .select({
@@ -273,6 +327,8 @@ export abstract class StocksService {
     userId: string
   ) {
     return db.transaction(async (tx) => {
+      // Match the lock order used by movements before reading the adjustment baseline.
+      await lockDemoSpace(tx, companyId);
       const [variant] = await tx
         .select({ id: productVariants.id, hasLots: products.hasLots })
         .from(productVariants)
@@ -286,7 +342,8 @@ export abstract class StocksService {
             eq(products.companyId, companyId),
             eq(warehouses.companyId, companyId)
           )
-        );
+        )
+        .for("update", { of: products });
       if (!variant) throw new ServiceError("Stock no encontrado");
       if (variant.hasLots) {
         throw new ServiceError(
@@ -324,6 +381,12 @@ export abstract class StocksService {
         )
         .for("update");
       if (!current) throw new ServiceError("Stock no encontrado");
+      if (data.expectedBalance && (
+        data.expectedBalance.quantity !== current.quantity ||
+        data.expectedBalance.reservedQuantity !== current.reservedQuantity
+      )) {
+        throw new ServiceError("El saldo cambió. Carga las cantidades actuales antes de ajustar.");
+      }
       if (current.reservedQuantity > current.quantity) {
         throw new ServiceError("El stock reservado supera el stock disponible");
       }

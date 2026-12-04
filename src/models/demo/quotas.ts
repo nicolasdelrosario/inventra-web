@@ -13,17 +13,21 @@ type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 const limits = { products: 100, movements: 500, warehouses: 10 } as const;
 
-export async function enforceDemoQuota(
-  tx: Transaction,
-  companyId: string,
-  resource: keyof typeof limits
-) {
+export async function lockDemoSpace(tx: Transaction, companyId: string) {
   const [demo] = await tx
     .select({ companyId: demoSpaces.companyId })
     .from(demoSpaces)
     .where(eq(demoSpaces.companyId, companyId))
     .for("update");
-  if (!demo) return;
+  return demo !== undefined;
+}
+
+export async function enforceDemoQuota(
+  tx: Transaction,
+  companyId: string,
+  resource: keyof typeof limits
+) {
+  if (!(await lockDemoSpace(tx, companyId))) return;
 
   const usage =
     resource === "products"

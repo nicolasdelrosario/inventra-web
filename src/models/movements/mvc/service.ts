@@ -5,7 +5,6 @@ import {
   desc,
   eq,
   getTableColumns,
-  gt,
   gte,
   inArray,
   lte,
@@ -20,6 +19,7 @@ import { solesToCents } from "@/lib/money";
 import { writeAuditEvent } from "@/models/audit/mvc/service";
 import { enforceDemoQuota } from "@/models/demo/quotas";
 import { KardexService } from "@/models/kardex/mvc/service";
+import { eligibleLotBalance } from "@/models/lots/availability";
 import { allocateLots } from "@/models/movements/lot-allocation";
 import {
   CreateMovementSchema,
@@ -461,13 +461,7 @@ export abstract class MovementsService {
 
     const items: CreateMovementSchema["items"] = [];
     const reservedLotQuantities = new Map<string, number>();
-    const todayInLima = new Intl.DateTimeFormat("en-CA", {
-      timeZone: "America/Lima",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).format(new Date());
-    const expirationStart = new Date(`${todayInLima}T05:00:00.000Z`);
+    const eligibleLots = eligibleLotBalance();
     for (const item of data.items) {
       const [product] = await tx
         .select({ hasLots: products.hasLots })
@@ -497,8 +491,7 @@ export abstract class MovementsService {
             eq(lots.productId, item.productId),
             eq(lots.variantId, item.variantId),
             eq(lots.warehouseId, warehouseId),
-            gt(lots.currentQuantity, 0),
-            sql`(${lots.expirationDate} IS NULL OR ${lots.expirationDate} >= ${expirationStart})`
+            eligibleLots
           )
         )
         .orderBy(asc(lots.createdAt), asc(lots.id))
@@ -738,11 +731,9 @@ export abstract class MovementsService {
     if ((existingStock?.reservedQuantity ?? 0) > currentStock) {
       throw new ServiceError("El stock reservado supera el stock disponible");
     }
-    if (
-      action === "decrease" &&
-      currentStock - (existingStock?.reservedQuantity ?? 0) < quantity
-    ) {
-      throw new ServiceError("Stock insuficiente");
+    const available = currentStock - (existingStock?.reservedQuantity ?? 0);
+    if (action === "decrease" && available < quantity) {
+      throw new ServiceError(`Stock insuficiente. Saldo sin reservas de ${available}.`);
     }
 
     await tx

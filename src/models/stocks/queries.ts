@@ -4,8 +4,27 @@ import { getApiErrorMessage } from "@/lib/api-error";
 import { api } from "@/lib/eden";
 import {
   AdjustStockSchema,
+  StockLocation,
   TransferStockSchema,
 } from "@/models/stocks/schemas";
+
+function stockBalanceKey(location: StockLocation) {
+  const { productId, variantId, warehouseId } = location;
+  return ["stocks", "balance", productId, variantId, warehouseId] as const;
+}
+
+export function useStockBalance(location: StockLocation) {
+  return useQuery({
+    queryKey: stockBalanceKey(location),
+    enabled: Boolean(location.productId && location.variantId && location.warehouseId),
+    staleTime: 0,
+    queryFn: async () => {
+      const res = await api.v1.stocks.balance.get({ query: location });
+      if (res.error) throw new Error(getApiErrorMessage(res.error, "No se pudo consultar el saldo"));
+      return res.data;
+    },
+  });
+}
 
 export function useGetStocks() {
   return useQuery({
@@ -36,6 +55,7 @@ export function useAdjustStock() {
       return res.data;
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["stocks"] }),
+    onError: (_error, location) => queryClient.invalidateQueries({ queryKey: stockBalanceKey(location) }),
   });
 }
 
@@ -55,5 +75,8 @@ export function useTransferStock() {
       return res.data;
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["stocks"] }),
+    onError: (_error, { productId, variantId, fromWarehouseId }) => queryClient.invalidateQueries({
+      queryKey: stockBalanceKey({ productId, variantId, warehouseId: fromWarehouseId }),
+    }),
   });
 }

@@ -705,9 +705,15 @@ test(
       )).length, movementItemCount);
 
       await StocksService.adjust(adjustInput(8, 6), companyA.id, userA.id);
+      assert.throws(() => adjustInput(5, 6), /reservado no puede superar la cantidad/);
+      const reservedLocation = { productId: productA.id, variantId: variantA.id, warehouseId: warehouseA.id };
+      assert.deepEqual(await StocksService.getBalance(reservedLocation, companyA.id), {
+        quantity: 8, reservedQuantity: 6, hasLots: false, transferableQuantity: 2,
+      });
+      await assert.rejects(StocksService.getBalance(reservedLocation, companyB.id), /no encontrado/);
       await assert.rejects(
-        StocksService.adjust(adjustInput(5, 6), companyA.id, userA.id),
-        /reservado no puede superar la cantidad/
+        StocksService.getBalance({ ...reservedLocation, warehouseId: warehouseB.id }, companyA.id),
+        /no encontrado/
       );
       const transferInput = (quantity: number) => transferStockSchema.parse({
         productId: productA.id,
@@ -744,6 +750,61 @@ test(
       assert.equal(transferMovement?.status === "fulfilled" && transferMovement.value.warehouseDestinationId, warehouseA2.id);
       assert.equal(await stockQuantity(warehouseA.id), 4);
       assert.equal(await stockQuantity(warehouseA2.id), 4);
+
+      const [adjustRaceProduct] = await db.insert(schema.products).values({
+        companyId: companyA.id, name: `Concurrent adjustment ${marker}`, sku: `race-${marker}`,
+      }).returning();
+      assert.ok(adjustRaceProduct);
+      const [adjustRaceVariant] = await db.insert(schema.productVariants).values({
+        companyId: companyA.id, productId: adjustRaceProduct.id, name: `Race variant ${marker}`, sku: `race-variant-${marker}`,
+      }).returning();
+      assert.ok(adjustRaceVariant);
+      const raceLocation = { productId: adjustRaceProduct.id, variantId: adjustRaceVariant.id, warehouseId: warehouseA.id };
+      const raceEntry = (quantity: number) => createMovementSchema.parse({
+        type: MovementType.ENTRY, reason: MovementReason.PURCHASE, warehouseDestinationId: warehouseA.id,
+        items: [{ productId: adjustRaceProduct.id, variantId: adjustRaceVariant.id, quantity }],
+      });
+      await MovementsService.create(raceEntry(5), companyA.id, userA.id);
+      const { eq, sql } = await import("drizzle-orm");
+      let racingAdjustment: ReturnType<typeof StocksService.adjust> | undefined;
+      const [racingMovement] = await Promise.allSettled([db.transaction(async (tx) => {
+        const { rows: [backend] } = await tx.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`);
+        assert.ok(backend);
+        await tx.select({ id: schema.products.id }).from(schema.products)
+          .where(eq(schema.products.id, adjustRaceProduct.id)).for("update");
+        racingAdjustment = StocksService.adjust(
+          adjustStockSchema.parse({ ...raceLocation, quantity: 7, reservedQuantity: 2 }), companyA.id, userA.id
+        );
+        void racingAdjustment.catch(() => {});
+        const deadline = Date.now() + 5_000;
+        for (;;) {
+          const { rows: [wait] } = await client.query<{ blocked: boolean }>(
+            `SELECT EXISTS (SELECT 1 FROM pg_stat_activity
+            WHERE datname = current_database() AND $1::integer = ANY(pg_blocking_pids(pid))) AS blocked`,
+            [backend.pid]
+          );
+          if (wait?.blocked) break;
+          assert.ok(Date.now() < deadline, "expected adjustment to wait for the locked product");
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        return MovementsService.createInTransaction(tx, raceEntry(1), companyA.id, userA.id);
+      })]);
+      assert.ok(racingAdjustment);
+      const adjusted = await racingAdjustment;
+      if (racingMovement.status === "rejected") throw racingMovement.reason;
+      assert.equal(adjusted.quantity, 7);
+      assert.equal(adjusted.reservedQuantity, 2);
+      const beforeStaleAdjustment = await countCompanyMovements();
+      await assert.rejects(
+        StocksService.adjust(adjustStockSchema.parse({
+          ...raceLocation, quantity: 9, reservedQuantity: 2,
+          expectedBalance: { quantity: 7, reservedQuantity: 0 },
+        }), companyA.id, userA.id), /El saldo cambió/
+      );
+      assert.deepEqual(await StocksService.getBalance(raceLocation, companyA.id), {
+        quantity: 7, reservedQuantity: 2, hasLots: false, transferableQuantity: 5,
+      });
+      assert.equal(await countCompanyMovements(), beforeStaleAdjustment);
 
       const [lotProduct] = await db.insert(schema.products).values({
         name: `Lot product ${marker}`, sku: `lot-${marker}`, companyId: companyA.id, hasLots: true,
@@ -808,6 +869,17 @@ test(
       const enteredLot = await LotsService.getById(metadataLot.id, companyA.id);
       assert.equal(enteredLot.initialQuantity, 8);
       assert.equal(enteredLot.currentQuantity, 8);
+      const lottedLocation = { productId: lotProduct.id, variantId: lotVariant.id, warehouseId: warehouseA.id };
+      assert.equal((await StocksService.getBalance(lottedLocation, companyA.id)).transferableQuantity, 8);
+      await LotsService.update(metadataLot.id, updateLotSchema.parse({
+        lotNumber: metadataLot.lotNumber, manufactureDate: null, expirationDate: "2000-01-01T05:00:00Z",
+      }), companyA.id);
+      assert.deepEqual(await StocksService.getBalance(lottedLocation, companyA.id), {
+        quantity: 8, reservedQuantity: 0, hasLots: true, transferableQuantity: 0,
+      });
+      await LotsService.update(metadataLot.id, updateLotSchema.parse({
+        lotNumber: metadataLot.lotNumber, manufactureDate: null, expirationDate: null,
+      }), companyA.id);
       const [lotStock] = await db.select().from(schema.stock).where((await import("drizzle-orm")).and(
         (await import("drizzle-orm")).eq(schema.stock.productId, lotProduct.id),
         (await import("drizzle-orm")).eq(schema.stock.warehouseId, warehouseA.id),

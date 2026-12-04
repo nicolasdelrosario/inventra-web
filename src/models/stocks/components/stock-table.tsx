@@ -116,6 +116,7 @@ export function StockTable({
       </DataTable>
       {canAdjust && (
         <AdjustStockSheet
+          key={`adjust-${rowAction?.row.original.id ?? "none"}`}
           open={rowAction?.variant === "adjust"}
           onOpenChange={() => setRowAction(null)}
           stock={rowAction?.row.original ?? null}
@@ -123,6 +124,7 @@ export function StockTable({
       )}
       {canTransfer && (
         <TransferStockSheet
+          key={`transfer-${rowAction?.row.original.id ?? "none"}`}
           open={rowAction?.variant === "transfer"}
           onOpenChange={() => setRowAction(null)}
           stock={rowAction?.row.original ?? null}

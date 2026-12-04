@@ -3,11 +3,13 @@
 import { useStore } from "@tanstack/react-form-nextjs";
 import * as React from "react";
 
+import { Button } from "@/components/ui/button";
 import {
   Field,
+  FieldDescription,
   FieldError,
-  FieldGroup,
   FieldLabel,
+  FieldSet,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
@@ -20,18 +22,62 @@ import {
 import { useProductVariantsOptions } from "@/models/product-variants/queries";
 import { useProducts } from "@/models/products/queries";
 import type { AdjustStockForm } from "@/models/stocks/forms";
+import { useStockBalance } from "@/models/stocks/queries";
 import { useWarehouses } from "@/models/warehouses/queries";
 
 type Props = {
   form: AdjustStockForm;
-  children: React.ReactNode;
+  isPending: boolean;
+  onResetError: () => void;
+  children: (canSubmit: boolean) => React.ReactNode;
 };
 
-export function AdjustStockForm({ form, children }: Props) {
+export function AdjustStockForm({ form, isPending, onResetError, children }: Props) {
   const { data: products } = useProducts();
   const { data: warehouses } = useWarehouses();
 
-  const productId = useStore(form.store, (s) => s.values.productId);
+  const { productId, variantId, warehouseId, quantity, expectedBalance } =
+    useStore(form.store, (s) => s.values);
+  const fieldId = React.useId();
+  const hasLocation = Boolean(productId && variantId && warehouseId);
+  const {
+    data: balance,
+    isFetching,
+    isError,
+    refetch,
+  } = useStockBalance({ productId, variantId, warehouseId });
+  const changed = Boolean(
+    expectedBalance &&
+    balance &&
+    (expectedBalance.quantity !== balance.quantity ||
+      expectedBalance.reservedQuantity !== balance.reservedQuantity)
+  );
+  const canSubmit =
+    hasLocation &&
+    Boolean(expectedBalance && balance && !balance.hasLots) &&
+    !changed &&
+    !isError &&
+    !isFetching;
+
+  const loadBalance = React.useCallback(() => {
+    if (!balance || balance.hasLots) return;
+    form.setFieldValue("quantity", balance.quantity);
+    form.setFieldValue("reservedQuantity", balance.reservedQuantity);
+    form.setFieldValue("expectedBalance", {
+      quantity: balance.quantity,
+      reservedQuantity: balance.reservedQuantity,
+    });
+  }, [balance, form]);
+
+  React.useEffect(() => {
+    if (hasLocation && !expectedBalance && !isFetching && !isError)
+      loadBalance();
+  }, [expectedBalance, hasLocation, isError, isFetching, loadBalance]);
+
+  function changeLocation() {
+    form.setFieldValue("expectedBalance", undefined);
+    onResetError();
+  }
 
   const { data: variants } = useProductVariantsOptions({
     variables: { id: productId },
@@ -47,21 +93,25 @@ export function AdjustStockForm({ form, children }: Props) {
       }}
       className="flex flex-col gap-4 overflow-y-auto px-4"
     >
-      <FieldGroup>
+      <FieldSet disabled={isPending} className="min-w-0">
         <form.Field name="productId">
           {(field) => {
             const hasError = field.state.meta.errors.length > 0;
             return (
               <Field data-invalid={hasError}>
-                <FieldLabel>Producto</FieldLabel>
+                <FieldLabel htmlFor={`${fieldId}-product`}>Producto</FieldLabel>
                 <Select
                   value={field.state.value}
                   onValueChange={(value) => {
                     field.handleChange(value);
                     form.setFieldValue("variantId", "");
+                    changeLocation();
                   }}
                 >
-                  <SelectTrigger onBlur={field.handleBlur}>
+                  <SelectTrigger
+                    id={`${fieldId}-product`}
+                    onBlur={field.handleBlur}
+                  >
                     <SelectValue placeholder="Seleccionar producto" />
                   </SelectTrigger>
                   <SelectContent>
@@ -84,13 +134,19 @@ export function AdjustStockForm({ form, children }: Props) {
 
             return (
               <Field data-invalid={hasError}>
-                <FieldLabel>Variante</FieldLabel>
+                <FieldLabel htmlFor={`${fieldId}-variant`}>Variante</FieldLabel>
                 <Select
                   value={field.state.value}
-                  onValueChange={field.handleChange}
+                  onValueChange={(value) => {
+                    field.handleChange(value);
+                    changeLocation();
+                  }}
                   disabled={!productId}
                 >
-                  <SelectTrigger onBlur={field.handleBlur}>
+                  <SelectTrigger
+                    id={`${fieldId}-variant`}
+                    onBlur={field.handleBlur}
+                  >
                     <SelectValue placeholder="Seleccionar variante" />
                   </SelectTrigger>
                   <SelectContent>
@@ -112,12 +168,20 @@ export function AdjustStockForm({ form, children }: Props) {
             const hasError = field.state.meta.errors.length > 0;
             return (
               <Field data-invalid={hasError}>
-                <FieldLabel>Almacén</FieldLabel>
+                <FieldLabel htmlFor={`${fieldId}-warehouse`}>
+                  Almacén
+                </FieldLabel>
                 <Select
                   value={field.state.value}
-                  onValueChange={field.handleChange}
+                  onValueChange={(value) => {
+                    field.handleChange(value);
+                    changeLocation();
+                  }}
                 >
-                  <SelectTrigger onBlur={field.handleBlur}>
+                  <SelectTrigger
+                    id={`${fieldId}-warehouse`}
+                    onBlur={field.handleBlur}
+                  >
                     <SelectValue placeholder="Seleccionar almacén" />
                   </SelectTrigger>
                   <SelectContent>
@@ -134,16 +198,61 @@ export function AdjustStockForm({ form, children }: Props) {
           }}
         </form.Field>
 
+        {hasLocation && (
+          <div className="grid gap-2 border-t pt-3">
+            <FieldDescription role="status">
+              {isError
+                ? "No se pudo consultar el saldo."
+                : !balance
+                  ? "Consultando el saldo actual…"
+                  : balance.hasLots
+                    ? "Ajusta este producto desde Movimientos para indicar el lote."
+                    : `Saldo actual ${balance.quantity} unidades. Reservadas ${balance.reservedQuantity}.`}
+            </FieldDescription>
+            {isError ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="w-fit"
+                onClick={() => void refetch()}
+              >
+                Reintentar consulta
+              </Button>
+            ) : (
+              changed && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="w-fit"
+                  onClick={() => {
+                    loadBalance();
+                    onResetError();
+                  }}
+                >
+                  Cargar saldo actual
+                </Button>
+              )
+            )}
+          </div>
+        )}
+
         <form.Field name="quantity">
           {(field) => {
             const hasError = field.state.meta.errors.length > 0;
             return (
               <Field data-invalid={hasError}>
-                <FieldLabel>Cantidad</FieldLabel>
+                <FieldLabel htmlFor={`${fieldId}-quantity`}>
+                  Cantidad final
+                </FieldLabel>
                 <Input
+                  id={`${fieldId}-quantity`}
+                  aria-invalid={hasError}
                   type="number"
-                  min={0}
-                  value={field.state.value}
+                  min={expectedBalance?.reservedQuantity ?? 0}
+                  disabled={!canSubmit}
+                  value={expectedBalance ? field.state.value : ""}
                   onChange={(e) =>
                     field.handleChange(
                       e.target.value === "" ? 0 : Number(e.target.value)
@@ -162,11 +271,17 @@ export function AdjustStockForm({ form, children }: Props) {
             const hasError = field.state.meta.errors.length > 0;
             return (
               <Field data-invalid={hasError}>
-                <FieldLabel>Cantidad reservada</FieldLabel>
+                <FieldLabel htmlFor={`${fieldId}-reserved`}>
+                  Cantidad reservada final
+                </FieldLabel>
                 <Input
+                  id={`${fieldId}-reserved`}
+                  aria-invalid={hasError}
                   type="number"
                   min={0}
-                  value={field.state.value}
+                  max={quantity}
+                  disabled={!canSubmit}
+                  value={expectedBalance ? field.state.value : ""}
                   onChange={(e) =>
                     field.handleChange(
                       e.target.value === "" ? 0 : Number(e.target.value)
@@ -179,9 +294,9 @@ export function AdjustStockForm({ form, children }: Props) {
             );
           }}
         </form.Field>
-      </FieldGroup>
+      </FieldSet>
 
-      {children}
+      {children(canSubmit)}
     </form>
   );
 }

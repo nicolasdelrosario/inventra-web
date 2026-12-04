@@ -33,7 +33,7 @@ export const stockSearchParamsCache = createSearchParamsCache({
   joinOperator: parseAsStringEnum(["and", "or"]).withDefault("and"),
 });
 
-export const adjustStockSchema = z.object({
+export const stockLocationSchema = z.object({
   productId: z.uuid().meta({
     description: "ID del producto",
   }),
@@ -45,7 +45,9 @@ export const adjustStockSchema = z.object({
   warehouseId: z.uuid().meta({
     description: "ID del almacén",
   }),
+});
 
+const stockBalanceSchema = z.object({
   quantity: z
     .number()
     .int()
@@ -64,6 +66,18 @@ export const adjustStockSchema = z.object({
       description: "Cantidad reservada del stock",
     }),
 });
+
+export const stockBalanceResponseSchema = stockBalanceSchema.extend({
+  hasLots: z.boolean(),
+  transferableQuantity: z.number().int().nonnegative(),
+});
+
+export const adjustStockSchema = stockLocationSchema
+  .extend({ ...stockBalanceSchema.shape, expectedBalance: stockBalanceSchema.optional() })
+  .refine((data) => data.reservedQuantity <= data.quantity, {
+    error: "El stock reservado no puede superar la cantidad",
+    path: ["reservedQuantity"],
+  });
 
 export const transferStockSchema = z
   .object({
@@ -101,4 +115,5 @@ export type GetStockSchema = Awaited<
   ReturnType<typeof stockSearchParamsCache.parse>
 >;
 export type AdjustStockSchema = z.infer<typeof adjustStockSchema>;
+export type StockLocation = z.infer<typeof stockLocationSchema>;
 export type TransferStockSchema = z.infer<typeof transferStockSchema>;
