@@ -65,6 +65,8 @@ test(
         { StocksService },
         { stockSearchParamsCache },
         { TagEntityType },
+        { ProductVariantsService },
+        { productVariantsSearchParamsCache, productVariantsQueryKeys },
       ] = await Promise.all([
         import("../src/server/db"),
         import("../src/server/db/schema"),
@@ -75,6 +77,8 @@ test(
         import("../src/models/stocks/mvc/service"),
         import("../src/models/stocks/schemas"),
         import("../src/core/constants"),
+        import("../src/models/product-variants/mvc/service"),
+        import("../src/models/product-variants/schemas"),
       ]);
       integrationDb = db;
       const marker = randomUUID();
@@ -341,6 +345,42 @@ test(
         data: [],
         pageCount: 0,
       });
+
+      const [inactiveProduct] = await db.insert(schema.products).values({
+        companyId: a.id,
+        name: `inactive product ${marker}`,
+        sku: `inactive-product-${marker}`,
+        isActive: false,
+      }).returning();
+      const [inactiveVariant] = await db.insert(schema.productVariants).values({
+        companyId: a.id,
+        productId: productA.id,
+        name: `inactive variant ${marker}`,
+        sku: `inactive-variant-${marker}`,
+        isActive: false,
+      }).returning();
+      assert.ok(inactiveProduct && inactiveVariant);
+
+      for (const [status, productIds, variantIds] of [
+        [undefined, [productA.id, inactiveProduct.id], [variant.id, inactiveVariant.id]],
+        ["true", [productA.id], [variant.id]],
+        ["false", [inactiveProduct.id], [inactiveVariant.id]],
+      ] as const) {
+        const productInput = productsSearchParamsCache.parse({ isActive: status });
+        const variantInput = productVariantsSearchParamsCache.parse({
+          [productVariantsQueryKeys.isActive]: status,
+        });
+        const productResults = await ProductsService.getAll(productInput, a.id);
+        const variantResults = await ProductVariantsService.getByProduct(productA.id, variantInput, a.id);
+        const productPage = await ProductsService.getAll({ ...productInput, perPage: 1 }, a.id);
+        const variantPage = await ProductVariantsService.getByProduct(productA.id, { ...variantInput, perPage: 1 }, a.id);
+        assert.deepEqual(productResults.data.map(({ id }) => id).sort(), [...productIds].sort());
+        assert.deepEqual(variantResults.data.map(({ id }) => id).sort(), [...variantIds].sort());
+        assert.equal(productPage.pageCount, productIds.length);
+        assert.equal(variantPage.pageCount, variantIds.length);
+      }
+      assert.deepEqual((await ProductsService.get(a.id)).map(({ id }) => id), [productA.id]);
+      assert.deepEqual((await ProductVariantsService.getOptionsByProduct(productA.id, a.id)).map(({ id }) => id), [variant.id]);
 
       const tiedName = `Orden compartido ${marker}`;
       const tiedProducts = await db.insert(schema.products).values(

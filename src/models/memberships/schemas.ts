@@ -33,7 +33,7 @@ export const membersSearchParamsCache = createSearchParamsCache({
   role: parseAsStringEnum(Object.values(UserRole)),
   createdAt: parseAsArrayOf(parseAsString).withDefault([]),
   joinedAt: parseAsArrayOf(parseAsString).withDefault([]),
-  isActive: parseAsStringEnum(["true", "false"]).withDefault("true"),
+  isActive: parseAsStringEnum(["true", "false"]),
   // advanced filter
   filters: getFiltersStateParser().withDefault([]),
   joinOperator: parseAsStringEnum(["and", "or"]).withDefault("and"),

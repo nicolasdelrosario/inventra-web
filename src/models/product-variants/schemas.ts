@@ -31,7 +31,7 @@ export const {
   ]),
   name: parseAsString.withDefault(""),
   sku: parseAsString.withDefault(""),
-  isActive: parseAsStringEnum(["true", "false"]).withDefault("true"),
+  isActive: parseAsStringEnum(["true", "false"]),
   costPriceCents: parseAsArrayOf(parseAsString).withDefault([]),
   salePriceCents: parseAsArrayOf(parseAsString).withDefault([]),
   optionValueIds: parseAsArrayOf(parseAsString).withDefault([]),

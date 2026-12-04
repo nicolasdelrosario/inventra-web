@@ -139,7 +139,7 @@ export function getMembersTableColumns({
       },
       meta: {
         label: "Estado",
-        variant: "multiSelect",
+        variant: "select",
         options: [
           { label: "Activo", value: "true" },
           { label: "Inactivo", value: "false" },

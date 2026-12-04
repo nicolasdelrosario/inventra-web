@@ -31,7 +31,7 @@ export const suppliersSearchParamsCache = createSearchParamsCache({
   phone: parseAsString.withDefault(""),
   address: parseAsString.withDefault(""),
   createdAt: parseAsArrayOf(parseAsString).withDefault([]),
-  isActive: parseAsStringEnum(["true", "false"]).withDefault("true"),
+  isActive: parseAsStringEnum(["true", "false"]),
   // advanced filter
   filters: getFiltersStateParser().withDefault([]),
   joinOperator: parseAsStringEnum(["and", "or"]).withDefault("and"),

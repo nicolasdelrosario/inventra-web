@@ -8,7 +8,13 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { DataTable } from "../src/components/data-table/data-table";
 import { DataTablePagination } from "../src/components/data-table/data-table-pagination";
 import { parseAsTablePage, parseAsTablePageSize } from "../src/lib/parsers";
+import { categoriesSearchParamsCache } from "../src/models/categories/schemas";
+import { membersSearchParamsCache } from "../src/models/memberships/schemas";
+import { productVariantsQueryKeys, productVariantsSearchParamsCache } from "../src/models/product-variants/schemas";
 import { productsSearchParamsCache } from "../src/models/products/schemas";
+import { suppliersSearchParamsCache } from "../src/models/suppliers/schemas";
+import { tagsSearchParamsCache } from "../src/models/tags/schemas";
+import { unitsOfMeasureSearchParamsCache } from "../src/models/units-of-measure/schemas";
 
 test("an empty table announces the result outside the scroll area and omits the footer", () => {
   const table = {
@@ -89,4 +95,20 @@ test("pagination parses only positive, safe integers and caps interactive page s
   const products = await productsSearchParamsCache.parse({ page: "2", perPage: "1001" });
   assert.equal(products.page, 2);
   assert.equal(products.perPage, 100);
+});
+
+test("administrative lists apply activity only when explicitly selected", () => {
+  for (const [resource, cache, key] of [
+    ["categories", categoriesSearchParamsCache, "isActive"],
+    ["members", membersSearchParamsCache, "isActive"],
+    ["products", productsSearchParamsCache, "isActive"],
+    ["variants", productVariantsSearchParamsCache, productVariantsQueryKeys.isActive],
+    ["suppliers", suppliersSearchParamsCache, "isActive"],
+    ["tags", tagsSearchParamsCache, "isActive"],
+    ["units", unitsOfMeasureSearchParamsCache, "isActive"],
+  ] as const) {
+    assert.equal(cache.parse({}).isActive, null, resource);
+    assert.equal(cache.parse({ [key]: "false" }).isActive, "false", resource);
+    assert.equal(cache.parse({ [key]: "true" }).isActive, "true", resource);
+  }
 });
