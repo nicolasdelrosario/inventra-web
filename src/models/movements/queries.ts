@@ -67,6 +67,7 @@ export function useCreateMovement() {
       queryClient.invalidateQueries({ queryKey: ["lots"] });
     },
     onError: () => {
+      void queryClient.invalidateQueries({ queryKey: ["stocks", "balance"] });
       void queryClient.invalidateQueries({ queryKey: ["lots", "movement-options"] });
     },
   });

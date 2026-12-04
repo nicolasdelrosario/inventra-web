@@ -7,6 +7,7 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import {
   Field,
+  FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
@@ -29,8 +30,11 @@ import {
 } from "@/core/constants";
 import { MovementLotField } from "@/models/movements/components/movement-lot-field";
 import type { MovementForm } from "@/models/movements/forms";
+import { getMovementItemAvailability } from "@/models/movements/item-availability";
+import { useMovementLotOptions } from "@/models/movements/queries";
 import { useProductVariantsOptions } from "@/models/product-variants/queries";
 import { useProducts } from "@/models/products/queries";
+import { useStockBalance } from "@/models/stocks/queries";
 import { useWarehouses } from "@/models/warehouses/queries";
 
 type Props = {
@@ -57,12 +61,37 @@ function MovementItem({
   showRemove,
   onRemove,
 }: MovementItemProps) {
-  const productId = useStore(
-    form.store,
-    (s) => s.values.items[index]?.productId
+  const entry = type === MovementType.ENTRY;
+  const productId = useStore(form.store, (s) => s.values.items[index]?.productId) ?? "";
+  const variantId = useStore(form.store, (s) => s.values.items[index]?.variantId) ?? "";
+  const hasLocation = Boolean(productId && variantId && warehouseId);
+  const stockBalance = useStockBalance({
+    productId,
+    variantId,
+    warehouseId: entry ? "" : warehouseId,
+  });
+  const hasLots = stockBalance.data?.hasLots ?? products.some(
+    (product) => product.id === productId && product.hasLots
   );
-  const variantId = useStore(form.store, (s) => s.values.items[index]?.variantId);
-  const hasLots = products.some((product) => product.id === productId && product.hasLots);
+  const lotOptions = useMovementLotOptions({
+    variables: { type, productId, variantId, warehouseId },
+    enabled: hasLots && hasLocation,
+    staleTime: 0,
+  });
+  const showAvailability = !entry && hasLocation && (
+    !hasLots || !lotOptions.isError || stockBalance.isError
+  );
+  const available = useStore(form.store, (s) => {
+    if (
+      !showAvailability || !stockBalance.data || stockBalance.isFetching ||
+      stockBalance.isError || (hasLots && lotOptions.isFetching)
+    ) {
+      return;
+    }
+    return getMovementItemAvailability(
+      s.values.items, index, stockBalance.data, lotOptions.data ?? undefined
+    );
+  });
 
   const {
     data: variants,
@@ -70,7 +99,7 @@ function MovementItem({
     isError: hasVariantLoadError,
     refetch: refetchVariants,
   } = useProductVariantsOptions({
-    variables: { id: productId ?? "" },
+    variables: { id: productId },
     enabled: !!productId,
   });
 
@@ -177,32 +206,74 @@ function MovementItem({
 
       {hasLots && (
         <MovementLotField
+          entry={entry}
           form={form}
+          hasLocation={hasLocation}
           index={index}
-          location={{ type, productId: productId ?? "", variantId: variantId ?? "", warehouseId }}
+          options={lotOptions}
         />
       )}
 
       <form.Field name={`items[${index}].quantity`}>
-        {(field) => (
-          <Field>
-            <FieldLabel htmlFor={field.name}>Cantidad</FieldLabel>
+        {(field) => {
+          const exceeds = available !== undefined && field.state.value > available;
+          const invalid = !field.state.meta.isValid;
+          const balanceId = `${field.name}-balance`;
+          const errorId = `${field.name}-error`;
+          const descriptions = [showAvailability ? balanceId : null, invalid ? errorId : null]
+            .filter(Boolean)
+            .join(" ");
+          return (
+            <Field data-invalid={invalid || exceeds}>
+              <FieldLabel htmlFor={field.name}>Cantidad</FieldLabel>
 
-            <Input
-              id={field.name}
-              type="number"
-              value={field.state.value}
-              onChange={(e) =>
-                field.handleChange(
-                  e.target.value === "" ? 0 : Number(e.target.value)
-                )
-              }
-              onBlur={field.handleBlur}
-            />
+              <Input
+                id={field.name}
+                type="number"
+                aria-invalid={invalid || exceeds}
+                aria-describedby={descriptions || undefined}
+                value={field.state.value}
+                onChange={(e) =>
+                  field.handleChange(
+                    e.target.value === "" ? 0 : Number(e.target.value)
+                  )
+                }
+                onBlur={field.handleBlur}
+              />
 
-            <FieldError errors={field.state.meta.errors} />
-          </Field>
-        )}
+              {showAvailability && (
+                <FieldDescription
+                  id={balanceId}
+                  role="status"
+                  className={exceeds ? "text-destructive" : undefined}
+                >
+                  {stockBalance.isError ? (
+                    <>
+                      No se pudo consultar el saldo del origen.{" "}
+                      <button
+                        type="button"
+                        className="underline underline-offset-4"
+                        onClick={() => void stockBalance.refetch()}
+                      >
+                        Reintentar consulta
+                      </button>
+                    </>
+                  ) : available === undefined ? (
+                    "Consultando el saldo del origen…"
+                  ) : (
+                    <>
+                      {available === 1
+                        ? "Queda 1 unidad para este ítem."
+                        : `Quedan ${available} unidades para este ítem.`}
+                      {exceeds && " La cantidad supera el saldo consultado."}
+                    </>
+                  )}
+                </FieldDescription>
+              )}
+              <FieldError id={errorId} errors={field.state.meta.errors} />
+            </Field>
+          );
+        }}
       </form.Field>
 
       {type === MovementType.ENTRY && (

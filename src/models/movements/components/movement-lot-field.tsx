@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { inferData, QueryHookResult } from "react-query-kit";
 
 import {
   Field,
@@ -13,33 +14,27 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { MovementType } from "@/core/constants";
 import { Routes } from "@/core/routes";
 import type { MovementForm } from "@/models/movements/forms";
-import { useMovementLotOptions } from "@/models/movements/queries";
-import type { MovementLotOptions } from "@/models/movements/schemas";
+import type { useMovementLotOptions } from "@/models/movements/queries";
 
 type Props = {
   form: MovementForm;
   index: number;
-  location: MovementLotOptions;
+  entry: boolean;
+  hasLocation: boolean;
+  options: QueryHookResult<inferData<typeof useMovementLotOptions>, Error>;
 };
 const automaticLot = "automatic";
 
-export function MovementLotField({ form, index, location }: Props) {
-  const entry = location.type === MovementType.ENTRY;
-  const hasLocation = Boolean(
-    location.productId && location.variantId && location.warehouseId
-  );
-  const {
-    data: lots,
-    isPending,
-    isError,
-    refetch,
-  } = useMovementLotOptions({
-    variables: location,
-    enabled: hasLocation,
-  });
+export function MovementLotField({
+  form,
+  index,
+  entry,
+  hasLocation,
+  options,
+}: Props) {
+  const { data: lots, isPending, isError, refetch } = options;
 
   return (
     <form.Field
