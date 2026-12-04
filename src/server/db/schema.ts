@@ -995,10 +995,10 @@ export const kardex = pgTable(
     unitCostCents: integer("unit_cost_cents").notNull().default(0),
     totalCostCents: bigint("total_cost_cents", { mode: "bigint" })
       .notNull()
-      .default(BigInt(0)),
+      .default(sql`0`),
     balanceValueCents: bigint("balance_value_cents", { mode: "bigint" })
       .notNull()
-      .default(BigInt(0)),
+      .default(sql`0`),
 
     ...timestamps,
   },
