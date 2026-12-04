@@ -32,7 +32,7 @@ El sistema SHALL identificar stock bajo cuando la suma de `stock.quantity` del p
 
 ### Requirement: Notificaciones internas de alertas
 
-El sistema SHALL permitir consultar notificaciones internas de alertas y marcarlas como leídas por usuario, sin enviar mensajes a servicios externos. Una misma condición SHALL producir como máximo una alerta activa por empresa. El recálculo SHALL actualizar o resolver alertas activas y SHALL crear una nueva alerta si la condición reaparece después de resolverse; el estado de lectura por usuario SHALL persistir al recalcular una condición activa y SHALL reiniciarse cuando la condición reaparezca después de resolverse. La reconciliación SHALL ser idempotente y SHALL preservar el aislamiento entre tenants.
+El sistema SHALL ofrecer notificaciones internas sin enviar mensajes externos y guardar la lectura por usuario. El recálculo SHALL actualizar, resolver o reactivar alertas de forma idempotente, con un máximo de una alerta activa por condición y empresa. SHALL conservar las lecturas mientras una alerta siga activa y reiniciarlas al reactivarla. El servicio SHALL mantener el aislamiento entre empresas.
 
 #### Scenario: Marcar como leída
 
@@ -134,3 +134,27 @@ El sistema SHALL ofrecer un enlace visible al lote exacto en todas las superfici
 
 - **WHEN** un usuario sin permiso de lectura de lotes abre el enlace
 - **THEN** el servidor deniega el acceso al listado filtrado
+
+### Requirement: Resumen personal y lectura en conjunto de notificaciones
+
+El sistema SHALL mostrar a los usuarios con acceso a Notificaciones un contador de sus alertas activas sin leer en la empresa actual. SHALL actualizarlo después de reconciliar una superficie de alertas y después de una acción de lectura exitosa. Desde Notificaciones el usuario SHALL poder marcar como leídas todas las alertas de su empresa que estén activas al ejecutar la acción.
+
+#### Scenario: Leer una alerta o confirmar todas
+
+- **WHEN** un usuario autorizado marca como leída una alerta o las confirma todas desde Notificaciones
+- **THEN** la lista y el contador SHALL reflejar el nuevo estado de lectura personal sin modificar inventario
+
+#### Scenario: Reconciliación desde una superficie de alertas
+
+- **WHEN** abrir el dashboard, Alertas o Notificaciones produce una nueva alerta o reactiva una condición resuelta
+- **THEN** la campana SHALL reflejar las alertas activas sin leer, incluida la condición nueva o reactivada
+
+#### Scenario: Alcance de la lectura colectiva
+
+- **WHEN** el usuario confirma todas las lecturas incluso si ya había leído una parte o repite la acción
+- **THEN** el sistema SHALL registrar una sola lectura por alerta activa y usuario, sin afectar a otros usuarios, otras empresas o alertas inactivas
+
+#### Scenario: Acceso a las acciones de Notificaciones
+
+- **WHEN** una persona carece de acceso a Notificaciones
+- **THEN** la cabecera SHALL omitir la campana y el servidor SHALL denegar el conteo y la lectura en conjunto

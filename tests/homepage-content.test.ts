@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 test("homepage keeps its primary navigation and hero actions usable", async () => {
-  const [page, header, hero, cta, landing, appHeader, themeToggle] =
+  const [page, header, hero, cta, landing, appHeader, themeToggle, notificationLink] =
     await Promise.all([
       readFile("src/app/page.tsx", "utf8"),
       readFile("src/components/layout/header.tsx", "utf8"),
@@ -15,6 +15,7 @@ test("homepage keeps its primary navigation and hero actions usable", async () =
         "utf8"
       ),
       readFile("src/components/providers/theme-toggle.tsx", "utf8"),
+      readFile("src/models/inventory-alerts/components/notification-link.tsx", "utf8"),
     ]);
 
   assert.match(page, /<Header\s*\/>[\s\S]*<Hero\s*\/>/);
@@ -41,8 +42,9 @@ test("homepage keeps its primary navigation and hero actions usable", async () =
   assert.match(header, /<ThemeToggle\s*\/>/);
   assert.match(
     appHeader,
-    /<ThemeToggle\s*\/>[\s\S]*aria-label="Notificaciones"/
+    /<ThemeToggle\s*\/>[\s\S]*<NotificationLink\s*\/>/
   );
+  assert.match(notificationLink, /href=\{Routes\.notifications\.path\} aria-label=\{label\}/);
   assert.match(themeToggle, /aria-label="Cambiar tema claro u oscuro"/);
   assert.match(themeToggle, /className="block dark:hidden"/);
   assert.match(themeToggle, /className="hidden dark:block"/);

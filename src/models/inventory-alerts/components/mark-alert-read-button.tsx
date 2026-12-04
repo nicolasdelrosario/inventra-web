@@ -1,29 +1,34 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Permission } from "@/lib/rbac/permissions";
+import { useRBACContext } from "@/models/auth/components/rbac-context";
 
-export function MarkAlertReadButton({ alertId }: { alertId: string }) {
+export function MarkAlertReadButton({ alertId }: { alertId?: string }) {
   const router = useRouter();
-  const [isPending, setIsPending] = useState(false);
+  const { can } = useRBACContext();
+  const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
-  async function markRead() {
-    setIsPending(true);
-    setError(null);
-    try {
-      const response = await fetch(`/api/v1/inventory-alerts/${alertId}/read`, {
-        method: "POST",
-      });
-      if (!response.ok) throw new Error("No se pudo marcar como leída");
-      router.refresh();
-    } catch {
-      setError("No se pudo marcar como leída. Inténtalo de nuevo.");
-    } finally {
-      setIsPending(false);
-    }
+  if (!can(Permission.READ_NOTIFICATIONS)) return null;
+
+  function markRead() {
+    startTransition(async () => {
+      setError(null);
+      try {
+        const action = alertId ? `${alertId}/read` : "read-all";
+        const response = await fetch(`/api/v1/inventory-alerts/${action}`, {
+          method: "POST",
+        });
+        if (!response.ok) throw new Error("No se pudo guardar la lectura");
+        startTransition(() => router.refresh());
+      } catch {
+        setError("No se pudo guardar la lectura. Inténtalo de nuevo.");
+      }
+    });
   }
 
   return (
@@ -40,7 +45,7 @@ export function MarkAlertReadButton({ alertId }: { alertId: string }) {
         onClick={markRead}
         disabled={isPending}
       >
-        {isPending ? "Guardando…" : "Marcar como leída"}
+        {isPending ? "Guardando…" : alertId ? "Marcar como leída" : "Marcar todas como leídas"}
       </Button>
     </div>
   );

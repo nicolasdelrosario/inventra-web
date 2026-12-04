@@ -1,17 +1,12 @@
-import { redirect } from "next/navigation";
-
 import { Shell } from "@/components/shell";
-import { Routes } from "@/core/routes";
 import { verifySession } from "@/lib/dal";
 import { Permission } from "@/lib/rbac/permissions";
-import { hasPermission } from "@/lib/rbac/roles";
 import { InventoryAlertList } from "@/models/inventory-alerts/components/inventory-alert-list";
 import { InventoryAlertsService } from "@/models/inventory-alerts/mvc/service";
 
 export default async function NotificationsPage() {
   const session = await verifySession(Permission.READ_NOTIFICATIONS);
-  if (!hasPermission(session.role, Permission.READ_ALERT))
-    redirect(Routes.login.path);
+  await verifySession(Permission.READ_ALERT);
   const alerts = await InventoryAlertsService.list(
     session.companyId,
     session.userId
@@ -28,7 +23,7 @@ export default async function NotificationsPage() {
             Estado de lectura personal para las alertas de inventario.
           </p>
         </header>
-        <InventoryAlertList alerts={alerts} />
+        <InventoryAlertList alerts={alerts} showReadAll />
       </div>
     </Shell>
   );

@@ -1,6 +1,5 @@
 "use client";
 
-import { Bell } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import * as React from "react";
@@ -14,11 +13,11 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
-import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { NAVIGATION_CONFIG } from "@/lib/rbac/navigation/navigation-config";
 import { getBreadcrumbs } from "@/lib/rbac/navigation/navigation-utils";
+import { NotificationLink } from "@/models/inventory-alerts/components/notification-link";
 
 export function AppHeader() {
   const pathname = usePathname();
@@ -65,14 +64,7 @@ export function AppHeader() {
       </div>
       <div className="flex shrink-0 items-center gap-1">
         <ThemeToggle />
-        <Button asChild size="icon" variant="ghost">
-          <Link
-            href="/dashboard/configuracion/notificaciones"
-            aria-label="Notificaciones"
-          >
-            <Bell aria-hidden="true" />
-          </Link>
-        </Button>
+        <NotificationLink />
       </div>
     </header>
   );

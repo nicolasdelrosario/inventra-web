@@ -314,6 +314,10 @@ test(
       )!;
       assert.equal(lowStockAlert.quantity, 4);
       assert.equal(expiringAlert.lotId, expiringLot.id);
+      const unreadCount = (companyId: string, userId = users[0]!.id) =>
+        InventoryAlertsService.getUnreadCount(companyId, userId);
+      assert.equal(await unreadCount(company.id), 2);
+      assert.equal(await unreadCount(otherCompany.id), otherTenantAlerts.length);
 
       const alertVersions = () => db
         .select({ id: schema.inventoryAlerts.id, version: sql<string>`xmin::text` })
@@ -349,6 +353,19 @@ test(
         userTwoAlerts.find((alert) => alert.id === lowStockAlert.id)?.isRead,
         false
       );
+      assert.equal(await unreadCount(company.id), 1);
+      assert.equal(await unreadCount(company.id, users[1]!.id), 2);
+
+      await Promise.all(
+        Array.from({ length: 2 }, () =>
+          InventoryAlertsService.markAllRead(company.id, users[0]!.id)
+        )
+      );
+      assert.equal(await unreadCount(company.id), 0);
+      assert.equal(await unreadCount(company.id, users[1]!.id), 2);
+      assert.equal(await unreadCount(otherCompany.id), otherTenantAlerts.length);
+      assert.ok((await InventoryAlertsService.list(company.id, users[0]!.id))
+        .every((alert) => alert.isRead));
       assert.deepEqual(
         await db
           .select({ quantity: schema.stock.quantity })
@@ -400,6 +417,15 @@ test(
         (await InventoryAlertsService.list(company.id, users[0]!.id)).length,
         0
       );
+      await InventoryAlertsService.markAllRead(company.id, users[1]!.id);
+      assert.equal(await unreadCount(company.id, users[1]!.id), 0);
+      assert.deepEqual(
+        await db
+          .select({ id: schema.inventoryAlertReads.id })
+          .from(schema.inventoryAlertReads)
+          .where(eq(schema.inventoryAlertReads.userId, users[1]!.id)),
+        []
+      );
       assert.deepEqual(
         await InventoryAlertsService.getDashboardSummary(company.id, users[0]!.id),
         { total: 0, alerts: [] }
@@ -427,6 +453,7 @@ test(
         users[0]!.id
       );
       assert.equal(recurringAlerts.length, 2);
+      assert.equal(await unreadCount(company.id), 2);
       assert.equal(
         recurringAlerts.find((alert) => alert.id === lowStockAlert.id)?.isRead,
         false

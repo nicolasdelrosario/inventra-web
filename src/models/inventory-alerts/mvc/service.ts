@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { SelectedFields } from "drizzle-orm/pg-core";
 
 import { ServiceError } from "@/core/errors";
@@ -31,13 +31,31 @@ const alertFields = {
   isRead: sql<boolean>`${inventoryAlertReads.id} IS NOT NULL`,
 };
 
+function activeInCompany(companyId: string) {
+  return and(eq(inventoryAlerts.companyId, companyId), eq(inventoryAlerts.isActive, true));
+}
+
+function alertProduct(companyId: string) {
+  return and(eq(products.id, inventoryAlerts.productId), eq(products.companyId, companyId));
+}
+
+function alertReadByUser(companyId: string, userId: string) {
+  return and(
+    eq(inventoryAlertReads.alertId, inventoryAlerts.id),
+    eq(inventoryAlertReads.userId, userId),
+    eq(inventoryAlertReads.companyId, companyId)
+  );
+}
+
+function companyAlertLock(companyId: string) {
+  return sql`SELECT pg_advisory_xact_lock(hashtext(${companyId}))`;
+}
+
 export abstract class InventoryAlertsService {
   static async reconcile(companyId: string, now = new Date()) {
     await db.transaction(async (tx) => {
       // shortcut: inventory writes do not share this lock; concurrent changes appear on the next surface read.
-      await tx.execute(
-        sql`SELECT pg_advisory_xact_lock(hashtext(${companyId}))`
-      );
+      await tx.execute(companyAlertLock(companyId));
       const conditions = await getInventoryAlertConditions(companyId, now, tx);
       const existing = await tx
         .select({
@@ -132,6 +150,17 @@ export abstract class InventoryAlertsService {
     return { alerts, total: alerts[0]?.total ?? 0 };
   }
 
+  static async getUnreadCount(companyId: string, userId: string) {
+    const [result] = await db
+      .select({ unreadCount: count() })
+      .from(inventoryAlerts)
+      .innerJoin(products, alertProduct(companyId))
+      .leftJoin(inventoryAlertReads, alertReadByUser(companyId, userId))
+      .where(and(activeInCompany(companyId), isNull(inventoryAlertReads.id)));
+
+    return result?.unreadCount ?? 0;
+  }
+
   private static selectActiveAlerts<Fields extends SelectedFields>(
     companyId: string,
     userId: string,
@@ -140,13 +169,7 @@ export abstract class InventoryAlertsService {
     return db
       .select({ ...alertFields, ...extraFields })
       .from(inventoryAlerts)
-      .innerJoin(
-        products,
-        and(
-          eq(products.id, inventoryAlerts.productId),
-          eq(products.companyId, companyId)
-        )
-      )
+      .innerJoin(products, alertProduct(companyId))
       .leftJoin(
         lots,
         and(eq(lots.id, inventoryAlerts.lotId), eq(lots.companyId, companyId))
@@ -158,39 +181,47 @@ export abstract class InventoryAlertsService {
           eq(warehouses.companyId, companyId)
         )
       )
-      .leftJoin(
-        inventoryAlertReads,
-        and(
-          eq(inventoryAlertReads.alertId, inventoryAlerts.id),
-          eq(inventoryAlertReads.userId, userId),
-          eq(inventoryAlertReads.companyId, companyId)
-        )
-      )
-      .where(
-        and(
-          eq(inventoryAlerts.companyId, companyId),
-          eq(inventoryAlerts.isActive, true)
-        )
-      )
+      .leftJoin(inventoryAlertReads, alertReadByUser(companyId, userId))
+      .where(activeInCompany(companyId))
       .orderBy(desc(inventoryAlerts.lastTriggeredAt), desc(inventoryAlerts.id));
   }
 
   static async markRead(id: string, companyId: string, userId: string) {
-    const [alert] = await db
-      .select({ id: inventoryAlerts.id })
-      .from(inventoryAlerts)
-      .where(
-        and(
-          eq(inventoryAlerts.id, id),
-          eq(inventoryAlerts.companyId, companyId),
-          eq(inventoryAlerts.isActive, true)
-        )
-      );
-    if (!alert) throw new ServiceError("Notificación no encontrada");
+    await db.transaction(async (tx) => {
+      await tx.execute(companyAlertLock(companyId));
+      const [alert] = await tx
+        .select({ id: inventoryAlerts.id })
+        .from(inventoryAlerts)
+        .innerJoin(products, alertProduct(companyId))
+        .where(and(eq(inventoryAlerts.id, id), activeInCompany(companyId)));
+      if (!alert) throw new ServiceError("Notificación no encontrada");
 
-    await db
-      .insert(inventoryAlertReads)
-      .values({ companyId, alertId: id, userId })
-      .onConflictDoNothing();
+      await tx
+        .insert(inventoryAlertReads)
+        .values({ companyId, alertId: id, userId })
+        .onConflictDoNothing();
+    });
+  }
+
+  static async markAllRead(companyId: string, userId: string) {
+    await db.transaction(async (tx) => {
+      await tx.execute(companyAlertLock(companyId));
+      const unread = tx
+        .select({
+          companyId: inventoryAlerts.companyId,
+          alertId: inventoryAlerts.id,
+          userId: sql`${userId}::uuid`,
+        })
+        .from(inventoryAlerts)
+        .innerJoin(products, alertProduct(companyId))
+        .leftJoin(inventoryAlertReads, alertReadByUser(companyId, userId))
+        .where(and(activeInCompany(companyId), isNull(inventoryAlertReads.id)));
+
+      await tx.execute(sql`
+        INSERT INTO ${inventoryAlertReads} (company_id, alert_id, user_id)
+        ${unread}
+        ON CONFLICT DO NOTHING
+      `);
+    });
   }
 }
