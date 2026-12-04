@@ -49,6 +49,8 @@ export const kardexSearchParamsCache = createSearchParamsCache({
 
   movementId: parseAsArrayOf(parseAsString).withDefault([]),
 
+  movementReferenceNumber: parseAsString.withDefault(""),
+
   createdAt: parseAsArrayOf(parseAsString).withDefault([]),
 
   filters: getFiltersStateParser().withDefault([]),

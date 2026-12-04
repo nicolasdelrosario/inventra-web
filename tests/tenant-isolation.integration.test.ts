@@ -1091,6 +1091,7 @@ test(
 
       const transfer = (quantity: number) => createMovementSchema.parse({
         type: MovementType.TRANSFER, reason: MovementReason.ADJUSTMENT,
+        referenceNumber: `TR-LOT-${marker}-${quantity}`,
         warehouseOriginId: warehouseA.id, warehouseDestinationId: warehouseA2.id,
         items: [{ productId: lotProduct.id, variantId: lotVariant.id, lotId: metadataLot.id, quantity }],
       });
@@ -1099,7 +1100,7 @@ test(
       await assert.rejects(MovementsService.create(transfer(9), companyA.id, userB.id), /Stock insuficiente/);
       assert.deepEqual(await lotMovementCounts(), beforeInvalidTransfer);
       assert.equal((await db.select().from(schema.lots).where((await import("drizzle-orm")).eq(schema.lots.productId, lotProduct.id))).length, lotRowsBeforeInvalidTransfer.length);
-      await MovementsService.create(transfer(3), companyA.id, userB.id);
+      const firstLotTransfer = await MovementsService.create(transfer(3), companyA.id, userB.id);
       const [destinationLot] = await db.select().from(schema.lots).where((await import("drizzle-orm")).and(
         (await import("drizzle-orm")).eq(schema.lots.companyId, companyA.id),
         (await import("drizzle-orm")).eq(schema.lots.productId, lotProduct.id),
@@ -1109,7 +1110,7 @@ test(
       assert.ok(destinationLot);
       assert.equal(destinationLot.currentQuantity, 3);
       assert.equal(destinationLot.initialQuantity, 3);
-      await MovementsService.create(transfer(5), companyA.id, userB.id);
+      const lastLotTransfer = await MovementsService.create(transfer(5), companyA.id, userB.id);
       assert.equal((await LotsService.getById(metadataLot.id, companyA.id)).currentQuantity, 0);
       assert.equal((await LotsService.getById(metadataLot.id, companyA.id)).initialQuantity, 8);
       const finalDestinationLot = await LotsService.getById(destinationLot.id, companyA.id);
@@ -1136,7 +1137,26 @@ test(
         assert.equal(data.length, 3);
         assert.equal(new Set(data.map(({ id }) => id)).size, 3);
         assert.ok(data.every((row) => row.lotId === metadataLot.id && row.warehouseId === warehouseA.id));
+
+        const transferQuery = kardexSearchParamsCache.parse({ movementId: lastLotTransfer.id, filterFlag });
+        const transferEntries = await KardexService.getAll(transferQuery, companyA.id);
+        assert.equal(transferEntries.data.length, 2);
+        assert.deepEqual(new Set(transferEntries.data.map(({ warehouseId }) => warehouseId)), new Set([warehouseA.id, warehouseA2.id]));
+        assert.ok(transferEntries.data.every((row) => row.movementDetailId === lastLotTransfer.id));
+        const transferOrigin = await KardexService.getAll({ ...transferQuery, lotId: [metadataLot.id] }, companyA.id);
+        assert.deepEqual(transferOrigin.data.map(({ lotId }) => lotId), [metadataLot.id]);
       }
+
+      const referenceSearch = kardexSearchParamsCache.parse({
+        movementReferenceNumber: ` tr-lot-${marker.toLowerCase()}-5 `,
+      });
+      const matchingReference = await KardexService.getAll(referenceSearch, companyA.id);
+      assert.deepEqual(matchingReference.data.map(({ movementDetailId }) => movementDetailId), [lastLotTransfer.id, lastLotTransfer.id]);
+      const referenceSort = kardexSearchParamsCache.parse({
+        movementId: `${firstLotTransfer.id},${lastLotTransfer.id}`, perPage: "1",
+        sort: JSON.stringify([{ id: "movementReferenceNumber", desc: true }]),
+      });
+      assert.equal((await KardexService.getAll(referenceSort, companyA.id)).data[0]?.movementDetailId, lastLotTransfer.id);
 
       const [otherVariant] = await db.insert(schema.productVariants).values({
         name: lotVariant.name, sku: `alt-${marker}`, companyId: companyA.id, productId: lotProduct.id,
@@ -1170,6 +1190,11 @@ test(
         lotNumber: `${metadataLot.lotNumber}-renamed`, manufactureDate: null, expirationDate: null,
       }), companyA.id);
       assert.equal((await LotsService.getById(destinationLot.id, companyA.id)).currentQuantity, beforeLotMetadataUpdate.currentQuantity);
+      const lotNumberSort = kardexSearchParamsCache.parse({
+        lotId: `${metadataLot.id},${destinationLot.id}`, perPage: "1",
+        sort: JSON.stringify([{ id: "lotNumber", desc: true }]),
+      });
+      assert.equal((await KardexService.getAll(lotNumberSort, companyA.id)).data[0]?.lotId, destinationLot.id);
 
       // Simulate legacy/corrupt cross-tenant references to ensure joined readers do not reveal names.
       const [crossItem] = await db.insert(schema.movementItems).values({
@@ -1260,6 +1285,10 @@ test(
       assert.equal((await KardexService.getAll(kardexQuery, companyA.id)).data.some((entry) => entry.id === kardexB.id), false);
       for (const lotId of [lotB.id, "not-a-lot-id"]) {
         const scopedHistory = kardexSearchParamsCache.parse({ lotId, filterFlag: "advancedFilters" });
+        assert.deepEqual(await KardexService.getAll(scopedHistory, companyA.id), { data: [], pageCount: 0 });
+      }
+      for (const movementId of [movementB.id, "not-a-movement-id"]) {
+        const scopedHistory = kardexSearchParamsCache.parse({ movementId, filterFlag: "advancedFilters" });
         assert.deepEqual(await KardexService.getAll(scopedHistory, companyA.id), { data: [], pageCount: 0 });
       }
 

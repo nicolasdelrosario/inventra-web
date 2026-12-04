@@ -19,6 +19,7 @@ type Movement = Awaited<ReturnType<typeof MovementsService.getById>>;
 
 type Props = {
   movement: Movement;
+  canReadKardex: boolean;
 };
 
 const movementTypeConfig: Record<
@@ -46,12 +47,12 @@ const movementTypeConfig: Record<
   },
 };
 
-export function MovementHeader({ movement }: Props) {
+export function MovementHeader({ movement, canReadKardex }: Props) {
   const config = movementTypeConfig[movement.type];
   const Icon = config.icon;
 
   return (
-    <header className="flex items-start justify-between gap-4 border-b pb-7">
+    <header className="flex flex-wrap items-start justify-between gap-4 border-b pb-7">
       <div className="flex min-w-0 flex-col gap-3">
         <div className="flex min-w-0 items-start gap-2">
           <Button variant="ghost" size="icon" asChild className="-ml-2">
@@ -70,10 +71,22 @@ export function MovementHeader({ movement }: Props) {
             {MOVEMENT_REASON_LABEL[movement.reason]}
           </Badge>
           {movement.referenceNumber && (
-            <Badge variant="outline">{movement.referenceNumber}</Badge>
+            <Badge
+              variant="outline"
+              className="h-auto min-h-5 max-w-full whitespace-normal wrap-anywhere"
+            >
+              {movement.referenceNumber}
+            </Badge>
           )}
         </div>
       </div>
+      {canReadKardex && (
+        <Button asChild size="sm" variant="outline">
+          <Link href={{ pathname: Routes.kardex.path, query: { movementId: movement.id } }}>
+            Ver en Kardex
+          </Link>
+        </Button>
+      )}
     </header>
   );
 }

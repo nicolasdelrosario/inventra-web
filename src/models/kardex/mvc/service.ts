@@ -5,6 +5,7 @@ import {
   desc,
   eq,
   getTableColumns,
+  ilike,
   inArray,
   sql,
 } from "drizzle-orm";
@@ -153,15 +154,20 @@ export abstract class KardexService {
   }
 
   static async getAll(input: GetKardexSchema, companyId: string) {
-    if (input.lotId.some((id) => !idParamsSchema.safeParse({ id }).success)) {
+    const scopedIds = [...input.lotId, ...input.movementId];
+    if (scopedIds.some((id) => !idParamsSchema.safeParse({ id }).success)) {
       return { data: [], pageCount: 0 };
     }
 
     const offset = (input.page - 1) * input.perPage;
+    const reference = input.movementReferenceNumber.trim();
     const scope = and(
       eq(kardex.companyId, companyId),
       input.lotId.length > 0
         ? and(inArray(lots.id, input.lotId), eq(lots.warehouseId, kardex.warehouseId))
+        : undefined,
+      input.movementId.length > 0
+        ? inArray(movements.id, input.movementId)
         : undefined
     );
 
@@ -208,14 +214,20 @@ export abstract class KardexService {
             ? inArray(kardex.warehouseId, input.warehouseId)
             : undefined,
 
-          input.movementId.length > 0
-            ? inArray(kardex.movementId, input.movementId)
+          reference
+            ? ilike(movements.referenceNumber, `%${reference}%`)
             : undefined,
 
           filterDateColumn(kardex.createdAt, "isBetween", input.createdAt)
         );
 
-    const columns = getTableColumns(kardex);
+    const columns = {
+      ...getTableColumns(kardex),
+      productId: products.name,
+      warehouseId: warehouses.name,
+      lotNumber: lots.lotNumber,
+      movementReferenceNumber: movements.referenceNumber,
+    };
 
     const isDefaultHistorySort =
       input.sort.length === 0 ||
@@ -224,14 +236,7 @@ export abstract class KardexService {
       input.sort.length > 0
         ? input.sort
             .map((item) => {
-              const sortId = String(item.id);
-
-              const column =
-                sortId === "productId"
-                  ? products.name
-                  : sortId === "warehouseId"
-                    ? warehouses.name
-                    : columns[sortId as keyof typeof columns];
+              const column = columns[item.id as keyof typeof columns];
 
               if (!column) return null;
 
@@ -255,6 +260,7 @@ export abstract class KardexService {
         .select({
           ...historyColumns,
 
+          movementDetailId: movements.id,
           movementReferenceNumber: movements.referenceNumber,
           movementNotes: movements.notes,
 

@@ -9,6 +9,7 @@ import { Routes } from "@/core/routes";
 import { verifySession } from "@/lib/dal";
 import { getValidFilters } from "@/lib/data-table";
 import { Permission } from "@/lib/rbac/permissions";
+import { hasPermission } from "@/lib/rbac/roles";
 import { KardexTable } from "@/models/kardex/components/kardex-table";
 import { KardexService } from "@/models/kardex/mvc/service";
 import { kardexSearchParamsCache } from "@/models/kardex/schemas";
@@ -45,6 +46,10 @@ async function KardexTableToggle({ searchParams }: Props) {
   const validFilters = getValidFilters(search.filters);
 
   const session = await verifySession(Permission.READ_KARDEX);
+  const scopes = [
+    search.lotId.length > 0 ? "lote" : null,
+    search.movementId.length > 0 ? "movimiento" : null,
+  ].filter(Boolean);
 
   const promises = Promise.all([
     KardexService.getAll(
@@ -60,15 +65,18 @@ async function KardexTableToggle({ searchParams }: Props) {
 
   return (
     <>
-      {search.lotId.length > 0 && (
+      {scopes.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3">
-          <p className="text-sm font-medium">Vista filtrada por lote</p>
+          <p className="text-sm font-medium">Vista filtrada por {scopes.join(" y ")}</p>
           <Button asChild size="sm" variant="outline">
             <Link href={Routes.kardex.path}>Ver todo el kardex</Link>
           </Button>
         </div>
       )}
-      <KardexTable promises={promises} />
+      <KardexTable
+        promises={promises}
+        canReadMovement={hasPermission(session.role, Permission.READ_MOVEMENT)}
+      />
     </>
   );
 }

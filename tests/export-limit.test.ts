@@ -78,7 +78,7 @@ test("all-results export projects the data columns of each listing", () => {
     }),
     lots: getLotsTableColumns({ ...editable, canReadKardex: true, products: [], warehouses: [] }),
     movements: getMovementsTableColumns({ members: [], warehouses: [], setRowAction }),
-    kardex: getKardexTableColumns({ products: [], warehouses: [] }),
+    kardex: getKardexTableColumns({ products: [], warehouses: [], canReadMovement: true }),
     members: getMembersTableColumns({ setRowAction }),
     tags: getTagsTableColumns({ setRowAction }),
     units: getUnitsOfMeasureTableColumns({ setRowAction }),

@@ -5,9 +5,11 @@ import {
   ArrowDownToLine,
   ArrowUpFromLine,
   CalendarIcon,
+  Hash,
   Package,
   Warehouse,
 } from "lucide-react";
+import Link from "next/link";
 
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
 import { Badge } from "@/components/ui/badge";
@@ -16,6 +18,7 @@ import {
   MovementReason,
   MovementType,
 } from "@/core/constants";
+import { Routes } from "@/core/routes";
 import { formatDate } from "@/lib/format";
 import { formatSolesFromCents } from "@/lib/money";
 import { KardexService } from "@/models/kardex/mvc/service";
@@ -31,6 +34,7 @@ type KardexRow = Kardex["data"][number];
 type Props = {
   products: Products;
   warehouses: Warehouses;
+  canReadMovement: boolean;
 };
 
 const movementTypeConfig: Record<
@@ -59,6 +63,7 @@ const movementTypeConfig: Record<
 export function getKardexTableColumns({
   products,
   warehouses,
+  canReadMovement,
 }: Props): ColumnDef<KardexRow>[] {
   return [
     {
@@ -77,6 +82,43 @@ export function getKardexTableColumns({
         icon: CalendarIcon,
       },
 
+      enableColumnFilter: true,
+    },
+
+    {
+      id: "movementReferenceNumber",
+      accessorKey: "movementReferenceNumber",
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} label="Referencia" />
+      ),
+      cell: ({ row }) => {
+        const { movementDetailId, movementReferenceNumber } = row.original;
+        const reference = movementReferenceNumber?.trim();
+
+        if (!canReadMovement || !movementDetailId) {
+          return (
+            <span className="block max-w-44 whitespace-normal wrap-anywhere">
+              {reference || "—"}
+            </span>
+          );
+        }
+
+        return (
+          <Link
+            href={`${Routes.movements.path}/${movementDetailId}`}
+            aria-label={reference ? `Ver movimiento ${reference}` : undefined}
+            className="inline-block max-w-44 whitespace-normal text-primary underline underline-offset-4 wrap-anywhere"
+          >
+            {reference || "Ver movimiento"}
+          </Link>
+        );
+      },
+      meta: {
+        label: "Referencia",
+        placeholder: "Buscar por referencia…",
+        variant: "text",
+        icon: Hash,
+      },
       enableColumnFilter: true,
     },
 

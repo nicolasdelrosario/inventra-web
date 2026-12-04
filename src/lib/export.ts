@@ -31,7 +31,7 @@ const exportColumns = {
     "responsibleUserId", "createdAt",
   ],
   kardex: [
-    "createdAt", "sequence", "type", "reason", "productId", "warehouseId", "lotNumber",
+    "createdAt", "movementReferenceNumber", "sequence", "type", "reason", "productId", "warehouseId", "lotNumber",
     "entryQuantity", "exitQuantity", "balanceQuantity", "unitCostCents", "totalCostCents",
   ],
   members: ["name", "email", "isActive", "role", "joinedAt", "createdAt"],

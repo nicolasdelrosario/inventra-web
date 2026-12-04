@@ -22,9 +22,10 @@ type Products = Awaited<ReturnType<typeof ProductsService.get>>;
 
 type Props = {
   promises: Promise<[Kardex, Warehouses, Products]>;
+  canReadMovement: boolean;
 };
 
-export function KardexTable({ promises }: Props) {
+export function KardexTable({ promises, canReadMovement }: Props) {
   const { enableAdvancedFilter, filterFlag } = useFeatureFlags();
 
   const [{ data, pageCount }, warehouses, products] = use(promises);
@@ -34,8 +35,9 @@ export function KardexTable({ promises }: Props) {
       getKardexTableColumns({
         warehouses,
         products,
+        canReadMovement,
       }),
-    [warehouses, products]
+    [warehouses, products, canReadMovement]
   );
 
   const { table, shallow, debounceMs, throttleMs } = useDataTable({
