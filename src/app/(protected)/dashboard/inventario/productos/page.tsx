@@ -71,16 +71,6 @@ async function ProductsTableToggle({ searchParams }: Props) {
     UnitsOfMeasureService.get(session.companyId),
   ]);
 
-  console.log(
-    await ProductsService.getAll(
-      {
-        ...search,
-        filters: validFilters,
-      },
-      session.companyId
-    )
-  );
-
   return (
     <ProductsTable
       promises={promises}

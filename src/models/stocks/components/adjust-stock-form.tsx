@@ -38,8 +38,6 @@ export function AdjustStockForm({ form, children }: Props) {
     enabled: !!productId,
   });
 
-  console.log(variants);
-
   return (
     <form
       onSubmit={(e) => {

@@ -52,8 +52,6 @@ export function CreateMovementSheet() {
       ],
     },
     onSubmit: async (values: CreateMovementSchema) => {
-      console.log(values);
-
       await mutateAsync(values, {
         onSuccess: () => {
           form.reset();
