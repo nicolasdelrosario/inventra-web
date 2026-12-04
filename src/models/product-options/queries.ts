@@ -70,23 +70,16 @@ export function useUpdateProductOption() {
   });
 }
 
-export function useDeleteProductsOption() {
+export function useDeleteProductOptions() {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async (ids: string[]) => {
-      await Promise.all(
-        ids.map(async (id) => {
-          const res = await api.v1["product-options"]({ id }).delete();
-
-          if (res.error)
-            throw new Error(
-              getApiErrorMessage(res.error, "Error al eliminar opción")
-            );
-
-          return res.data;
-        })
-      );
+      const res = await api.v1["product-options"].bulk.delete({ ids });
+      if (res.error)
+        throw new Error(
+          getApiErrorMessage(res.error, "No se pudo eliminar la selección de opciones")
+        );
     },
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: ["product-options"] }),

@@ -248,6 +248,70 @@ test(
       }, companyA.id), /No se puede eliminar un valor usado por variantes/);
       await assert.rejects(ProductOptionsService.delete(optionA.id, companyA.id), /No se puede eliminar una opción usada por variantes/);
 
+      {
+        const { eq, inArray } = await import("drizzle-orm");
+        const addOption = (name: string) => ProductOptionsService.create(productA.id, {
+          name: `${name} ${marker}`,
+          values: ["uno", "dos"],
+        }, companyA.id);
+        const freeOption = await addOption("Free option");
+        const legacyOption = await addOption("Legacy option");
+        const legacyValue = legacyOption.values[0]!;
+        await db.insert(schema.variantValues).values({
+          companyId: companyB.id,
+          variantId: variantB.id,
+          optionValueId: legacyValue.id,
+        });
+        await assert.rejects(
+          ProductOptionsService.update(legacyOption.id, {
+            name: legacyOption.name,
+            values: [legacyOption.values[1]!.value],
+          }, companyA.id),
+          /No se puede eliminar un valor usado por variantes/
+        );
+        const mixedSelections = [
+          { blockedId: optionA.id, message: /usada por variantes/ },
+          { blockedId: legacyOption.id, message: /referencias incompatibles/ },
+          { blockedId: optionB.id, message: /no están disponibles/ },
+        ];
+        for (const { blockedId, message } of mixedSelections) {
+          const ids = [freeOption.id, blockedId];
+          await assert.rejects(ProductOptionsService.deleteMany(ids, companyA.id), message);
+          assert.equal((await db.select().from(schema.productOptions)
+            .where(inArray(schema.productOptions.id, ids))).length, 2);
+        }
+        assert.equal((await db.select().from(schema.variantValues)
+          .where(eq(schema.variantValues.optionValueId, legacyValue.id))).length, 1);
+        assert.equal((await ProductOptionsService.deleteMany(
+          [freeOption.id, freeOption.id.toUpperCase()], companyA.id
+        )).length, 1);
+        assert.equal((await db.select().from(schema.productOptionValues)
+          .where(eq(schema.productOptionValues.optionId, freeOption.id))).length, 0);
+
+        const firstRaceOption = await addOption("First race option");
+        const secondRaceOption = await addOption("Second race option");
+        const raceIds = [firstRaceOption.id, secondRaceOption.id];
+        const [createVariant, deleteOptions] = await Promise.allSettled([
+          ProductVariantsService.create(productA.id, {
+            sku: `race-option-${marker}`,
+            name: "Variant with a concurrently removed option",
+            costPriceCents: 1,
+            salePriceCents: 1,
+            isActive: true,
+            optionValueIds: [firstRaceOption.values[0]!.id],
+          }, companyA.id),
+          ProductOptionsService.deleteMany(raceIds, companyA.id),
+        ]);
+        assert.notEqual(createVariant.status, deleteOptions.status);
+        const optionsRemaining = await db.select().from(schema.productOptions)
+          .where(inArray(schema.productOptions.id, raceIds));
+        assert.equal(optionsRemaining.length, createVariant.status === "fulfilled" ? 2 : 0);
+        if (deleteOptions.status === "rejected")
+          assert.match(String(deleteOptions.reason), /usada por variantes/);
+        if (createVariant.status === "rejected")
+          assert.match(String(createVariant.reason), /Referencia no encontrada/);
+      }
+
       await assert.rejects(ProductsService.update(productA.id, updateProductSchema.parse({
         name: productA.name, sku: productA.sku, hasVariants: false, hasLots: true,
         minStock: 0, maxStock: 1, costPriceCents: 1, salePriceCents: 1, isActive: true,
@@ -317,6 +381,29 @@ test(
       assert.ok(association);
       await assert.rejects(ProductSuppliersService.update(association.id, updateProductSupplierSchema.parse({ supplierId: supplierB.id }), companyA.id), /Proveedor del producto no encontrado/);
       assert.equal((await db.select().from(schema.productSuppliers).where((await import("drizzle-orm")).eq(schema.productSuppliers.id, association.id)))[0]?.supplierId, supplierA.id);
+
+      {
+        const { eq } = await import("drizzle-orm");
+        const [spareSupplier] = await db.insert(schema.suppliers)
+          .values({ companyId: companyA.id, name: `Spare supplier ${marker}` })
+          .returning();
+        const localLink = await ProductSuppliersService.create(productA.id, { supplierId: spareSupplier!.id }, companyA.id);
+        const foreignLink = await ProductSuppliersService.create(productB.id, { supplierId: supplierB.id }, companyB.id);
+        for (const unavailableId of [randomUUID(), foreignLink.id]) {
+          await assert.rejects(
+            ProductSuppliersService.deleteMany([localLink.id, unavailableId], companyA.id),
+            /no están disponibles/
+          );
+          assert.equal((await db.select().from(schema.productSuppliers)
+            .where(eq(schema.productSuppliers.id, localLink.id))).length, 1);
+        }
+        assert.deepEqual((await ProductSuppliersService.deleteMany([localLink.id], companyA.id))
+          .map(({ id }) => id), [localLink.id]);
+        assert.equal((await db.select().from(schema.suppliers)
+          .where(eq(schema.suppliers.id, spareSupplier!.id))).length, 1);
+        assert.equal((await db.select().from(schema.productSuppliers)
+          .where(eq(schema.productSuppliers.id, foreignLink.id))).length, 1);
+      }
 
       const [movementA] = await db.insert(schema.movements).values({ companyId: companyA.id, type: MovementType.ENTRY, reason: MovementReason.PURCHASE }).returning();
       const [movementB] = await db.insert(schema.movements).values({ companyId: companyB.id, type: MovementType.ENTRY, reason: MovementReason.PURCHASE }).returning();

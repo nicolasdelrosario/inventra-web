@@ -66,34 +66,13 @@ export function useDeleteProductSuppliers() {
 
   return useMutation({
     mutationFn: async (ids: string[]) => {
-      await Promise.all(
-        ids.map((productSupplierId) =>
-          api.v1["product-suppliers"]({ id: productSupplierId }).delete()
-        )
-      );
+      const res = await api.v1["product-suppliers"].bulk.delete({ ids });
+      if (res.error)
+        throw new Error(
+          getApiErrorMessage(res.error, "No se pudo desvincular la selección de proveedores")
+        );
     },
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: ["product-suppliers"] }),
   });
 }
-
-// export function useDeleteProductSupplier(productId: string) {
-//   const queryClient = useQueryClient();
-
-//   return useMutation({
-//     mutationFn: async (id: string) => {
-//       const res = await api.v1
-//         .products({ id: productId })
-//         .suppliers({ supplierId: id })
-//         .delete();
-
-//       if (res.error)
-//         throw new Error(
-//           res.error.value?.message ?? "Error al eliminar proveedor"
-//         );
-//     },
-
-//     onSuccess: () =>
-//       queryClient.invalidateQueries({ queryKey: queryKey(productId) }),
-//   });
-// }

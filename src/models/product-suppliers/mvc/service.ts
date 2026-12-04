@@ -6,6 +6,7 @@ import {
   eq,
   getTableColumns,
   ilike,
+  inArray,
 } from "drizzle-orm";
 
 import { ServiceError } from "@/core/errors";
@@ -217,19 +218,36 @@ export abstract class ProductSuppliersService {
   }
 
   static async delete(productSupplierId: string, companyId: string) {
-    const [deleted] = await db
-      .delete(productSuppliers)
-      .where(
-        and(
-          eq(productSuppliers.id, productSupplierId),
-          eq(productSuppliers.companyId, companyId)
+    const [deleted] = await this.deleteMany([productSupplierId], companyId);
+    return deleted!;
+  }
+
+  static async deleteMany(ids: string[], companyId: string) {
+    const selectedIds = [...new Set(ids.map((id) => id.toLowerCase()))];
+    const scope = and(
+      eq(productSuppliers.companyId, companyId),
+      inArray(productSuppliers.id, selectedIds)
+    );
+    const notFound = selectedIds.length === 1
+      ? "Proveedor del producto no encontrado"
+      : "Uno o más vínculos de la selección no están disponibles.";
+
+    return db.transaction(async (tx) => {
+      const selected = await tx
+        .select({ id: productSuppliers.id })
+        .from(productSuppliers)
+        .innerJoin(
+          products,
+          and(eq(productSuppliers.productId, products.id), eq(products.companyId, companyId))
         )
-      )
-      .returning();
+        .where(scope)
+        .orderBy(asc(productSuppliers.id))
+        .for("update", { of: productSuppliers });
+      if (selected.length !== selectedIds.length) throw new ServiceError(notFound);
 
-    if (!deleted)
-      throw new ServiceError("Proveedor del producto no encontrado");
-
-    return deleted;
+      const deleted = await tx.delete(productSuppliers).where(scope).returning();
+      if (deleted.length !== selectedIds.length) throw new ServiceError(notFound);
+      return deleted;
+    });
   }
 }

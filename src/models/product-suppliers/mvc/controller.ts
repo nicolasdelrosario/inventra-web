@@ -3,7 +3,7 @@ import { ReasonPhrases, StatusCodes } from "http-status-codes";
 
 import { errorHandler } from "@/app/api/[[...slugs]]/error-handler";
 import { Permission } from "@/lib/rbac/permissions";
-import { idParamsSchema } from "@/lib/schemas";
+import { bulkDeleteIdsSchema, idParamsSchema } from "@/lib/schemas";
 import { ProductSuppliersService } from "@/models/product-suppliers/mvc/service";
 import {
   createProductSupplierSchema,
@@ -72,6 +72,23 @@ export const productSuppliersController = new Elysia({
     }
   )
 
+  .delete(
+    "/bulk",
+    async (ctx) => {
+      if (!ctx.session?.companyId)
+        return ctx.status(StatusCodes.UNAUTHORIZED, {
+          message: ReasonPhrases.UNAUTHORIZED,
+        });
+
+      await ProductSuppliersService.deleteMany(ctx.body.ids, ctx.session.companyId);
+      return ctx.status(StatusCodes.NO_CONTENT);
+    },
+    {
+      requirePermission: Permission.UPDATE_PRODUCT,
+      body: bulkDeleteIdsSchema,
+      detail: { summary: "Desvincular una selección de proveedores de productos" },
+    }
+  )
   .delete(
     "/:id",
     async (ctx) => {

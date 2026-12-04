@@ -7,9 +7,12 @@ import {
   getTableColumns,
   ilike,
   inArray,
+  isNotNull,
+  ne,
+  or,
 } from "drizzle-orm";
 
-import { ServiceError } from "@/core/errors";
+import { ConflictError, ServiceError } from "@/core/errors";
 import { filterColumns } from "@/lib/filter-columns";
 import { filterDateColumn } from "@/lib/filter-date-column";
 import {
@@ -264,12 +267,9 @@ export abstract class ProductOptionsService {
           .select({ id: variantValues.id })
           .from(variantValues)
           .where(
-            and(
-              eq(variantValues.companyId, companyId),
-              inArray(
-                variantValues.optionValueId,
-                valuesToDelete.map((value) => value.id)
-              )
+            inArray(
+              variantValues.optionValueId,
+              valuesToDelete.map((value) => value.id)
             )
           )
           .limit(1);
@@ -300,54 +300,74 @@ export abstract class ProductOptionsService {
   }
 
   static async delete(id: string, companyId: string) {
-    const [deleted] = await db.transaction(async (tx) => {
-      const [option] = await tx
-        .select({ productId: productOptions.productId })
+    const [deleted] = await this.deleteMany([id], companyId);
+    return deleted!;
+  }
+
+  static async deleteMany(ids: string[], companyId: string) {
+    const selectedIds = [...new Set(ids.map((id) => id.toLowerCase()))];
+    const optionScope = and(
+      eq(productOptions.companyId, companyId),
+      inArray(productOptions.id, selectedIds)
+    );
+    const notFound = selectedIds.length === 1
+      ? "Opción no encontrada"
+      : "Una o más opciones de la selección no están disponibles.";
+
+    return db.transaction(async (tx) => {
+      const parentIds = tx.select({ id: productOptions.productId })
         .from(productOptions)
-        .where(and(eq(productOptions.id, id), eq(productOptions.companyId, companyId)))
-        .limit(1);
-      if (!option) return [];
-      const [product] = await tx
+        .where(optionScope);
+      const lockedProducts = await tx
         .select({ id: products.id })
         .from(products)
-        .where(and(eq(products.id, option.productId), eq(products.companyId, companyId)))
+        .where(and(eq(products.companyId, companyId), inArray(products.id, parentIds)))
+        .orderBy(asc(products.id))
         .for("update");
-      if (!product) throw new ServiceError("Opción no encontrada");
 
-      const values = await tx
+      const scope = and(
+        optionScope,
+        inArray(productOptions.productId, lockedProducts.map(({ id }) => id))
+      );
+      const selected = await tx
+        .select({ id: productOptions.id })
+        .from(productOptions)
+        .where(scope)
+        .orderBy(asc(productOptions.id))
+        .for("update");
+      if (selected.length !== selectedIds.length) throw new ServiceError(notFound);
+
+      // Lock values before checking for references because both foreign keys can cascade.
+      const valueScope = inArray(productOptionValues.optionId, selectedIds);
+      await tx
         .select({ id: productOptionValues.id })
         .from(productOptionValues)
+        .where(valueScope)
+        .orderBy(asc(productOptionValues.id))
+        .for("update");
+
+      const [referenced] = await tx
+        .select({ id: productOptionValues.id })
+        .from(productOptionValues)
+        .leftJoin(variantValues, eq(variantValues.optionValueId, productOptionValues.id))
         .where(
           and(
-            eq(productOptionValues.optionId, id),
-            eq(productOptionValues.companyId, companyId)
+            valueScope,
+            or(ne(productOptionValues.companyId, companyId), isNotNull(variantValues.id))
           )
-        );
-      if (values.length) {
-        const [referenced] = await tx
-          .select({ id: variantValues.id })
-          .from(variantValues)
-          .where(
-            and(
-              eq(variantValues.companyId, companyId),
-              inArray(variantValues.optionValueId, values.map(({ id }) => id))
-            )
-          )
-          .limit(1);
-        if (referenced)
-          throw new ServiceError("No se puede eliminar una opción usada por variantes");
-      }
-
-      return tx
-        .delete(productOptions)
-        .where(
-          and(eq(productOptions.id, id), eq(productOptions.companyId, companyId))
         )
+        .limit(1);
+      if (referenced)
+        throw new ConflictError(
+          "No se puede eliminar una opción usada por variantes o con referencias incompatibles. Se conservó la selección."
+        );
+
+      const deleted = await tx
+        .delete(productOptions)
+        .where(scope)
         .returning();
+      if (deleted.length !== selectedIds.length) throw new ServiceError(notFound);
+      return deleted;
     });
-
-    if (!deleted) throw new ServiceError("Opción no encontrada");
-
-    return deleted;
   }
 }

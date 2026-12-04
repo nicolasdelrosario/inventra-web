@@ -3,7 +3,7 @@ import { ReasonPhrases, StatusCodes } from "http-status-codes";
 
 import { errorHandler } from "@/app/api/[[...slugs]]/error-handler";
 import { Permission } from "@/lib/rbac/permissions";
-import { idParamsSchema } from "@/lib/schemas";
+import { bulkDeleteIdsSchema, idParamsSchema } from "@/lib/schemas";
 import {
   createProductOptionSchema,
   updateProductOptionSchema,
@@ -99,6 +99,23 @@ export const productOptionsController = new Elysia({
     }
   )
 
+  .delete(
+    "/bulk",
+    async (ctx) => {
+      if (!ctx.session?.companyId)
+        return ctx.status(StatusCodes.UNAUTHORIZED, {
+          message: ReasonPhrases.UNAUTHORIZED,
+        });
+
+      await ProductOptionsService.deleteMany(ctx.body.ids, ctx.session.companyId);
+      return ctx.status(StatusCodes.NO_CONTENT);
+    },
+    {
+      requirePermission: Permission.DELETE_VARIANT,
+      body: bulkDeleteIdsSchema,
+      detail: { summary: "Eliminar una selección de opciones de producto" },
+    }
+  )
   .delete(
     "/:id",
     async (ctx) => {
