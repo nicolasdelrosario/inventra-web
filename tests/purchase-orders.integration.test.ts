@@ -155,6 +155,7 @@ test(
         const input = createPurchaseOrderSchema.parse({
           supplierId,
           warehouseId,
+          expectedDate: "2026-12-04T07:45:00.000Z",
           items: [
             {
               productId,
@@ -169,6 +170,7 @@ test(
           companyId,
           userId
         );
+        assert.equal(order.expectedDate?.toISOString(), "2026-12-04T00:00:00.000Z");
         await PurchaseOrdersService.send(order.id, companyId);
         return order.id;
       }

@@ -38,9 +38,8 @@ import {
 import { useAdvancedTableFilters } from "@/hooks/use-advanced-table-filters";
 import { getDefaultFilterOperator, getFilterOperators } from "@/lib/data-table";
 import { valueForOperator } from "@/lib/filter-values";
-import { formatDate } from "@/lib/format";
 import { generateId } from "@/lib/id";
-import { parseTableFilterDate, serializeTableFilterDate } from "@/lib/table-filter-date";
+import { formatTableFilterDate, parseTableFilterDate, serializeTableFilterDate } from "@/lib/table-filter-date";
 import { cn } from "@/lib/utils";
 import type { ExtendedColumnFilter, FilterOperator } from "@/types/data-table";
 
@@ -491,7 +490,7 @@ function FilterValueSelector<TData>({
   value,
   onSelect,
 }: FilterValueSelectorProps<TData>) {
-  const { variant = "text", calendarDate } = column.columnDef.meta ?? {};
+  const { variant = "text" } = column.columnDef.meta ?? {};
 
   switch (variant) {
     case "boolean":
@@ -535,8 +534,8 @@ function FilterValueSelector<TData>({
           autoFocus
           captionLayout="dropdown"
           mode="single"
-          selected={parseTableFilterDate(value, calendarDate)}
-          onSelect={(date) => onSelect(String(serializeTableFilterDate(date, calendarDate) ?? ""))}
+          selected={parseTableFilterDate(value)}
+          onSelect={(date) => onSelect(String(serializeTableFilterDate(date) ?? ""))}
         />
       );
 
@@ -784,9 +783,8 @@ function onFilterInputRender<TData>({
       const inputListboxId = `${inputId}-listbox`;
 
       const [from, to] = Array.isArray(filter.value) ? filter.value : [filter.value];
-      const calendarDate = column.columnDef.meta?.calendarDate;
-      const startDate = parseTableFilterDate(from, calendarDate);
-      const endDate = parseTableFilterDate(to, calendarDate);
+      const startDate = parseTableFilterDate(from);
+      const endDate = parseTableFilterDate(to);
 
       const isSameDate =
         startDate &&
@@ -795,9 +793,9 @@ function onFilterInputRender<TData>({
 
       const displayValue =
         filter.operator === "isBetween" && startDate && endDate && !isSameDate
-          ? `${formatDate(startDate, { month: "short" })} - ${formatDate(endDate, { month: "short" })}`
+          ? `${formatTableFilterDate(startDate)} - ${formatTableFilterDate(endDate)}`
           : startDate || endDate
-            ? formatDate(startDate ?? endDate, { month: "short" })
+            ? formatTableFilterDate(startDate ?? endDate)
             : "Selecciona una fecha...";
 
       return (
@@ -832,8 +830,8 @@ function onFilterInputRender<TData>({
                   onFilterUpdate(filter.filterId, {
                     value: date
                       ? [
-                          String(serializeTableFilterDate(date.from, calendarDate) ?? ""),
-                          String(serializeTableFilterDate(date.to, calendarDate) ?? ""),
+                          String(serializeTableFilterDate(date.from) ?? ""),
+                          String(serializeTableFilterDate(date.to) ?? ""),
                         ]
                       : [],
                   });
@@ -847,7 +845,7 @@ function onFilterInputRender<TData>({
                 selected={startDate}
                 onSelect={(date) => {
                   onFilterUpdate(filter.filterId, {
-                    value: String(serializeTableFilterDate(date, calendarDate) ?? ""),
+                    value: String(serializeTableFilterDate(date) ?? ""),
                   });
                 }}
               />

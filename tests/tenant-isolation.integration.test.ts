@@ -153,6 +153,32 @@ test(
       const [productA] = await db.insert(schema.products).values({ name: `Product A ${marker}`, sku: `a-${marker}`, companyId: companyA.id }).returning();
       const [productB] = await db.insert(schema.products).values({ name: `Product B ${marker}`, sku: `b-${marker}`, companyId: companyB.id }).returning();
       assert.ok(categoryA && categoryB && unitA && tagB && supplierA && supplierB && warehouseA && warehouseA2 && warehouseB && productA && productB);
+      {
+        const dateName = `Calendar ${marker}`;
+        const seeded = await client.query(
+          "insert into products (company_id, name, sku, created_at) select $1, $2, $3 || n::text, created_at::timestamptz from unnest($4::text[]) with ordinality as dates(created_at, n) returning id, sku",
+          [companyA.id, dateName, `calendar-${marker}-`, [
+            "2026-12-03T04:59:59.999999Z", "2026-12-03T05:00:00.000Z",
+            "2026-12-04T04:59:59.999999Z", "2026-12-04T05:00:00.000Z",
+          ]]
+        );
+        const day = String(Date.UTC(2026, 11, 3));
+        const expected = seeded.rows.filter(({ sku }) => /-[23]$/.test(sku)).map(({ id }) => id).sort();
+        const basic = productsSearchParamsCache.parse({ name: dateName, createdAt: `${day},${day}` });
+        assert.deepEqual((await ProductsService.getAll(basic, companyA.id)).data.map(({ id }) => id).sort(), expected);
+        for (const filterFlag of ["advancedFilters", "commandFilters"]) {
+          const filters = [
+            { id: "name", variant: "text", operator: "iLike", value: dateName, filterId: "date-name" },
+            { id: "createdAt", variant: "dateRange", operator: "eq", value: day, filterId: "date-range" },
+          ];
+          const search = productsSearchParamsCache.parse({ filterFlag, filters: JSON.stringify(filters) });
+          assert.deepEqual((await ProductsService.getAll(search, companyA.id)).data.map(({ id }) => id).sort(), expected);
+          filters[1] = { ...filters[1]!, operator: "isEmpty", value: "" };
+          const empty = productsSearchParamsCache.parse({ filterFlag, filters: JSON.stringify(filters) });
+          assert.deepEqual((await ProductsService.getAll(empty, companyA.id)).data, []);
+        }
+        await client.query("delete from products where company_id=$1 and name=$2", [companyA.id, dateName]);
+      }
       assert.ok((await SuppliersService.get(companyA.id)).every((supplier) => supplier.companyId === companyA.id));
       assert.ok((await TagsService.get(companyA.id)).every((tag) => tag.companyId === companyA.id));
       assert.ok((await UnitsOfMeasureService.get(companyA.id)).every((unit) => unit.companyId === companyA.id));

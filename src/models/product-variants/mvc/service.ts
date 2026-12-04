@@ -13,6 +13,7 @@ import {
 
 import { ConflictError, ServiceError } from "@/core/errors";
 import { filterColumns, parseNumericFilter } from "@/lib/filter-columns";
+import { filterDateColumn } from "@/lib/filter-date-column";
 import {
   BulkCreateProductVariantsSchema,
   CreateProductVariantSchema,
@@ -167,16 +168,7 @@ export abstract class ProductVariantsService {
               )
             : undefined,
 
-          input.createdAt.length > 0
-            ? and(
-                input.createdAt[0]
-                  ? gte(productVariants.createdAt, new Date(input.createdAt[0]))
-                  : undefined,
-                input.createdAt[1]
-                  ? lte(productVariants.createdAt, new Date(input.createdAt[1]))
-                  : undefined
-              )
-            : undefined
+          filterDateColumn(productVariants.createdAt, "isBetween", input.createdAt)
         );
 
     const columns = getTableColumns(productVariants);

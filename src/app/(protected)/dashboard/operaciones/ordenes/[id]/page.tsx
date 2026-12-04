@@ -9,6 +9,7 @@ import {
 } from "@/core/constants";
 import { ServiceError } from "@/core/errors";
 import { verifySession } from "@/lib/dal";
+import { formatDate } from "@/lib/format";
 import { Permission } from "@/lib/rbac/permissions";
 import { hasPermission } from "@/lib/rbac/roles";
 import { EntityAttachments } from "@/models/attachments/components/entity-attachments";
@@ -72,7 +73,7 @@ export default async function PurchaseOrderDetailPage({ params }: Props) {
           </p>
           <p>
             <strong>Fecha esperada:</strong>{" "}
-            {order.expectedDate?.toLocaleDateString() ?? "—"}
+            {formatDate(order.expectedDate, { timeZone: "UTC" }) || "—"}
           </p>
           {order.notes && (
             <p>

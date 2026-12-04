@@ -12,8 +12,11 @@ import {
   getDefaultClassNames,
   type Locale,
 } from "react-day-picker";
+import { es } from "react-day-picker/locale";
 
 import { Button, buttonVariants } from "@/components/ui/button";
+import { limaCalendarDate } from "@/lib/lima-calendar";
+import { parseTableFilterDate } from "@/lib/table-filter-date";
 import { cn } from "@/lib/utils";
 
 function Calendar({
@@ -22,7 +25,8 @@ function Calendar({
   showOutsideDays = true,
   captionLayout = "label",
   buttonVariant = "ghost",
-  locale,
+  locale = es,
+  today = parseTableFilterDate(limaCalendarDate().getTime()),
   formatters,
   components,
   ...props
@@ -42,6 +46,7 @@ function Calendar({
       )}
       captionLayout={captionLayout}
       locale={locale}
+      today={today}
       formatters={{
         formatMonthDropdown: (date) =>
           date.toLocaleString(locale?.code, { month: "short" }),

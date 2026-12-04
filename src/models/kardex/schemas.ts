@@ -1,7 +1,6 @@
 import {
   createSearchParamsCache,
   parseAsArrayOf,
-  parseAsInteger,
   parseAsString,
   parseAsStringEnum,
 } from "nuqs/server";
@@ -50,7 +49,7 @@ export const kardexSearchParamsCache = createSearchParamsCache({
 
   movementId: parseAsArrayOf(parseAsString).withDefault([]),
 
-  createdAt: parseAsArrayOf(parseAsInteger).withDefault([]),
+  createdAt: parseAsArrayOf(parseAsString).withDefault([]),
 
   filters: getFiltersStateParser().withDefault([]),
 

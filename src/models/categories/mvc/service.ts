@@ -5,16 +5,15 @@ import {
   desc,
   eq,
   getTableColumns,
-  gte,
   ilike,
   inArray,
-  lte,
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import { TagEntityType } from "@/core/constants";
 import { ServiceError } from "@/core/errors";
 import { filterColumns } from "@/lib/filter-columns";
+import { filterDateColumn } from "@/lib/filter-date-column";
 import {
   CreateCategorySchema,
   GetCategoriesSchema,
@@ -93,30 +92,7 @@ export abstract class CategoriesService {
               )
             : undefined,
 
-          input.createdAt.length > 0
-            ? and(
-                input.createdAt[0]
-                  ? gte(
-                      categories.createdAt,
-                      (() => {
-                        const date = new Date(input.createdAt[0]);
-                        date.setHours(0, 0, 0, 0);
-                        return date;
-                      })()
-                    )
-                  : undefined,
-                input.createdAt[1]
-                  ? lte(
-                      categories.createdAt,
-                      (() => {
-                        const date = new Date(input.createdAt[1]);
-                        date.setHours(23, 59, 59, 999);
-                        return date;
-                      })()
-                    )
-                  : undefined
-              )
-            : undefined
+          filterDateColumn(categories.createdAt, "isBetween", input.createdAt)
         );
 
     const columns = getTableColumns(categories);

@@ -4,6 +4,7 @@ import { Shell } from "@/components/shell";
 import { Button } from "@/components/ui/button";
 import { PURCHASE_ORDER_STATUSES_LABEL } from "@/core/constants";
 import { verifySession } from "@/lib/dal";
+import { formatDate } from "@/lib/format";
 import { Permission } from "@/lib/rbac/permissions";
 import { hasPermission } from "@/lib/rbac/roles";
 import { PurchaseOrderForm } from "@/models/purchase-orders/components/purchase-order-form";
@@ -45,7 +46,7 @@ export default async function PurchaseOrdersPage() {
                     {PURCHASE_ORDER_STATUSES_LABEL[order.status]}
                   </td>
                   <td className="p-3">
-                    {order.createdAt.toLocaleDateString()}
+                    {formatDate(order.createdAt)}
                   </td>
                   <td className="p-3 text-right">
                     <Button asChild size="sm" variant="outline">

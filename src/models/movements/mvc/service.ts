@@ -5,9 +5,7 @@ import {
   desc,
   eq,
   getTableColumns,
-  gte,
   inArray,
-  lte,
   sql,
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -15,6 +13,7 @@ import { alias } from "drizzle-orm/pg-core";
 import { MovementType } from "@/core/constants";
 import { ServiceError } from "@/core/errors";
 import { filterColumns } from "@/lib/filter-columns";
+import { filterDateColumn } from "@/lib/filter-date-column";
 import { solesToCents } from "@/lib/money";
 import { writeAuditEvent } from "@/models/audit/mvc/service";
 import { enforceDemoQuota } from "@/models/demo/quotas";
@@ -103,31 +102,7 @@ export abstract class MovementsService {
             ? inArray(movements.responsibleUserId, input.responsibleUserId)
             : undefined,
 
-          input.createdAt.length > 0
-            ? and(
-                input.createdAt[0]
-                  ? gte(
-                      movements.createdAt,
-                      (() => {
-                        const date = new Date(input.createdAt[0]);
-                        date.setHours(0, 0, 0, 0);
-                        return date;
-                      })()
-                    )
-                  : undefined,
-
-                input.createdAt[1]
-                  ? lte(
-                      movements.createdAt,
-                      (() => {
-                        const date = new Date(input.createdAt[1]);
-                        date.setHours(23, 59, 59, 999);
-                        return date;
-                      })()
-                    )
-                  : undefined
-              )
-            : undefined
+          filterDateColumn(movements.createdAt, "isBetween", input.createdAt)
         );
 
     const columns = getTableColumns(movements);

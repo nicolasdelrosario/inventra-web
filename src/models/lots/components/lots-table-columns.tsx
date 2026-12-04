@@ -168,7 +168,6 @@ export function getLotsTableColumns({
       meta: {
         label: "Fecha fabricación",
         variant: "dateRange",
-        calendarDate: true,
         icon: CalendarIcon,
       },
       enableColumnFilter: true,
@@ -187,7 +186,6 @@ export function getLotsTableColumns({
       meta: {
         label: "Fecha vencimiento",
         variant: "dateRange",
-        calendarDate: true,
         icon: CalendarIcon,
       },
       enableColumnFilter: true,
@@ -199,7 +197,7 @@ export function getLotsTableColumns({
       header: ({ column }) => (
         <DataTableColumnHeader column={column} label="Creado" />
       ),
-      cell: ({ cell }) => formatDate(cell.getValue<Date>(), { timeZone: "America/Lima" }),
+      cell: ({ cell }) => formatDate(cell.getValue<Date>()),
       meta: {
         label: "Creado",
         variant: "dateRange",

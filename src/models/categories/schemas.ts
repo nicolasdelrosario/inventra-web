@@ -1,7 +1,6 @@
 import {
   createSearchParamsCache,
   parseAsArrayOf,
-  parseAsInteger,
   parseAsString,
   parseAsStringEnum,
 } from "nuqs/server";
@@ -28,7 +27,7 @@ export const categoriesSearchParamsCache = createSearchParamsCache({
   name: parseAsString.withDefault(""),
   description: parseAsString.withDefault(""),
   parentName: parseAsString.withDefault(""),
-  createdAt: parseAsArrayOf(parseAsInteger).withDefault([]),
+  createdAt: parseAsArrayOf(parseAsString).withDefault([]),
   isActive: parseAsStringEnum(["true", "false"]).withDefault("true"),
   parentId: parseAsString.withDefault(""),
   // advanced filter

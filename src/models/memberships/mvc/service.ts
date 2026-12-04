@@ -6,10 +6,8 @@ import {
   count,
   desc,
   eq,
-  gte,
   ilike,
   inArray,
-  lte,
   or,
 } from "drizzle-orm";
 
@@ -17,6 +15,7 @@ import { UserRole } from "@/core/constants";
 import { ServiceError } from "@/core/errors";
 import type { Session } from "@/core/session";
 import { filterColumns } from "@/lib/filter-columns";
+import { filterDateColumn } from "@/lib/filter-date-column";
 import {
   canGrantRole,
   preservesActiveAdministrator,
@@ -204,16 +203,8 @@ export abstract class MembershipsService {
           input.isActive
             ? eq(memberships.isActive, input.isActive === "true")
             : undefined,
-          input.createdAt.length
-            ? and(
-                input.createdAt[0]
-                  ? gte(users.createdAt, new Date(input.createdAt[0]))
-                  : undefined,
-                input.createdAt[1]
-                  ? lte(users.createdAt, new Date(input.createdAt[1]))
-                  : undefined
-              )
-            : undefined
+          filterDateColumn(memberships.createdAt, "isBetween", input.joinedAt),
+          filterDateColumn(users.createdAt, "isBetween", input.createdAt)
         );
     const orderBy = input.sort.length
       ? input.sort.map(({ id, desc: descending }) => {

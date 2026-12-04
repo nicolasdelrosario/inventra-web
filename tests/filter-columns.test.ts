@@ -4,6 +4,7 @@ import test from "node:test";
 import { PgDialect } from "drizzle-orm/pg-core";
 
 import { filterColumns } from "../src/lib/filter-columns";
+import { formatDate } from "../src/lib/format";
 import { parseTableFilterDate, serializeTableFilterDate } from "../src/lib/table-filter-date";
 import { lotsSearchParamsCache } from "../src/models/lots/schemas";
 import { productVariantsSearchParamsCache } from "../src/models/product-variants/schemas";
@@ -178,12 +179,17 @@ test("basic quantity range parsers retain a zero and an absent lower bound", asy
   assert.deepEqual(lots.currentQuantity, ["", "0"]);
 });
 
-test("a date-only table filter preserves the calendar day across time zones", async () => {
+test("a table filter preserves the calendar day across time zones", async () => {
   const localDate = new Date(2026, 11, 3);
   const dateKey = Date.UTC(2026, 11, 3);
-  assert.equal(serializeTableFilterDate(localDate, true), dateKey);
-  assert.equal(parseTableFilterDate(dateKey, true)?.getTime(), localDate.getTime());
-  assert.equal(serializeTableFilterDate(localDate), localDate.getTime());
+  assert.equal(serializeTableFilterDate(localDate), dateKey);
+  assert.equal(parseTableFilterDate(dateKey)?.getTime(), localDate.getTime());
   const upperOnly = await lotsSearchParamsCache.parse({ expirationDate: `,${dateKey}` });
   assert.deepEqual(upperOnly.expirationDate, ["", String(dateKey)]);
+  const timestampUpperOnly = await productsSearchParamsCache.parse({ createdAt: `,${dateKey}` });
+  assert.deepEqual(timestampUpperOnly.createdAt, ["", String(dateKey)]);
+  assert.equal(
+    formatDate(new Date("2026-12-04T04:59:59.999Z")),
+    formatDate(new Date(dateKey), { timeZone: "UTC" })
+  );
 });

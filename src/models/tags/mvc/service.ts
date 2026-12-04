@@ -5,14 +5,13 @@ import {
   desc,
   eq,
   getTableColumns,
-  gte,
   ilike,
   inArray,
-  lte,
 } from "drizzle-orm";
 
 import { ServiceError } from "@/core/errors";
 import { filterColumns } from "@/lib/filter-columns";
+import { filterDateColumn } from "@/lib/filter-date-column";
 import {
   CreateTagSchema,
   GetTagsSchema,
@@ -58,31 +57,7 @@ export abstract class TagsService {
             ? eq(tags.isActive, input.isActive === "true")
             : undefined,
 
-          input.createdAt.length > 0
-            ? and(
-                input.createdAt[0]
-                  ? gte(
-                      tags.createdAt,
-                      (() => {
-                        const date = new Date(input.createdAt[0]);
-                        date.setHours(0, 0, 0, 0);
-                        return date;
-                      })()
-                    )
-                  : undefined,
-
-                input.createdAt[1]
-                  ? lte(
-                      tags.createdAt,
-                      (() => {
-                        const date = new Date(input.createdAt[1]);
-                        date.setHours(23, 59, 59, 999);
-                        return date;
-                      })()
-                    )
-                  : undefined
-              )
-            : undefined
+          filterDateColumn(tags.createdAt, "isBetween", input.createdAt)
         );
 
     const columns = getTableColumns(tags);

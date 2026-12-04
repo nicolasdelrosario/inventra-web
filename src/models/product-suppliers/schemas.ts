@@ -1,7 +1,6 @@
 import {
   createSearchParamsCache,
   parseAsArrayOf,
-  parseAsInteger,
   parseAsString,
   parseAsStringEnum,
 } from "nuqs/server";
@@ -29,7 +28,7 @@ export const productSuppliersSearchParamsCache = createSearchParamsCache({
   supplierSku: parseAsString.withDefault(""),
   leadTimeDays: parseAsString.withDefault(""),
   lastPriceCents: parseAsString.withDefault(""),
-  createdAt: parseAsArrayOf(parseAsInteger).withDefault([]),
+  createdAt: parseAsArrayOf(parseAsString).withDefault([]),
   filters: getFiltersStateParser().withDefault([]),
   joinOperator: parseAsStringEnum(["and", "or"]).withDefault("and"),
 });

@@ -1,4 +1,5 @@
 import { DEFAULT_LOCALE } from "@/core/constants";
+import { LIMA_TIME_ZONE } from "@/lib/lima-calendar";
 
 function isValidDate(value: unknown): value is Date {
   return value instanceof Date && !Number.isNaN(value.getTime());
@@ -13,7 +14,7 @@ export function formatDate(
   date: Date | string | number | null | undefined,
   opts?: Intl.DateTimeFormatOptions
 ): string {
-  if (!date) return "";
+  if (date == null) return "";
 
   const parsed = parseDate(date);
   if (!parsed) return "";
@@ -22,6 +23,7 @@ export function formatDate(
     year: "numeric",
     month: "short",
     day: "numeric",
+    timeZone: LIMA_TIME_ZONE,
     ...opts,
   }).format(parsed);
 }

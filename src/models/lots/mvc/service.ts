@@ -13,8 +13,8 @@ import {
 
 import { ConflictError, ServiceError } from "@/core/errors";
 import { filterColumns, parseNumericFilter } from "@/lib/filter-columns";
+import { filterDateColumn } from "@/lib/filter-date-column";
 import { idParamsSchema } from "@/lib/schemas";
-import { filterLotDate } from "@/models/lots/date-filters";
 import {
   CreateLotSchema,
   GetLotsSchema,
@@ -58,7 +58,7 @@ export abstract class LotsService {
       joinOperator: input.joinOperator,
       resolveFilter: (filter) => {
         if (filter.id === "manufactureDate" || filter.id === "expirationDate") {
-          return filterLotDate(lots[filter.id], filter.operator, filter.value) ?? null;
+          return filterDateColumn(lots[filter.id], filter.operator, filter.value, "calendarDate") ?? null;
         }
       },
       relatedColumns: {
@@ -77,8 +77,9 @@ export abstract class LotsService {
             ? ilike(lots.lotNumber, `%${input.lotNumber}%`)
             : undefined,
 
-          filterLotDate(lots.manufactureDate, "isBetween", input.manufactureDate),
-          filterLotDate(lots.expirationDate, "isBetween", input.expirationDate),
+          filterDateColumn(lots.manufactureDate, "isBetween", input.manufactureDate, "calendarDate"),
+          filterDateColumn(lots.expirationDate, "isBetween", input.expirationDate, "calendarDate"),
+          filterDateColumn(lots.createdAt, "isBetween", input.createdAt),
 
           input.initialQuantity.length > 0
             ? and(

@@ -19,9 +19,8 @@ import {
   type Table,
 } from "drizzle-orm";
 
-import { LIMA_TIME_ZONE } from "@/lib/lima-calendar";
+import { filterDateColumn } from "@/lib/filter-date-column";
 import { solesToCents } from "@/lib/money";
-import { getRelativeDateRange } from "@/lib/relative-date-filter";
 import { isEmpty } from "@/server/db/utils";
 import type { ExtendedColumnFilter, JoinOperator } from "@/types/data-table";
 
@@ -62,6 +61,12 @@ export function filterColumns<T extends Table>({
         ? relatedColumns[filter.id]!
         : getColumn(table, filter.id);
 
+    if (filter.variant === "date" || filter.variant === "dateRange") {
+      return column.dataType === "date"
+        ? filterDateColumn(column, filter.operator, filter.value)
+        : sql`false`;
+    }
+
     switch (filter.operator) {
       case "iLike":
         return filter.variant === "text" && typeof filter.value === "string"
@@ -89,13 +94,6 @@ export function filterColumns<T extends Table>({
         if (column.dataType === "boolean" && typeof filter.value === "string") {
           return eq(column, filter.value === "true");
         }
-        if (filter.variant === "date" || filter.variant === "dateRange") {
-          const date = new Date(Number(filter.value));
-          date.setHours(0, 0, 0, 0);
-          const end = new Date(date);
-          end.setHours(23, 59, 59, 999);
-          return and(gte(column, date), lte(column, end));
-        }
         return eq(column, filter.value);
 
       case "ne":
@@ -113,13 +111,6 @@ export function filterColumns<T extends Table>({
         }
         if (column.dataType === "boolean" && typeof filter.value === "string") {
           return ne(column, filter.value === "true");
-        }
-        if (filter.variant === "date" || filter.variant === "dateRange") {
-          const date = new Date(Number(filter.value));
-          date.setHours(0, 0, 0, 0);
-          const end = new Date(date);
-          end.setHours(23, 59, 59, 999);
-          return or(lt(column, date), gt(column, end));
         }
         return ne(column, filter.value);
 
@@ -143,16 +134,7 @@ export function filterColumns<T extends Table>({
           const isPriceColumn = filter.id.toLowerCase().includes("price");
           return lt(column, parseNumericFilter(filter.value, isPriceColumn));
         }
-        return filter.variant === "date" && typeof filter.value === "string"
-          ? lt(
-              column,
-              (() => {
-                const date = new Date(Number(filter.value));
-                date.setHours(23, 59, 59, 999);
-                return date;
-              })()
-            )
-          : undefined;
+        return undefined;
 
       case "lte":
         if (
@@ -162,16 +144,7 @@ export function filterColumns<T extends Table>({
           const isPriceColumn = filter.id.toLowerCase().includes("price");
           return lte(column, parseNumericFilter(filter.value, isPriceColumn));
         }
-        return filter.variant === "date" && typeof filter.value === "string"
-          ? lte(
-              column,
-              (() => {
-                const date = new Date(Number(filter.value));
-                date.setHours(23, 59, 59, 999);
-                return date;
-              })()
-            )
-          : undefined;
+        return undefined;
 
       case "gt":
         if (
@@ -181,16 +154,7 @@ export function filterColumns<T extends Table>({
           const isPriceColumn = filter.id.toLowerCase().includes("price");
           return gt(column, parseNumericFilter(filter.value, isPriceColumn));
         }
-        return filter.variant === "date" && typeof filter.value === "string"
-          ? gt(
-              column,
-              (() => {
-                const date = new Date(Number(filter.value));
-                date.setHours(0, 0, 0, 0);
-                return date;
-              })()
-            )
-          : undefined;
+        return undefined;
 
       case "gte":
         if (
@@ -200,16 +164,7 @@ export function filterColumns<T extends Table>({
           const isPriceColumn = filter.id.toLowerCase().includes("price");
           return gte(column, parseNumericFilter(filter.value, isPriceColumn));
         }
-        return filter.variant === "date" && typeof filter.value === "string"
-          ? gte(
-              column,
-              (() => {
-                const date = new Date(Number(filter.value));
-                date.setHours(0, 0, 0, 0);
-                return date;
-              })()
-            )
-          : undefined;
+        return undefined;
 
       case "isBetween":
         if (
@@ -217,34 +172,6 @@ export function filterColumns<T extends Table>({
           (!Array.isArray(filter.value) || filter.value.length !== 2)
         ) {
           throw new Error("Rango numérico de filtro inválido");
-        }
-        if (
-          (filter.variant === "date" || filter.variant === "dateRange") &&
-          Array.isArray(filter.value) &&
-          filter.value.length === 2
-        ) {
-          return and(
-            filter.value[0]
-              ? gte(
-                  column,
-                  (() => {
-                    const date = new Date(Number(filter.value[0]));
-                    date.setHours(0, 0, 0, 0);
-                    return date;
-                  })()
-                )
-              : undefined,
-            filter.value[1]
-              ? lte(
-                  column,
-                  (() => {
-                    const date = new Date(Number(filter.value[1]));
-                    date.setHours(23, 59, 59, 999);
-                    return date;
-                  })()
-                )
-              : undefined
-          );
         }
 
         if (
@@ -282,16 +209,8 @@ export function filterColumns<T extends Table>({
         }
         return undefined;
 
-      case "isRelativeToToday": {
-        const range = getRelativeDateRange(filter.value);
-        if (!range || column.dataType !== "date") return sql`false`;
-        const startDay = range.start.toISOString().slice(0, 10);
-        const endDay = range.end.toISOString().slice(0, 10);
-        return and(
-          gte(column, sql`(${startDay}::date::timestamp AT TIME ZONE ${LIMA_TIME_ZONE})`),
-          lt(column, sql`(${endDay}::date::timestamp AT TIME ZONE ${LIMA_TIME_ZONE})`)
-        );
-      }
+      case "isRelativeToToday":
+        return sql`false`;
 
       case "isEmpty":
         return isEmpty(column);

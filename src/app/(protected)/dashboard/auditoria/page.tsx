@@ -1,5 +1,6 @@
 import { Shell } from "@/components/shell";
 import { verifySession } from "@/lib/dal";
+import { formatDate } from "@/lib/format";
 import { Permission } from "@/lib/rbac/permissions";
 import {
   AUDIT_PAGE_SIZE,
@@ -36,7 +37,9 @@ export default async function AuditPage({ searchParams }: Props) {
             <table className="w-full text-left">
               <thead><tr>{["Fecha", "Actor", "Acción", "Entidad", "ID", "Antes", "Después"].map((label) => <th className="border-b p-2" key={label}>{label}</th>)}</tr></thead>
               <tbody>{rows!.rows.map((event) => <tr key={event.id}>
-                <td className="border-b p-2">{event.createdAt.toLocaleString()}</td>
+                <td className="border-b p-2">{formatDate(event.createdAt, {
+                  hour: "2-digit", minute: "2-digit", second: "2-digit",
+                })}</td>
                 <td className="border-b p-2">{event.actorType === "system" ? "Sistema" : event.actorId}</td>
                 <td className="border-b p-2">{event.action}</td>
                 <td className="border-b p-2">{event.entityType}</td>

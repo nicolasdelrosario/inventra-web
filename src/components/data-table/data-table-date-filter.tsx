@@ -13,8 +13,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Separator } from "@/components/ui/separator";
-import { formatDate } from "@/lib/format";
-import { parseTableFilterDate, serializeTableFilterDate } from "@/lib/table-filter-date";
+import { formatTableFilterDate, parseTableFilterDate, serializeTableFilterDate } from "@/lib/table-filter-date";
 
 type DateSelection = Date[] | DateRange;
 
@@ -55,7 +54,7 @@ export function DataTableDateFilter<TData>({
   multiple,
 }: DataTableDateFilterProps<TData>) {
   const columnFilterValue = column.getFilterValue();
-  const calendarDate = column.columnDef.meta?.calendarDate;
+  const triggerRef = React.useRef<HTMLButtonElement>(null);
 
   const selectedDates = React.useMemo<DateSelection>(() => {
     if (!columnFilterValue) {
@@ -65,15 +64,15 @@ export function DataTableDateFilter<TData>({
     if (multiple) {
       const timestamps = parseColumnFilterValue(columnFilterValue);
       return {
-        from: parseTableFilterDate(timestamps[0], calendarDate),
-        to: parseTableFilterDate(timestamps[1], calendarDate),
+        from: parseTableFilterDate(timestamps[0]),
+        to: parseTableFilterDate(timestamps[1]),
       };
     }
 
     const timestamps = parseColumnFilterValue(columnFilterValue);
-    const date = parseTableFilterDate(timestamps[0], calendarDate);
+    const date = parseTableFilterDate(timestamps[0]);
     return date ? [date] : [];
-  }, [calendarDate, columnFilterValue, multiple]);
+  }, [columnFilterValue, multiple]);
 
   const onSelect = React.useCallback(
     (date: Date | DateRange | undefined) => {
@@ -83,24 +82,16 @@ export function DataTableDateFilter<TData>({
       }
 
       if (multiple && !("getTime" in date)) {
-        const from = serializeTableFilterDate(date.from, calendarDate);
-        const to = serializeTableFilterDate(date.to, calendarDate);
+        const from = serializeTableFilterDate(date.from);
+        const to = serializeTableFilterDate(date.to);
         column.setFilterValue(from !== undefined || to !== undefined
           ? [String(from ?? ""), String(to ?? "")]
           : undefined);
       } else if (!multiple && "getTime" in date) {
-        column.setFilterValue(serializeTableFilterDate(date, calendarDate));
+        column.setFilterValue(serializeTableFilterDate(date));
       }
     },
-    [calendarDate, column, multiple]
-  );
-
-  const onReset = React.useCallback(
-    (event: React.MouseEvent) => {
-      event.stopPropagation();
-      column.setFilterValue(undefined);
-    },
-    [column]
+    [column, multiple]
   );
 
   const hasValue = React.useMemo(() => {
@@ -114,10 +105,10 @@ export function DataTableDateFilter<TData>({
 
   const formatDateRange = React.useCallback((range: DateRange) => {
     if (!range.from && !range.to) return "";
-    if (range.from && range.to) {
-      return `${formatDate(range.from)} - ${formatDate(range.to)}`;
+    if (range.from && range.to && range.from.getTime() !== range.to.getTime()) {
+      return `${formatTableFilterDate(range.from)} - ${formatTableFilterDate(range.to)}`;
     }
-    return formatDate(range.from ?? range.to);
+    return formatTableFilterDate(range.from ?? range.to);
   }, []);
 
   const label = React.useMemo(() => {
@@ -149,7 +140,7 @@ export function DataTableDateFilter<TData>({
 
     const hasSelectedDate = selectedDates.length > 0;
     const dateText = hasSelectedDate
-      ? formatDate(selectedDates[0])
+      ? formatTableFilterDate(selectedDates[0])
       : "Seleccionar fecha";
 
     return (
@@ -169,53 +160,49 @@ export function DataTableDateFilter<TData>({
   }, [selectedDates, multiple, formatDateRange, title]);
 
   return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <Button
-          variant="outline"
-          size="sm"
-          className="border-dashed font-normal"
-        >
-          {hasValue ? (
-            <div
-              role="button"
-              aria-label={`Limpiar filtro de ${title}`}
-              tabIndex={0}
-              onClick={onReset}
-              className="rounded-sm opacity-70 transition-opacity hover:opacity-100 focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
-            >
-              <XCircle />
-            </div>
-          ) : (
+    <div className="inline-flex min-w-0 items-center gap-1">
+      <Popover>
+        <PopoverTrigger asChild>
+          <Button ref={triggerRef} type="button" variant="outline" size="sm" className="border-dashed font-normal">
             <CalendarIcon />
+            {label}
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent className="w-auto p-0" align="start">
+          {multiple ? (
+            <Calendar
+              autoFocus
+              captionLayout="dropdown"
+              mode="range"
+              selected={
+                getIsDateRange(selectedDates)
+                  ? selectedDates
+                  : { from: undefined, to: undefined }
+              }
+              onSelect={onSelect}
+            />
+          ) : (
+            <Calendar
+              captionLayout="dropdown"
+              mode="single"
+              selected={
+                !getIsDateRange(selectedDates) ? selectedDates[0] : undefined
+              }
+              onSelect={onSelect}
+            />
           )}
-          {label}
+        </PopoverContent>
+      </Popover>
+      {hasValue && (
+        <Button type="button" variant="ghost" size="icon-sm" aria-label={`Limpiar filtro de ${title}`}
+          onClick={() => {
+            column.setFilterValue(undefined);
+            triggerRef.current?.focus();
+          }}
+        >
+          <XCircle />
         </Button>
-      </PopoverTrigger>
-      <PopoverContent className="w-auto p-0" align="start">
-        {multiple ? (
-          <Calendar
-            autoFocus
-            captionLayout="dropdown"
-            mode="range"
-            selected={
-              getIsDateRange(selectedDates)
-                ? selectedDates
-                : { from: undefined, to: undefined }
-            }
-            onSelect={onSelect}
-          />
-        ) : (
-          <Calendar
-            captionLayout="dropdown"
-            mode="single"
-            selected={
-              !getIsDateRange(selectedDates) ? selectedDates[0] : undefined
-            }
-            onSelect={onSelect}
-          />
-        )}
-      </PopoverContent>
-    </Popover>
+      )}
+    </div>
   );
 }

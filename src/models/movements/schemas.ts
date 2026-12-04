@@ -1,7 +1,6 @@
 import {
   createSearchParamsCache,
   parseAsArrayOf,
-  parseAsInteger,
   parseAsString,
   parseAsStringEnum,
 } from "nuqs/server";
@@ -38,7 +37,7 @@ export const movementsSearchParamsCache = createSearchParamsCache({
     parseAsStringEnum(Object.values(MovementReason))
   ).withDefault([]),
   referenceNumber: parseAsString.withDefault(""),
-  createdAt: parseAsArrayOf(parseAsInteger).withDefault([]),
+  createdAt: parseAsArrayOf(parseAsString).withDefault([]),
 
   warehouseOriginId: parseAsArrayOf(parseAsString).withDefault([]),
   warehouseDestinationId: parseAsArrayOf(parseAsString).withDefault([]),

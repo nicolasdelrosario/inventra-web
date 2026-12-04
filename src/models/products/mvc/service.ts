@@ -14,6 +14,7 @@ import {
 import { TagEntityType } from "@/core/constants";
 import { ConflictError, ServiceError } from "@/core/errors";
 import { filterColumns, parseNumericFilter } from "@/lib/filter-columns";
+import { filterDateColumn } from "@/lib/filter-date-column";
 import { writeAuditEvent } from "@/models/audit/mvc/service";
 import { changedAuditFields } from "@/models/audit/redaction";
 import { CustomFieldsService } from "@/models/custom-fields/mvc/service";
@@ -152,30 +153,7 @@ export abstract class ProductsService {
               )
             : undefined,
 
-          input.createdAt.length > 0
-            ? and(
-                input.createdAt[0]
-                  ? gte(
-                      products.createdAt,
-                      (() => {
-                        const date = new Date(input.createdAt[0]);
-                        date.setHours(0, 0, 0, 0);
-                        return date;
-                      })()
-                    )
-                  : undefined,
-                input.createdAt[1]
-                  ? lte(
-                      products.createdAt,
-                      (() => {
-                        const date = new Date(input.createdAt[1]);
-                        date.setHours(23, 59, 59, 999);
-                        return date;
-                      })()
-                    )
-                  : undefined
-              )
-            : undefined
+          filterDateColumn(products.createdAt, "isBetween", input.createdAt)
         );
 
     const columns = getTableColumns(products);

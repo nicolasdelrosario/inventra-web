@@ -71,7 +71,7 @@ export function PurchaseOrderForm({ options, order }: Props) {
     const data: PurchaseOrderFormValues = {
       supplierId,
       warehouseId,
-      expectedDate: expectedDate ? new Date(`${expectedDate}T00:00:00`) : null,
+      expectedDate: expectedDate ? new Date(expectedDate) : null,
       notes: notes || null,
       items,
     };

@@ -5,12 +5,11 @@ import {
   desc,
   eq,
   getTableColumns,
-  gte,
   inArray,
-  lte,
 } from "drizzle-orm";
 
 import { filterColumns } from "@/lib/filter-columns";
+import { filterDateColumn } from "@/lib/filter-date-column";
 import { GetMovementItemsSchema } from "@/models/movement-items/schemas";
 import { db } from "@/server/db";
 import {
@@ -61,30 +60,7 @@ export abstract class MovementItemsService {
           input.lotId.length > 0
             ? inArray(movementItems.lotId, input.lotId)
             : undefined,
-          input.createdAt.length > 0
-            ? and(
-                input.createdAt[0]
-                  ? gte(
-                      movementItems.createdAt,
-                      (() => {
-                        const date = new Date(input.createdAt[0]);
-                        date.setHours(0, 0, 0, 0);
-                        return date;
-                      })()
-                    )
-                  : undefined,
-                input.createdAt[1]
-                  ? lte(
-                      movementItems.createdAt,
-                      (() => {
-                        const date = new Date(input.createdAt[1]);
-                        date.setHours(23, 59, 59, 999);
-                        return date;
-                      })()
-                    )
-                  : undefined
-              )
-            : undefined
+          filterDateColumn(movementItems.createdAt, "isBetween", input.createdAt)
         );
 
     const columns = getTableColumns(movementItems);
