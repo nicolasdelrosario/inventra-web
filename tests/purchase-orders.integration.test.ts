@@ -14,7 +14,7 @@ test(
       ? "Set TEST_DATABASE_URL to a disposable loopback tenant_test PostgreSQL database"
       : false,
   },
-  async () => {
+  async (context) => {
     const target = new URL(databaseUrl!);
     assert.ok(["127.0.0.1", "localhost", "::1"].includes(target.hostname));
     assert.equal(target.pathname, "/tenant_test");
@@ -74,6 +74,7 @@ test(
         { ProductsService },
         { MovementsService },
         { SuppliersService },
+        { WarehousesService },
         { updateSupplierSchema },
       ] = await Promise.all([
         import("../src/server/db/index"),
@@ -85,6 +86,7 @@ test(
         import("../src/models/products/mvc/service"),
         import("../src/models/movements/mvc/service"),
         import("../src/models/suppliers/mvc/service"),
+        import("../src/models/warehouses/mvc/service"),
         import("../src/models/suppliers/schemas"),
       ]);
       integrationDb = db;
@@ -662,6 +664,51 @@ test(
       });
       const [unvaluedLot] = await db.select().from(schema.lots).where(eq(schema.lots.id, unrelatedLot.id));
       assert.equal(unvaluedLot?.currentQuantity, 1);
+
+      await context.test("keeps purchase destinations when deleting warehouses and rejects an orphaned draft", async () => {
+        const [destination, spare, racingDestination, besideRacingDestination] = await db.insert(schema.warehouses)
+          .values(["destination", "spare", "racing", "beside-racing"].map((name) => ({
+            companyId, name: `${name}-${marker}`,
+          }))).returning();
+        assert.ok(destination && spare && racingDestination && besideRacingDestination);
+        const draftInput = { ...input, supplierId: replacement.id, warehouseId: destination.id };
+        const assigned = await PurchaseOrdersService.create(draftInput, companyId, userId);
+        await PurchaseOrdersService.send(assigned.id, companyId);
+        await assert.rejects(
+          WarehousesService.deleteMany([spare.id, destination.id], companyId),
+          (error) => error instanceof ConflictError && /órdenes de compra/.test(error.message)
+        );
+        assert.equal((await PurchaseOrdersService.get(assigned.id, companyId)).warehouseId, destination.id);
+        await WarehousesService.delete(spare.id, companyId);
+
+        const [createOrder, deleteWarehouses] = await Promise.allSettled([
+          PurchaseOrdersService.create({ ...draftInput, warehouseId: racingDestination.id }, companyId, userId),
+          WarehousesService.deleteMany([racingDestination.id, besideRacingDestination.id], companyId),
+        ]);
+        if (createOrder.status === "fulfilled") {
+          assert.equal(deleteWarehouses.status, "rejected");
+          assert.equal((await PurchaseOrdersService.get(createOrder.value.id, companyId)).warehouseId, racingDestination.id);
+        } else {
+          assert.equal(deleteWarehouses.status, "fulfilled");
+          assert.match(createOrder.reason.message, /Proveedor o almacén no encontrado/);
+        }
+
+        const orphan = await PurchaseOrdersService.create(draftInput, companyId, userId);
+        await db.update(schema.purchaseOrders).set({ warehouseId: null }).where(eq(schema.purchaseOrders.id, orphan.id));
+        await assert.rejects(PurchaseOrdersService.send(orphan.id, companyId), /almacén de destino/);
+        assert.equal((await PurchaseOrdersService.get(orphan.id, companyId)).status, PurchaseOrderStatus.DRAFT);
+        await PurchaseOrdersService.update(orphan.id, { ...draftInput, warehouseId }, companyId);
+        assert.equal((await PurchaseOrdersService.send(orphan.id, companyId)).warehouseId, warehouseId);
+
+        await db.update(schema.purchaseOrders).set({ warehouseId: null }).where(eq(schema.purchaseOrders.id, sentBeforeDeactivation.id));
+        const priorReceipt = { items: [{ purchaseOrderItemId: sentLine.id, quantity: 1, lotId: lot.id }] };
+        assert.ok((await PurchaseOrdersService.receive(sentBeforeDeactivation.id, {
+          ...priorReceipt, idempotencyKey: `inactive-supplier-${marker}`,
+        }, companyId, userId)).replayed);
+        await assert.rejects(PurchaseOrdersService.receive(sentBeforeDeactivation.id, {
+          ...priorReceipt, idempotencyKey: `missing-destination-${marker}`,
+        }, companyId, userId), (error) => error instanceof ConflictError && /almacén de destino/.test(error.message));
+      });
     } finally {
       await integrationDb?.$client.end();
       await client.end();

@@ -419,12 +419,13 @@ export abstract class PurchaseOrdersService {
     );
     const notDraft = "Orden de compra no encontrada o no está en borrador";
     const [draft] = await tx
-      .select({ supplierId: purchaseOrders.supplierId })
+      .select({ supplierId: purchaseOrders.supplierId, warehouseId: purchaseOrders.warehouseId })
       .from(purchaseOrders)
       .where(scope)
       .for("update");
     if (!draft) throw new ServiceError(notDraft);
     await this.requireActiveSupplier(tx, draft.supplierId, companyId);
+    await this.requireWarehouse(tx, draft.warehouseId, companyId);
 
     const [order] = await tx
       .update(purchaseOrders)
@@ -517,7 +518,7 @@ export abstract class PurchaseOrdersService {
         );
     }
     if (!order.warehouseId)
-      throw new ServiceError("La orden no tiene almacén de destino");
+      throw new ConflictError("La orden no tiene un almacén de destino asignado.");
     const receiptId = crypto.randomUUID();
     const movement = await MovementsService.createInTransaction(
       tx,
@@ -683,23 +684,35 @@ export abstract class PurchaseOrdersService {
     }
   }
 
+  private static async requireWarehouse(
+    tx: Tx,
+    warehouseId: string | null,
+    companyId: string
+  ) {
+    if (!warehouseId) {
+      throw new ConflictError("El borrador necesita un almacén de destino para registrar el envío.");
+    }
+    const [warehouse] = await tx
+      .select({ id: warehouses.id })
+      .from(warehouses)
+      .where(
+        and(
+          eq(warehouses.id, warehouseId),
+          eq(warehouses.companyId, companyId)
+        )
+      )
+      .for("key share");
+    if (!warehouse)
+      throw new ServiceError("Proveedor o almacén no encontrado");
+  }
+
   private static async validateReferences(
     tx: Tx,
     data: CreatePurchaseOrderSchema,
     companyId: string
   ) {
     await this.requireActiveSupplier(tx, data.supplierId, companyId);
-    const [warehouse] = await tx
-      .select({ id: warehouses.id })
-      .from(warehouses)
-      .where(
-        and(
-          eq(warehouses.id, data.warehouseId),
-          eq(warehouses.companyId, companyId)
-        )
-      );
-    if (!warehouse)
-      throw new ServiceError("Proveedor o almacén no encontrado");
+    await this.requireWarehouse(tx, data.warehouseId, companyId);
     for (const i of data.items) {
       const [variant] = await tx
         .select({ id: productVariants.id })

@@ -19,7 +19,7 @@ import {
   UpdateWarehouseSchema,
 } from "@/models/warehouses/schemas";
 import { db } from "@/server/db";
-import { memberships, users, warehouses } from "@/server/db/schema";
+import { memberships, purchaseOrders, users, warehouses } from "@/server/db/schema";
 import { isForeignKeyViolation } from "@/server/db/utils";
 
 export abstract class WarehousesService {
@@ -190,12 +190,14 @@ export abstract class WarehousesService {
         .where(scope).orderBy(asc(warehouses.id)).for("update");
       if (selected.length !== selectedIds.length) throw new ServiceError(notFound);
 
+      const inUse = "Se conservó la selección porque algún almacén tiene registros de stock, lotes, órdenes de compra o historial. Puedes desactivarlo desde Editar.";
+      // La clave foránea de las órdenes permite poner el almacén en null al borrarlo.
+      const [order] = await tx.select({ id: purchaseOrders.id }).from(purchaseOrders)
+        .where(inArray(purchaseOrders.warehouseId, selectedIds)).limit(1);
+      if (order) throw new ConflictError(inUse);
+
       const deleted = await tx.delete(warehouses).where(scope).returning().catch((error: unknown) => {
-        if (isForeignKeyViolation(error)) {
-          throw new ConflictError(
-            "Se conservó la selección porque algún almacén tiene registros de stock, lotes, órdenes de compra o historial. Puedes desactivarlo desde Editar."
-          );
-        }
+        if (isForeignKeyViolation(error)) throw new ConflictError(inUse);
         throw error;
       });
       if (deleted.length !== selectedIds.length) throw new ServiceError(notFound);

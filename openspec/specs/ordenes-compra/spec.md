@@ -246,3 +246,15 @@ Después de comprobar la clave de idempotencia, una recepción que el Kardex rec
 #### Scenario: Reintento con saldo en conflicto
 - **WHEN** se reintenta una recepción sin resultado registrado y la posición de destino tiene existencias sin valoración que impiden aplicar su costo
 - **THEN** la hoja SHALL mostrar el conflicto, identificar el producto y la variante si el saldo tiene historial secuenciado y permitir revisar las cantidades sin confirmar otra recepción
+
+### Requirement: Preparación de órdenes históricas sin almacén de destino
+
+El sistema SHALL exigir un almacén de destino existente de la empresa antes de registrar el envío. Si un borrador histórico carece de destino, el detalle SHALL explicar el requisito y permitir que un usuario con permiso de edición asigne un almacén antes de enviarlo.
+
+#### Scenario: Enviar un borrador que perdió su almacén
+- **WHEN** se intenta enviar un borrador sin almacén de destino
+- **THEN** la orden SHALL permanecer en borrador y el sistema SHALL indicar que necesita un almacén de destino; al guardar un destino válido se podrá registrar el envío
+
+#### Scenario: Recibir una orden histórica sin almacén
+- **WHEN** una orden enviada o parcial carece de almacén y se intenta registrar una nueva recepción
+- **THEN** el detalle SHALL mostrar el impedimento antes de capturar cantidades y el servidor SHALL rechazar el intento sin modificar orden ni inventario, después de verificar si la recepción ya estaba registrada

@@ -133,7 +133,7 @@ export function PurchaseOrderActions({
     status === PurchaseOrderStatus.SENT ||
     status === PurchaseOrderStatus.PARTIAL;
   const showReceiptForm =
-    hasReceivePermission && (canBeginReceipt || Boolean(pendingReceipt));
+    hasReceivePermission && Boolean(pendingReceipt || (canBeginReceipt && warehouse));
   const pendingItems = items
     .filter((item) => item.receivedQuantity < item.orderedQuantity)
     .map((item) => {
@@ -286,7 +286,7 @@ export function PurchaseOrderActions({
           {canSend && (
             <AlertDialog>
               <AlertDialogTrigger asChild>
-                <Button disabled={isPending || isRefreshing || !supplierActive}>
+                <Button disabled={isPending || isRefreshing || !supplierActive || !warehouse}>
                   Registrar envío
                 </Button>
               </AlertDialogTrigger>
@@ -345,6 +345,16 @@ export function PurchaseOrderActions({
       {isDraft && canSend && !supplierActive && (
         <p className="text-sm text-muted-foreground">
           El proveedor debe estar activo para registrar el envío.
+        </p>
+      )}
+      {isDraft && canSend && !warehouse && (
+        <p className="text-sm text-muted-foreground">
+          El borrador necesita un almacén de destino para registrar el envío.
+        </p>
+      )}
+      {canBeginReceipt && hasReceivePermission && !showReceiptForm && !receiptError && (
+        <p className="text-sm text-muted-foreground">
+          La recepción requiere un almacén de destino asignado a la orden.
         </p>
       )}
       {showReceiptForm && (
