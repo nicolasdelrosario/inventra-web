@@ -404,6 +404,9 @@ export abstract class StocksService {
       }
 
       const delta = data.quantity - current.quantity;
+      if (delta === 0 && data.reservedQuantity === current.reservedQuantity) {
+        return current;
+      }
       if (delta < 0 && -delta > current.quantity - current.reservedQuantity) {
         throw new ServiceError("No se puede reducir stock reservado");
       }

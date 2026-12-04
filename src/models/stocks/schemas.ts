@@ -49,18 +49,18 @@ export const stockLocationSchema = z.object({
 
 const stockBalanceSchema = z.object({
   quantity: z
-    .number()
-    .int()
-    .max(2147483647)
+    .number({ error: "Ingresa la cantidad final." })
+    .int({ error: "Ingresa una cantidad entera." })
+    .max(2147483647, { error: "La cantidad no puede superar 2 147 483 647 unidades." })
     .nonnegative({ error: "La cantidad debe ser mayor o igual a 0" })
     .meta({
       description: "Cantidad actual en stock",
     }),
 
   reservedQuantity: z
-    .number()
-    .int()
-    .max(2147483647)
+    .number({ error: "Ingresa la cantidad reservada final." })
+    .int({ error: "Ingresa una cantidad reservada entera." })
+    .max(2147483647, { error: "La reserva no puede superar 2 147 483 647 unidades." })
     .nonnegative({ error: "Stock reservado debe ser mayor o igual a 0" })
     .meta({
       description: "Cantidad reservada del stock",

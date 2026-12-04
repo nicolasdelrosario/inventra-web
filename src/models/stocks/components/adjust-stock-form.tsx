@@ -23,6 +23,7 @@ import { useProductVariantsOptions } from "@/models/product-variants/queries";
 import { useProducts } from "@/models/products/queries";
 import type { AdjustStockForm } from "@/models/stocks/forms";
 import { useStockBalance } from "@/models/stocks/queries";
+import { adjustStockSchema } from "@/models/stocks/schemas";
 import { useWarehouses } from "@/models/warehouses/queries";
 
 type Props = {
@@ -36,9 +37,12 @@ export function AdjustStockForm({ form, isPending, onResetError, children }: Pro
   const { data: products } = useProducts();
   const { data: warehouses } = useWarehouses();
 
-  const { productId, variantId, warehouseId, quantity, expectedBalance } =
-    useStore(form.store, (s) => s.values);
+  const values = useStore(form.store, (s) => s.values);
+  const { productId, variantId, warehouseId, quantity, reservedQuantity, expectedBalance } =
+    values;
   const fieldId = React.useId();
+  const quantityErrorId = `${fieldId}-quantity-error`;
+  const reservedErrorId = `${fieldId}-reserved-error`;
   const hasLocation = Boolean(productId && variantId && warehouseId);
   const {
     data: balance,
@@ -52,12 +56,26 @@ export function AdjustStockForm({ form, isPending, onResetError, children }: Pro
     (expectedBalance.quantity !== balance.quantity ||
       expectedBalance.reservedQuantity !== balance.reservedQuantity)
   );
-  const canSubmit =
+  const canEdit =
     hasLocation &&
     Boolean(expectedBalance && balance && !balance.hasLots) &&
     !changed &&
     !isError &&
     !isFetching;
+  const hasChanges = Boolean(expectedBalance && (
+    quantity !== expectedBalance.quantity ||
+    reservedQuantity !== expectedBalance.reservedQuantity
+  ));
+  const validation = adjustStockSchema.safeParse(values);
+  const issues = validation.success ? [] : validation.error.issues;
+  const quantityError = issues.find((issue) => issue.path[0] === "quantity")?.message ?? (
+    expectedBalance && quantity < expectedBalance.reservedQuantity
+      ? "Libera primero las unidades reservadas para poder reducir la cantidad."
+      : undefined
+  );
+  const reservedError = issues.find((issue) => issue.path[0] === "reservedQuantity")?.message;
+  const canSubmit = canEdit && hasChanges && validation.success && !quantityError;
+  const unreservedQuantity = quantity - reservedQuantity;
 
   const loadBalance = React.useCallback(() => {
     if (!balance || balance.hasLots) return;
@@ -89,7 +107,7 @@ export function AdjustStockForm({ form, isPending, onResetError, children }: Pro
       onSubmit={(e) => {
         e.preventDefault();
         e.stopPropagation();
-        form.handleSubmit();
+        if (canSubmit && !isPending) void form.handleSubmit();
       }}
       className="flex flex-col gap-4 overflow-y-auto px-4"
     >
@@ -240,7 +258,7 @@ export function AdjustStockForm({ form, isPending, onResetError, children }: Pro
 
         <form.Field name="quantity">
           {(field) => {
-            const hasError = field.state.meta.errors.length > 0;
+            const hasError = canEdit && Boolean(quantityError);
             return (
               <Field data-invalid={hasError}>
                 <FieldLabel htmlFor={`${fieldId}-quantity`}>
@@ -249,18 +267,15 @@ export function AdjustStockForm({ form, isPending, onResetError, children }: Pro
                 <Input
                   id={`${fieldId}-quantity`}
                   aria-invalid={hasError}
+                  aria-describedby={hasError ? quantityErrorId : undefined}
                   type="number"
                   min={expectedBalance?.reservedQuantity ?? 0}
-                  disabled={!canSubmit}
-                  value={expectedBalance ? field.state.value : ""}
-                  onChange={(e) =>
-                    field.handleChange(
-                      e.target.value === "" ? 0 : Number(e.target.value)
-                    )
-                  }
+                  disabled={!canEdit}
+                  value={expectedBalance && Number.isFinite(field.state.value) ? field.state.value : ""}
+                  onChange={(e) => field.handleChange(e.currentTarget.valueAsNumber)}
                   onBlur={field.handleBlur}
                 />
-                {hasError && <FieldError errors={field.state.meta.errors} />}
+                {hasError && <FieldError id={quantityErrorId}>{quantityError}</FieldError>}
               </Field>
             );
           }}
@@ -268,7 +283,7 @@ export function AdjustStockForm({ form, isPending, onResetError, children }: Pro
 
         <form.Field name="reservedQuantity">
           {(field) => {
-            const hasError = field.state.meta.errors.length > 0;
+            const hasError = canEdit && Boolean(reservedError);
             return (
               <Field data-invalid={hasError}>
                 <FieldLabel htmlFor={`${fieldId}-reserved`}>
@@ -277,23 +292,27 @@ export function AdjustStockForm({ form, isPending, onResetError, children }: Pro
                 <Input
                   id={`${fieldId}-reserved`}
                   aria-invalid={hasError}
+                  aria-describedby={hasError ? reservedErrorId : undefined}
                   type="number"
                   min={0}
-                  max={quantity}
-                  disabled={!canSubmit}
-                  value={expectedBalance ? field.state.value : ""}
-                  onChange={(e) =>
-                    field.handleChange(
-                      e.target.value === "" ? 0 : Number(e.target.value)
-                    )
-                  }
+                  max={Number.isFinite(quantity) ? quantity : undefined}
+                  disabled={!canEdit}
+                  value={expectedBalance && Number.isFinite(field.state.value) ? field.state.value : ""}
+                  onChange={(e) => field.handleChange(e.currentTarget.valueAsNumber)}
                   onBlur={field.handleBlur}
                 />
-                {hasError && <FieldError errors={field.state.meta.errors} />}
+                {hasError && <FieldError id={reservedErrorId}>{reservedError}</FieldError>}
               </Field>
             );
           }}
         </form.Field>
+        {canEdit && (!hasChanges || canSubmit) && (
+          <FieldDescription role="status">
+            {hasChanges
+              ? `Saldo final sin reservar ${unreservedQuantity} ${unreservedQuantity === 1 ? "unidad" : "unidades"}.`
+              : "Modifica la cantidad o las reservas para registrar un ajuste."}
+          </FieldDescription>
+        )}
       </FieldSet>
 
       {children(canSubmit)}

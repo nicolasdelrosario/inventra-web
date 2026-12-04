@@ -28,9 +28,17 @@ async (page) => {
     await page.getByRole("menuitem", { name: "Ajustar", exact: true }).click();
     const adjustment = page.getByRole("dialog", { name: "Ajustar stock", exact: true });
     const field = adjustment.getByRole("spinbutton", { name: "Cantidad final", exact: true });
+    const submit = adjustment.getByRole("button", { name: "Ajustar", exact: true });
     await adjustment.getByText("Saldo actual 10 unidades. Reservadas 3.").waitFor();
+    if (!(await submit.isDisabled())) throw new Error("Se puede guardar un ajuste sin cambios");
+    await field.fill("");
+    await adjustment.getByRole("alert").filter({ hasText: "Ingresa la cantidad final." }).waitFor();
+    if (await field.inputValue() !== "" || !(await submit.isDisabled())) {
+      throw new Error("La cantidad borrada se interpreta como un ajuste");
+    }
     await field.fill("12");
-    await adjustment.getByRole("button", { name: "Ajustar", exact: true }).press("Enter");
+    await adjustment.getByText("Saldo final sin reservar 9 unidades.").waitFor();
+    await submit.press("Enter");
     await adjustment.getByRole("alert").filter({ hasText: "El saldo cambió" }).waitFor();
     if (submitted?.expectedBalance?.quantity !== 10 || submitted?.expectedBalance?.reservedQuantity !== 3 || await field.inputValue() !== "12") {
       throw new Error("El ajuste perdió su referencia o los datos ingresados");

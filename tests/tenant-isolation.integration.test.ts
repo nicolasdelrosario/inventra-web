@@ -843,7 +843,16 @@ test(
           (await import("drizzle-orm")).eq(schema.stock.productId, productA.id),
           (await import("drizzle-orm")).eq(schema.stock.warehouseId, warehouseA.id),
         ));
-      await StocksService.adjust(adjustInput(8), companyA.id, userA.id);
+      const stockVersion = async () => (await client.query<{ version: string }>(
+        "select xmin::text AS version from stock where company_id=$1 and product_id=$2 and variant_id=$3 and warehouse_id=$4",
+        [companyA.id, productA.id, variantA.id, warehouseA.id]
+      )).rows[0]?.version;
+      const beforeNoChange = await stockVersion();
+      assert.ok(beforeNoChange);
+      const unchanged = await StocksService.adjust(adjustInput(8), companyA.id, userA.id);
+      assert.equal(unchanged.quantity, 8);
+      assert.equal(unchanged.reservedQuantity, 0);
+      assert.equal(await stockVersion(), beforeNoChange);
       assert.equal(await countCompanyMovements(), afterDeltaMovements);
       assert.equal(await countCompanyKardex(), afterDeltaKardex);
 
