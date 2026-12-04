@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 
-import { type AuditedEntity,redactAuditValues } from "../redaction";
+import { AUDIT_ENTITIES, type AuditedEntity, redactAuditValues } from "../redaction";
 
 export type AuditActor =
   | { type: "user"; id: string }
@@ -24,9 +24,7 @@ type WriteAuditEvent = {
 };
 
 const uuidPattern = /^[\da-f]{8}-[\da-f]{4}-[1-8][\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i;
-const entityTypes = new Set<AuditedEntity>([
-  "products", "companies", "memberships", "movements",
-]);
+const entityTypes = new Set<AuditedEntity>(AUDIT_ENTITIES);
 const actions = new Set<AuditAction>(["create", "update", "delete"]);
 
 function requireUuid(value: unknown, field: string): asserts value is string {

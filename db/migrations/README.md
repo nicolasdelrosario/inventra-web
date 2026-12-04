@@ -60,6 +60,14 @@ revoke `SELECT`/`INSERT` while any running or rollback-capable version can use
 it. Removing the storage requires a separate approved data-retention and
 rollback plan.
 
+## Stock reservation audit
+
+`20261204_audit_stock_reservations.sql` expands the audit entity constraint and
+preserves all existing events. Run it in a deployment window before starting
+the application version that writes reservation events. Retire previous readers
+before the first new event is written. Rollback requires a reader that supports
+the `stock` entity. Keep the expanded constraint, existing events and grants.
+
 ## Kardex valuation
 
 `20261203_kardex_bigint_costs.sql` widens both kardex amount columns to `bigint`

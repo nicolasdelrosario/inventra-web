@@ -1285,6 +1285,11 @@ test(
       assert.equal((await LotsService.getAll(lotsQuery, companyA.id)).data.some((lot) => lot.id === lotB.id), false);
       const stockQuery = await stockSearchParamsCache.parse({});
       assert.equal((await StocksService.getAll(stockQuery, companyA.id)).data.some((row) => row.id === stockB.id), false);
+      const scopedStock = await StocksService.getAll({ ...stockQuery, stockId: adjusted.id }, companyA.id);
+      assert.deepEqual(scopedStock.data.map(({ id }) => id), [adjusted.id]);
+      for (const stockId of [stockB.id, "not-a-stock-id"]) {
+        assert.deepEqual(await StocksService.getAll({ ...stockQuery, stockId }, companyA.id), { data: [], pageCount: 0 });
+      }
       const [legacyStock] = (await StocksService.getAll(
         stockSearchParamsCache.parse({ productId: productB.id, warehouseId: warehouseB.id }), companyA.id
       )).data;

@@ -1,8 +1,11 @@
+import Link from "next/link";
 import { Suspense } from "react";
 
 import { FeatureFlagsProvider } from "@/app/(protected)/dashboard/components/providers/feature-flags-provider";
 import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 import { Shell } from "@/components/shell";
+import { Button } from "@/components/ui/button";
+import { Routes } from "@/core/routes";
 import { verifySession } from "@/lib/dal";
 import { getValidFilters } from "@/lib/data-table";
 import { Permission } from "@/lib/rbac/permissions";
@@ -65,10 +68,20 @@ async function StocksTableWrapper({ searchParams }: Props) {
   ]);
 
   return (
-    <StockTable
-      promises={promises}
-      canAdjust={hasPermission(session.role, Permission.ADJUST_STOCK)}
-      canTransfer={hasPermission(session.role, Permission.TRANSFER_STOCK)}
-    />
+    <>
+      {search.stockId !== null && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3">
+          <p className="text-sm font-medium">Vista filtrada por posición de stock</p>
+          <Button asChild size="sm" variant="outline">
+            <Link href={Routes.stock.path}>Ver todo el stock</Link>
+          </Button>
+        </div>
+      )}
+      <StockTable
+        promises={promises}
+        canAdjust={hasPermission(session.role, Permission.ADJUST_STOCK)}
+        canTransfer={hasPermission(session.role, Permission.TRANSFER_STOCK)}
+      />
+    </>
   );
 }

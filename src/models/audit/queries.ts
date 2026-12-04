@@ -3,17 +3,13 @@ import * as z from "zod";
 
 import { UserRole } from "@/core/constants";
 import {
+  AUDIT_ENTITIES,
   type AuditedEntity,
   redactAuditValues,
 } from "@/models/audit/redaction";
 
 export const AUDIT_PAGE_SIZE = 50;
-export const AUDIT_ENTITIES = [
-  "products",
-  "companies",
-  "memberships",
-  "movements",
-] as const satisfies readonly AuditedEntity[];
+export { AUDIT_ENTITIES };
 export const AUDIT_ACTIONS = ["create", "update", "delete"] as const;
 
 const auditFiltersSchema = z.object({
@@ -142,6 +138,10 @@ export async function getAuditEvents(
              WHEN page.entity_type = 'movements' THEN EXISTS (
                SELECT 1 FROM public.movements
                WHERE movements.id = page.entity_id AND movements.company_id = page.company_id
+             )
+             WHEN page.entity_type = 'stock' THEN EXISTS (
+               SELECT 1 FROM public.stock
+               WHERE stock.id = page.entity_id AND stock.company_id = page.company_id
              )
              WHEN page.entity_type = 'companies' THEN page.entity_id = page.company_id
              ELSE false

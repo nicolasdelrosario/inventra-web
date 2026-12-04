@@ -14,6 +14,8 @@ import {
 import { MovementReason, MovementType } from "@/core/constants";
 import { ServiceError } from "@/core/errors";
 import { filterColumns, parseNumericFilter } from "@/lib/filter-columns";
+import { idParamsSchema } from "@/lib/schemas";
+import { writeAuditEvent } from "@/models/audit/mvc/service";
 import { lockDemoSpace } from "@/models/demo/quotas";
 import { eligibleLotBalance } from "@/models/lots/availability";
 import { MovementsService } from "@/models/movements/mvc/service";
@@ -136,6 +138,11 @@ export abstract class StocksService {
   }
 
   static async getAll(input: GetStockSchema, companyId: string) {
+    const selectedStock = input.stockId === null
+      ? undefined
+      : idParamsSchema.safeParse({ id: input.stockId });
+    if (selectedStock && !selectedStock.success) return { data: [], pageCount: 0 };
+
     const offset = (input.page - 1) * input.perPage;
     const available = selectTransferableQuantity().as("available");
     const relatedColumns = {
@@ -154,6 +161,7 @@ export abstract class StocksService {
 
     const where = and(
       eq(stock.companyId, companyId),
+      selectedStock ? eq(stock.id, selectedStock.data.id) : undefined,
       advancedWhere,
 
       input.warehouseId.length > 0
@@ -437,6 +445,18 @@ export abstract class StocksService {
         .where(eq(stock.id, current.id))
         .returning();
       if (!row) throw new ServiceError("Error al ajustar el stock");
+      if (row.reservedQuantity !== current.reservedQuantity) {
+        await writeAuditEvent({
+          tx,
+          companyId,
+          actor: { type: "user", id: userId },
+          action: "update",
+          entityType: "stock",
+          entityId: row.id,
+          before: current,
+          after: row,
+        });
+      }
       return row;
     });
   }

@@ -4,7 +4,11 @@ import {
   USER_ROLES,
 } from "@/core/constants";
 
-export type AuditedEntity = "products" | "companies" | "memberships" | "movements";
+export const AUDIT_ENTITIES = [
+  "products", "companies", "memberships", "movements", "stock",
+] as const;
+
+export type AuditedEntity = (typeof AUDIT_ENTITIES)[number];
 
 const textFields = {
   products: ["name", "description", "sku", "barcode", "imageUrl"],
@@ -57,6 +61,14 @@ const fieldAllowlist: Record<AuditedEntity, Fields> = {
     warehouseOriginId: uuid,
     warehouseDestinationId: uuid,
     responsibleUserId: uuid,
+  },
+  stock: {
+    id: uuid,
+    productId: uuid,
+    variantId: uuid,
+    warehouseId: uuid,
+    quantity: number,
+    reservedQuantity: number,
   },
 };
 

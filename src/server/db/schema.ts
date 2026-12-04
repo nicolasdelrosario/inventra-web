@@ -1297,7 +1297,7 @@ export const auditEvents = pgTable(
     ),
     check(
       "audit_events_entity_type_check",
-      sql`${t.entityType} IN ('products', 'companies', 'memberships', 'movements')`
+      sql`${t.entityType} IN ('products', 'companies', 'memberships', 'movements', 'stock')`
     ),
     index("audit_events_company_created_id_idx").on(
       t.companyId,

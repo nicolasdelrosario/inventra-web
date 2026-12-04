@@ -21,6 +21,7 @@ export const AUDIT_ENTITY_LABELS = {
   companies: "Empresa",
   memberships: "Membresía",
   movements: "Movimiento",
+  stock: "Reserva de stock",
 } satisfies Record<AuditEvent["entityType"], string>;
 
 export const AUDIT_ACTION_LABELS = {
@@ -62,11 +63,13 @@ const fieldLabels: Record<string, string> = {
   reason: "Motivo",
   warehouseOriginId: "ID de almacén origen",
   warehouseDestinationId: "ID de almacén destino",
+  warehouseId: "ID de almacén",
   responsibleUserId: "ID de responsable",
   productId: "ID de producto",
   variantId: "ID de variante",
   lotId: "ID de lote",
   quantity: "Cantidad",
+  reservedQuantity: "Cantidad reservada",
   unitCostCents: "Costo unitario",
 };
 
@@ -180,6 +183,13 @@ function getRecordLink(event: AuditEvent, role: UserRole) {
       return hasPermission(role, Permission.READ_COMPANY_SETTINGS)
         ? { href: Routes.companySettings.path, label: "Abrir configuración" }
         : null;
+    case "stock":
+      return hasPermission(role, Permission.READ_STOCK)
+        ? {
+            href: `${Routes.stock.path}?stockId=${event.entityId}`,
+            label: "Abrir posición de stock",
+          }
+        : null;
     default:
       return null;
   }
@@ -208,6 +218,8 @@ export function AuditEventItem({
     "changedFields",
     event.afterData?.changedFields
   );
+  const reservedBefore = event.beforeData?.reservedQuantity;
+  const reservedAfter = event.afterData?.reservedQuantity;
 
   return (
     <li className="grid min-w-0 gap-3 py-4">
@@ -262,6 +274,12 @@ export function AuditEventItem({
           Campos de texto modificados · {changed}
         </p>
       )}
+      {event.entityType === "stock" &&
+        typeof reservedBefore === "number" && typeof reservedAfter === "number" && (
+          <p className="text-sm text-muted-foreground">
+            Unidades reservadas de {numberFormat.format(reservedBefore)} a {numberFormat.format(reservedAfter)}.
+          </p>
+        )}
       <details className="min-w-0">
         <summary className="w-fit cursor-pointer rounded-sm text-sm font-medium text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
           Ver detalles

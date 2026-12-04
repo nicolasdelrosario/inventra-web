@@ -17,6 +17,7 @@ import { type Stock } from "@/server/db/schema";
 export const stockSearchParamsCache = createSearchParamsCache({
   page: parseAsTablePage,
   perPage: parseAsTablePageSize,
+  stockId: parseAsString,
   sort: getSortingStateParser<Stock>().withDefault([
     {
       id: "updatedAt",

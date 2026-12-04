@@ -22,9 +22,10 @@ test("indirect stock adjustments and purchase receipts audit atomically without 
     assert.equal((await client.query("select count(*)::int count from information_schema.tables where table_schema='public' and table_type='BASE TABLE'")).rows[0].count, 0);
     const ddl = execFileSync("./node_modules/.bin/drizzle-kit", ["export", "--dialect", "postgresql", "--schema", "./src/server/db/schema.ts"], { encoding: "utf8", env: process.env });
     await client.query(ddl);
-    const [{ db }, schema, { StocksService }, { PurchaseOrdersService }, { createPurchaseOrderSchema }] = await Promise.all([
+    const [{ db }, schema, { StocksService }, { PurchaseOrdersService }, { createPurchaseOrderSchema }, { getAuditEvents }, { UserRole }] = await Promise.all([
       import("../src/server/db"), import("../src/server/db/schema"), import("../src/models/stocks/mvc/service"),
-      import("../src/models/purchase-orders/mvc/service"), import("../src/models/purchase-orders/schemas"), import("../src/core/constants"),
+      import("../src/models/purchase-orders/mvc/service"), import("../src/models/purchase-orders/schemas"),
+      import("../src/models/audit/queries"), import("../src/core/constants"),
     ]);
     appDb = db;
     const [company] = await db.insert(schema.companies).values({ name: marker, country: "PE" }).returning();
@@ -46,7 +47,8 @@ test("indirect stock adjustments and purchase receipts audit atomically without 
     assert.equal((await client.query("select count(*)::int count from stock where company_id=$1 and product_id=$2", [company.id, product.id])).rows[0].count, 0);
     await client.query("DROP TRIGGER reject_movement_audit ON audit_events");
 
-    await StocksService.adjust({ productId: product.id, variantId: variant.id, warehouseId: warehouse.id, quantity: 5, reservedQuantity: 0 }, company.id, user.id);
+    const position = { productId: product.id, variantId: variant.id, warehouseId: warehouse.id };
+    const stock = await StocksService.adjust({ ...position, quantity: 5, reservedQuantity: 0 }, company.id, user.id);
     const result = await client.query("select m.id, m.responsible_user_id, m.reason, count(distinct k.id)::int kardex_count, count(distinct a.id)::int audit_count from movements m left join kardex k on k.movement_id=m.id left join audit_events a on a.entity_id=m.id and a.entity_type='movements' where m.company_id=$1 group by m.id", [company.id]);
     assert.equal(result.rows.length, 1);
     assert.deepEqual(result.rows[0], { id: result.rows[0].id, responsible_user_id: user.id, reason: "adjustment", kardex_count: 1, audit_count: 1 });
@@ -58,6 +60,36 @@ test("indirect stock adjustments and purchase receipts audit atomically without 
     assert.equal(adjustmentAudit.before_data, null);
     assert.ok(adjustmentAudit.after_data && adjustmentAudit.created_at instanceof Date);
     assert.equal((await client.query("select count(*)::int count from audit_events where company_id=$1 and entity_type='movements'", [foreignCompany.id])).rows[0].count, 0);
+
+    await client.query("CREATE FUNCTION reject_reserve_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.entity_type='stock' THEN RAISE EXCEPTION 'reserve audit unavailable'; END IF; RETURN NEW; END $$");
+    await client.query("CREATE TRIGGER reject_reserve_audit BEFORE INSERT ON audit_events FOR EACH ROW EXECUTE FUNCTION reject_reserve_audit()");
+    for (const quantity of [5, 6]) {
+      await assert.rejects(
+        StocksService.adjust({ ...position, quantity, reservedQuantity: 1 }, company.id, user.id),
+        (error) => String((error as Error).cause).includes("reserve audit unavailable")
+      );
+    }
+    await client.query("DROP TRIGGER reject_reserve_audit ON audit_events");
+    assert.deepEqual(await StocksService.getBalance(position, company.id), {
+      quantity: 5, reservedQuantity: 0, hasLots: false, transferableQuantity: 5,
+    });
+    assert.deepEqual((await client.query("select (select count(*)::int from movements where company_id=$1) movements, (select count(*)::int from kardex where company_id=$1) kardex, (select count(*)::int from audit_events where company_id=$1) audit_events", [company.id])).rows[0], {
+      movements: 1, kardex: 1, audit_events: 1,
+    });
+
+    const reserveInput = { ...position, quantity: 5, reservedQuantity: 1 };
+    await StocksService.adjust(reserveInput, company.id, user.id);
+    await StocksService.adjust(reserveInput, company.id, user.id);
+    const reserveFilter = { entity: "stock", record: stock.id } as const;
+    const reserveOnly = (await getAuditEvents(UserRole.ADMIN, company.id, undefined, "next", reserveFilter)).rows;
+    assert.equal(reserveOnly.length, 1);
+    assert.equal(reserveOnly[0]?.actorId, user.id);
+    assert.equal(reserveOnly[0]?.action, "update");
+    assert.equal(reserveOnly[0]?.recordAvailable, true);
+    assert.deepEqual(reserveOnly[0]?.beforeData, { ...position, id: stock.id, quantity: 5, reservedQuantity: 0 });
+    assert.deepEqual(reserveOnly[0]?.afterData, { ...position, id: stock.id, quantity: 5, reservedQuantity: 1 });
+    assert.deepEqual((await getAuditEvents(UserRole.ADMIN, foreignCompany.id, undefined, "next", reserveFilter)).rows, []);
+    await assert.rejects(getAuditEvents(UserRole.VIEWER, company.id, undefined, "next", reserveFilter), /No autorizado/);
 
     const [receiptProduct] = await db.insert(schema.products).values({ companyId: company.id, name: `${marker}-receipt`, sku: `${marker}-receipt`, hasLots: false }).returning();
     assert.ok(receiptProduct);
@@ -87,10 +119,21 @@ test("indirect stock adjustments and purchase receipts audit atomically without 
     const totals = await client.query("select (select count(*)::int from movements where company_id=$1) movements, (select count(*)::int from audit_events where company_id=$1 and entity_type='movements') audit_events, (select count(*)::int from kardex where company_id=$1) kardex", [company.id]);
     assert.deepEqual(totals.rows[0], { movements: 2, audit_events: 2, kardex: 2 });
     assert.equal((await db.select().from(schema.auditEvents).where((await import("drizzle-orm")).eq(schema.auditEvents.companyId, foreignCompany.id))).length, 0);
+
+    await StocksService.adjust({ ...position, quantity: 6, reservedQuantity: 2 }, company.id, user.id);
+    const mixed = (await getAuditEvents(UserRole.ADMIN, company.id, undefined, "next", reserveFilter)).rows;
+    assert.equal(mixed.length, 2);
+    assert.deepEqual(mixed[0]?.beforeData, { ...position, id: stock.id, quantity: 5, reservedQuantity: 1 });
+    assert.deepEqual(mixed[0]?.afterData, { ...position, id: stock.id, quantity: 6, reservedQuantity: 2 });
+    assert.deepEqual((await client.query("select (select count(*)::int from movements where company_id=$1) movements, (select count(*)::int from kardex where company_id=$1) kardex, (select count(*)::int from audit_events where company_id=$1) audit_events", [company.id])).rows[0], {
+      movements: 3, kardex: 3, audit_events: 5,
+    });
   } finally {
     if (appDb) {
       await client.query("DROP TRIGGER IF EXISTS reject_movement_audit ON audit_events");
       await client.query("DROP FUNCTION IF EXISTS reject_movement_audit()");
+      await client.query("DROP TRIGGER IF EXISTS reject_reserve_audit ON audit_events");
+      await client.query("DROP FUNCTION IF EXISTS reject_reserve_audit()");
       await client.query("delete from audit_events where company_id in (select id from companies where name like $1)", [`${marker}%`]);
       await client.query("delete from companies where name like $1", [`${marker}%`]);
       await client.query("delete from users where email=$1", [`${marker}@test.invalid`]);

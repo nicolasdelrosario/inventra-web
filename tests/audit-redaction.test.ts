@@ -49,6 +49,21 @@ test("companies retain only a validated ID and boolean", () => {
   );
 });
 
+test("stock reservations retain only position IDs and quantities", () => {
+  const snapshot = redactAuditValues("stock", {
+    id,
+    productId: id,
+    variantId: id,
+    warehouseId: id,
+    quantity: 5,
+    reservedQuantity: 2,
+    name: "private label",
+    expectedBalance: { reservedQuantity: 1 },
+    notes: "private note",
+  });
+  assert.deepEqual(snapshot, { id, productId: id, variantId: id, warehouseId: id, quantity: 5, reservedQuantity: 2 });
+});
+
 test("changed text metadata is an allowlisted field name only", () => {
   assert.deepEqual(changedAuditFields("companies", { name: "Before", email: "x" }, { name: "After", email: "x" }), ["name"]);
   assert.deepEqual(changedAuditFields("products", { name: "Same", description: null }, { name: "Same", description: null }), []);
