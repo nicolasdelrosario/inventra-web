@@ -2,6 +2,7 @@
 
 import { motion, type Variants } from "framer-motion";
 import Link from "next/link";
+import { useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
 import { TypographyMuted } from "@/components/typography";
@@ -23,6 +24,7 @@ const fieldVariants: Variants = {
   hidden: { opacity: 0, y: 10 },
   visible: { opacity: 1, y: 0, transition: { duration: 0.4, ease: "easeOut" } },
 };
+const noopSubscribe = () => () => {};
 
 export function LoginForm({
   className,
@@ -30,7 +32,8 @@ export function LoginForm({
   returnTo,
   ...props
 }: React.ComponentProps<"form"> & { defaultValues?: Partial<LoginSchema>; returnTo?: string }) {
-  const { mutateAsync, isPending } = useLogin(returnTo);
+  const hydrated = useSyncExternalStore(noopSubscribe, () => true, () => false);
+  const { mutateAsync, isPending, error } = useLogin(returnTo);
 
   const form = useLoginForm({
     defaultValues: {
@@ -38,28 +41,28 @@ export function LoginForm({
       password: defaultValues?.password ?? "",
     },
     onSubmit: async (values) => {
-      await mutateAsync(values, {
-        onSuccess: () => {
-          form.reset();
-          toast.success("Inicio de sesión exitoso");
-        },
-        onError: (err) => {
-          toast.error(err.message);
-        },
-      });
+      try {
+        await mutateAsync(values);
+      } catch {
+        return;
+      }
+
+      form.reset();
+      toast.success("Inicio de sesión exitoso");
     },
   });
 
   return (
     <form
+      {...props}
       id="login-form"
+      method="post"
       onSubmit={(e) => {
         e.preventDefault();
         e.stopPropagation();
         form.handleSubmit();
       }}
       className={cn("flex flex-col gap-7", className)}
-      {...props}
     >
       <div className="mb-1 space-y-3">
         <h1 className="text-3xl font-semibold tracking-[-0.035em] sm:text-4xl">
@@ -143,9 +146,10 @@ export function LoginForm({
           </form.Field>
         </motion.div>
 
+        <FieldError>{error?.message}</FieldError>
         <motion.div variants={fieldVariants} className="pt-1">
           <Button
-            disabled={isPending}
+            disabled={!hydrated || isPending}
             type="submit"
             form="login-form"
             className="w-full"
