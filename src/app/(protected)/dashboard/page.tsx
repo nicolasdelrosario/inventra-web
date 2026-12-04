@@ -5,7 +5,6 @@ import { verifySession } from "@/lib/dal";
 import { formatSolesFromCents } from "@/lib/money";
 import { Permission } from "@/lib/rbac/permissions";
 import { hasPermission } from "@/lib/rbac/roles";
-import { getVisibleAlertCount } from "@/models/dashboard/alert-count";
 import { getDashboardMetrics } from "@/models/dashboard/queries";
 import { InventoryAlertList } from "@/models/inventory-alerts/components/inventory-alert-list";
 import { InventoryAlertsService } from "@/models/inventory-alerts/mvc/service";
@@ -25,14 +24,16 @@ export default async function Page() {
       hasPermission(session.role, Permission.READ_WAREHOUSE),
     valuation: hasPermission(session.role, Permission.VIEW_REPORTS),
   };
-  const alerts = visible.alerts
-    ? await InventoryAlertsService.list(session.companyId, session.userId)
-    : [];
-  const metrics = await getDashboardMetrics(session.companyId, visible);
+  const [metrics, alertSummary] = await Promise.all([
+    getDashboardMetrics(session.companyId, visible),
+    visible.alerts
+      ? InventoryAlertsService.getDashboardSummary(session.companyId, session.userId)
+      : undefined,
+  ]);
   const cards = [
     ["Productos (total)", metrics.products],
     ["Almacenes (total)", metrics.warehouses],
-    ["Alertas activas", getVisibleAlertCount(alerts, visible.alerts)],
+    ["Alertas activas", alertSummary?.total],
     ["Productos con stock bajo", metrics.lowStock],
   ].filter((card): card is [string, number] => card[1] !== undefined);
   const chartMax = Math.max(
@@ -46,16 +47,11 @@ export default async function Page() {
 
   return (
     <div className="mx-auto grid w-full max-w-6xl gap-8 px-4 py-8 sm:px-6 sm:py-10">
-      <header className="flex flex-wrap items-end justify-between gap-4 border-b pb-7">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Resumen</h1>
-          <p className="mt-2 text-muted-foreground">
-            Resumen del inventario de tu empresa.
-          </p>
-        </div>
-        <Button asChild variant="outline">
-          <Link href="/dashboard/alertas">Ver todas las alertas</Link>
-        </Button>
+      <header className="border-b pb-7">
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Resumen</h1>
+        <p className="mt-2 text-muted-foreground">
+          Resumen del inventario de tu empresa.
+        </p>
       </header>
       <section
         aria-label="Métricas de inventario"
@@ -124,10 +120,19 @@ export default async function Page() {
           </table>
         </section>
       )}
-      <section aria-label="Alertas de inventario" className="grid gap-4">
-        <h2 className="text-xl font-semibold tracking-tight">Alertas de inventario</h2>
-        <InventoryAlertList alerts={alerts.slice(0, 5)} />
-      </section>
+      {alertSummary && (
+        <section aria-labelledby="alerts-heading" className="grid gap-4 border-t pt-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 id="alerts-heading" className="text-xl font-semibold tracking-tight">
+              Alertas recientes
+            </h2>
+            <Button asChild variant="outline">
+              <Link href="/dashboard/alertas">Ver todas las alertas</Link>
+            </Button>
+          </div>
+          <InventoryAlertList alerts={alertSummary.alerts} />
+        </section>
+      )}
     </div>
   );
 }

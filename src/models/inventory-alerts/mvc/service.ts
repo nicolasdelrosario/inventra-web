@@ -1,4 +1,5 @@
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import type { SelectedFields } from "drizzle-orm/pg-core";
 
 import { ServiceError } from "@/core/errors";
 import { getInventoryAlertConditions } from "@/models/inventory-alerts/queries";
@@ -12,6 +13,23 @@ import {
 } from "@/server/db/schema";
 
 const RECONCILIATION_BATCH_SIZE = 500;
+const DASHBOARD_ALERT_LIMIT = 5;
+
+const alertFields = {
+  id: inventoryAlerts.id,
+  type: inventoryAlerts.type,
+  quantity: inventoryAlerts.quantity,
+  minStock: inventoryAlerts.minStock,
+  createdAt: inventoryAlerts.createdAt,
+  lastTriggeredAt: inventoryAlerts.lastTriggeredAt,
+  productId: products.id,
+  productName: products.name,
+  lotId: lots.id,
+  lotNumber: lots.lotNumber,
+  expirationDate: lots.expirationDate,
+  warehouseName: warehouses.name,
+  isRead: sql<boolean>`${inventoryAlertReads.id} IS NOT NULL`,
+};
 
 export abstract class InventoryAlertsService {
   static async reconcile(companyId: string, now = new Date()) {
@@ -26,6 +44,11 @@ export abstract class InventoryAlertsService {
           id: inventoryAlerts.id,
           conditionKey: inventoryAlerts.conditionKey,
           isActive: inventoryAlerts.isActive,
+          type: inventoryAlerts.type,
+          productId: inventoryAlerts.productId,
+          lotId: inventoryAlerts.lotId,
+          quantity: inventoryAlerts.quantity,
+          minStock: inventoryAlerts.minStock,
         })
         .from(inventoryAlerts)
         .where(eq(inventoryAlerts.companyId, companyId));
@@ -36,6 +59,18 @@ export abstract class InventoryAlertsService {
       const reactivatedIds = existing
         .filter((alert) => !alert.isActive && activeConditions.has(alert.conditionKey))
         .map(({ id }) => id);
+      const existingByKey = new Map(existing.map((alert) => [alert.conditionKey, alert]));
+      const changedConditions = conditions.filter((condition) => {
+        const alert = existingByKey.get(condition.conditionKey);
+        return (
+          !alert?.isActive ||
+          alert.type !== condition.type ||
+          alert.productId !== condition.productId ||
+          alert.lotId !== condition.lotId ||
+          alert.quantity !== condition.quantity ||
+          alert.minStock !== condition.minStock
+        );
+      });
 
       for (let index = 0; index < toResolve.length; index += RECONCILIATION_BATCH_SIZE) {
         await tx
@@ -56,8 +91,8 @@ export abstract class InventoryAlertsService {
           .where(inArray(inventoryAlertReads.alertId, reactivatedIds.slice(index, index + RECONCILIATION_BATCH_SIZE)));
       }
 
-      for (let index = 0; index < conditions.length; index += RECONCILIATION_BATCH_SIZE) {
-        const batch = conditions.slice(index, index + RECONCILIATION_BATCH_SIZE);
+      for (let index = 0; index < changedConditions.length; index += RECONCILIATION_BATCH_SIZE) {
+        const batch = changedConditions.slice(index, index + RECONCILIATION_BATCH_SIZE);
         await tx
           .insert(inventoryAlerts)
           .values(batch.map((condition) => ({
@@ -86,23 +121,24 @@ export abstract class InventoryAlertsService {
 
   static async list(companyId: string, userId: string) {
     await this.reconcile(companyId);
+    return this.selectActiveAlerts(companyId, userId, {});
+  }
 
+  static async getDashboardSummary(companyId: string, userId: string) {
+    await this.reconcile(companyId);
+    const alerts = await this.selectActiveAlerts(companyId, userId, {
+      total: sql<number>`count(*) over ()`.mapWith(Number),
+    }).limit(DASHBOARD_ALERT_LIMIT);
+    return { alerts, total: alerts[0]?.total ?? 0 };
+  }
+
+  private static selectActiveAlerts<Fields extends SelectedFields>(
+    companyId: string,
+    userId: string,
+    extraFields: Fields
+  ) {
     return db
-      .select({
-        id: inventoryAlerts.id,
-        type: inventoryAlerts.type,
-        quantity: inventoryAlerts.quantity,
-        minStock: inventoryAlerts.minStock,
-        createdAt: inventoryAlerts.createdAt,
-        lastTriggeredAt: inventoryAlerts.lastTriggeredAt,
-        productId: products.id,
-        productName: products.name,
-        lotId: lots.id,
-        lotNumber: lots.lotNumber,
-        expirationDate: lots.expirationDate,
-        warehouseName: warehouses.name,
-        isRead: sql<boolean>`${inventoryAlertReads.id} IS NOT NULL`,
-      })
+      .select({ ...alertFields, ...extraFields })
       .from(inventoryAlerts)
       .innerJoin(
         products,
@@ -136,7 +172,7 @@ export abstract class InventoryAlertsService {
           eq(inventoryAlerts.isActive, true)
         )
       )
-      .orderBy(desc(inventoryAlerts.lastTriggeredAt));
+      .orderBy(desc(inventoryAlerts.lastTriggeredAt), desc(inventoryAlerts.id));
   }
 
   static async markRead(id: string, companyId: string, userId: string) {

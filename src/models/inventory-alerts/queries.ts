@@ -67,6 +67,7 @@ export async function getInventoryAlertConditions(
         conditionKey: `stock_low:${row.productId}`,
         type: "stock_low" as const,
         productId: row.productId,
+        lotId: null,
         quantity: row.quantity,
         minStock: row.minStock,
       })),

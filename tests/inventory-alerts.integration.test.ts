@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
 
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 
@@ -231,19 +231,18 @@ test(
       assert.equal(lowStockAlert.quantity, 4);
       assert.equal(expiringAlert.lotId, expiringLot.id);
 
+      const alertVersions = () => db
+        .select({ id: schema.inventoryAlerts.id, version: sql<string>`xmin::text` })
+        .from(schema.inventoryAlerts)
+        .where(eq(schema.inventoryAlerts.companyId, company.id))
+        .orderBy(schema.inventoryAlerts.id);
+      const initialVersions = await alertVersions();
       await Promise.all(
         Array.from({ length: 4 }, () =>
           InventoryAlertsService.list(company.id, users[0]!.id)
         )
       );
-      assert.equal(
-        await db
-          .select({ id: schema.inventoryAlerts.id })
-          .from(schema.inventoryAlerts)
-          .where(eq(schema.inventoryAlerts.companyId, company.id))
-          .then((rows) => rows.length),
-        2
-      );
+      assert.deepEqual(await alertVersions(), initialVersions);
 
       await InventoryAlertsService.markRead(
         lowStockAlert.id,
@@ -293,6 +292,16 @@ test(
 
       await db
         .update(schema.stock)
+        .set({ quantity: 1 })
+        .where(eq(schema.stock.id, stockRows[0]!.id));
+      const updatedAlert = (await InventoryAlertsService.list(company.id, users[0]!.id))
+        .find((alert) => alert.id === lowStockAlert.id);
+      assert.equal(updatedAlert?.quantity, 3);
+      assert.equal(updatedAlert?.isRead, true);
+      assert.deepEqual(updatedAlert?.lastTriggeredAt, lowStockAlert.lastTriggeredAt);
+
+      await db
+        .update(schema.stock)
         .set({ quantity: 3 })
         .where(eq(schema.stock.id, stockRows[0]!.id));
       await db
@@ -306,6 +315,10 @@ test(
       assert.equal(
         (await InventoryAlertsService.list(company.id, users[0]!.id)).length,
         0
+      );
+      assert.deepEqual(
+        await InventoryAlertsService.getDashboardSummary(company.id, users[0]!.id),
+        { total: 0, alerts: [] }
       );
       assert.equal(
         await db
@@ -334,6 +347,34 @@ test(
         recurringAlerts.find((alert) => alert.id === lowStockAlert.id)?.isRead,
         false
       );
+
+      await db.insert(schema.products).values(
+        Array.from({ length: 6 }, (_, index) => ({
+          companyId: company.id,
+          name: `Alert preview ${index} ${marker}`,
+          sku: `alert-preview-${index}-${marker}`,
+          minStock: 1,
+        }))
+      );
+      await InventoryAlertsService.reconcile(
+        company.id,
+        new Date(recurringAlerts[0]!.lastTriggeredAt.getTime() + 1000)
+      );
+      const summary = await InventoryAlertsService.getDashboardSummary(company.id, users[0]!.id);
+      const fullList = await InventoryAlertsService.list(company.id, users[0]!.id);
+      const byRecency = [...fullList].sort((a, b) => (
+        b.lastTriggeredAt.getTime() - a.lastTriggeredAt.getTime() || b.id.localeCompare(a.id)
+      ));
+      assert.equal(summary.total, 8);
+      assert.equal(fullList.length, summary.total);
+      assert.deepEqual(
+        summary.alerts.map((alert) => alert.id),
+        byRecency.slice(0, 5).map((alert) => alert.id)
+      );
+      assert.ok(summary.alerts.every((alert) => alert.productName.startsWith("Alert preview")));
+      const otherSummary = await InventoryAlertsService.getDashboardSummary(otherCompany.id, users[0]!.id);
+      assert.equal(otherSummary.total, 1);
+      assert.equal(otherSummary.alerts[0]?.productId, otherProduct.id);
     } finally {
       await integrationDb?.$client.end();
       await client.end();
