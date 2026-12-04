@@ -8,6 +8,7 @@ import {
   UserRoundIcon,
 } from "lucide-react";
 import Link from "next/link";
+import { toast } from "sonner";
 
 import { TypographyMuted, TypographySmall } from "@/components/typography";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -123,14 +124,21 @@ export function SidebarUser({ member }: Props) {
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem
-              onClick={() => logout()}
+              onSelect={() =>
+                logout(undefined, {
+                  onError: () =>
+                    toast.error(
+                      "No se pudo cerrar la sesión. Inténtalo de nuevo."
+                    ),
+                })
+              }
               disabled={isPending}
               className="cursor-pointer"
             >
               {isPending ? (
                 <span className="flex items-center gap-2">
                   <Spinner />
-                  Cerrando sesión...
+                  Cerrando sesión…
                 </span>
               ) : (
                 <span className="flex items-center gap-2">

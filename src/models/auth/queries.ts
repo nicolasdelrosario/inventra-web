@@ -54,16 +54,17 @@ export function useLogin(returnTo?: string) {
 }
 
 export function useLogout() {
-  const router = useRouter();
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async () => {
-      await api.v1.auth.logout.post();
+      const response = await api.v1.auth.logout.post();
+
+      if (response.error) throw response.error;
     },
     onSuccess: () => {
       queryClient.clear();
-      router.push(Routes.login.path);
+      window.location.replace(Routes.login.path);
     },
   });
 }
