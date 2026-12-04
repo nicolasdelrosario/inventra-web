@@ -154,6 +154,10 @@ Los controles usan esquinas suavemente redondeadas derivadas del radio base de `
 
 En pantallas estrechas, los avisos aparecen debajo de la cabecera y dejan libre el pie de las hojas de confirmación. En escritorio aparecen en la esquina inferior derecha.
 
+### Errores de página
+
+Un fallo inesperado usa el mismo margen de la página, un encabezado anunciado y una acción «Reintentar». La consulta vuelve a cargar en la dirección actual y la navegación sigue disponible cuando el fallo se limita al contenido.
+
 ### Cards / Containers
 
 - **Portada:** secciones amplias delimitadas por bordes; capacidades se presentan como artículos con regla superior y numeración, no como cuadrícula uniforme de tarjetas.
