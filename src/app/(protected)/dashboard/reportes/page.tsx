@@ -93,14 +93,14 @@ export default async function ReportsPage({ searchParams }: Props) {
               {report === "movements" && (
                 <>
                   <label className="grid min-w-0 gap-1.5 text-sm font-medium">
-                    Desde
+                    Desde (UTC)
                     <Input type="date" name="from" defaultValue={input.from}
                       aria-invalid={issue?.path[0] === "from" || undefined}
                       aria-describedby={issue?.path[0] === "from" ? "report-error" : undefined}
                     />
                   </label>
                   <label className="grid min-w-0 gap-1.5 text-sm font-medium">
-                    Hasta
+                    Hasta (UTC)
                     <Input type="date" name="to" defaultValue={input.to}
                       aria-invalid={issue?.path[0] === "to" || undefined}
                       aria-describedby={issue?.path[0] === "to" ? "report-error" : undefined}

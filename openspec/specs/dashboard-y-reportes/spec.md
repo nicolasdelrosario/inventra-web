@@ -5,7 +5,8 @@ Ofrece una vista resumida y reportes exportables del inventario a partir de dato
 ## Requirements
 
 ### Requirement: Dashboard de inventario
-El sistema SHALL presentar el total de productos y almacenes del tenant (incluidos los inactivos), el conteo de alertas activas reconciliadas para la lectura y la cantidad de productos activos cuyo stock está por debajo del mínimo global configurado, usando exclusivamente datos del tenant activo. El conteo de alertas SHALL respetar los permisos de lectura; si el usuario no tiene permiso, el dashboard SHALL omitir esa métrica. El dashboard SHALL ofrecer una valoración de control interno por variante y almacén con costo promedio ponderado solo cuando el historial monetario sea completo y autorizado; si hay saldos positivos sin costo conocido SHALL mostrar el estado incompleto, nunca una cifra cero engañosa. Esta métrica no es contable ni tributaria.
+
+El resumen SHALL mostrar los totales de productos y almacenes, incluidos inactivos, y de alertas activas reconciliadas. SHALL contar productos activos por debajo de su mínimo global. Las métricas SHALL respetar la empresa activa y los permisos. La valoración de control interno SHALL usar costo promedio ponderado por variante y almacén con historial monetario completo y autorizado. Con saldos positivos de costo desconocido o historial incompleto, SHALL indicar valoración incompleta.
 
 #### Scenario: Métrica dentro del tenant
 - **WHEN** un usuario autorizado consulta el dashboard de su empresa
@@ -41,7 +42,7 @@ El sistema SHALL presentar el total de productos y almacenes del tenant (incluid
 
 ### Requirement: Reportes de inventario filtrables
 
-El sistema SHALL ofrecer reportes aprobados de stock actual, movimientos, inventario por almacén, inventario por categoría y stock bajo. Las consultas SHALL aceptar filtros de fechas, almacén y producto donde sean pertinentes, aplicar los mismos filtros a los resultados y respetar el aislamiento de tenant. Los filtros de fecha de movimientos SHALL interpretar las fechas como días calendario UTC, incluyendo desde las 00:00:00 UTC de `from` e incluyendo todo `to` mediante un límite superior exclusivo a las 00:00:00 UTC del día siguiente.
+El sistema SHALL ofrecer reportes de stock actual, movimientos, inventario por almacén o categoría y stock bajo. SHALL aplicar los filtros de fecha, almacén y producto pertinentes y aislar los datos por empresa. El reporte de movimientos SHALL interpretar las fechas en UTC, con inicio inclusivo a las 00:00 de la fecha inicial y fin exclusivo a las 00:00 del día siguiente a la fecha final.
 
 #### Scenario: Filtrar reporte
 
@@ -144,3 +145,22 @@ La página de reportes SHALL conservar controles editables al recibir filtros in
 
 - **WHEN** una consulta válida y autorizada no tiene coincidencias
 - **THEN** la página muestra el estado vacío y la descarga CSV contiene solo los encabezados en su orden habitual
+
+### Requirement: Etiquetas y cifras visibles de las comparaciones
+
+El resumen SHALL mostrar cada barra de actividad y de stock por almacén junto a la fecha o almacén correspondiente y su cifra exacta en una tabla HTML. Las barras de entradas y salidas SHALL compartir una escala. Los filtros del reporte de movimientos SHALL identificar UTC antes de ejecutar la consulta.
+
+#### Scenario: Comparación con datos operativos
+
+- **WHEN** una persona autorizada abre el resumen con movimientos y existencias
+- **THEN** cada día UTC tiene valores visibles de entradas y salidas, cada almacén con saldo tiene su nombre y total de variantes, y cada barra se puede atribuir a la cifra de su celda
+
+#### Scenario: Vista angosta o lectura asistida
+
+- **WHEN** se consulta la comparación en una pantalla angosta o con tecnología de asistencia
+- **THEN** se pueden leer fechas, almacenes y cantidades sin depender de la forma o el color de las barras
+
+#### Scenario: Filtrar movimientos cerca de medianoche
+
+- **WHEN** una persona abre los filtros de movimientos o compara el reporte con el resumen
+- **THEN** los campos de fecha indican UTC y las consultas conservan sus límites vigentes de día UTC

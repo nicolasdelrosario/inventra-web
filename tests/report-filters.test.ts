@@ -280,13 +280,18 @@ test(
           products: true,
           warehouses: true,
           lowStock: true,
+          stockByWarehouse: true,
+          valuation: true,
         }),
         {
           products: 2,
           warehouses: 3,
           lowStock: 1,
           activity: undefined,
-          stockByWarehouse: undefined,
+          stockByWarehouse: [
+            { warehouse: warehouseA.name, variants: 1 },
+            { warehouse: warehouseOther.name, variants: 1 },
+          ],
           valuationCents: undefined,
           valuationComplete: false,
         }
@@ -516,14 +521,19 @@ test(
         index,
         [reference, createdAt],
       ] of boundaryMovements.entries()) {
+        const isExit = reference === "before-start";
+        const type = isExit
+          ? movementConstants.MovementType.EXIT
+          : movementConstants.MovementType.ENTRY;
         const [movement] = await db
           .insert(schema.movements)
           .values({
             companyId: a.id,
-            type: movementConstants.MovementType.ENTRY,
+            type,
             reason: movementConstants.MovementReason.MANUAL,
             referenceNumber: `${reference}-${marker}`,
-            warehouseDestinationId: warehouseA.id,
+            warehouseOriginId: isExit ? warehouseA.id : undefined,
+            warehouseDestinationId: isExit ? undefined : warehouseA.id,
             createdAt,
             updatedAt: createdAt,
           })
@@ -547,11 +557,12 @@ test(
           productId: boundaryProduct.id,
           variantId: boundaryVariant.id,
           warehouseId: warehouseA.id,
-          type: movementConstants.MovementType.ENTRY,
+          type,
           reason: movementConstants.MovementReason.MANUAL,
           sequence: index + 1,
-          entryQuantity: 1,
-          balanceQuantity: index + 1,
+          entryQuantity: isExit ? 0 : 1,
+          exitQuantity: isExit ? 1 : 0,
+          balanceQuantity: index,
           createdAt,
           updatedAt: createdAt,
         });
@@ -567,16 +578,33 @@ test(
           productId: boundaryProduct.id,
         });
         assert.deepEqual(
-          boundaryRows.rows
-            .map((row) => row.reference)
-            .filter(
-              (reference) =>
-                typeof reference === "string" &&
-                (reference.startsWith("at-start-") ||
-                  reference.startsWith("before-end-"))
-            )
-            .sort(),
+          boundaryRows.rows.map((row) => row.reference).sort(),
           [`at-start-${marker}`, `before-end-${marker}`]
+        );
+
+        const visible = {
+          products: false,
+          warehouses: false,
+          lowStock: false,
+          movementActivity: true,
+        };
+        const now = new Date("2026-11-02T03:00:00.000Z");
+        const [local, otherCompany] = await Promise.all([
+          getDashboardMetrics(a.id, visible, now),
+          getDashboardMetrics(b.id, visible, now),
+        ]);
+        assert.deepEqual(local.activity, [
+          { day: "2026-10-27", entry: 0, exit: 0 },
+          { day: "2026-10-28", entry: 0, exit: 0 },
+          { day: "2026-10-29", entry: 0, exit: 0 },
+          { day: "2026-10-30", entry: 0, exit: 0 },
+          { day: "2026-10-31", entry: 0, exit: 0 },
+          { day: "2026-11-01", entry: 0, exit: 1 },
+          { day: "2026-11-02", entry: 2, exit: 0 },
+        ]);
+        assert.deepEqual(
+          otherCompany.activity,
+          local.activity.map(({ day }) => ({ day, entry: 0, exit: 0 }))
         );
       } finally {
         if (originalTimezone === undefined) delete process.env.TZ;
@@ -874,7 +902,8 @@ test(
         });
         assert.equal(dashboardPage.status, 200);
         const dashboardHtml = await dashboardPage.text();
-        assert.match(dashboardHtml, />4000000000</);
+        assert.match(dashboardHtml, />4,000,000,000</);
+        assert.match(dashboardHtml, /<th scope="col"[^>]*>Día UTC<\/th>/);
         for (const metric of [
           "Productos (total)",
           "Almacenes (total)",
@@ -918,6 +947,8 @@ test(
         ]);
         const reversedHtml = await reversedPage.text();
         assert.equal(reversedPage.status, 200);
+        assert.match(reversedHtml, /Desde \(UTC\)/);
+        assert.match(reversedHtml, /Hasta \(UTC\)/);
         assert.match(reversedHtml, /La fecha inicial debe ser igual o anterior a la final/);
         assert.match(reversedHtml, />Aplicar filtros<\/button>/);
         assert.match(reversedHtml, /name="from"[^>]*value="2026-12-02"|value="2026-12-02"[^>]*name="from"/);
