@@ -1,4 +1,4 @@
-import { and, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import type { SelectedFields } from "drizzle-orm/pg-core";
 
 import { ServiceError } from "@/core/errors";
@@ -57,6 +57,7 @@ export abstract class InventoryAlertsService {
       // shortcut: inventory writes do not share this lock; concurrent changes appear on the next surface read.
       await tx.execute(companyAlertLock(companyId));
       const conditions = await getInventoryAlertConditions(companyId, now, tx);
+      const activeConditions = new Set(conditions.map(({ conditionKey }) => conditionKey));
       const existing = await tx
         .select({
           id: inventoryAlerts.id,
@@ -69,8 +70,15 @@ export abstract class InventoryAlertsService {
           minStock: inventoryAlerts.minStock,
         })
         .from(inventoryAlerts)
-        .where(eq(inventoryAlerts.companyId, companyId));
-      const activeConditions = new Set(conditions.map(({ conditionKey }) => conditionKey));
+        .where(
+          and(
+            eq(inventoryAlerts.companyId, companyId),
+            or(
+              eq(inventoryAlerts.isActive, true),
+              sql`${inventoryAlerts.conditionKey} = any(${sql.param([...activeConditions])}::text[])`
+            )
+          )
+        );
       const toResolve = existing
         .filter((alert) => alert.isActive && !activeConditions.has(alert.conditionKey))
         .map(({ id }) => id);

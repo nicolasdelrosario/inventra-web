@@ -1,5 +1,6 @@
 import { and, asc, count, eq, gt, gte, lt, sql } from "drizzle-orm";
 
+import { selectLowStockProducts } from "@/models/inventory-alerts/queries";
 import { db } from "@/server/db";
 import {
   kardex,
@@ -29,23 +30,6 @@ export async function getDashboardMetrics(
   start.setUTCDate(start.getUTCDate() - 6);
   const end = new Date(start);
   end.setUTCDate(end.getUTCDate() + 7);
-  const belowMinimum = db
-    .select({ id: products.id })
-    .from(products)
-    .leftJoin(
-      stock,
-      and(eq(stock.productId, products.id), eq(stock.companyId, companyId))
-    )
-    .where(
-      and(
-        eq(products.companyId, companyId),
-        eq(products.isActive, true),
-        gt(products.minStock, 0)
-      )
-    )
-    .groupBy(products.id, products.minStock)
-    .having(sql`coalesce(sum(${stock.quantity}), 0) < ${products.minStock}`)
-    .as("below_minimum");
 
   const [
     productCount,
@@ -68,7 +52,7 @@ export async function getDashboardMetrics(
           .where(eq(warehouses.companyId, companyId))
       : undefined,
     visible.lowStock
-      ? db.select({ value: count() }).from(belowMinimum)
+      ? db.select({ value: count() }).from(selectLowStockProducts(companyId).as("below_minimum"))
       : undefined,
     visible.movementActivity
       ? db

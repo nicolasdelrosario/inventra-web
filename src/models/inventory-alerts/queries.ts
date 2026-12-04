@@ -1,9 +1,9 @@
-import { and, eq, gt, isNotNull, sql } from "drizzle-orm";
+import { and, eq, gt, lt, sql } from "drizzle-orm";
 
 import { limaCalendarDate } from "@/lib/lima-calendar";
 import {
+  EXPIRY_WINDOW_DAYS,
   getLotAlertType,
-  isStockLow,
 } from "@/models/inventory-alerts/alert-rules";
 import { lotCalendarDay } from "@/models/lots/calendar";
 import { db } from "@/server/db";
@@ -12,16 +12,15 @@ import { lots, products, stock } from "@/server/db/schema";
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type QueryExecutor = Pick<Transaction, "select">;
 
-export async function getInventoryAlertConditions(
+export function selectLowStockProducts(
   companyId: string,
-  now: Date,
   queryDb: QueryExecutor = db
 ) {
-  const lowStock = await queryDb
+  const quantity = sql`coalesce(sum(${stock.quantity}), 0)`;
+  return queryDb
     .select({
       productId: products.id,
-      productName: products.name,
-      quantity: sql`coalesce(sum(${stock.quantity}), 0)`.mapWith(Number),
+      quantity: quantity.mapWith(Number),
       minStock: products.minStock,
     })
     .from(products)
@@ -36,14 +35,25 @@ export async function getInventoryAlertConditions(
         gt(products.minStock, 0)
       )
     )
-    .groupBy(products.id, products.name, products.minStock);
+    .groupBy(products.id, products.minStock)
+    .having(sql`${quantity} < ${products.minStock}`);
+}
 
+export async function getInventoryAlertConditions(
+  companyId: string,
+  now: Date,
+  queryDb: QueryExecutor = db
+) {
+  const dateInLima = limaCalendarDate(now);
+  const today = lotCalendarDay(dateInLima);
+  const expiryLimit = new Date(dateInLima);
+  expiryLimit.setUTCDate(expiryLimit.getUTCDate() + EXPIRY_WINDOW_DAYS + 1);
+
+  const lowStock = await selectLowStockProducts(companyId, queryDb);
   const lotsWithStock = await queryDb
     .select({
       lotId: lots.id,
       productId: products.id,
-      productName: products.name,
-      lotNumber: lots.lotNumber,
       expirationDate: lots.expirationDate,
       quantity: lots.currentQuantity,
     })
@@ -56,22 +66,19 @@ export async function getInventoryAlertConditions(
       and(
         eq(lots.companyId, companyId),
         gt(lots.currentQuantity, 0),
-        isNotNull(lots.expirationDate)
+        lt(lots.expirationDate, expiryLimit)
       )
     );
 
-  const today = lotCalendarDay(limaCalendarDate(now));
   return [
-    ...lowStock
-      .filter((row) => isStockLow(row.quantity, row.minStock))
-      .map((row) => ({
-        conditionKey: `stock_low:${row.productId}`,
-        type: "stock_low" as const,
-        productId: row.productId,
-        lotId: null,
-        quantity: row.quantity,
-        minStock: row.minStock,
-      })),
+    ...lowStock.map((row) => ({
+      conditionKey: `stock_low:${row.productId}`,
+      type: "stock_low" as const,
+      productId: row.productId,
+      lotId: null,
+      quantity: row.quantity,
+      minStock: row.minStock,
+    })),
     ...lotsWithStock.flatMap((lot) => {
       const type = getLotAlertType(lot.expirationDate, today);
       return type

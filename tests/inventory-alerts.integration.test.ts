@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
 
-import { eq, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 
@@ -254,6 +254,20 @@ test(
           createdAt: todayStart,
         },
       ]).returning({ id: schema.lots.id });
+      const { getInventoryAlertConditions } = await import("../src/models/inventory-alerts/queries");
+      const boundaryLotIds = [lateLot!.id, tomorrowLot!.id];
+      await db.transaction(async (tx) => {
+        await tx.update(schema.lots).set({ initialQuantity: 1, currentQuantity: 1 })
+          .where(inArray(schema.lots.id, boundaryLotIds));
+        const alertsAtBoundary = await getInventoryAlertConditions(company.id, todayStart, tx);
+        assert.deepEqual(
+          alertsAtBoundary.filter(({ lotId }) => lotId && boundaryLotIds.includes(lotId))
+            .map(({ lotId, type }) => ({ lotId, type })),
+          [{ lotId: lateLot!.id, type: "lot_expiring" }]
+        );
+        await tx.update(schema.lots).set({ initialQuantity: 0, currentQuantity: 0 })
+          .where(inArray(schema.lots.id, boundaryLotIds));
+      });
       const dayKey = String(expirationDate.getTime());
       const limaMidnight = String(expirationDate.getTime() + 5 * 60 * 60 * 1000);
       const expectedLots = [expiringLot.id, lateLot!.id].sort();

@@ -1,11 +1,7 @@
 import type { InventoryAlertType } from "@/models/inventory-alerts/schemas";
 import { lotCalendarDay } from "@/models/lots/calendar";
 
-const EXPIRY_WINDOW_DAYS = 30;
-
-export function isStockLow(quantity: number, minStock: number) {
-  return quantity < minStock;
-}
+export const EXPIRY_WINDOW_DAYS = 30;
 
 export function getLotAlertType(
   expirationDate: Date | null,

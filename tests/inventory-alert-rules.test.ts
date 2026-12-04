@@ -5,17 +5,8 @@ import { UserRole } from "../src/core/constants";
 import { limaCalendarDate } from "../src/lib/lima-calendar";
 import { Permission } from "../src/lib/rbac/permissions";
 import { hasPermission } from "../src/lib/rbac/roles";
-import {
-  getLotAlertType,
-  isStockLow,
-} from "../src/models/inventory-alerts/alert-rules";
+import { getLotAlertType } from "../src/models/inventory-alerts/alert-rules";
 import { lotCalendarDay } from "../src/models/lots/calendar";
-
-test("stock threshold is strict and supports a zero balance", () => {
-  assert.equal(isStockLow(4, 5), true);
-  assert.equal(isStockLow(5, 5), false);
-  assert.equal(isStockLow(0, 1), true);
-});
 
 test("lot expiry window uses Lima calendar days and includes day 30", () => {
   const today = lotCalendarDay(limaCalendarDate(new Date("2026-11-02T04:59:59.999Z")));
