@@ -8,10 +8,22 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  useTransition,
 } from "react";
 import { toast } from "sonner";
 import * as z from "zod";
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { PurchaseOrderStatus } from "@/core/constants";
@@ -94,6 +106,7 @@ export function PurchaseOrderActions({
   const [receiptError, setReceiptError] = useState<string | null>(null);
   const [receiptConfirmed, setReceiptConfirmed] = useState(false);
   const [isPending, setIsPending] = useState(false);
+  const [isRefreshing, startRefresh] = useTransition();
   const submittingReceipt = useRef(false);
   const getStoredReceipt = useCallback(() => {
     try {
@@ -170,15 +183,14 @@ export function PurchaseOrderActions({
     try {
       await action();
       toast.success(message);
-      router.refresh();
     } catch (error) {
       toast.error(
         error instanceof Error
           ? error.message
           : "No se pudo completar la operación"
       );
-      router.refresh();
     } finally {
+      startRefresh(() => router.refresh());
       setIsPending(false);
     }
   }
@@ -270,31 +282,67 @@ export function PurchaseOrderActions({
       {isDraft && (canSend || canCancel) && (
         <div className="flex flex-wrap gap-2">
           {canSend && (
-            <Button
-              disabled={isPending || !supplierActive}
-              onClick={() =>
-                void run(() => send.mutateAsync(id), "Orden enviada")
-              }
-            >
-              Enviar al proveedor
-            </Button>
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button disabled={isPending || isRefreshing || !supplierActive}>
+                  Registrar envío
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent className="w-[calc(100%-2rem)]">
+                <AlertDialogHeader>
+                  <AlertDialogTitle>¿Registrar el envío?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Confirma que ya enviaste la orden al proveedor. Inventra
+                    registrará el envío y cerrará la edición del borrador.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Volver</AlertDialogCancel>
+                  <AlertDialogAction
+                    onClick={() =>
+                      void run(() => send.mutateAsync(id), "Envío registrado")
+                    }
+                  >
+                    Confirmar envío
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           )}
           {canCancel && (
-            <Button
-              variant="outline"
-              disabled={isPending}
-              onClick={() =>
-                void run(() => cancel.mutateAsync(id), "Orden cancelada")
-              }
-            >
-              Cancelar borrador
-            </Button>
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="outline" disabled={isPending || isRefreshing}>
+                  Cancelar borrador
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent className="w-[calc(100%-2rem)]">
+                <AlertDialogHeader>
+                  <AlertDialogTitle>¿Cancelar el borrador?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    La orden quedará cancelada y se cerrará la edición del
+                    borrador.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Volver</AlertDialogCancel>
+                  <AlertDialogAction
+                    variant="destructive"
+                    onClick={() =>
+                      void run(() => cancel.mutateAsync(id), "Borrador cancelado")
+                    }
+                  >
+                    Confirmar cancelación
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           )}
         </div>
       )}
       {isDraft && canSend && !supplierActive && (
         <p className="text-sm text-muted-foreground">
-          La orden requiere un proveedor activo para poder enviarse.
+          El proveedor debe estar activo para registrar el envío.
         </p>
       )}
       {showReceiptForm && (
