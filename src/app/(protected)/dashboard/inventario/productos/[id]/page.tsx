@@ -14,6 +14,7 @@ import { verifySession } from "@/lib/dal";
 import { getValidFilters } from "@/lib/data-table";
 import { Permission } from "@/lib/rbac/permissions";
 import { hasPermission } from "@/lib/rbac/roles";
+import { idParamsSchema } from "@/lib/schemas";
 import { EntityAttachments } from "@/models/attachments/components/entity-attachments";
 import { ProductOptionsTable } from "@/models/product-options/components/product-options-table";
 import { ProductOptionsService } from "@/models/product-options/mvc/service";
@@ -26,6 +27,7 @@ import { ProductVariantsService } from "@/models/product-variants/mvc/service";
 import { productVariantsQueryKeys, productVariantsSearchParamsCache } from "@/models/product-variants/schemas";
 import { scopeLegacyProductDetailParams } from "@/models/products/detail-search-params";
 import { ProductsService } from "@/models/products/mvc/service";
+import { StocksService } from "@/models/stocks/mvc/service";
 import { SearchParams } from "@/types";
 
 type Props = {
@@ -37,9 +39,10 @@ type SectionProps = Props & { companyId: string };
 
 export default async function Page(props: Props) {
   const { companyId, role } = await verifySession(Permission.READ_PRODUCT);
+  const params = idParamsSchema.safeParse(await props.params);
+  if (!params.success) notFound();
   const scoped = scopeLegacyProductDetailParams(await props.searchParams);
   if (scoped) {
-    const { id } = await props.params;
     const query = new URLSearchParams();
     for (const [key, value] of Object.entries(scoped)) {
       if (value === undefined) continue;
@@ -48,12 +51,14 @@ export default async function Page(props: Props) {
       }
     }
     const payload = query.size > 0 ? `?${query}` : "";
-    redirect(`${Routes.products.path}/${encodeURIComponent(id)}${payload}`);
+    redirect(`${Routes.products.path}/${params.data.id}${payload}`);
   }
 
   const sectionProps = { ...props, companyId };
   const canReadSuppliers = hasPermission(role, Permission.READ_SUPPLIER);
   const canReadVariants = hasPermission(role, Permission.READ_VARIANT);
+  const canReadStock = hasPermission(role, Permission.READ_STOCK);
+  const canReadKardex = hasPermission(role, Permission.READ_KARDEX);
 
   return (
     <Shell className="min-w-0 px-4 pt-8 sm:px-6 sm:pt-10">
@@ -61,8 +66,13 @@ export default async function Page(props: Props) {
         <ProductHeaderWrapper params={props.params} companyId={companyId} />
       </Suspense>
 
-      <Suspense fallback={<ProductInfoCardSkeleton />}>
-        <ProductInfoCardWrapper params={props.params} companyId={companyId} />
+      <Suspense fallback={<ProductInfoCardSkeleton showInventory={canReadStock} />}>
+        <ProductInfoCardWrapper
+          productId={params.data.id}
+          companyId={companyId}
+          canReadStock={canReadStock}
+          canReadKardex={canReadKardex}
+        />
       </Suspense>
 
       {canReadSuppliers && (
@@ -145,14 +155,20 @@ async function ProductHeaderWrapper({ params, companyId }: Pick<SectionProps, "p
   return <ProductHeader product={product} />;
 }
 
-async function ProductInfoCardWrapper({ params, companyId }: Pick<SectionProps, "params" | "companyId">) {
-  const { id: productId } = await params;
-
-  const product = await getProductOrNotFound(productId, companyId);
+async function ProductInfoCardWrapper({ productId, companyId, canReadStock, canReadKardex }: {
+  productId: string;
+  companyId: string;
+  canReadStock: boolean;
+  canReadKardex: boolean;
+}) {
+  const [product, stock] = await Promise.all([
+    getProductOrNotFound(productId, companyId),
+    canReadStock ? StocksService.getProductBalance(productId, companyId) : undefined,
+  ]);
 
   return (
     <>
-      <ProductInfoCard product={product} />
+      <ProductInfoCard product={product} stock={stock} canReadKardex={canReadKardex} />
       <EntityAttachments
         entityType="product"
         entityId={productId}

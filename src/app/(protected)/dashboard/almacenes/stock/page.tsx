@@ -68,20 +68,30 @@ async function StocksTableWrapper({ searchParams }: Props) {
     WarehousesService.get(session.companyId),
   ]);
   const scopedProduct = search.stockProductId !== null
-    ? (await products).find(({ id }) => id === search.stockProductId)
+    ? await ProductsService.getNameById(search.stockProductId, session.companyId)
     : undefined;
   const scopeLabel = search.stockId !== null
     ? "Vista filtrada por posición de stock"
-    : scopedProduct ? `Stock de ${scopedProduct.name}` : "Vista filtrada por producto";
+    : scopedProduct ? `Stock de ${scopedProduct}` : "Vista filtrada por producto";
+  const productHref = scopedProduct && hasPermission(session.role, Permission.READ_PRODUCT)
+    ? `${Routes.products.path}/${search.stockProductId}`
+    : undefined;
 
   return (
     <>
       {(search.stockId !== null || search.stockProductId !== null) && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3">
           <p className="min-w-0 text-sm font-medium wrap-anywhere">{scopeLabel}</p>
-          <Button asChild size="sm" variant="outline">
-            <Link href={Routes.stock.path}>Ver todo el stock</Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {productHref && (
+              <Button asChild size="sm" variant="ghost">
+                <Link href={productHref}>Ficha del producto</Link>
+              </Button>
+            )}
+            <Button asChild size="sm" variant="outline">
+              <Link href={Routes.stock.path}>Ver todo el stock</Link>
+            </Button>
+          </div>
         </div>
       )}
       <StockTable

@@ -335,3 +335,15 @@ La hoja de movimientos SHALL mostrar los conflictos de operación junto a los co
 #### Scenario: Transferencia rechazada por fechas distintas de lote
 - **WHEN** el registro de una transferencia devuelve conflicto por fechas de lote
 - **THEN** la hoja SHALL anunciar el motivo, conservar almacenes, lotes, cantidades y referencia del borrador, y permitir reintentar
+
+### Requirement: Saldos del producto en el catálogo
+
+La ficha SHALL mostrar a las personas con permiso de lectura de stock las existencias físicas, reservadas y transferibles agregadas para las ubicaciones del producto en su empresa. El saldo transferible SHALL sumar la disponibilidad calculada por posición.
+
+#### Scenario: Un producto tiene varias posiciones
+- **WHEN** se consulta un producto con saldos en varias variantes o almacenes y algunas unidades están reservadas o en lotes vencidos
+- **THEN** la ficha SHALL mostrar el total de cada saldo y enlazar a todas las posiciones de ese producto. La vista de stock SHALL identificar el producto y permitir volver a la ficha si el usuario tiene permiso, incluso si el producto está inactivo
+
+#### Scenario: Ficha sin permiso de stock o sin posiciones
+- **WHEN** se abre la ficha sin permiso de stock o se consulta un producto autorizado sin posiciones
+- **THEN** la ficha SHALL omitir los saldos y su enlace para el primer caso y mostrar valores cero para el segundo

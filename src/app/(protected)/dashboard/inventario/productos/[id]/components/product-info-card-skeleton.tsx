@@ -1,8 +1,9 @@
 import { Skeleton } from "@/components/ui/skeleton";
 
-export function ProductInfoCardSkeleton() {
+export function ProductInfoCardSkeleton({ showInventory }: { showInventory: boolean }) {
   return (
     <div className="grid gap-6 md:grid-cols-2">
+      {showInventory && <CardSkeleton rows={3} />}
       <CardSkeleton rows={4} />
       <CardSkeleton rows={4} />
     </div>

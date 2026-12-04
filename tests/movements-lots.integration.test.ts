@@ -265,6 +265,11 @@ test("movement lot allocation is FEFO/FIFO, atomic on shortage, transferable and
     const source = tiedRows.find(({ warehouseId }) => warehouseId === origin.id);
     assert.ok(source);
     await client.query("update stock set reserved_quantity=$1 where id=$2", [source.quantity - 1, source.id]);
+    assert.deepEqual(await StocksService.getProductBalance(product.id, company.id), {
+      quantity: tiedRows.reduce((total, row) => total + row.quantity, 0),
+      reservedQuantity: source.quantity - 1,
+      transferableQuantity: 3,
+    });
     assert.equal((await stockPage(1)).data[0]?.warehouseId, origin.id);
     assert.equal((await stockPage(1, true)).data[0]?.warehouseId, destination.id);
     await client.query("update stock set reserved_quantity=0 where id=$1", [source.id]);

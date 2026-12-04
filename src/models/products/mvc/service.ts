@@ -15,6 +15,7 @@ import { TagEntityType } from "@/core/constants";
 import { ConflictError, ServiceError } from "@/core/errors";
 import { filterColumns, parseNumericFilter } from "@/lib/filter-columns";
 import { filterDateColumn } from "@/lib/filter-date-column";
+import { idParamsSchema } from "@/lib/schemas";
 import { writeAuditEvent } from "@/models/audit/mvc/service";
 import { changedAuditFields } from "@/models/audit/redaction";
 import { CustomFieldsService } from "@/models/custom-fields/mvc/service";
@@ -302,6 +303,15 @@ export abstract class ProductsService {
         pageCount: Math.ceil(total / input.perPage),
       };
     });
+  }
+
+  static async getNameById(id: string, companyId: string) {
+    if (!idParamsSchema.safeParse({ id }).success) return undefined;
+    const [product] = await db
+      .select({ name: products.name })
+      .from(products)
+      .where(and(eq(products.id, id), eq(products.companyId, companyId)));
+    return product?.name;
   }
 
   static async getById(id: string, companyId: string) {

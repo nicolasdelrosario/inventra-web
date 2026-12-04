@@ -1135,7 +1135,17 @@ test(
       ));
       assert.ok(lotHistory.some((row) => row.warehouseId === warehouseA.id && row.lotId === metadataLot.id));
       assert.ok(lotHistory.some((row) => row.warehouseId === warehouseA2.id && row.lotId === destinationLot.id));
+      const productHistory = await KardexService.getProductHistory(lotProduct.id, companyA.id);
       for (const filterFlag of [undefined, "advancedFilters", "commandFilters"]) {
+        const productScope = kardexSearchParamsCache.parse({ kardexProductId: lotProduct.id, perPage: "2", filterFlag });
+        const first = await KardexService.getAll(productScope, companyA.id);
+        assert.equal(first.pageCount, Math.ceil(productHistory.length / 2));
+        const allPages = [first.data];
+        for (let page = 2; page <= first.pageCount; page++) {
+          allPages.push((await KardexService.getAll({ ...productScope, page }, companyA.id)).data);
+        }
+        assert.deepEqual(allPages.flat().map(({ id }) => id).sort(), productHistory.map(({ id }) => id).sort());
+
         const query = kardexSearchParamsCache.parse({
           lotId: metadataLot.id, filterFlag, perPage: "2",
         });
@@ -1295,8 +1305,15 @@ test(
       )).data;
       assert.equal(legacyStock?.id, crossStock.id);
       assert.equal(legacyStock?.available, 0);
+      assert.deepEqual(await StocksService.getProductBalance(productB.id, companyA.id), {
+        quantity: 0, reservedQuantity: 0, transferableQuantity: 0,
+      });
       const kardexQuery = await kardexSearchParamsCache.parse({});
       assert.equal((await KardexService.getAll(kardexQuery, companyA.id)).data.some((entry) => entry.id === kardexB.id), false);
+      for (const kardexProductId of [productB.id, "not-a-product-id", randomUUID()]) {
+        const scopedHistory = kardexSearchParamsCache.parse({ kardexProductId, filterFlag: "advancedFilters" });
+        assert.deepEqual(await KardexService.getAll(scopedHistory, companyA.id), { data: [], pageCount: 0 });
+      }
       for (const lotId of [lotB.id, "not-a-lot-id"]) {
         const scopedHistory = kardexSearchParamsCache.parse({ lotId, filterFlag: "advancedFilters" });
         assert.deepEqual(await KardexService.getAll(scopedHistory, companyA.id), { data: [], pageCount: 0 });

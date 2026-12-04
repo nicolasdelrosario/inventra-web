@@ -1,15 +1,53 @@
+import Link from "next/link";
+
+import { Button } from "@/components/ui/button";
+import { DEFAULT_LOCALE } from "@/core/constants";
+import { Routes } from "@/core/routes";
 import { formatSolesFromCents } from "@/lib/money";
 import type { ProductsService } from "@/models/products/mvc/service";
+import type { StocksService } from "@/models/stocks/mvc/service";
 
 type Product = Awaited<ReturnType<typeof ProductsService.getById>>;
 
 type Props = {
   product: Product;
+  stock?: Awaited<ReturnType<typeof StocksService.getProductBalance>>;
+  canReadKardex: boolean;
 };
 
-export function ProductInfoCard({ product }: Props) {
+const quantities = new Intl.NumberFormat(DEFAULT_LOCALE);
+
+export function ProductInfoCard({ product, stock, canReadKardex }: Props) {
   return (
     <div className="grid gap-6 md:grid-cols-2">
+      {(stock || canReadKardex) && (
+        <Card title={stock ? "Existencias" : "Historial de inventario"}>
+          {stock && (
+            <>
+              <InfoRow label="Saldo físico" value={quantities.format(BigInt(stock.quantity))} />
+              <InfoRow label="Reservado" value={quantities.format(BigInt(stock.reservedQuantity))} />
+              <InfoRow label="Transferible" value={quantities.format(BigInt(stock.transferableQuantity))} />
+            </>
+          )}
+          <div className="flex flex-wrap gap-2">
+            {stock && (
+              <Button asChild size="sm" variant="outline">
+                <Link href={{ pathname: Routes.stock.path, query: { stockProductId: product.id } }}>
+                  Ver stock
+                </Link>
+              </Button>
+            )}
+            {canReadKardex && (
+              <Button asChild size="sm" variant="outline">
+                <Link href={{ pathname: Routes.kardex.path, query: { kardexProductId: product.id } }}>
+                  Ver Kardex
+                </Link>
+              </Button>
+            )}
+          </div>
+        </Card>
+      )}
+
       <Card title="Información general">
         <InfoRow label="Descripción" value={product.description} />
         <InfoRow label="Categoría" value={product.categoryName} />
@@ -17,7 +55,7 @@ export function ProductInfoCard({ product }: Props) {
         <InfoRow label="Código de barras" value={product.barcode} />
       </Card>
 
-      <Card title="Precios y stock">
+      <Card title="Precios y niveles de stock">
         <InfoRow
           label="Precio de costo"
           value={formatSolesFromCents(product.costPriceCents)}
@@ -29,6 +67,7 @@ export function ProductInfoCard({ product }: Props) {
         <InfoRow label="Stock mínimo" value={product.minStock} />
         <InfoRow label="Stock máximo" value={product.maxStock} />
       </Card>
+
       {product.customFieldValues.length > 0 && (
         <Card title="Campos personalizados">
           {product.customFieldValues.map((field) => (

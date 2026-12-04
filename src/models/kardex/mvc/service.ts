@@ -158,6 +158,7 @@ export abstract class KardexService {
 
   static async getAll(input: GetKardexSchema, companyId: string) {
     const scopedIds = [...input.lotId, ...input.movementId];
+    if (input.kardexProductId !== null) scopedIds.push(input.kardexProductId);
     if (scopedIds.some((id) => !idParamsSchema.safeParse({ id }).success)) {
       return { data: [], pageCount: 0 };
     }
@@ -166,6 +167,7 @@ export abstract class KardexService {
     const reference = input.movementReferenceNumber.trim();
     const scope = and(
       eq(kardex.companyId, companyId),
+      input.kardexProductId !== null ? eq(products.id, input.kardexProductId) : undefined,
       input.lotId.length > 0
         ? and(inArray(lots.id, input.lotId), eq(lots.warehouseId, kardex.warehouseId))
         : undefined,

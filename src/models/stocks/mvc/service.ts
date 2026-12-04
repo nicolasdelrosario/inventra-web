@@ -32,6 +32,7 @@ import {
   stock,
   warehouses,
 } from "@/server/db/schema";
+import { decodeIntegerTotal } from "@/server/db/utils";
 
 const stockResponseColumns = {
   id: stock.id,
@@ -46,6 +47,25 @@ const stockResponseColumns = {
 };
 
 export abstract class StocksService {
+  static async getProductBalance(productId: string, companyId: string) {
+    const [balance] = await db
+      .select({
+        quantity: sql`coalesce(sum(${stock.quantity}), 0)::text`.mapWith(decodeIntegerTotal),
+        reservedQuantity: sql`coalesce(sum(${stock.reservedQuantity}), 0)::text`.mapWith(decodeIntegerTotal),
+        transferableQuantity: sql`coalesce(sum(${selectTransferableQuantity()}), 0)::text`.mapWith(decodeIntegerTotal),
+      })
+      .from(stock)
+      .innerJoin(products, and(eq(products.id, stock.productId), eq(products.companyId, companyId)))
+      .innerJoin(productVariants, and(
+        eq(productVariants.id, stock.variantId),
+        eq(productVariants.productId, products.id),
+        eq(productVariants.companyId, companyId)
+      ))
+      .innerJoin(warehouses, and(eq(warehouses.id, stock.warehouseId), eq(warehouses.companyId, companyId)))
+      .where(and(eq(stock.companyId, companyId), eq(stock.productId, productId)));
+    return balance ?? { quantity: 0, reservedQuantity: 0, transferableQuantity: 0 };
+  }
+
   static async getBalance(location: StockLocation, companyId: string) {
     const { productId, variantId, warehouseId } = location;
     const quantity = sql<number>`coalesce(${stock.quantity}, 0)`;

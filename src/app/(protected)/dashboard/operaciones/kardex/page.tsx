@@ -46,11 +46,6 @@ async function KardexTableToggle({ searchParams }: Props) {
   const validFilters = getValidFilters(search.filters);
 
   const session = await verifySession(Permission.READ_KARDEX);
-  const scopes = [
-    search.lotId.length > 0 ? "lote" : null,
-    search.movementId.length > 0 ? "movimiento" : null,
-  ].filter(Boolean);
-
   const promises = Promise.all([
     KardexService.getAll(
       {
@@ -62,15 +57,36 @@ async function KardexTableToggle({ searchParams }: Props) {
     WarehousesService.get(session.companyId),
     ProductsService.get(session.companyId),
   ]);
+  const scopedProduct = search.kardexProductId !== null
+    ? await ProductsService.getNameById(search.kardexProductId, session.companyId)
+    : undefined;
+  const scopes = [
+    search.kardexProductId !== null ? (scopedProduct ? `producto ${scopedProduct}` : "producto") : null,
+    search.lotId.length > 0 ? "lote" : null,
+    search.movementId.length > 0 ? "movimiento" : null,
+  ].filter(Boolean);
+  const scopeLabel = scopedProduct && scopes.length === 1
+    ? `Kardex de ${scopedProduct}`
+    : `Vista filtrada por ${scopes.join(" y ")}`;
+  const productHref = scopedProduct && hasPermission(session.role, Permission.READ_PRODUCT)
+    ? `${Routes.products.path}/${search.kardexProductId}`
+    : undefined;
 
   return (
     <>
       {scopes.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3">
-          <p className="text-sm font-medium">Vista filtrada por {scopes.join(" y ")}</p>
-          <Button asChild size="sm" variant="outline">
-            <Link href={Routes.kardex.path}>Ver todo el kardex</Link>
-          </Button>
+          <p className="min-w-0 text-sm font-medium wrap-anywhere">{scopeLabel}</p>
+          <div className="flex flex-wrap gap-2">
+            {productHref && (
+              <Button asChild size="sm" variant="ghost">
+                <Link href={productHref}>Ficha del producto</Link>
+              </Button>
+            )}
+            <Button asChild size="sm" variant="outline">
+              <Link href={Routes.kardex.path}>Ver todo el kardex</Link>
+            </Button>
+          </div>
         </div>
       )}
       <KardexTable
