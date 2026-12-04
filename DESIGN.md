@@ -150,6 +150,10 @@ Los controles usan esquinas suavemente redondeadas derivadas del radio base de `
 - **Accesibilidad:** conservar etiquetas de navegación, foco visible y controles operables por teclado.
 - **Cambio de tema:** control sol/luna con nombre accesible que alterna claro/oscuro; no renderizar un estado de tema falso antes de que `next-themes` se monte.
 
+### Avisos transitorios
+
+En pantallas estrechas, los avisos aparecen debajo de la cabecera y dejan libre el pie de las hojas de confirmación. En escritorio aparecen en la esquina inferior derecha.
+
 ### Cards / Containers
 
 - **Portada:** secciones amplias delimitadas por bordes; capacidades se presentan como artículos con regla superior y numeración, no como cuadrícula uniforme de tarjetas.
