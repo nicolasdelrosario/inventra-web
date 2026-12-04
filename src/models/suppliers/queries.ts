@@ -15,7 +15,7 @@ export const useSuppliers = createQuery({
 
     if (res.error) {
       throw new Error(
-        getApiErrorMessage(res.error, "Error al obtener categorías")
+        getApiErrorMessage(res.error, "Error al obtener proveedores")
       );
     }
 
@@ -76,17 +76,12 @@ export function useDeleteSuppliers() {
 
   return useMutation({
     mutationFn: async (ids: string[]) => {
-      await Promise.all(
-        ids.map(async (id) => {
-          const res = await api.v1.suppliers({ id }).delete();
-
-          if (res.error) {
-            throw new Error(
-              getApiErrorMessage(res.error, "Error al eliminar el proveedor")
-            );
-          }
-        })
-      );
+      const res = await api.v1.suppliers.bulk.delete({ ids });
+      if (res.error) {
+        throw new Error(
+          getApiErrorMessage(res.error, "Error al eliminar los proveedores seleccionados")
+        );
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["suppliers"] });

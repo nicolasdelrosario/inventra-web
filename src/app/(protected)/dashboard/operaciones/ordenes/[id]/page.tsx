@@ -134,6 +134,7 @@ export default async function PurchaseOrderDetailPage({ params }: Props) {
           key={receiptStorageKey}
           id={order.id}
           status={order.status}
+          supplierActive={order.supplierActive}
           canSend={canSend}
           canCancel={canCancel}
           canReceive={canReceive}

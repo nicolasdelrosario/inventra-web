@@ -22,7 +22,7 @@ export function useCreateSupplierForm(props?: UseCreateSupplierFormProps) {
     defaultValues: props?.defaultValues ?? {
       name: "",
       contact: null,
-      ruc: "",
+      ruc: null,
       phone: null,
       email: null,
       address: null,
@@ -41,7 +41,7 @@ export function useUpdateSupplierForm(props?: UseUpdateSupplierFormProps) {
     defaultValues: props?.defaultValues ?? {
       name: "",
       contact: null,
-      ruc: "",
+      ruc: null,
       phone: null,
       email: null,
       address: null,

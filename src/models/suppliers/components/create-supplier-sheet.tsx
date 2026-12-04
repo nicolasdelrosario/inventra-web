@@ -32,7 +32,7 @@ export function CreateSupplierSheet() {
     defaultValues: {
       name: "",
       contact: null,
-      ruc: "",
+      ruc: null,
       phone: null,
       email: null,
       address: null,

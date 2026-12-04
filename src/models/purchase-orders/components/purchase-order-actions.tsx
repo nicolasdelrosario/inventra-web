@@ -40,6 +40,7 @@ type Item = Pick<
 type Props = {
   id: string;
   status: PurchaseOrderStatus;
+  supplierActive: boolean;
   canSend: boolean;
   canCancel: boolean;
   canReceive: boolean;
@@ -72,6 +73,7 @@ function parseStoredReceipt(value: string | null | undefined) {
 export function PurchaseOrderActions({
   id,
   status,
+  supplierActive,
   canSend,
   canCancel,
   canReceive: hasReceivePermission,
@@ -175,6 +177,7 @@ export function PurchaseOrderActions({
           ? error.message
           : "No se pudo completar la operación"
       );
+      router.refresh();
     } finally {
       setIsPending(false);
     }
@@ -268,7 +271,7 @@ export function PurchaseOrderActions({
         <div className="flex flex-wrap gap-2">
           {canSend && (
             <Button
-              disabled={isPending}
+              disabled={isPending || !supplierActive}
               onClick={() =>
                 void run(() => send.mutateAsync(id), "Orden enviada")
               }
@@ -288,6 +291,11 @@ export function PurchaseOrderActions({
             </Button>
           )}
         </div>
+      )}
+      {isDraft && canSend && !supplierActive && (
+        <p className="text-sm text-muted-foreground">
+          La orden requiere un proveedor activo para poder enviarse.
+        </p>
       )}
       {showReceiptForm && (
         <form

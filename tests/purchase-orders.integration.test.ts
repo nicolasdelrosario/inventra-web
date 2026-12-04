@@ -71,6 +71,8 @@ test(
         { createPurchaseOrderSchema },
         { PurchaseOrderStatus },
         { ConflictError },
+        { SuppliersService },
+        { updateSupplierSchema },
       ] = await Promise.all([
         import("../src/server/db/index"),
         import("../src/server/db/schema"),
@@ -78,6 +80,8 @@ test(
         import("../src/models/purchase-orders/schemas"),
         import("../src/core/constants"),
         import("../src/core/errors"),
+        import("../src/models/suppliers/mvc/service"),
+        import("../src/models/suppliers/schemas"),
       ]);
       integrationDb = db;
       const marker = randomUUID();
@@ -432,6 +436,65 @@ test(
       assert.deepEqual(new Map(completedEntries.map((row) => [row.lotId, row.quantity])), new Map([
         [lot.id, 1], [secondLot.id, 1],
       ]));
+
+      const [free, linked, replacement, racing, besideRacing, foreign] = await db.insert(schema.suppliers).values([
+        ...["free", "linked", "replacement", "racing", "beside-racing"].map((name) => ({ companyId, name: `${name}-${marker}` })),
+        { companyId: otherCompany.id, name: `foreign-${marker}` },
+      ]).returning();
+      assert.ok(free && linked && replacement && racing && besideRacing && foreign && supplier);
+      const [association] = await db.insert(schema.productSuppliers)
+        .values({ companyId, productId, supplierId: linked.id }).returning();
+      assert.ok(association);
+      for (const protectedSupplier of [linked.id, supplierId]) {
+        await assert.rejects(
+          SuppliersService.deleteMany([free.id, protectedSupplier], companyId),
+          (error) => error instanceof ConflictError && /desactivarlo/.test(error.message)
+        );
+      }
+      await assert.rejects(SuppliersService.deleteMany([free.id, foreign.id], companyId), /no están disponibles/);
+      assert.equal((await db.select().from(schema.suppliers).where(eq(schema.suppliers.id, free.id))).length, 1);
+      assert.equal((await db.select().from(schema.productSuppliers).where(eq(schema.productSuppliers.id, association.id))).length, 1);
+      assert.equal((await SuppliersService.deleteMany([free.id, free.id.toUpperCase()], companyId)).length, 1);
+
+      const input = createPurchaseOrderSchema.parse({
+        supplierId,
+        warehouseId,
+        items: [{ productId, variantId, orderedQuantity: 2, unitCostCents: 1234 }],
+      });
+      const pendingDraft = await PurchaseOrdersService.create(input, companyId, userId);
+      const sentBeforeDeactivation = await PurchaseOrdersService.create(input, companyId, userId);
+      await PurchaseOrdersService.send(sentBeforeDeactivation.id, companyId);
+      const [sentLine] = (await PurchaseOrdersService.get(sentBeforeDeactivation.id, companyId)).items;
+      const [draftLine] = (await PurchaseOrdersService.get(pendingDraft.id, companyId)).items;
+      assert.ok(sentLine && draftLine);
+      await SuppliersService.update(supplierId, updateSupplierSchema.parse({ ...supplier, isActive: false }), companyId);
+      await assert.rejects(PurchaseOrdersService.create(input, companyId, userId), /proveedor está inactivo/);
+      await assert.rejects(PurchaseOrdersService.update(pendingDraft.id, { ...input, notes: "rejected" }, companyId), /proveedor está inactivo/);
+      await assert.rejects(PurchaseOrdersService.send(pendingDraft.id, companyId), /proveedor está inactivo/);
+      const unchangedDraft = await PurchaseOrdersService.get(pendingDraft.id, companyId);
+      assert.equal(unchangedDraft.status, PurchaseOrderStatus.DRAFT);
+      assert.equal(unchangedDraft.items[0]?.id, draftLine.id);
+      assert.equal(unchangedDraft.notes, pendingDraft.notes);
+      assert.equal(unchangedDraft.supplierActive, false);
+      const sentDetail = await PurchaseOrdersService.receive(sentBeforeDeactivation.id, {
+        idempotencyKey: `inactive-supplier-${marker}`,
+        items: [{ purchaseOrderItemId: sentLine.id, quantity: 1, lotId: lot.id }],
+      }, companyId, userId);
+      assert.ok(sentDetail.movementId);
+      const partialAfterDeactivation = await PurchaseOrdersService.get(sentBeforeDeactivation.id, companyId);
+      assert.equal(partialAfterDeactivation.status, PurchaseOrderStatus.PARTIAL);
+      assert.equal(partialAfterDeactivation.supplierId, supplierId);
+      await PurchaseOrdersService.update(pendingDraft.id, { ...input, supplierId: replacement.id }, companyId);
+      assert.equal((await PurchaseOrdersService.send(pendingDraft.id, companyId)).supplierId, replacement.id);
+
+      const [createRace, deleteRace] = await Promise.allSettled([
+        PurchaseOrdersService.create({ ...input, supplierId: racing.id }, companyId, userId),
+        SuppliersService.deleteMany([racing.id, besideRacing.id], companyId),
+      ]);
+      assert.notEqual(createRace.status, deleteRace.status);
+      const remainingSuppliers = await db.select({ id: schema.suppliers.id }).from(schema.suppliers)
+        .where(inArray(schema.suppliers.id, [racing.id, besideRacing.id]));
+      assert.equal(remainingSuppliers.length, createRace.status === "fulfilled" ? 2 : 0);
     } finally {
       await integrationDb?.$client.end();
       await client.end();

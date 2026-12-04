@@ -36,9 +36,10 @@ export function SupplierForm({ form, children }: Props) {
 
             return (
               <Field data-invalid={hasError}>
-                <FieldLabel>Nombre</FieldLabel>
+                <FieldLabel htmlFor={field.name}>Nombre</FieldLabel>
 
                 <Input
+                  id={field.name}
                   value={field.state.value}
                   onChange={(e) => field.handleChange(e.target.value)}
                   onBlur={field.handleBlur}
@@ -52,13 +53,16 @@ export function SupplierForm({ form, children }: Props) {
 
         <form.Field name="contact">
           {(field) => (
-            <Field>
-              <FieldLabel>Contacto</FieldLabel>
+            <Field data-invalid={!field.state.meta.isValid}>
+              <FieldLabel htmlFor={field.name}>Contacto</FieldLabel>
 
               <Input
+                id={field.name}
+                aria-invalid={!field.state.meta.isValid}
                 value={field.state.value ?? ""}
-                onChange={(e) => field.handleChange(e.target.value)}
+                onChange={(e) => field.handleChange(e.target.value || null)}
               />
+              <FieldError errors={field.state.meta.errors} />
             </Field>
           )}
         </form.Field>
@@ -69,11 +73,14 @@ export function SupplierForm({ form, children }: Props) {
 
             return (
               <Field data-invalid={hasError}>
-                <FieldLabel>RUC</FieldLabel>
+                <FieldLabel htmlFor={field.name}>RUC</FieldLabel>
 
                 <Input
+                  id={field.name}
+                  inputMode="numeric"
+                  aria-invalid={hasError}
                   value={field.state.value ?? ""}
-                  onChange={(e) => field.handleChange(e.target.value)}
+                  onChange={(e) => field.handleChange(e.target.value || null)}
                   onBlur={field.handleBlur}
                 />
 
@@ -85,26 +92,34 @@ export function SupplierForm({ form, children }: Props) {
 
         <form.Field name="email">
           {(field) => (
-            <Field>
-              <FieldLabel>Email</FieldLabel>
+            <Field data-invalid={!field.state.meta.isValid}>
+              <FieldLabel htmlFor={field.name}>Correo electrónico</FieldLabel>
 
               <Input
+                id={field.name}
+                inputMode="email"
+                aria-invalid={!field.state.meta.isValid}
                 value={field.state.value ?? ""}
-                onChange={(e) => field.handleChange(e.target.value)}
+                onChange={(e) => field.handleChange(e.target.value || null)}
               />
+              <FieldError errors={field.state.meta.errors} />
             </Field>
           )}
         </form.Field>
 
         <form.Field name="phone">
           {(field) => (
-            <Field>
-              <FieldLabel>Teléfono</FieldLabel>
+            <Field data-invalid={!field.state.meta.isValid}>
+              <FieldLabel htmlFor={field.name}>Teléfono</FieldLabel>
 
               <Input
+                id={field.name}
+                type="tel"
+                aria-invalid={!field.state.meta.isValid}
                 value={field.state.value ?? ""}
-                onChange={(e) => field.handleChange(e.target.value)}
+                onChange={(e) => field.handleChange(e.target.value || null)}
               />
+              <FieldError errors={field.state.meta.errors} />
             </Field>
           )}
         </form.Field>
@@ -112,9 +127,10 @@ export function SupplierForm({ form, children }: Props) {
         <form.Field name="address">
           {(field) => (
             <Field>
-              <FieldLabel>Dirección</FieldLabel>
+              <FieldLabel htmlFor={field.name}>Dirección</FieldLabel>
 
               <Input
+                id={field.name}
                 value={field.state.value ?? ""}
                 onChange={(e) => field.handleChange(e.target.value)}
               />
@@ -125,9 +141,10 @@ export function SupplierForm({ form, children }: Props) {
         <form.Field name="notes">
           {(field) => (
             <Field>
-              <FieldLabel>Notas</FieldLabel>
+              <FieldLabel htmlFor={field.name}>Notas</FieldLabel>
 
               <Textarea
+                id={field.name}
                 value={field.state.value ?? ""}
                 onChange={(e) => field.handleChange(e.target.value)}
                 placeholder="Observaciones del proveedor..."
@@ -141,13 +158,15 @@ export function SupplierForm({ form, children }: Props) {
           {(field) => (
             <Field className="flex flex-row items-center justify-between rounded-lg border p-3">
               <div>
-                <FieldLabel>Proveedor activo</FieldLabel>
-                <FieldDescription>
-                  Los proveedores inactivos no aparecerán en compras
+                <FieldLabel htmlFor={field.name}>Proveedor activo</FieldLabel>
+                <FieldDescription id="supplier-status-help">
+                  Solo los proveedores activos pueden usarse en borradores y envíos de órdenes.
                 </FieldDescription>
               </div>
 
               <Switch
+                id={field.name}
+                aria-describedby="supplier-status-help"
                 checked={field.state.value}
                 onCheckedChange={field.handleChange}
               />

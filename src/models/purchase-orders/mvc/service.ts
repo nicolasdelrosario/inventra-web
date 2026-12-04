@@ -99,7 +99,7 @@ export abstract class PurchaseOrdersService {
     if (!order) throw new ServiceError("Orden de compra no encontrada");
     const [supplier, warehouse] = await Promise.all([
       db
-        .select({ name: suppliers.name })
+        .select({ name: suppliers.name, isActive: suppliers.isActive })
         .from(suppliers)
         .where(
           and(
@@ -157,6 +157,7 @@ export abstract class PurchaseOrdersService {
     return {
       ...order,
       supplierName: supplier[0]?.name,
+      supplierActive: supplier[0]?.isActive ?? false,
       warehouseName: warehouse[0]?.name,
       items,
     };
@@ -273,29 +274,30 @@ export abstract class PurchaseOrdersService {
   }
 
   static async send(id: string, companyId: string) {
-    return this.sendInTransaction(db, id, companyId);
+    return db.transaction((tx) => this.sendInTransaction(tx, id, companyId));
   }
 
-  static async sendInTransaction(
-    tx: Tx | typeof db,
-    id: string,
-    companyId: string
-  ) {
+  static async sendInTransaction(tx: Tx, id: string, companyId: string) {
+    const scope = and(
+      eq(purchaseOrders.id, id),
+      eq(purchaseOrders.companyId, companyId),
+      eq(purchaseOrders.status, PurchaseOrderStatus.DRAFT)
+    );
+    const notDraft = "Orden de compra no encontrada o no está en borrador";
+    const [draft] = await tx
+      .select({ supplierId: purchaseOrders.supplierId })
+      .from(purchaseOrders)
+      .where(scope)
+      .for("update");
+    if (!draft) throw new ServiceError(notDraft);
+    await this.requireActiveSupplier(tx, draft.supplierId, companyId);
+
     const [order] = await tx
       .update(purchaseOrders)
       .set({ status: PurchaseOrderStatus.SENT })
-      .where(
-        and(
-          eq(purchaseOrders.id, id),
-          eq(purchaseOrders.companyId, companyId),
-          eq(purchaseOrders.status, PurchaseOrderStatus.DRAFT)
-        )
-      )
+      .where(scope)
       .returning();
-    if (!order)
-      throw new ServiceError(
-        "Orden de compra no encontrada o no está en borrador"
-      );
+    if (!order) throw new ServiceError(notDraft);
     return order;
   }
 
@@ -513,20 +515,35 @@ export abstract class PurchaseOrdersService {
     return order;
   }
 
+  private static async requireActiveSupplier(
+    tx: Tx,
+    supplierId: string,
+    companyId: string
+  ) {
+    const [supplier] = await tx
+      .select({ isActive: suppliers.isActive })
+      .from(suppliers)
+      .where(
+        and(
+          eq(suppliers.id, supplierId),
+          eq(suppliers.companyId, companyId)
+        )
+      )
+      .for("share");
+    if (!supplier) throw new ServiceError("Proveedor o almacén no encontrado");
+    if (!supplier.isActive) {
+      throw new ConflictError(
+        "El proveedor está inactivo. Selecciona un proveedor activo."
+      );
+    }
+  }
+
   private static async validateReferences(
     tx: Tx,
     data: CreatePurchaseOrderSchema,
     companyId: string
   ) {
-    const [supplier] = await tx
-      .select({ id: suppliers.id })
-      .from(suppliers)
-      .where(
-        and(
-          eq(suppliers.id, data.supplierId),
-          eq(suppliers.companyId, companyId)
-        )
-      );
+    await this.requireActiveSupplier(tx, data.supplierId, companyId);
     const [warehouse] = await tx
       .select({ id: warehouses.id })
       .from(warehouses)
@@ -536,7 +553,7 @@ export abstract class PurchaseOrdersService {
           eq(warehouses.companyId, companyId)
         )
       );
-    if (!supplier || !warehouse)
+    if (!warehouse)
       throw new ServiceError("Proveedor o almacén no encontrado");
     for (const i of data.items) {
       const [variant] = await tx

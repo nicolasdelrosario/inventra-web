@@ -51,6 +51,14 @@ export function PurchaseOrderForm({ options, order }: Props) {
   const updateOrder = useUpdatePurchaseOrder();
   const router = useRouter();
   const isPending = createOrder.isPending || updateOrder.isPending;
+  const activeSupplierId = options.suppliers.some((supplier) => supplier.id === supplierId)
+    ? supplierId
+    : "";
+  const supplierHelp = !options.suppliers.length
+    ? "Activa un proveedor para poder guardar la orden."
+    : order && !activeSupplierId
+      ? "El proveedor asignado está inactivo. Selecciona un proveedor activo."
+      : null;
 
   function addItem() {
     if (!firstVariant) return;
@@ -69,7 +77,7 @@ export function PurchaseOrderForm({ options, order }: Props) {
     event.preventDefault();
     setError(null);
     const data: PurchaseOrderFormValues = {
-      supplierId,
+      supplierId: activeSupplierId,
       warehouseId,
       expectedDate: expectedDate ? new Date(expectedDate) : null,
       notes: notes || null,
@@ -88,6 +96,7 @@ export function PurchaseOrderForm({ options, order }: Props) {
       setError(
         error instanceof Error ? error.message : "No se pudo guardar la orden"
       );
+      router.refresh();
     }
   }
 
@@ -96,21 +105,27 @@ export function PurchaseOrderForm({ options, order }: Props) {
       <h2 className="font-semibold">
         {order ? "Editar borrador" : "Nueva orden"}
       </h2>
-      <label className="grid gap-1 text-sm">
-        Proveedor
+      <div className="grid gap-1 text-sm">
+        <label htmlFor="purchase-order-supplier">Proveedor</label>
         <select
+          id="purchase-order-supplier"
           required
-          value={supplierId}
+          value={activeSupplierId}
+          aria-describedby={supplierHelp ? "purchase-order-supplier-help" : undefined}
           onChange={(event) => setSupplierId(event.target.value)}
           className="h-9 rounded-md border bg-background px-2"
         >
+          <option value="" disabled>Selecciona un proveedor activo</option>
           {options.suppliers.map((supplier) => (
             <option key={supplier.id} value={supplier.id}>
               {supplier.name}
             </option>
           ))}
         </select>
-      </label>
+        {supplierHelp && (
+          <span id="purchase-order-supplier-help" className="text-sm text-muted-foreground">{supplierHelp}</span>
+        )}
+      </div>
       <label className="grid gap-1 text-sm">
         Almacén
         <select
@@ -245,7 +260,7 @@ export function PurchaseOrderForm({ options, order }: Props) {
         type="submit"
         disabled={
           isPending ||
-          !options.suppliers.length ||
+          !activeSupplierId ||
           !options.warehouses.length ||
           !items.length
         }

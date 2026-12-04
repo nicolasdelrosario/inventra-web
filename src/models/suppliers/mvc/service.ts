@@ -6,9 +6,10 @@ import {
   eq,
   getTableColumns,
   ilike,
+  inArray,
 } from "drizzle-orm";
 
-import { ServiceError } from "@/core/errors";
+import { ConflictError, ServiceError } from "@/core/errors";
 import { filterColumns } from "@/lib/filter-columns";
 import { filterDateColumn } from "@/lib/filter-date-column";
 import {
@@ -17,7 +18,8 @@ import {
   UpdateSupplierSchema,
 } from "@/models/suppliers/schemas";
 import { db } from "@/server/db";
-import { suppliers } from "@/server/db/schema";
+import { productSuppliers, purchaseOrders, suppliers } from "@/server/db/schema";
+import { isForeignKeyViolation } from "@/server/db/utils";
 
 export abstract class SuppliersService {
   static async get(companyId: string) {
@@ -135,13 +137,53 @@ export abstract class SuppliersService {
   }
 
   static async delete(id: string, companyId: string) {
-    const [deleted] = await db
-      .delete(suppliers)
-      .where(and(eq(suppliers.id, id), eq(suppliers.companyId, companyId)))
-      .returning();
+    const [supplier] = await this.deleteMany([id], companyId);
+    return supplier!;
+  }
 
-    if (!deleted) throw new ServiceError("Proveedor no encontrado");
+  static async deleteMany(ids: string[], companyId: string) {
+    const selectedIds = [...new Set(ids.map((id) => id.toLowerCase()))];
+    const scope = and(
+      inArray(suppliers.id, selectedIds),
+      eq(suppliers.companyId, companyId)
+    );
+    const notFound = selectedIds.length === 1
+      ? "Proveedor no encontrado"
+      : "Uno o más proveedores de la selección no están disponibles.";
+    const conflict =
+      "Se conservó la selección porque algún proveedor está vinculado a productos u órdenes de compra. Puedes desactivarlo desde Editar.";
 
-    return deleted;
+    return db.transaction(async (tx) => {
+      const selected = await tx
+        .select({ id: suppliers.id })
+        .from(suppliers)
+        .where(scope)
+        .orderBy(asc(suppliers.id))
+        .for("update");
+      if (selected.length !== selectedIds.length) throw new ServiceError(notFound);
+
+      const [association] = await tx
+        .select({ id: productSuppliers.id })
+        .from(productSuppliers)
+        .where(inArray(productSuppliers.supplierId, selectedIds))
+        .limit(1);
+      const [order] = await tx
+        .select({ id: purchaseOrders.id })
+        .from(purchaseOrders)
+        .where(inArray(purchaseOrders.supplierId, selectedIds))
+        .limit(1);
+      if (association || order) throw new ConflictError(conflict);
+
+      const deleted = await tx
+        .delete(suppliers)
+        .where(scope)
+        .returning()
+        .catch((error: unknown) => {
+          if (isForeignKeyViolation(error)) throw new ConflictError(conflict);
+          throw error;
+        });
+      if (deleted.length !== selectedIds.length) throw new ServiceError(notFound);
+      return deleted;
+    });
   }
 }

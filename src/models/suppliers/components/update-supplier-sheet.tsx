@@ -37,10 +37,10 @@ export function UpdateSupplierSheet({ supplier, ...props }: Props) {
   const form = useUpdateSupplierForm({
     defaultValues: {
       name: supplier?.name ?? "",
-      contact: supplier?.contact ?? null,
-      ruc: supplier?.ruc ?? "",
-      phone: supplier?.phone ?? null,
-      email: supplier?.email ?? null,
+      contact: supplier?.contact || null,
+      ruc: supplier?.ruc || null,
+      phone: supplier?.phone || null,
+      email: supplier?.email || null,
       address: supplier?.address ?? null,
       notes: supplier?.notes ?? null,
       isActive: supplier?.isActive ?? true,
