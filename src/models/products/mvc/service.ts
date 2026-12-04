@@ -12,7 +12,7 @@ import {
 } from "drizzle-orm";
 
 import { TagEntityType } from "@/core/constants";
-import { ServiceError } from "@/core/errors";
+import { ConflictError, ServiceError } from "@/core/errors";
 import { filterColumns, parseNumericFilter } from "@/lib/filter-columns";
 import { writeAuditEvent } from "@/models/audit/mvc/service";
 import { changedAuditFields } from "@/models/audit/redaction";
@@ -35,6 +35,7 @@ import {
   tags,
   unitsOfMeasure,
 } from "@/server/db/schema";
+import { isForeignKeyViolation } from "@/server/db/utils";
 
 type Product = typeof products.$inferSelect;
 type ProductTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -666,30 +667,51 @@ export abstract class ProductsService {
   }
 
   static async delete(id: string, companyId: string, userId: string) {
+    const [product] = await this.deleteMany([id], companyId, userId);
+    return product!;
+  }
+
+  static async deleteMany(ids: string[], companyId: string, userId: string) {
+    const selectedIds = [...new Set(ids.map((id) => id.toLowerCase()))];
+    const scope = and(inArray(products.id, selectedIds), eq(products.companyId, companyId));
+    const notFound = selectedIds.length === 1
+      ? "Producto no encontrado"
+      : "Uno o más productos de la selección no están disponibles.";
+
     return db.transaction(async (tx) => {
-      const [before] = await tx
+      const selected = await tx
         .select()
         .from(products)
-        .where(and(eq(products.id, id), eq(products.companyId, companyId)))
+        .where(scope)
+        .orderBy(asc(products.id))
         .for("update");
-      if (!before) throw new ServiceError("Producto no encontrado");
-      const auditBefore = await this.auditSnapshot(tx, before);
-      const [deleted] = await tx
-        .delete(products)
-        .where(and(eq(products.id, id), eq(products.companyId, companyId)))
-        .returning();
+      if (selected.length !== selectedIds.length) throw new ServiceError(notFound);
 
-      if (!deleted) throw new ServiceError("Producto no encontrado");
-      await writeAuditEvent({
-        tx,
-        companyId,
-        actor: { type: "user", id: userId },
-        action: "delete",
-        entityType: "products",
-        entityId: deleted.id,
-        before: auditBefore,
-        after: null,
+      const snapshots = [];
+      for (const product of selected) snapshots.push(await this.auditSnapshot(tx, product));
+
+      const deleted = await tx.delete(products).where(scope).returning().catch((error: unknown) => {
+        if (isForeignKeyViolation(error)) {
+          throw new ConflictError(
+            "Se conservó la selección porque algún producto tiene existencias, lotes, órdenes de compra o historial. Puedes desactivarlo desde Editar."
+          );
+        }
+        throw error;
       });
+      if (deleted.length !== selectedIds.length) throw new ServiceError(notFound);
+
+      for (const before of snapshots) {
+        await writeAuditEvent({
+          tx,
+          companyId,
+          actor: { type: "user", id: userId },
+          action: "delete",
+          entityType: "products",
+          entityId: before.id,
+          before,
+          after: null,
+        });
+      }
       return deleted;
     });
   }

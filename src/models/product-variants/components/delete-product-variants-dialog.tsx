@@ -3,6 +3,7 @@
 import type { Row } from "@tanstack/react-table";
 import { Trash } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import {
@@ -29,7 +30,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { ProductVariantsService } from "@/models/product-variants/mvc/service";
-import { useDeleteProductVariant } from "@/models/product-variants/queries";
+import { useDeleteProductVariants } from "@/models/product-variants/queries";
 
 type ProductVariants = Awaited<
   ReturnType<typeof ProductVariantsService.getByProduct>
@@ -48,40 +49,39 @@ export function DeleteProductVariantsDialog({
   onSuccess,
   ...props
 }: Props) {
-  const { mutateAsync, isPending } = useDeleteProductVariant();
+  const { mutate, isPending, error, reset } = useDeleteProductVariants();
+  const [open, setOpen] = useState(false);
   const router = useRouter();
   const isDesktop = useMediaQuery("(min-width: 640px)");
 
-  async function onDelete() {
-    try {
-      await Promise.all(
-        productVariants.map((pv) => mutateAsync({ id: pv.id }))
-      );
-      props.onOpenChange?.(false);
-      toast.success(
-        productVariants.length === 1
-          ? "Variante eliminada"
-          : "Variantes eliminadas"
-      );
-      router.refresh();
-      onSuccess?.();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Error al eliminar");
-    }
+  function changeOpen(nextOpen: boolean) {
+    if (isPending) return;
+    reset();
+    setOpen(nextOpen);
+    props.onOpenChange?.(nextOpen);
   }
 
+  function onDelete() {
+    mutate(productVariants.map(({ id }) => id), {
+      onSuccess() {
+        setOpen(false);
+        props.onOpenChange?.(false);
+        toast.success(productVariants.length === 1 ? "Variante eliminada" : "Variantes eliminadas");
+        router.refresh();
+        onSuccess?.();
+      },
+    });
+  }
+
+  const title = productVariants.length === 1 ? "Eliminar variante" : "Eliminar variantes";
   const description = (
-    <>
-      Esta acción eliminará{" "}
-      <span className="font-medium">{productVariants.length}</span>{" "}
-      {productVariants.length === 1 ? "variante" : "variantes"} de este
-      producto.
-    </>
+    <>Se eliminarán {productVariants.length} {productVariants.length === 1 ? "variante" : "variantes"} de la selección.</>
   );
+  const errorMessage = error && <p role="alert" className="text-sm text-destructive">{error.message}</p>;
 
   if (isDesktop) {
     return (
-      <AlertDialog {...props}>
+      <AlertDialog {...props} open={props.open ?? open} onOpenChange={changeOpen}>
         {showTrigger && (
           <AlertDialogTrigger asChild>
             <Button variant="outline" size="sm">
@@ -92,8 +92,9 @@ export function DeleteProductVariantsDialog({
         )}
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>¿Estás seguro?</AlertDialogTitle>
+            <AlertDialogTitle>{title}</AlertDialogTitle>
             <AlertDialogDescription>{description}</AlertDialogDescription>
+            {errorMessage}
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isPending}>Cancelar</AlertDialogCancel>
@@ -118,7 +119,7 @@ export function DeleteProductVariantsDialog({
   }
 
   return (
-    <Drawer {...props}>
+    <Drawer {...props} open={props.open ?? open} onOpenChange={changeOpen}>
       {showTrigger && (
         <DrawerTrigger asChild>
           <Button variant="outline" size="sm">
@@ -129,12 +130,13 @@ export function DeleteProductVariantsDialog({
       )}
       <DrawerContent>
         <DrawerHeader>
-          <DrawerTitle>¿Estás seguro?</DrawerTitle>
+          <DrawerTitle>{title}</DrawerTitle>
           <DrawerDescription>{description}</DrawerDescription>
+          {errorMessage}
         </DrawerHeader>
         <DrawerFooter>
           <DrawerClose asChild>
-            <Button variant="outline">Cancelar</Button>
+            <Button variant="outline" disabled={isPending}>Cancelar</Button>
           </DrawerClose>
           <Button variant="destructive" onClick={onDelete} disabled={isPending}>
             {isPending ? (

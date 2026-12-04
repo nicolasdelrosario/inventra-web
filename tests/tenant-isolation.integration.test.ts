@@ -603,9 +603,39 @@ test(
         .where((await import("drizzle-orm")).eq(schema.stock.productId, costProduct!.id));
       assert.equal(stockAfterDiagnostics?.quantity, 4);
       assert.equal(await countCompanyMovements(), diagnosticMovementCount);
-      await assert.rejects(ProductsService.delete(costProduct!.id, companyA.id, userA.id));
-      await assert.rejects(ProductVariantsService.delete(costVariant!.id, companyA.id));
+      await assert.rejects(ProductsService.delete(costProduct!.id, companyA.id, userA.id), /Se conservó la selección/);
+      await assert.rejects(ProductVariantsService.delete(costVariant!.id, companyA.id), /Se conservó la selección/);
       await assert.rejects(WarehousesService.delete(warehouseA.id, companyA.id));
+
+      {
+        const { and, eq, inArray } = await import("drizzle-orm");
+        const spareProducts = await db.insert(schema.products).values([1, 2].map((number) => ({
+          companyId: companyA.id, name: `Catalog cleanup ${number} ${marker}`, sku: `cleanup-${number}-${marker}`,
+        }))).returning();
+        const spareIds = spareProducts.map(({ id }) => id);
+        const productAudit = () => db.select({ entityId: schema.auditEvents.entityId })
+          .from(schema.auditEvents).where(and(
+            eq(schema.auditEvents.companyId, companyA.id), eq(schema.auditEvents.action, "delete"),
+            inArray(schema.auditEvents.entityId, spareIds)
+          ));
+
+        await assert.rejects(ProductsService.deleteMany([...spareIds, costProduct!.id], companyA.id, userA.id), /Se conservó la selección/);
+        await assert.rejects(ProductsService.deleteMany([...spareIds, productB.id], companyA.id, userA.id), /no están disponibles/);
+        assert.deepEqual(await productAudit(), []);
+        const deleted = await ProductsService.deleteMany([...spareIds, spareIds[0]!.toUpperCase()], companyA.id, userA.id);
+        assert.deepEqual(deleted.map(({ id }) => id).sort(), spareIds.sort());
+        assert.deepEqual((await productAudit()).map(({ entityId }) => entityId).sort(), spareIds);
+
+        const [spareVariant] = await db.insert(schema.productVariants).values({
+          companyId: companyA.id, productId: costProduct!.id, name: `Cleanup variant ${marker}`, sku: `cleanup-variant-${marker}`,
+        }).returning();
+        assert.ok(spareVariant);
+        await assert.rejects(ProductVariantsService.deleteMany([spareVariant.id, costVariant!.id], companyA.id), /Se conservó la selección/);
+        await assert.rejects(ProductVariantsService.deleteMany([spareVariant.id, variantB.id], companyA.id), /no están disponibles/);
+        const deletedVariants = await ProductVariantsService.deleteMany([spareVariant.id], companyA.id);
+        assert.deepEqual(deletedVariants.map(({ id }) => id), [spareVariant.id]);
+        assert.equal((await KardexService.getMovementHistory(costTransfer.id, companyA.id)).length, transferEntries.length);
+      }
 
       const zeroBaselineMovements = await countCompanyMovements();
       await StocksService.adjust(

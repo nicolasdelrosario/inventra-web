@@ -18,6 +18,15 @@ export function decodeIntegerTotal(value: string): number | string {
   return Number.isSafeInteger(total) ? total : value;
 }
 
+export function isForeignKeyViolation(error: unknown): boolean {
+  let cause = error;
+  while (typeof cause === "object" && cause !== null) {
+    if ("code" in cause && (cause.code === "23503" || cause.code === "23001")) return true;
+    cause = "cause" in cause ? cause.cause : null;
+  }
+  return false;
+}
+
 export function takeFirstOrNull<TData>(data: TData[]) {
   return data[0] ?? null;
 }

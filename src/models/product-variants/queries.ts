@@ -101,16 +101,16 @@ export function useUpdateProductVariant() {
   });
 }
 
-export function useDeleteProductVariant() {
+export function useDeleteProductVariants() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ id }: { id: string }) => {
-      const res = await api.v1["product-variants"]({ id }).delete();
+    mutationFn: async (ids: string[]) => {
+      const res = await api.v1["product-variants"].bulk.delete({ ids });
 
       if (res.error)
         throw new Error(
-          getApiErrorMessage(res.error, "Error al eliminar variante de producto")
+          getApiErrorMessage(res.error, "Error al eliminar las variantes seleccionadas")
         );
 
       return res.data;

@@ -1,11 +1,15 @@
 import type { ErrorHandler } from "elysia";
 
-import { RateLimitError, ServiceError } from "@/core/errors";
+import { ConflictError, RateLimitError, ServiceError } from "@/core/errors";
 
 export const errorHandler = (ctx: Parameters<ErrorHandler>[0]) => {
   if (ctx.error instanceof RateLimitError) {
     ctx.set.headers["Retry-After"] = String(ctx.error.retryAfterSeconds);
     return ctx.status(429, { message: ctx.error.message });
+  }
+
+  if (ctx.error instanceof ConflictError) {
+    return ctx.status(409, { message: ctx.error.message });
   }
 
   if (ctx.error instanceof ServiceError) {

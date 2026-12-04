@@ -68,16 +68,10 @@ export function useDeleteProducts() {
 
   return useMutation({
     mutationFn: async (ids: string[]) => {
-      await Promise.all(
-        ids.map(async (id) => {
-          const res = await api.v1.products({ id }).delete();
-          if (res.error) {
-            throw new Error(
-              getApiErrorMessage(res.error, "Error al eliminar producto")
-            );
-          }
-        })
-      );
+      const res = await api.v1.products.bulk.delete({ ids });
+      if (res.error) {
+        throw new Error(getApiErrorMessage(res.error, "Error al eliminar los productos seleccionados"));
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["products"] });

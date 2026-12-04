@@ -11,7 +11,7 @@ import {
   lte,
 } from "drizzle-orm";
 
-import { ServiceError } from "@/core/errors";
+import { ConflictError, ServiceError } from "@/core/errors";
 import { filterColumns, parseNumericFilter } from "@/lib/filter-columns";
 import {
   BulkCreateProductVariantsSchema,
@@ -27,6 +27,7 @@ import {
   productVariants,
   variantValues,
 } from "@/server/db/schema";
+import { isForeignKeyViolation } from "@/server/db/utils";
 
 export abstract class ProductVariantsService {
   private static async validateReferences(
@@ -390,18 +391,32 @@ export abstract class ProductVariantsService {
   }
 
   static async delete(id: string, companyId: string) {
-    const [deleted] = await db
-      .delete(productVariants)
-      .where(
-        and(
-          eq(productVariants.id, id),
-          eq(productVariants.companyId, companyId)
-        )
-      )
-      .returning();
+    const [variant] = await this.deleteMany([id], companyId);
+    return variant!;
+  }
 
-    if (!deleted) throw new ServiceError("Variante no encontrada");
+  static async deleteMany(ids: string[], companyId: string) {
+    const selectedIds = [...new Set(ids.map((id) => id.toLowerCase()))];
+    const scope = and(inArray(productVariants.id, selectedIds), eq(productVariants.companyId, companyId));
+    const notFound = selectedIds.length === 1
+      ? "Variante no encontrada"
+      : "Una o más variantes de la selección no están disponibles.";
 
-    return deleted;
+    return db.transaction(async (tx) => {
+      const selected = await tx.select({ id: productVariants.id }).from(productVariants)
+        .where(scope).orderBy(asc(productVariants.id)).for("update");
+      if (selected.length !== selectedIds.length) throw new ServiceError(notFound);
+
+      const deleted = await tx.delete(productVariants).where(scope).returning().catch((error: unknown) => {
+        if (isForeignKeyViolation(error)) {
+          throw new ConflictError(
+            "Se conservó la selección porque alguna variante tiene existencias, lotes, órdenes de compra o historial. Puedes desactivarla desde Editar."
+          );
+        }
+        throw error;
+      });
+      if (deleted.length !== selectedIds.length) throw new ServiceError(notFound);
+      return deleted;
+    });
   }
 }

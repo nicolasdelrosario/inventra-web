@@ -3,6 +3,7 @@
 import type { Row } from "@tanstack/react-table";
 import { Trash } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import {
@@ -46,33 +47,41 @@ export function DeleteProductsDialog({
   onSuccess,
   ...props
 }: Props) {
-  const { mutateAsync, isPending } = useDeleteProducts();
+  const { mutate, isPending, error, reset } = useDeleteProducts();
+  const [open, setOpen] = useState(false);
 
   const router = useRouter();
 
   const isDesktop = useMediaQuery("(min-width: 640px)");
 
-  async function onDelete() {
-    try {
-      await mutateAsync(products.map((c) => c.id));
-
-      props.onOpenChange?.(false);
-
-      toast.success(
-        products.length === 1 ? "Producto eliminado" : "Productos eliminados"
-      );
-
-      router.refresh();
-
-      onSuccess?.();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Error al eliminar");
-    }
+  function changeOpen(nextOpen: boolean) {
+    if (isPending) return;
+    reset();
+    setOpen(nextOpen);
+    props.onOpenChange?.(nextOpen);
   }
+
+  function onDelete() {
+    mutate(products.map(({ id }) => id), {
+      onSuccess() {
+        setOpen(false);
+        props.onOpenChange?.(false);
+        toast.success(products.length === 1 ? "Producto eliminado" : "Productos eliminados");
+        router.refresh();
+        onSuccess?.();
+      },
+    });
+  }
+
+  const title = products.length === 1 ? "Eliminar producto" : "Eliminar productos";
+  const description = (
+    <>Se eliminarán {products.length} {products.length === 1 ? "producto" : "productos"} de la selección.</>
+  );
+  const errorMessage = error && <p role="alert" className="text-sm text-destructive">{error.message}</p>;
 
   if (isDesktop) {
     return (
-      <AlertDialog {...props}>
+      <AlertDialog {...props} open={props.open ?? open} onOpenChange={changeOpen}>
         {showTrigger && (
           <AlertDialogTrigger asChild>
             <Button variant="outline" size="sm">
@@ -84,13 +93,9 @@ export function DeleteProductsDialog({
 
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>¿Estás seguro?</AlertDialogTitle>
-
-            <AlertDialogDescription>
-              Esta acción eliminará{" "}
-              <span className="font-medium">{products.length}</span>{" "}
-              {products.length === 1 ? "producto" : "productos"}.
-            </AlertDialogDescription>
+            <AlertDialogTitle>{title}</AlertDialogTitle>
+            <AlertDialogDescription>{description}</AlertDialogDescription>
+            {errorMessage}
           </AlertDialogHeader>
 
           <AlertDialogFooter>
@@ -117,7 +122,7 @@ export function DeleteProductsDialog({
   }
 
   return (
-    <Drawer {...props}>
+    <Drawer {...props} open={props.open ?? open} onOpenChange={changeOpen}>
       {showTrigger && (
         <DrawerTrigger asChild>
           <Button variant="outline" size="sm">
@@ -129,18 +134,14 @@ export function DeleteProductsDialog({
 
       <DrawerContent>
         <DrawerHeader>
-          <DrawerTitle>¿Estás seguro?</DrawerTitle>
-
-          <DrawerDescription>
-            Esta acción eliminará{" "}
-            <span className="font-medium">{products.length}</span>{" "}
-            {products.length === 1 ? "producto" : "productos"}.
-          </DrawerDescription>
+          <DrawerTitle>{title}</DrawerTitle>
+          <DrawerDescription>{description}</DrawerDescription>
+          {errorMessage}
         </DrawerHeader>
 
         <DrawerFooter>
           <DrawerClose asChild>
-            <Button variant="outline">Cancelar</Button>
+            <Button variant="outline" disabled={isPending}>Cancelar</Button>
           </DrawerClose>
 
           <Button variant="destructive" onClick={onDelete} disabled={isPending}>

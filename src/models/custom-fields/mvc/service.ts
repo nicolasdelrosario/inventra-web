@@ -8,16 +8,13 @@ import {
 } from "@/models/custom-fields/validation";
 import { db } from "@/server/db";
 import { productCustomFieldDefinitions, productCustomFieldValues } from "@/server/db/schema";
+import { isForeignKeyViolation } from "@/server/db/utils";
 
 type FieldType = "text" | "number" | "date" | "boolean";
 type ValueTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 function throwCustomFieldConflict(error: unknown, message: string): never {
-  let cause = error;
-  while (typeof cause === "object" && cause !== null) {
-    if ("code" in cause && cause.code === "23503") throw new ServiceError(message);
-    cause = "cause" in cause ? cause.cause : null;
-  }
+  if (isForeignKeyViolation(error)) throw new ServiceError(message);
   throw error;
 }
 
