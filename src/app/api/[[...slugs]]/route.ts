@@ -10,6 +10,7 @@ import { customFieldsController } from "@/models/custom-fields/mvc/controller";
 import { demoController } from "@/models/demo/mvc/controller";
 import { inventoryAlertsController } from "@/models/inventory-alerts/mvc/controller";
 import { invitationsController } from "@/models/invitations/mvc/controller";
+import { kardexDiagnosticsController } from "@/models/kardex/mvc/controller";
 import { lotsController } from "@/models/lots/mvc/controller";
 import { membershipsController } from "@/models/memberships/mvc/controller";
 import { movementsController } from "@/models/movements/mvc/controller";
@@ -53,6 +54,7 @@ const app = new Elysia({
   .use(stocksController)
   .use(lotsController)
   .use(movementsController)
+  .use(kardexDiagnosticsController)
   .use(purchaseOrdersController)
   .use(inventoryAlertsController);
 

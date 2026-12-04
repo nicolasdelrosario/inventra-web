@@ -39,6 +39,23 @@ import { decodeIntegerTotal } from "@/server/db/utils";
 
 type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
+type DiagnosticRow = {
+  code: "legacy_kardex_sequence" | "stock_kardex_quantity" | "stock_lots_quantity";
+  company_id: string;
+  product_id: string;
+  variant_id: string;
+  warehouse_id: string;
+  kardex_id: string | null;
+  stock_id: string | null;
+  stock_quantity: number | null;
+  kardex_quantity: number | null;
+  lot_quantity: string | null;
+  product_name: string | null;
+  variant_name: string | null;
+  variant_sku: string | null;
+  warehouse_name: string | null;
+};
+
 export class KardexUnvaluedBalanceError extends ServiceError {}
 
 const historyColumns = {
@@ -91,38 +108,44 @@ export abstract class KardexService {
     { page, perPage }: { page: number; perPage: number }
   ) {
     const offset = (page - 1) * perPage;
-    const result = await db.execute(sql`
-      WITH inventory AS (
+    const result = await db.execute<{ total: string; data: DiagnosticRow[] }>(sql`
+      WITH lot_totals AS (
+        SELECT product_id, variant_id, warehouse_id, SUM(current_quantity::numeric) AS quantity
+        FROM lots
+        WHERE company_id = ${companyId} AND current_quantity <> 0
+        GROUP BY product_id, variant_id, warehouse_id
+      ), positions AS (
+        SELECT product_id, variant_id, warehouse_id FROM stock WHERE company_id = ${companyId}
+        UNION
+        SELECT product_id, variant_id, warehouse_id FROM lot_totals
+        UNION
+        SELECT DISTINCT product_id, variant_id, warehouse_id
+        FROM kardex WHERE company_id = ${companyId} AND sequence IS NOT NULL
+      ), inventory AS (
         SELECT
-          s.company_id,
-          s.product_id,
-          s.variant_id,
-          s.warehouse_id,
+          ${companyId}::uuid AS company_id,
+          x.product_id,
+          x.variant_id,
+          x.warehouse_id,
+          s.id AS stock_id,
           s.quantity AS stock_quantity,
           p.has_lots,
           (
             SELECT k.balance_quantity
             FROM kardex k
-            WHERE k.company_id = s.company_id
-              AND k.product_id = s.product_id
-              AND k.variant_id = s.variant_id
-              AND k.warehouse_id = s.warehouse_id
+            WHERE k.company_id = ${companyId}
+              AND (k.product_id, k.variant_id, k.warehouse_id) = (x.product_id, x.variant_id, x.warehouse_id)
               AND k.sequence IS NOT NULL
             ORDER BY k.sequence DESC
             LIMIT 1
           ) AS kardex_quantity,
-          (
-            SELECT COALESCE(SUM(l.current_quantity), 0)::integer
-            FROM lots l
-            WHERE l.company_id = s.company_id
-              AND l.product_id = s.product_id
-              AND l.variant_id = s.variant_id
-              AND l.warehouse_id = s.warehouse_id
-          ) AS lot_quantity
-        FROM stock s
+          COALESCE(l.quantity, 0) AS lot_quantity
+        FROM positions x
         INNER JOIN products p
-          ON p.id = s.product_id AND p.company_id = s.company_id
-        WHERE s.company_id = ${companyId}
+          ON p.id = x.product_id AND p.company_id = ${companyId}
+        LEFT JOIN stock s ON s.company_id = ${companyId}
+          AND (s.product_id, s.variant_id, s.warehouse_id) = (x.product_id, x.variant_id, x.warehouse_id)
+        LEFT JOIN lot_totals l ON (l.product_id, l.variant_id, l.warehouse_id) = (x.product_id, x.variant_id, x.warehouse_id)
       ), diagnostics AS (
         SELECT
           'legacy_kardex_sequence'::text AS code,
@@ -131,9 +154,10 @@ export abstract class KardexService {
           k.variant_id,
           k.warehouse_id,
           k.id AS kardex_id,
+          NULL::uuid AS stock_id,
           NULL::integer AS stock_quantity,
           NULL::integer AS kardex_quantity,
-          NULL::integer AS lot_quantity
+          NULL::numeric AS lot_quantity
         FROM kardex k
         WHERE k.company_id = ${companyId} AND k.sequence IS NULL
 
@@ -146,12 +170,13 @@ export abstract class KardexService {
           i.variant_id,
           i.warehouse_id,
           NULL::uuid,
+          i.stock_id,
           i.stock_quantity,
           i.kardex_quantity,
-          NULL::integer
+          NULL::numeric
         FROM inventory i
         WHERE i.kardex_quantity IS NOT NULL
-          AND i.stock_quantity <> i.kardex_quantity
+          AND COALESCE(i.stock_quantity, 0) <> i.kardex_quantity
 
         UNION ALL
 
@@ -162,33 +187,48 @@ export abstract class KardexService {
           i.variant_id,
           i.warehouse_id,
           NULL::uuid,
+          i.stock_id,
           i.stock_quantity,
           NULL::integer,
           i.lot_quantity
         FROM inventory i
-        WHERE i.has_lots AND i.stock_quantity <> i.lot_quantity
+        WHERE (i.has_lots OR i.lot_quantity <> 0)
+          AND COALESCE(i.stock_quantity, 0) <> i.lot_quantity
       ), total AS (
-        SELECT COUNT(*)::integer AS value FROM diagnostics
+        SELECT COUNT(*) AS value FROM diagnostics
       ), page_rows AS (
         SELECT *
         FROM diagnostics
         ORDER BY code, product_id, variant_id, warehouse_id, kardex_id
         LIMIT ${perPage} OFFSET ${offset}
+      ), labeled_rows AS (
+        SELECT
+          d.code, d.company_id, d.product_id, d.variant_id, d.warehouse_id, d.kardex_id,
+          d.stock_id, d.stock_quantity, d.kardex_quantity, d.lot_quantity::text AS lot_quantity,
+          p.name AS product_name, v.name AS variant_name, v.sku AS variant_sku, w.name AS warehouse_name
+        FROM page_rows d
+        LEFT JOIN products p ON p.company_id = d.company_id AND p.id = d.product_id
+        LEFT JOIN product_variants v ON v.company_id = d.company_id AND v.product_id = p.id AND v.id = d.variant_id
+        LEFT JOIN warehouses w ON w.company_id = d.company_id AND w.id = d.warehouse_id
       )
       SELECT
         total.value AS total,
-        COALESCE((SELECT json_agg(page_rows) FROM page_rows), '[]'::json) AS data
+        COALESCE((
+          SELECT json_agg(labeled_rows ORDER BY code, product_id, variant_id, warehouse_id, kardex_id)
+          FROM labeled_rows
+        ), '[]'::json) AS data
       FROM total
     `);
 
-    const row = result.rows[0] as
-      | { total: number; data: unknown[] }
-      | undefined;
+    const row = result.rows[0];
     return {
-      data: row?.data ?? [],
+      data: row?.data.map(({ lot_quantity, ...diagnostic }) => ({
+        ...diagnostic,
+        lot_quantity: lot_quantity === null ? null : decodeIntegerTotal(lot_quantity),
+      })) ?? [],
       page,
       perPage,
-      pageCount: Math.ceil((row?.total ?? 0) / perPage),
+      pageCount: Math.ceil(Number(row?.total ?? 0) / perPage),
     };
   }
 

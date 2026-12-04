@@ -27,9 +27,14 @@ export default async function Page(props: Props) {
     <Shell className="min-w-0 px-4 pt-8 sm:px-6 sm:pt-10">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b pb-7">
         <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Kardex</h1>
-        <Button asChild size="sm" variant="outline">
-          <Link href={Routes.kardexValuation.path} prefetch={false}>Diagnóstico de valoración</Link>
-        </Button>
+        <nav aria-label="Diagnósticos de Kardex" className="flex flex-wrap gap-2">
+          <Button asChild size="sm" variant="outline">
+            <Link href={Routes.kardexDiagnostics.path} prefetch={false}>Diagnóstico de saldos</Link>
+          </Button>
+          <Button asChild size="sm" variant="outline">
+            <Link href={Routes.kardexValuation.path} prefetch={false}>Diagnóstico de valoración</Link>
+          </Button>
+        </nav>
       </header>
       <Suspense
         fallback={

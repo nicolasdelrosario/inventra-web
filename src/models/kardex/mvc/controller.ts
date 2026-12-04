@@ -46,42 +46,6 @@ export const kardexController = new Elysia({
   )
 
   .get(
-    "/diagnostics",
-    async (ctx) => {
-      if (!ctx.session || !ctx.session.companyId) {
-        return ctx.status(StatusCodes.UNAUTHORIZED, {
-          message: ReasonPhrases.UNAUTHORIZED,
-        });
-      }
-
-      const page = Number(ctx.query.page ?? 1);
-      const perPage = Number(ctx.query.perPage ?? 20);
-      if (
-        !Number.isSafeInteger(page) || page < 1 ||
-        !Number.isSafeInteger(perPage) || perPage < 1 || perPage > 100
-      ) {
-        return ctx.status(StatusCodes.BAD_REQUEST, {
-          message: "Paginación inválida",
-        });
-      }
-
-      const result = await KardexService.getDiagnostics(ctx.session.companyId, {
-        page,
-        perPage,
-      });
-      return ctx.status(StatusCodes.OK as 200, result);
-    },
-    {
-      requirePermission: Permission.READ_KARDEX,
-      detail: {
-        summary: "Diagnosticar consistencia histórica",
-        description:
-          "Consulta discrepancias de stock, lotes y secuencia Kardex sin modificar datos.",
-      },
-    }
-  )
-
-  .get(
     "/:id",
     async (ctx) => {
       if (!ctx.session || !ctx.session.companyId) {
@@ -186,6 +150,48 @@ export const kardexController = new Elysia({
       detail: {
         summary: "Obtener historial kardex de almacén",
         description: "Obtiene el historial kardex de un almacén.",
+      },
+    }
+  );
+
+export const kardexDiagnosticsController = new Elysia({
+  prefix: "/kardex",
+  detail: { tags: ["Kardex"] },
+})
+  .onError(errorHandler)
+  .use(authPlugin)
+  .get(
+    "/diagnostics",
+    async (ctx) => {
+      if (!ctx.session || !ctx.session.companyId) {
+        return ctx.status(StatusCodes.UNAUTHORIZED, {
+          message: ReasonPhrases.UNAUTHORIZED,
+        });
+      }
+
+      const page = Number(ctx.query.page ?? 1);
+      const perPage = Number(ctx.query.perPage ?? 20);
+      if (
+        !Number.isSafeInteger(page) || page < 1 ||
+        !Number.isSafeInteger(perPage) || perPage < 1 || perPage > 100
+      ) {
+        return ctx.status(StatusCodes.BAD_REQUEST, {
+          message: "Paginación inválida",
+        });
+      }
+
+      const result = await KardexService.getDiagnostics(ctx.session.companyId, {
+        page,
+        perPage,
+      });
+      return ctx.status(StatusCodes.OK as 200, result);
+    },
+    {
+      requirePermission: Permission.READ_KARDEX,
+      detail: {
+        summary: "Diagnosticar consistencia histórica",
+        description:
+          "Consulta discrepancias de stock, lotes y secuencia Kardex sin modificar datos.",
       },
     }
   );

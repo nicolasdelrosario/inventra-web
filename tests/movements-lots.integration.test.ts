@@ -728,6 +728,55 @@ test("movement lot allocation is FEFO/FIFO, atomic on shortage, transferable and
       assert.equal(updated.expirationDate, null);
     });
 
+    await context.test("diagnoses large lot totals and positions missing stock without writing", async () => {
+      const { KardexService } = await import("../src/models/kardex/mvc/service");
+      const [overflow, missing] = await db.insert(schema.warehouses).values([
+        { companyId: company.id, name: `${marker}-overflow-diagnostic` },
+        { companyId: company.id, name: `${marker}-missing-diagnostic` },
+      ]).returning();
+      assert.ok(overflow && missing);
+      const position = { companyId: company.id, productId: product.id, variantId: variant.id };
+      const [recorded] = await db.insert(schema.stock).values({
+        ...position, warehouseId: overflow.id, quantity: 2_147_483_647,
+      }).returning();
+      assert.ok(recorded);
+      await db.insert(schema.lots).values([
+        { ...position, warehouseId: overflow.id, lotNumber: "LARGO-1", initialQuantity: 2_147_483_647, currentQuantity: 2_147_483_647 },
+        { ...position, warehouseId: overflow.id, lotNumber: "LARGO-2", initialQuantity: 9, currentQuantity: 9 },
+        { ...position, warehouseId: missing.id, lotNumber: "SIN-STOCK", initialQuantity: 7, currentQuantity: 7 },
+      ]);
+      const [movement] = await db.insert(schema.movements).values({
+        companyId: company.id, warehouseDestinationId: missing.id, responsibleUserId: user.id,
+        type: MovementType.ENTRY, reason: MovementReason.PURCHASE,
+      }).returning();
+      assert.ok(movement);
+      const [movementItem] = await db.insert(schema.movementItems).values({
+        ...position, movementId: movement.id, quantity: 6,
+      }).returning();
+      assert.ok(movementItem);
+      await db.insert(schema.kardex).values({
+        ...position, warehouseId: missing.id, movementId: movement.id, movementItemId: movementItem.id,
+        type: MovementType.ENTRY, reason: MovementReason.PURCHASE, sequence: 1, entryQuantity: 6, balanceQuantity: 6,
+      });
+
+      const { data } = await KardexService.getDiagnostics(company.id, { page: 1, perPage: 100 });
+      const wide = data.find(({ warehouse_id }) => warehouse_id === overflow.id);
+      assert.equal(wide?.code, "stock_lots_quantity");
+      assert.equal(wide?.lot_quantity, 2_147_483_656);
+      assert.equal(wide?.stock_quantity, 2_147_483_647);
+      assert.equal(wide?.stock_id, recorded.id);
+      assert.equal(wide?.warehouse_name, overflow.name);
+      const orphan = data.filter(({ warehouse_id }) => warehouse_id === missing.id);
+      assert.deepEqual(orphan.map(({ code, stock_quantity, kardex_quantity, lot_quantity }) =>
+        [code, stock_quantity, kardex_quantity, lot_quantity]), [
+        ["stock_kardex_quantity", null, 6, null],
+        ["stock_lots_quantity", null, null, 7],
+      ]);
+      assert.deepEqual((await KardexService.getDiagnostics(otherCompany.id, { page: 1, perPage: 100 })).data, []);
+      const storedStock = await db.select().from(schema.stock).where(eq(schema.stock.warehouseId, missing.id));
+      assert.deepEqual(storedStock, []);
+    });
+
     await context.test("a counted lot of a retired variant can be corrected", async () => {
       const counted = await addLot("retired-count", 0, expirationOnDayOffset(10), new Date(now));
       await db.update(schema.products).set({ isActive: false }).where(eq(schema.products.id, product.id));
