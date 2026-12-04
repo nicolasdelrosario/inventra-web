@@ -27,6 +27,19 @@ export function isForeignKeyViolation(error: unknown): boolean {
   return false;
 }
 
+export function getUniqueViolationConstraint(error: unknown): string | undefined {
+  let cause = error;
+  while (typeof cause === "object" && cause !== null) {
+    if (
+      "code" in cause && cause.code === "23505" &&
+      "constraint" in cause && typeof cause.constraint === "string"
+    ) {
+      return cause.constraint;
+    }
+    cause = "cause" in cause ? cause.cause : undefined;
+  }
+}
+
 export function takeFirstOrNull<TData>(data: TData[]) {
   return data[0] ?? null;
 }

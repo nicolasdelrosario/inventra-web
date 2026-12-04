@@ -1002,6 +1002,10 @@ test(
       assert.equal((await db.select().from(schema.stock).where((await import("drizzle-orm")).eq(schema.stock.productId, lotProduct.id))).length, 0);
       await LotsService.delete(emptyMetadataLot.id, companyA.id);
       const metadataLot = await LotsService.create(createLotSchema.parse(lotInput), companyA.id);
+      await assert.rejects(
+        LotsService.create(createLotSchema.parse(lotInput), companyA.id),
+        /Ya existe un lote con ese número para esta variante y almacén/
+      );
       await assert.rejects(StocksService.adjust(adjustStockSchema.parse({
         productId: lotProduct.id, variantId: lotVariant.id, warehouseId: warehouseA.id,
         quantity: 5, reservedQuantity: 0,
@@ -1018,8 +1022,9 @@ test(
 
       const lotCountsBeforeInvalidReferences = await lotMovementCounts();
       const wrongWarehouseLot = await LotsService.create(createLotSchema.parse({
-        ...lotInput, warehouseId: warehouseA2.id, lotNumber: `${lotInput.lotNumber}-other-warehouse`,
+        ...lotInput, warehouseId: warehouseA2.id,
       }), companyA.id);
+      assert.equal(wrongWarehouseLot.lotNumber, metadataLot.lotNumber);
       await assert.rejects(MovementsService.create(createMovementSchema.parse({
         type: MovementType.ENTRY, reason: MovementReason.PURCHASE, warehouseDestinationId: warehouseA.id,
         items: [{ productId: lotProduct.id, variantId: lotVariant.id, lotId: wrongWarehouseLot.id, quantity: 1 }],
@@ -1045,6 +1050,18 @@ test(
       const enteredLot = await LotsService.getById(metadataLot.id, companyA.id);
       assert.equal(enteredLot.initialQuantity, 8);
       assert.equal(enteredLot.currentQuantity, 8);
+      const otherLotWithSamePosition = await LotsService.create(createLotSchema.parse({
+        ...lotInput, lotNumber: `${lotInput.lotNumber}-reserved`,
+      }), companyA.id);
+      const beforeRenameConflict = await lotMovementCounts();
+      await assert.rejects(LotsService.update(metadataLot.id, updateLotSchema.parse({
+        lotNumber: otherLotWithSamePosition.lotNumber,
+        manufactureDate: "2024-01-01T00:00:00Z",
+        expirationDate: "2024-12-31T00:00:00Z",
+      }), companyA.id), /Ya existe un lote con ese número para esta variante y almacén/);
+      assert.deepEqual(await LotsService.getById(metadataLot.id, companyA.id), enteredLot);
+      assert.deepEqual(await lotMovementCounts(), beforeRenameConflict);
+      await LotsService.delete(otherLotWithSamePosition.id, companyA.id);
       const lottedLocation = { productId: lotProduct.id, variantId: lotVariant.id, warehouseId: warehouseA.id };
       assert.equal((await StocksService.getBalance(lottedLocation, companyA.id)).transferableQuantity, 8);
       await LotsService.update(metadataLot.id, updateLotSchema.parse({

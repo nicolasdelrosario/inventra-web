@@ -29,7 +29,14 @@ import {
   productVariants,
   warehouses,
 } from "@/server/db/schema";
-import { isForeignKeyViolation } from "@/server/db/utils";
+import { getUniqueViolationConstraint, isForeignKeyViolation } from "@/server/db/utils";
+
+function rethrowLotWriteError(error: unknown): never {
+  if (getUniqueViolationConstraint(error) === "lots_unique") {
+    throw new ConflictError("Ya existe un lote con ese número para esta variante y almacén.");
+  }
+  throw error;
+}
 
 export abstract class LotsService {
   static async get(companyId: string) {
@@ -292,7 +299,8 @@ export abstract class LotsService {
           initialQuantity: 0,
           currentQuantity: 0,
         })
-        .returning();
+        .returning()
+        .catch(rethrowLotWriteError);
     });
 
     if (!lot) throw new ServiceError("Error al crear lote");
@@ -305,7 +313,8 @@ export abstract class LotsService {
       .update(lots)
       .set(data)
       .where(and(eq(lots.id, id), eq(lots.companyId, companyId)))
-      .returning();
+      .returning()
+      .catch(rethrowLotWriteError);
 
     if (!lot)
       throw new ServiceError("Lote no encontrado o error al actualizar");

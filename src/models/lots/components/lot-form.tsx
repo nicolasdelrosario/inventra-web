@@ -33,6 +33,7 @@ type UpdateProps = {
 };
 
 export function CreateLotFormComponent({ form, children }: CreateProps) {
+  const formId = React.useId();
   const { data: products } = useProducts();
   const { data: warehouses } = useWarehouses();
 
@@ -55,10 +56,11 @@ export function CreateLotFormComponent({ form, children }: CreateProps) {
       <FieldGroup>
         <form.Field name="productId">
           {(field) => {
+            const id = `${formId}-${field.name}`;
             const hasError = field.state.meta.errors.length > 0;
             return (
               <Field data-invalid={hasError}>
-                <FieldLabel>Producto</FieldLabel>
+                <FieldLabel htmlFor={id}>Producto</FieldLabel>
                 <Select
                   value={field.state.value ?? ""}
                   onValueChange={(v) => {
@@ -66,7 +68,12 @@ export function CreateLotFormComponent({ form, children }: CreateProps) {
                     form.setFieldValue("variantId", "");
                   }}
                 >
-                  <SelectTrigger onBlur={field.handleBlur}>
+                  <SelectTrigger
+                    id={id}
+                    aria-invalid={hasError}
+                    aria-describedby={hasError ? `${id}-error` : undefined}
+                    onBlur={field.handleBlur}
+                  >
                     <SelectValue placeholder="Seleccionar producto" />
                   </SelectTrigger>
                   <SelectContent>
@@ -77,7 +84,7 @@ export function CreateLotFormComponent({ form, children }: CreateProps) {
                     ))}
                   </SelectContent>
                 </Select>
-                {hasError && <FieldError errors={field.state.meta.errors} />}
+                <FieldError id={`${id}-error`} errors={field.state.meta.errors} />
               </Field>
             );
           }}
@@ -85,16 +92,22 @@ export function CreateLotFormComponent({ form, children }: CreateProps) {
 
         <form.Field name="variantId">
           {(field) => {
+            const id = `${formId}-${field.name}`;
             const hasError = field.state.meta.errors.length > 0;
             return (
               <Field data-invalid={hasError}>
-                <FieldLabel>Variante</FieldLabel>
+                <FieldLabel htmlFor={id}>Variante</FieldLabel>
                 <Select
                   value={field.state.value ?? ""}
                   onValueChange={field.handleChange}
                   disabled={!productId}
                 >
-                  <SelectTrigger onBlur={field.handleBlur}>
+                  <SelectTrigger
+                    id={id}
+                    aria-invalid={hasError}
+                    aria-describedby={hasError ? `${id}-error` : undefined}
+                    onBlur={field.handleBlur}
+                  >
                     <SelectValue placeholder="Seleccionar variante" />
                   </SelectTrigger>
                   <SelectContent>
@@ -105,7 +118,7 @@ export function CreateLotFormComponent({ form, children }: CreateProps) {
                     ))}
                   </SelectContent>
                 </Select>
-                {hasError && <FieldError errors={field.state.meta.errors} />}
+                <FieldError id={`${id}-error`} errors={field.state.meta.errors} />
               </Field>
             );
           }}
@@ -113,15 +126,21 @@ export function CreateLotFormComponent({ form, children }: CreateProps) {
 
         <form.Field name="warehouseId">
           {(field) => {
+            const id = `${formId}-${field.name}`;
             const hasError = field.state.meta.errors.length > 0;
             return (
               <Field data-invalid={hasError}>
-                <FieldLabel>Almacén</FieldLabel>
+                <FieldLabel htmlFor={id}>Almacén</FieldLabel>
                 <Select
                   value={field.state.value ?? ""}
                   onValueChange={field.handleChange}
                 >
-                  <SelectTrigger onBlur={field.handleBlur}>
+                  <SelectTrigger
+                    id={id}
+                    aria-invalid={hasError}
+                    aria-describedby={hasError ? `${id}-error` : undefined}
+                    onBlur={field.handleBlur}
+                  >
                     <SelectValue placeholder="Seleccionar almacén" />
                   </SelectTrigger>
                   <SelectContent>
@@ -132,7 +151,7 @@ export function CreateLotFormComponent({ form, children }: CreateProps) {
                     ))}
                   </SelectContent>
                 </Select>
-                {hasError && <FieldError errors={field.state.meta.errors} />}
+                <FieldError id={`${id}-error`} errors={field.state.meta.errors} />
               </Field>
             );
           }}
@@ -140,17 +159,21 @@ export function CreateLotFormComponent({ form, children }: CreateProps) {
 
         <form.Field name="lotNumber">
           {(field) => {
+            const id = `${formId}-${field.name}`;
             const hasError = field.state.meta.errors.length > 0;
             return (
               <Field data-invalid={hasError}>
-                <FieldLabel>Número de lote</FieldLabel>
+                <FieldLabel htmlFor={id}>Número de lote</FieldLabel>
                 <Input
+                  id={id}
+                  aria-invalid={hasError}
+                  aria-describedby={hasError ? `${id}-error` : undefined}
                   value={field.state.value}
                   onChange={(e) => field.handleChange(e.target.value)}
                   onBlur={field.handleBlur}
                   placeholder="Ej: LOT-2024-001"
                 />
-                {hasError && <FieldError errors={field.state.meta.errors} />}
+                <FieldError id={`${id}-error`} errors={field.state.meta.errors} />
               </Field>
             );
           }}
@@ -158,11 +181,15 @@ export function CreateLotFormComponent({ form, children }: CreateProps) {
 
         <form.Field name="manufactureDate">
           {(field) => {
+            const id = `${formId}-${field.name}`;
             const hasError = field.state.meta.errors.length > 0;
             return (
               <Field data-invalid={hasError}>
-                <FieldLabel>Fecha de fabricación</FieldLabel>
+                <FieldLabel htmlFor={id}>Fecha de fabricación</FieldLabel>
                 <Input
+                  id={id}
+                  aria-invalid={hasError}
+                  aria-describedby={hasError ? `${id}-error` : undefined}
                   type="date"
                   value={
                     field.state.value
@@ -176,7 +203,7 @@ export function CreateLotFormComponent({ form, children }: CreateProps) {
                   }
                   onBlur={field.handleBlur}
                 />
-                {hasError && <FieldError errors={field.state.meta.errors} />}
+                <FieldError id={`${id}-error`} errors={field.state.meta.errors} />
               </Field>
             );
           }}
@@ -184,11 +211,15 @@ export function CreateLotFormComponent({ form, children }: CreateProps) {
 
         <form.Field name="expirationDate">
           {(field) => {
+            const id = `${formId}-${field.name}`;
             const hasError = field.state.meta.errors.length > 0;
             return (
               <Field data-invalid={hasError}>
-                <FieldLabel>Fecha de expiración</FieldLabel>
+                <FieldLabel htmlFor={id}>Fecha de expiración</FieldLabel>
                 <Input
+                  id={id}
+                  aria-invalid={hasError}
+                  aria-describedby={hasError ? `${id}-error` : undefined}
                   type="date"
                   value={
                     field.state.value
@@ -202,7 +233,7 @@ export function CreateLotFormComponent({ form, children }: CreateProps) {
                   }
                   onBlur={field.handleBlur}
                 />
-                {hasError && <FieldError errors={field.state.meta.errors} />}
+                <FieldError id={`${id}-error`} errors={field.state.meta.errors} />
               </Field>
             );
           }}
@@ -215,6 +246,7 @@ export function CreateLotFormComponent({ form, children }: CreateProps) {
 }
 
 export function UpdateLotFormComponent({ form, children }: UpdateProps) {
+  const formId = React.useId();
   return (
     <form
       onSubmit={(e) => {
@@ -227,16 +259,20 @@ export function UpdateLotFormComponent({ form, children }: UpdateProps) {
       <FieldGroup>
         <form.Field name="lotNumber">
           {(field) => {
+            const id = `${formId}-${field.name}`;
             const hasError = field.state.meta.errors.length > 0;
             return (
               <Field data-invalid={hasError}>
-                <FieldLabel>Número de lote</FieldLabel>
+                <FieldLabel htmlFor={id}>Número de lote</FieldLabel>
                 <Input
+                  id={id}
+                  aria-invalid={hasError}
+                  aria-describedby={hasError ? `${id}-error` : undefined}
                   value={field.state.value}
                   onChange={(e) => field.handleChange(e.target.value)}
                   onBlur={field.handleBlur}
                 />
-                {hasError && <FieldError errors={field.state.meta.errors} />}
+                <FieldError id={`${id}-error`} errors={field.state.meta.errors} />
               </Field>
             );
           }}
@@ -244,11 +280,15 @@ export function UpdateLotFormComponent({ form, children }: UpdateProps) {
 
         <form.Field name="manufactureDate">
           {(field) => {
+            const id = `${formId}-${field.name}`;
             const hasError = field.state.meta.errors.length > 0;
             return (
               <Field data-invalid={hasError}>
-                <FieldLabel>Fecha de fabricación</FieldLabel>
+                <FieldLabel htmlFor={id}>Fecha de fabricación</FieldLabel>
                 <Input
+                  id={id}
+                  aria-invalid={hasError}
+                  aria-describedby={hasError ? `${id}-error` : undefined}
                   type="date"
                   value={
                     field.state.value
@@ -262,7 +302,7 @@ export function UpdateLotFormComponent({ form, children }: UpdateProps) {
                   }
                   onBlur={field.handleBlur}
                 />
-                {hasError && <FieldError errors={field.state.meta.errors} />}
+                <FieldError id={`${id}-error`} errors={field.state.meta.errors} />
               </Field>
             );
           }}
@@ -270,11 +310,15 @@ export function UpdateLotFormComponent({ form, children }: UpdateProps) {
 
         <form.Field name="expirationDate">
           {(field) => {
+            const id = `${formId}-${field.name}`;
             const hasError = field.state.meta.errors.length > 0;
             return (
               <Field data-invalid={hasError}>
-                <FieldLabel>Fecha de expiración</FieldLabel>
+                <FieldLabel htmlFor={id}>Fecha de expiración</FieldLabel>
                 <Input
+                  id={id}
+                  aria-invalid={hasError}
+                  aria-describedby={hasError ? `${id}-error` : undefined}
                   type="date"
                   value={
                     field.state.value
@@ -288,7 +332,7 @@ export function UpdateLotFormComponent({ form, children }: UpdateProps) {
                   }
                   onBlur={field.handleBlur}
                 />
-                {hasError && <FieldError errors={field.state.meta.errors} />}
+                <FieldError id={`${id}-error`} errors={field.state.meta.errors} />
               </Field>
             );
           }}

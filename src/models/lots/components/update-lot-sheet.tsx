@@ -5,6 +5,7 @@ import * as React from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field";
 import {
   Sheet,
   SheetClose,
@@ -17,7 +18,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { UpdateLotFormComponent } from "@/models/lots/components/lot-form";
 import { useUpdateLotForm } from "@/models/lots/forms";
-import { LotsService } from "@/models/lots/mvc/service";
+import type { LotsService } from "@/models/lots/mvc/service";
 import { useUpdateLot } from "@/models/lots/queries";
 
 type Lots = Awaited<ReturnType<typeof LotsService.getAll>>;
@@ -28,7 +29,7 @@ type Props = React.ComponentPropsWithRef<typeof Sheet> & {
 };
 
 export function UpdateLotSheet({ lot, ...props }: Props) {
-  const { mutateAsync, isPending } = useUpdateLot();
+  const { mutateAsync, isPending, error, reset: resetMutation } = useUpdateLot();
   const router = useRouter();
 
   const form = useUpdateLotForm({
@@ -39,34 +40,39 @@ export function UpdateLotSheet({ lot, ...props }: Props) {
     },
     onSubmit: async (data) => {
       if (!lot) return;
-
-      await mutateAsync(
-        { id: lot.id, data },
-        {
-          onSuccess: () => {
-            form.reset();
-            props.onOpenChange?.(false);
-            router.refresh();
-            toast.success("Lote actualizado");
-          },
-          onError: (err) => {
-            toast.error(err.message);
-          },
-        }
-      );
+      try {
+        await mutateAsync({ id: lot.id, data });
+      } catch {
+        return;
+      }
+      form.reset();
+      props.onOpenChange?.(false);
+      router.refresh();
+      toast.success("Lote actualizado");
     },
   });
 
   return (
-    <Sheet {...props}>
-      <SheetContent className="flex flex-col gap-6 sm:max-w-md">
+    <Sheet
+      {...props}
+      onOpenChange={(next) => {
+        if (isPending) return;
+        if (!next) {
+          form.reset();
+          resetMutation();
+        }
+        props.onOpenChange?.(next);
+      }}
+    >
+      <SheetContent className="gap-6 data-[side=right]:w-full data-[side=right]:sm:max-w-md">
         <SheetHeader className="text-left">
           <SheetTitle>Editar lote</SheetTitle>
-          <SheetDescription>
-            Actualiza los datos del lote y guarda los cambios
+          <SheetDescription className="wrap-anywhere">
+            {lot && `${lot.productName} · ${lot.variantName} · ${lot.warehouseName}`}
           </SheetDescription>
         </SheetHeader>
         <UpdateLotFormComponent form={form}>
+          <FieldError>{error?.message}</FieldError>
           <SheetFooter className="gap-2 pt-2 sm:space-x-0">
             <SheetClose asChild>
               <Button type="button" variant="outline" disabled={isPending}>

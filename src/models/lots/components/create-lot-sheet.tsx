@@ -6,6 +6,7 @@ import * as React from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field";
 import {
   Sheet,
   SheetClose,
@@ -23,7 +24,7 @@ import { useCreateLot } from "@/models/lots/queries";
 
 export function CreateLotSheet() {
   const [open, setOpen] = React.useState(false);
-  const { mutateAsync, isPending } = useCreateLot();
+  const { mutateAsync, isPending, error, reset: resetMutation } = useCreateLot();
   const router = useRouter();
 
   const form = useCreateLotForm({
@@ -36,29 +37,37 @@ export function CreateLotSheet() {
       expirationDate: null,
     },
     onSubmit: async (values) => {
-      await mutateAsync(values, {
-        onSuccess: () => {
-          form.reset();
-          setOpen(false);
-          router.refresh();
-          toast.success("Lote creado");
-        },
-        onError: (err) => {
-          toast.error(err.message);
-        },
-      });
+      try {
+        await mutateAsync(values);
+      } catch {
+        return;
+      }
+      form.reset();
+      setOpen(false);
+      router.refresh();
+      toast.success("Lote creado");
     },
   });
 
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
+    <Sheet
+      open={open}
+      onOpenChange={(next) => {
+        if (isPending) return;
+        if (!next) {
+          form.reset();
+          resetMutation();
+        }
+        setOpen(next);
+      }}
+    >
       <SheetTrigger asChild>
         <Button variant="outline" size="sm">
           <Plus />
           Nuevo lote
         </Button>
       </SheetTrigger>
-      <SheetContent className="flex flex-col gap-6 sm:max-w-md">
+      <SheetContent className="gap-6 data-[side=right]:w-full data-[side=right]:sm:max-w-md">
         <SheetHeader className="text-left">
           <SheetTitle>Crear lote</SheetTitle>
           <SheetDescription>
@@ -66,9 +75,10 @@ export function CreateLotSheet() {
           </SheetDescription>
         </SheetHeader>
         <CreateLotFormComponent form={form}>
+          <FieldError>{error?.message}</FieldError>
           <SheetFooter className="gap-2 pt-2 sm:space-x-0">
             <SheetClose asChild>
-              <Button type="button" variant="outline">
+              <Button type="button" variant="outline" disabled={isPending}>
                 Cancelar
               </Button>
             </SheetClose>
