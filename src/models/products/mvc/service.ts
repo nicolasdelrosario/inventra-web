@@ -24,6 +24,7 @@ import {
   GetProductsSchema,
   UpdateProductSchema,
 } from "@/models/products/schemas";
+import { rethrowCatalogWriteError } from "@/models/products/write-conflicts";
 import { filterEntityTags } from "@/models/taggings/filter";
 import { db } from "@/server/db";
 import {
@@ -435,7 +436,8 @@ export abstract class ProductsService {
           ...values,
           companyId,
         })
-        .returning();
+        .returning()
+        .catch((error: unknown) => rethrowCatalogWriteError(error, values.sku));
 
       if (!product) throw new ServiceError("Error al crear producto");
       await CustomFieldsService.saveProductValues(
@@ -592,7 +594,8 @@ export abstract class ProductsService {
         .update(products)
         .set(values)
         .where(and(eq(products.id, id), eq(products.companyId, companyId)))
-        .returning();
+        .returning()
+        .catch((error: unknown) => rethrowCatalogWriteError(error, values.sku));
 
       if (!product) throw new ServiceError("Producto no encontrado");
       await CustomFieldsService.saveProductValues(

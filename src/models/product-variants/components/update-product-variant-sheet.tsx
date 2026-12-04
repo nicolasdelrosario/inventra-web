@@ -15,12 +15,11 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
-import { centsToSoles, solesToCents } from "@/lib/money";
+import { centsToSoles } from "@/lib/money";
 import { ProductVariantForm } from "@/models/product-variants/components/product-variant-form";
-import { useUpdateProductVariantForm } from "@/models/product-variants/forms";
+import { useProductVariantForm } from "@/models/product-variants/forms";
 import { ProductVariantsService } from "@/models/product-variants/mvc/service";
 import { useUpdateProductVariant } from "@/models/product-variants/queries";
-import { UpdateProductVariantSchema } from "@/models/product-variants/schemas";
 
 type ProductVariants = Awaited<
   ReturnType<typeof ProductVariantsService.getByProduct>
@@ -37,49 +36,39 @@ export function UpdateProductVariantSheet({
   productId,
   ...props
 }: Props) {
-  const { mutateAsync, isPending } = useUpdateProductVariant();
+  const { mutateAsync, isPending, error, reset: resetMutation } = useUpdateProductVariant();
   const router = useRouter();
 
-  const form = useUpdateProductVariantForm({
+  const form = useProductVariantForm({
     defaultValues: {
       name: productVariant?.name ?? "",
       sku: productVariant?.sku ?? "",
-      costPriceCents: productVariant?.costPriceCents
-        ? centsToSoles(productVariant.costPriceCents)
-        : 0,
-      salePriceCents: productVariant?.salePriceCents
-        ? centsToSoles(productVariant.salePriceCents)
-        : 0,
+      costPrice: productVariant?.costPriceCents
+        ? centsToSoles(productVariant.costPriceCents).toFixed(2)
+        : "",
+      salePrice: productVariant?.salePriceCents
+        ? centsToSoles(productVariant.salePriceCents).toFixed(2)
+        : "",
       isActive: productVariant?.isActive ?? true,
       optionValueIds:
         productVariant?.optionValues.map((v) => v.optionValueId) ?? [],
     },
-    onSubmit: async (values) => {
+    onSubmit: async (data) => {
       if (!productVariant) return;
-
-      const payload: UpdateProductVariantSchema = {
-        ...values,
-        costPriceCents: solesToCents(values.costPriceCents),
-        salePriceCents: solesToCents(values.salePriceCents),
-      };
-
-      await mutateAsync(
-        { id: productVariant.id, data: payload },
-        {
-          onSuccess: () => {
-            form.reset();
-            props.onOpenChange?.(false);
-            router.refresh();
-            toast.success("Variante actualizada");
-          },
-          onError: (err) => toast.error(err.message),
-        }
-      );
+      const updated = await mutateAsync({ id: productVariant.id, data }).catch(() => null);
+      if (!updated) return;
+      form.reset();
+      props.onOpenChange?.(false);
+      router.refresh();
+      toast.success("Variante actualizada");
     },
   });
 
   return (
-    <Sheet {...props}>
+    <Sheet {...props} onOpenChange={(next) => {
+      if (!next) resetMutation();
+      props.onOpenChange?.(next);
+    }}>
       <SheetContent className="flex flex-col gap-6 sm:max-w-md">
         <SheetHeader className="text-left">
           <SheetTitle>Editar variante</SheetTitle>
@@ -87,7 +76,7 @@ export function UpdateProductVariantSheet({
             Actualiza los datos de esta variante.
           </SheetDescription>
         </SheetHeader>
-        <ProductVariantForm form={form} productId={productId}>
+        <ProductVariantForm form={form} productId={productId} submitError={error?.message}>
           <SheetFooter className="gap-2 pt-2 sm:space-x-0">
             <SheetClose asChild>
               <Button type="button" variant="outline" disabled={isPending}>

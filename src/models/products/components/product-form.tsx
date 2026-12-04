@@ -25,16 +25,18 @@ import { CustomFieldDefinitions } from "@/models/custom-fields/components/custom
 import { ProductCustomFields } from "@/models/custom-fields/components/product-custom-fields";
 import { useProductCustomFieldDefinitions } from "@/models/custom-fields/queries";
 import { validateCustomFieldValue } from "@/models/custom-fields/validation";
+import { CatalogPriceField } from "@/models/products/components/catalog-price-field";
 import type { ProductForm } from "@/models/products/forms";
 import { useUnitsOfMeasure } from "@/models/units-of-measure/queries";
 
 type Props = {
   form: ProductForm;
   children: React.ReactNode;
+  submitError?: string;
   resetKey: string | number;
 };
 
-export function ProductForm({ form, children, resetKey }: Props) {
+export function ProductForm({ form, children, resetKey, submitError }: Props) {
   const { data: categories } = useCategories();
   const { data: units } = useUnitsOfMeasure();
   const { data: definitions = [] } = useProductCustomFieldDefinitions();
@@ -47,12 +49,17 @@ export function ProductForm({ form, children, resetKey }: Props) {
     return [[field.id, `Ingresa un valor válido de tipo ${field.fieldType}`]];
   }));
 
+  const formId = React.useId();
+
   return (
     <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        form.handleSubmit();
+      noValidate
+      onSubmit={async (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        const element = event.currentTarget;
+        await form.handleSubmit();
+        element.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
       }}
       className="flex flex-col gap-4 overflow-y-auto px-4"
     >
@@ -68,16 +75,20 @@ export function ProductForm({ form, children, resetKey }: Props) {
         <form.Field name="name">
           {(field) => {
             const hasError = field.state.meta.errors.length > 0;
+            const id = `${formId}-${field.name}`;
             return (
               <Field data-invalid={hasError}>
-                <FieldLabel>Nombre</FieldLabel>
+                <FieldLabel htmlFor={id}>Nombre</FieldLabel>
                 <Input
+                  id={id}
+                  aria-invalid={hasError || undefined}
+                  aria-describedby={hasError ? `${id}-error` : undefined}
                   value={field.state.value}
                   onChange={(e) => field.handleChange(e.target.value)}
                   onBlur={field.handleBlur}
                   placeholder="Nombre"
                 />
-                {hasError && <FieldError errors={field.state.meta.errors} />}
+                {hasError && <FieldError id={`${id}-error`} errors={field.state.meta.errors} />}
               </Field>
             );
           }}
@@ -104,16 +115,20 @@ export function ProductForm({ form, children, resetKey }: Props) {
         <form.Field name="sku">
           {(field) => {
             const hasError = field.state.meta.errors.length > 0;
+            const id = `${formId}-${field.name}`;
             return (
               <Field data-invalid={hasError}>
-                <FieldLabel>SKU</FieldLabel>
+                <FieldLabel htmlFor={id}>SKU</FieldLabel>
                 <Input
+                  id={id}
+                  aria-invalid={hasError || undefined}
+                  aria-describedby={hasError ? `${id}-error` : undefined}
                   value={field.state.value ?? ""}
                   onChange={(e) => field.handleChange(e.target.value)}
                   onBlur={field.handleBlur}
                   placeholder="SKU"
                 />
-                {hasError && <FieldError errors={field.state.meta.errors} />}
+                {hasError && <FieldError id={`${id}-error`} errors={field.state.meta.errors} />}
               </Field>
             );
           }}
@@ -122,73 +137,60 @@ export function ProductForm({ form, children, resetKey }: Props) {
         <form.Field name="barcode">
           {(field) => {
             const hasError = field.state.meta.errors.length > 0;
+            const id = `${formId}-${field.name}`;
             return (
               <Field data-invalid={hasError}>
-                <FieldLabel>Código de barras</FieldLabel>
+                <FieldLabel htmlFor={id}>Código de barras</FieldLabel>
                 <Input
+                  id={id}
+                  aria-invalid={hasError || undefined}
+                  aria-describedby={hasError ? `${id}-error` : undefined}
                   value={field.state.value ?? ""}
                   onChange={(e) => field.handleChange(e.target.value)}
                   onBlur={field.handleBlur}
                   placeholder="Código de barras"
                 />
-                {hasError && <FieldError errors={field.state.meta.errors} />}
+                {hasError && <FieldError id={`${id}-error`} errors={field.state.meta.errors} />}
               </Field>
             );
           }}
         </form.Field>
 
-        <form.Field name="costPriceCents">
-          {(field) => {
-            const hasError = field.state.meta.errors.length > 0;
-            return (
-              <Field data-invalid={hasError}>
-                <FieldLabel>Precio de costo</FieldLabel>
-                <Input
-                  type="number"
-                  step="0.01"
-                  value={field.state.value}
-                  onChange={(e) =>
-                    field.handleChange(
-                      e.target.value === "" ? 0 : Number(e.target.value)
-                    )
-                  }
-                />
-                {hasError && <FieldError errors={field.state.meta.errors} />}
-              </Field>
-            );
-          }}
+        <form.Field name="costPrice">
+          {(field) => (
+            <CatalogPriceField
+              label="Precio de costo"
+              value={field.state.value}
+              onChange={field.handleChange}
+              onBlur={field.handleBlur}
+              errors={field.state.meta.errors}
+            />
+          )}
         </form.Field>
 
-        <form.Field name="salePriceCents">
-          {(field) => {
-            const hasError = field.state.meta.errors.length > 0;
-            return (
-              <Field data-invalid={hasError}>
-                <FieldLabel>Precio de venta</FieldLabel>
-                <Input
-                  type="number"
-                  step="0.01"
-                  value={field.state.value}
-                  onChange={(e) =>
-                    field.handleChange(
-                      e.target.value === "" ? 0 : Number(e.target.value)
-                    )
-                  }
-                  onBlur={field.handleBlur}
-                />
-                {hasError && <FieldError errors={field.state.meta.errors} />}
-              </Field>
-            );
-          }}
+        <form.Field name="salePrice">
+          {(field) => (
+            <CatalogPriceField
+              label="Precio de venta"
+              value={field.state.value}
+              onChange={field.handleChange}
+              onBlur={field.handleBlur}
+              errors={field.state.meta.errors}
+            />
+          )}
         </form.Field>
 
         <form.Field name="minStock">
           {(field) => {
             const hasError = field.state.meta.errors.length > 0;
+            const id = `${formId}-${field.name}`;
             return (
               <Field data-invalid={hasError}>
-                <FieldLabel>Stock mínimo</FieldLabel>
+                <FieldLabel htmlFor={id}>Stock mínimo</FieldLabel>
                 <Input
+                  id={id}
+                  aria-invalid={hasError || undefined}
+                  aria-describedby={hasError ? `${id}-error` : undefined}
                   type="number"
                   value={field.state.value}
                   onChange={(e) =>
@@ -198,7 +200,7 @@ export function ProductForm({ form, children, resetKey }: Props) {
                   }
                   onBlur={field.handleBlur}
                 />
-                {hasError && <FieldError errors={field.state.meta.errors} />}
+                {hasError && <FieldError id={`${id}-error`} errors={field.state.meta.errors} />}
               </Field>
             );
           }}
@@ -207,10 +209,14 @@ export function ProductForm({ form, children, resetKey }: Props) {
         <form.Field name="maxStock">
           {(field) => {
             const hasError = field.state.meta.errors.length > 0;
+            const id = `${formId}-${field.name}`;
             return (
               <Field data-invalid={hasError}>
-                <FieldLabel>Stock máximo</FieldLabel>
+                <FieldLabel htmlFor={id}>Stock máximo</FieldLabel>
                 <Input
+                  id={id}
+                  aria-invalid={hasError || undefined}
+                  aria-describedby={hasError ? `${id}-error` : undefined}
                   type="number"
                   value={field.state.value}
                   onChange={(e) =>
@@ -220,7 +226,7 @@ export function ProductForm({ form, children, resetKey }: Props) {
                   }
                   onBlur={field.handleBlur}
                 />
-                {hasError && <FieldError errors={field.state.meta.errors} />}
+                {hasError && <FieldError id={`${id}-error`} errors={field.state.meta.errors} />}
               </Field>
             );
           }}
@@ -357,6 +363,7 @@ export function ProductForm({ form, children, resetKey }: Props) {
         </form.Field>
       </FieldGroup>
 
+      {submitError && <FieldError>{submitError}</FieldError>}
       {children}
     </form>
   );

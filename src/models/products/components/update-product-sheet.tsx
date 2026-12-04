@@ -15,12 +15,11 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
-import { centsToSoles, solesToCents } from "@/lib/money";
+import { centsToSoles } from "@/lib/money";
 import { ProductForm } from "@/models/products/components/product-form";
-import { useUpdateProductForm } from "@/models/products/forms";
+import { useProductForm } from "@/models/products/forms";
 import type { ProductsService } from "@/models/products/mvc/service";
 import { useUpdateProduct } from "@/models/products/queries";
-import type { UpdateProductSchema } from "@/models/products/schemas";
 
 type Products = Awaited<ReturnType<typeof ProductsService.getAll>>;
 type Product = Products["data"][number];
@@ -31,10 +30,10 @@ type Props = React.ComponentPropsWithRef<typeof Sheet> & {
 
 export function UpdateProductSheet({ product, ...props }: Props) {
   const [formReset, setFormReset] = React.useState(0);
-  const { mutateAsync, isPending } = useUpdateProduct();
+  const { mutateAsync, isPending, error, reset: resetMutation } = useUpdateProduct();
   const router = useRouter();
 
-  const form = useUpdateProductForm({
+  const form = useProductForm({
     defaultValues: {
       name: product?.name ?? "",
       description: product?.description ?? null,
@@ -46,44 +45,29 @@ export function UpdateProductSheet({ product, ...props }: Props) {
       hasLots: product?.hasLots ?? false,
       minStock: product?.minStock ?? 0,
       maxStock: product?.maxStock ?? 0,
-      costPriceCents: product?.costPriceCents
-        ? centsToSoles(product.costPriceCents)
-        : 0,
-      salePriceCents: product?.salePriceCents
-        ? centsToSoles(product.salePriceCents)
-        : 0,
+      costPrice: product?.costPriceCents ? centsToSoles(product.costPriceCents).toFixed(2) : "",
+      salePrice: product?.salePriceCents ? centsToSoles(product.salePriceCents).toFixed(2) : "",
       isActive: product?.isActive ?? true,
       tagIds: product?.tags.map((tag) => tag.id) ?? [],
       customFieldValues: Object.fromEntries((product?.customFieldValues ?? []).map((field) => [field.id, field.value])),
     },
-    onSubmit: async (data: UpdateProductSchema) => {
+    onSubmit: async (data) => {
       if (!product) return;
-
-      const payload: UpdateProductSchema = {
-        ...data,
-        costPriceCents: solesToCents(data.costPriceCents),
-        salePriceCents: solesToCents(data.salePriceCents),
-      };
-
-      await mutateAsync(
-        { id: product.id, data: payload },
-        {
-          onSuccess: () => {
-            form.reset();
-            props.onOpenChange?.(false);
-            router.refresh();
-            toast.success("Producto actualizado");
-          },
-          onError: (err) => {
-            toast.error(err.message);
-          },
-        }
-      );
+      const updated = await mutateAsync({ id: product.id, data }).catch(() => null);
+      if (!updated) return;
+      form.reset();
+      props.onOpenChange?.(false);
+      router.refresh();
+      toast.success("Producto actualizado");
     },
   });
 
   return (
-    <Sheet {...props} onOpenChange={(next) => { if (next && !props.open) setFormReset((value) => value + 1); props.onOpenChange?.(next); }}>
+    <Sheet {...props} onOpenChange={(next) => {
+      if (next && !props.open) setFormReset((value) => value + 1);
+      if (!next) resetMutation();
+      props.onOpenChange?.(next);
+    }}>
       <SheetContent className="flex flex-col gap-6 sm:max-w-md">
         <SheetHeader className="text-left">
           <SheetTitle>Editar producto</SheetTitle>
@@ -91,7 +75,11 @@ export function UpdateProductSheet({ product, ...props }: Props) {
             Actualiza el producto y guarda los cambios
           </SheetDescription>
         </SheetHeader>
-        <ProductForm form={form} resetKey={`${product?.id ?? "none"}-${formReset}`}>
+        <ProductForm
+          form={form}
+          resetKey={`${product?.id ?? "none"}-${formReset}`}
+          submitError={error?.message}
+        >
           <SheetFooter className="gap-2 pt-2 sm:space-x-0">
             <SheetClose asChild>
               <Button type="button" variant="outline" disabled={isPending}>

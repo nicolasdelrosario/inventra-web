@@ -27,9 +27,18 @@ test("product creation and audit event roll back together in PostgreSQL", {
     assert.equal(tables.rowCount, 0, "test database must be empty before Drizzle bootstrap");
     const drizzleSchema = execFileSync("./node_modules/.bin/drizzle-kit", ["export", "--dialect", "postgresql", "--schema", "./src/server/db/schema.ts"], { encoding: "utf8", env: process.env });
     await client.query(drizzleSchema);
-    const [{ db }, schema, { ProductsService }, { createProductSchema }] = await Promise.all([
+    const [
+      { db },
+      schema,
+      { ProductsService },
+      { createProductSchema },
+      { ProductVariantsService },
+      { ConflictError },
+    ] = await Promise.all([
       import("../src/server/db"), import("../src/server/db/schema"),
       import("../src/models/products/mvc/service"), import("../src/models/products/schemas"),
+      import("../src/models/product-variants/mvc/service"),
+      import("../src/core/errors"),
     ]);
     appDb = db;
     const [company] = await db.insert(schema.companies).values({ name: marker, country: "PE" }).returning();
@@ -50,10 +59,65 @@ test("product creation and audit event roll back together in PostgreSQL", {
 
     const [foreignCompany] = await db.insert(schema.companies).values({ name: `${marker}-foreign`, country: "PE" }).returning();
     assert.ok(foreignCompany);
-    const foreignProduct = await ProductsService.create({ ...input, sku: `${marker}-foreign-sku` }, foreignCompany.id, user.id);
+    const catalogCode = { sku: input.sku, barcode: `${marker}-barcode` };
+    const foreignProduct = await ProductsService.create({ ...input, ...catalogCode }, foreignCompany.id, user.id);
     await assert.rejects(ProductsService.update(foreignProduct.id, { ...input, name: "Cross-tenant attempt" }, company.id, user.id), /Producto no encontrado/);
     assert.equal((await client.query("select count(*)::int as count from audit_events where company_id=$1 and entity_id=$2", [company.id, foreignProduct.id])).rows[0].count, 0);
     assert.equal((await client.query("select name from products where id=$1", [foreignProduct.id])).rows[0].name, "Audit product");
+
+    const otherProduct = await ProductsService.create(
+      { ...input, ...catalogCode, sku: `${marker}-other-sku` },
+      company.id,
+      user.id
+    );
+    await assert.rejects(
+      ProductsService.create(input, company.id, user.id),
+      (error) => error instanceof ConflictError && error.message.includes(input.sku)
+    );
+    await assert.rejects(
+      ProductsService.create({ ...input, ...catalogCode, sku: `${marker}-new-sku` }, company.id, user.id),
+      (error) => error instanceof ConflictError && /código de barras/.test(error.message)
+    );
+    const auditCount = async () =>
+      (await client.query("select count(*)::int as count from audit_events where company_id=$1", [company.id])).rows[0].count;
+    const beforeConflict = await auditCount();
+    await assert.rejects(
+      ProductsService.update(product.id, { ...input, sku: otherProduct.sku }, company.id, user.id),
+      (error) => error instanceof ConflictError && error.message.includes(otherProduct.sku)
+    );
+    assert.equal(await auditCount(), beforeConflict);
+    assert.equal((await client.query("select sku from products where id=$1", [product.id])).rows[0].sku, input.sku);
+
+    const variant = {
+      name: "Catalog variant", sku: `${marker}-variant`, optionValueIds: [],
+      costPriceCents: 1250, salePriceCents: 1525, isActive: true,
+    };
+    await ProductVariantsService.create(otherProduct.id, variant, company.id);
+    await ProductVariantsService.create(foreignProduct.id, variant, foreignCompany.id);
+    await assert.rejects(
+      ProductVariantsService.create(otherProduct.id, variant, company.id),
+      (error) => error instanceof ConflictError && error.message.includes(variant.sku)
+    );
+    const otherVariant = await ProductVariantsService.create(
+      otherProduct.id,
+      { ...variant, sku: `${marker}-other-variant` },
+      company.id
+    );
+    await assert.rejects(
+      ProductVariantsService.update(otherVariant.id, variant, company.id),
+      (error) => error instanceof ConflictError && error.message.includes(variant.sku)
+    );
+    await assert.rejects(
+      ProductVariantsService.bulkCreate(otherProduct.id, {
+        variants: [{ ...variant, sku: `${marker}-rolled-back-variant` }, variant],
+      }, company.id),
+      (error) => error instanceof ConflictError && error.message.includes(variant.sku)
+    );
+    const variants = (await client.query(
+      "select sku from product_variants where company_id=$1 order by sku",
+      [company.id]
+    )).rows.map(({ sku }) => sku);
+    assert.deepEqual(variants, [otherVariant.sku, variant.sku]);
 
     await db.insert(schema.attachments).values({ companyId: company.id, productId: product.id, bucketName: "test", objectKey: `${marker}/file`, fileName: "file.pdf", mimeType: "application/pdf", sizeBytes: 1, status: "ready" });
 

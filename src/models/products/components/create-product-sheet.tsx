@@ -17,19 +17,17 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
-import { solesToCents } from "@/lib/money";
 import { ProductForm } from "@/models/products/components/product-form";
-import { useCreateProductForm } from "@/models/products/forms";
+import { useProductForm } from "@/models/products/forms";
 import { useCreateProduct } from "@/models/products/queries";
-import type { CreateProductSchema } from "@/models/products/schemas";
 
 export function CreateProductSheet() {
   const [open, setOpen] = React.useState(false);
   const [formReset, setFormReset] = React.useState(0);
-  const { mutateAsync, isPending } = useCreateProduct();
+  const { mutateAsync, isPending, error, reset: resetMutation } = useCreateProduct();
   const router = useRouter();
 
-  const form = useCreateProductForm({
+  const form = useProductForm({
     defaultValues: {
       name: "",
       description: null,
@@ -41,34 +39,29 @@ export function CreateProductSheet() {
       hasLots: false,
       minStock: 0,
       maxStock: 0,
-      costPriceCents: 0,
-      salePriceCents: 0,
+      costPrice: "",
+      salePrice: "",
       isActive: true,
       tagIds: [],
     },
-    onSubmit: async (values: CreateProductSchema) => {
-      const payload: CreateProductSchema = {
-        ...values,
-        costPriceCents: solesToCents(values.costPriceCents),
-        salePriceCents: solesToCents(values.salePriceCents),
-      };
-
-      await mutateAsync(payload, {
-        onSuccess: () => {
-          form.reset();
-          setOpen(false);
-          router.refresh();
-          toast.success("Producto creado");
-        },
-        onError: (err) => {
-          toast.error(err.message);
-        },
-      });
+    onSubmit: async (values) => {
+      const created = await mutateAsync(values).catch(() => null);
+      if (!created) return;
+      form.reset();
+      setOpen(false);
+      router.refresh();
+      toast.success("Producto creado");
     },
   });
 
   return (
-    <Sheet open={open} onOpenChange={(next) => { if (next && !open) setFormReset((value) => value + 1); setOpen(next); }}>
+    <Sheet open={open} onOpenChange={(next) => {
+      if (next && !open) {
+        resetMutation();
+        setFormReset((value) => value + 1);
+      }
+      setOpen(next);
+    }}>
       <SheetTrigger asChild>
         <Button variant="outline" size="sm">
           <Plus />
@@ -82,7 +75,7 @@ export function CreateProductSheet() {
             Completa los datos para crear un nuevo producto
           </SheetDescription>
         </SheetHeader>
-        <ProductForm form={form} resetKey={`create-${formReset}`}>
+        <ProductForm form={form} resetKey={`create-${formReset}`} submitError={error?.message}>
           <SheetFooter className="gap-2 pt-2 sm:space-x-0">
             <SheetClose asChild>
               <Button type="button" variant="outline">

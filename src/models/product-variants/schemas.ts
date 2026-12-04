@@ -13,9 +13,9 @@ import {
   parseAsTablePage,
   parseAsTablePageSize,
 } from "@/lib/parsers";
+import { catalogPriceCentsSchema, catalogPriceInSolesSchema } from "@/models/products/price-schemas";
 import { ProductVariant } from "@/server/db/schema";
 
-const priceCentsSchema = z.number().int().positive().max(2_147_483_647);
 
 export const productVariantsSearchParamsCache = createSearchParamsCache({
   filterFlag: parseAsStringEnum(
@@ -38,20 +38,20 @@ export const productVariantsSearchParamsCache = createSearchParamsCache({
 });
 
 export const createProductVariantSchema = z.object({
-  sku: z.string().min(1, { error: "SKU es requerido" }).trim().meta({
+  sku: z.string().trim().min(1, { error: "SKU es requerido" }).meta({
     description: "SKU del producto",
   }),
 
-  name: z.string().min(1, { error: "Nombre es requerido" }).trim().meta({
+  name: z.string().trim().min(1, { error: "Nombre es requerido" }).meta({
     description: "Nombre del producto",
   }),
 
-  costPriceCents: priceCentsSchema
+  costPriceCents: catalogPriceCentsSchema
     .meta({
       description: "Precio de costo del producto",
     }),
 
-  salePriceCents: priceCentsSchema
+  salePriceCents: catalogPriceCentsSchema
     .meta({
       description: "Precio de venta del producto",
     }),
@@ -65,33 +65,21 @@ export const createProductVariantSchema = z.object({
   }),
 });
 
-export const updateProductVariantSchema = z.object({
-  sku: z.string().min(1, { error: "SKU es requerido" }).trim().meta({
-    description: "SKU del producto",
-  }),
+export const updateProductVariantSchema = createProductVariantSchema;
 
-  name: z.string().min(1, { error: "Nombre es requerido" }).trim().meta({
-    description: "Nombre del producto",
-  }),
+export const productVariantFormSchema = createProductVariantSchema
+  .omit({ costPriceCents: true, salePriceCents: true })
+  .extend({
+    costPrice: catalogPriceInSolesSchema,
+    salePrice: catalogPriceInSolesSchema,
+  })
+  .transform(({ costPrice, salePrice, ...values }) => ({
+    ...values,
+    costPriceCents: costPrice,
+    salePriceCents: salePrice,
+  }));
 
-  costPriceCents: priceCentsSchema
-    .meta({
-      description: "Precio de costo del producto",
-    }),
-
-  salePriceCents: priceCentsSchema
-    .meta({
-      description: "Precio de venta del producto",
-    }),
-
-  isActive: z.boolean().meta({
-    description: "Indica si el producto está activo",
-  }),
-
-  optionValueIds: z.array(z.uuid()).meta({
-    description: "IDs de los valores de opción asociados al producto",
-  }),
-});
+export type ProductVariantFormValues = z.input<typeof productVariantFormSchema>;
 
 export const bulkCreateProductVariantsSchema = z.object({
   variants: z.array(createProductVariantSchema).min(1).meta({

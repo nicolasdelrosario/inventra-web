@@ -20,6 +20,7 @@ import {
   GetProductVariantsSchema,
   UpdateProductVariantSchema,
 } from "@/models/product-variants/schemas";
+import { rethrowCatalogWriteError } from "@/models/products/write-conflicts";
 import { db } from "@/server/db";
 import {
   productOptions,
@@ -262,7 +263,8 @@ export abstract class ProductVariantsService {
       const [variant] = await tx
         .insert(productVariants)
         .values({ ...variantData, productId, companyId })
-        .returning();
+        .returning()
+        .catch((error: unknown) => rethrowCatalogWriteError(error, variantData.sku));
 
       if (!variant) throw new ServiceError("Error al crear variante");
 
@@ -301,7 +303,8 @@ export abstract class ProductVariantsService {
         const [variant] = await tx
           .insert(productVariants)
           .values({ ...values, productId, companyId })
-          .returning();
+          .returning()
+          .catch((error: unknown) => rethrowCatalogWriteError(error, values.sku));
 
         if (!variant) throw new ServiceError("Error al crear variantes");
 
@@ -356,7 +359,8 @@ export abstract class ProductVariantsService {
             eq(productVariants.companyId, companyId)
           )
         )
-        .returning();
+        .returning()
+        .catch((error: unknown) => rethrowCatalogWriteError(error, variantData.sku));
 
       if (!updated) throw new ServiceError("Variante no encontrada");
 

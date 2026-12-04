@@ -14,11 +14,11 @@ import {
   parseAsTablePageSize,
 } from "@/lib/parsers";
 import { productCustomFieldValuesSchema } from "@/models/custom-fields/schemas";
+import { catalogPriceCentsSchema, catalogPriceInSolesSchema } from "@/models/products/price-schemas";
 import { type Product } from "@/server/db/schema";
 
 const maxInteger = 2_147_483_647;
 const stockThresholdSchema = z.number().int().min(0).max(maxInteger);
-const priceCentsSchema = z.number().int().positive().max(maxInteger);
 
 export const productsSearchParamsCache = createSearchParamsCache({
   filterFlag: parseAsStringEnum(
@@ -51,7 +51,7 @@ export const productsSearchParamsCache = createSearchParamsCache({
 
 export const createProductSchema = z.object({
   customFieldValues: productCustomFieldValuesSchema.optional(),
-  name: z.string().min(1, { error: "Nombre es requerido" }).trim().meta({
+  name: z.string().trim().min(1, { error: "Nombre es requerido" }).meta({
     description: "Nombre del producto",
   }),
 
@@ -61,14 +61,14 @@ export const createProductSchema = z.object({
     .optional()
     .meta({ description: "Descripción de la categoría" }),
 
-  sku: z.string().min(1, { error: "SKU es requerido" }).trim().meta({
+  sku: z.string().trim().min(1, { error: "SKU es requerido" }).meta({
     description: "SKU del producto",
   }),
 
   barcode: z
     .string()
-    .min(1, { error: "Código de barras es requerido" })
     .trim()
+    .transform((value) => value || null)
     .nullable()
     .optional()
     .meta({
@@ -102,12 +102,12 @@ export const createProductSchema = z.object({
       description: "Stock máximo del producto",
     }),
 
-  costPriceCents: priceCentsSchema
+  costPriceCents: catalogPriceCentsSchema
     .meta({
       description: "Precio de costo del producto",
     }),
 
-  salePriceCents: priceCentsSchema
+  salePriceCents: catalogPriceCentsSchema
     .meta({
       description: "Precio de venta del producto",
     }),
@@ -127,80 +127,21 @@ export const createProductSchema = z.object({
   }),
 });
 
-export const updateProductSchema = z.object({
-  customFieldValues: productCustomFieldValuesSchema.optional(),
-  name: z.string().min(1, { error: "Nombre es requerido" }).trim().meta({
-    description: "Nombre del producto",
-  }),
+export const updateProductSchema = createProductSchema;
 
-  description: z
-    .string()
-    .nullable()
-    .optional()
-    .meta({ description: "Descripción de la categoría" }),
+export const productFormSchema = createProductSchema
+  .omit({ costPriceCents: true, salePriceCents: true })
+  .extend({
+    costPrice: catalogPriceInSolesSchema,
+    salePrice: catalogPriceInSolesSchema,
+  })
+  .transform(({ costPrice, salePrice, ...values }) => ({
+    ...values,
+    costPriceCents: costPrice,
+    salePriceCents: salePrice,
+  }));
 
-  sku: z.string().min(1, { error: "SKU es requerido" }).trim().meta({
-    description: "SKU del producto",
-  }),
-
-  barcode: z
-    .string()
-    .min(1, { error: "Código de barras es requerido" })
-    .trim()
-    .nullable()
-    .optional()
-    .meta({
-      description: "Código de barras del producto",
-    }),
-
-  categoryId: z.uuid().nullable().optional().meta({
-    description: "ID de la categoría",
-  }),
-
-  unitOfMeasureId: z.uuid().nullable().optional().meta({
-    description: "ID de la unidad de medida",
-  }),
-
-  hasVariants: z.boolean().meta({
-    description: "Indica si el producto tiene variantes",
-  }),
-
-  hasLots: z.boolean().meta({
-    description: "Indica si el producto tiene lote",
-  }),
-
-  minStock: stockThresholdSchema.meta({
-    description: "Stock mínimo del producto",
-  }),
-
-  maxStock: stockThresholdSchema.positive().meta({
-    description: "Stock máximo del producto",
-  }),
-
-  costPriceCents: priceCentsSchema
-    .meta({
-      description: "Precio de costo del producto",
-    }),
-
-  salePriceCents: priceCentsSchema
-    .meta({
-      description: "Precio de venta del producto",
-    }),
-
-  imageUrl: z.url().nullable().optional().meta({
-    description: "URL de la imagen del producto",
-  }),
-
-  tagIds: z
-    .array(z.uuid())
-    .nullable()
-    .optional()
-    .meta({ description: "IDs de las etiquetas asociadas" }),
-
-  isActive: z.boolean().meta({
-    description: "Estado del producto",
-  }),
-});
+export type ProductFormValues = z.input<typeof productFormSchema>;
 
 export type GetProductsSchema = Awaited<
   ReturnType<typeof productsSearchParamsCache.parse>

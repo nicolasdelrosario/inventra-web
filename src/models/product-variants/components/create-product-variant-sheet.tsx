@@ -16,53 +16,41 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
-import { solesToCents } from "@/lib/money";
 import { ProductVariantForm } from "@/models/product-variants/components/product-variant-form";
-import { useCreateProductVariantForm } from "@/models/product-variants/forms";
+import { useProductVariantForm } from "@/models/product-variants/forms";
 import { useCreateProductVariant } from "@/models/product-variants/queries";
-
-import { CreateProductVariantSchema } from "../schemas";
 
 type Props = { productId: string };
 
 export function CreateProductVariantSheet({ productId }: Props) {
   const [open, setOpen] = React.useState(false);
-  const { mutateAsync, isPending } = useCreateProductVariant();
+  const { mutateAsync, isPending, error, reset: resetMutation } = useCreateProductVariant();
   const router = useRouter();
 
-  const form = useCreateProductVariantForm({
+  const form = useProductVariantForm({
     defaultValues: {
       name: "",
       sku: "",
-      costPriceCents: 0,
-      salePriceCents: 0,
+      costPrice: "",
+      salePrice: "",
       isActive: true,
       optionValueIds: [],
     },
-    onSubmit: async (values) => {
-      const payload: CreateProductVariantSchema = {
-        ...values,
-        costPriceCents: solesToCents(values.costPriceCents),
-        salePriceCents: solesToCents(values.salePriceCents),
-      };
-
-      await mutateAsync(
-        { id: productId, data: payload },
-        {
-          onSuccess: () => {
-            form.reset();
-            setOpen(false);
-            router.refresh();
-            toast.success("Variante creada");
-          },
-          onError: (err) => toast.error(err.message),
-        }
-      );
+    onSubmit: async (data) => {
+      const created = await mutateAsync({ id: productId, data }).catch(() => null);
+      if (!created) return;
+      form.reset();
+      setOpen(false);
+      router.refresh();
+      toast.success("Variante creada");
     },
   });
 
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
+    <Sheet open={open} onOpenChange={(next) => {
+      if (next) resetMutation();
+      setOpen(next);
+    }}>
       <SheetTrigger asChild>
         <Button variant="outline" size="sm">
           <Plus />
@@ -76,7 +64,7 @@ export function CreateProductVariantSheet({ productId }: Props) {
             Agrega una nueva variante a este producto.
           </SheetDescription>
         </SheetHeader>
-        <ProductVariantForm form={form} productId={productId}>
+        <ProductVariantForm form={form} productId={productId} submitError={error?.message}>
           <SheetFooter className="mt-auto">
             <Button
               type="button"
@@ -85,22 +73,16 @@ export function CreateProductVariantSheet({ productId }: Props) {
             >
               Cancelar
             </Button>
-            <form.Subscribe
-              selector={(state) => [state.canSubmit, state.isSubmitting]}
-            >
-              {([canSubmit, isSubmitting]) => (
-                <Button type="submit" disabled={!canSubmit || isSubmitting}>
-                  {isPending ? (
-                    <span className="flex items-center gap-2">
-                      <Spinner />
-                      Creando...
-                    </span>
-                  ) : (
-                    <span>Crear</span>
-                  )}
-                </Button>
+            <Button type="submit" disabled={isPending}>
+              {isPending ? (
+                <span className="flex items-center gap-2">
+                  <Spinner />
+                  Creando...
+                </span>
+              ) : (
+                <span>Crear</span>
               )}
-            </form.Subscribe>
+            </Button>
           </SheetFooter>
         </ProductVariantForm>
       </SheetContent>
