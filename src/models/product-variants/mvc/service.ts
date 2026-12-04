@@ -9,6 +9,7 @@ import {
   ilike,
   inArray,
   lte,
+  sql,
 } from "drizzle-orm";
 
 import { ConflictError, ServiceError } from "@/core/errors";
@@ -35,7 +36,7 @@ export abstract class ProductVariantsService {
   private static async validateReferences(
     tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
     productId: string,
-    optionValueIds: string[],
+    optionValueSelections: string[][],
     companyId: string
   ) {
     const [product] = await tx
@@ -44,32 +45,30 @@ export abstract class ProductVariantsService {
       .where(and(eq(products.id, productId), eq(products.companyId, companyId)))
       .for("update")
       .limit(1);
-    const ids = [...new Set(optionValueIds)];
-    const values = ids.length
-      ? await tx
-          .select({ id: productOptionValues.id, optionId: productOptionValues.optionId })
-          .from(productOptionValues)
-          .innerJoin(
-            productOptions,
-            eq(productOptionValues.optionId, productOptions.id)
-          )
-          .where(
-            and(
-              eq(productOptionValues.companyId, companyId),
-              eq(productOptions.companyId, companyId),
-              eq(productOptions.productId, productId),
-              inArray(productOptionValues.id, ids)
-            )
-          )
-      : [];
+    if (!product) throw new ServiceError("Referencia no encontrada");
 
-    if (
-      !product ||
-      ids.length !== optionValueIds.length ||
-      values.length !== ids.length ||
-      new Set(values.map((value) => value.optionId)).size !== values.length
-    )
-      throw new ServiceError("Referencia no encontrada");
+    const ids = [...new Set(optionValueSelections.flat().map((id) => id.toLowerCase()))];
+    if (!ids.length) return;
+
+    const values = await tx
+      .select({ id: productOptionValues.id, optionId: productOptionValues.optionId })
+      .from(productOptionValues)
+      .innerJoin(productOptions, eq(productOptionValues.optionId, productOptions.id))
+      .where(
+        and(
+          eq(productOptionValues.companyId, companyId),
+          eq(productOptions.companyId, companyId),
+          eq(productOptions.productId, productId),
+          sql`${productOptionValues.id} = any(${sql.param(ids)}::uuid[])`
+        )
+      );
+    if (values.length !== ids.length) throw new ServiceError("Referencia no encontrada");
+
+    const optionByValue = new Map(values.map(({ id, optionId }) => [id, optionId]));
+    for (const selection of optionValueSelections) {
+      const options = new Set(selection.map((id) => optionByValue.get(id.toLowerCase())));
+      if (options.size !== selection.length) throw new ServiceError("Referencia no encontrada");
+    }
   }
 
   static async getOptionsByProduct(productId: string, companyId: string) {
@@ -259,7 +258,7 @@ export abstract class ProductVariantsService {
     const { optionValueIds, ...variantData } = data;
 
     return db.transaction(async (tx) => {
-      await this.validateReferences(tx, productId, optionValueIds, companyId);
+      await this.validateReferences(tx, productId, [optionValueIds], companyId);
       const [variant] = await tx
         .insert(productVariants)
         .values({ ...variantData, productId, companyId })
@@ -287,14 +286,12 @@ export abstract class ProductVariantsService {
     companyId: string
   ) {
     return db.transaction(async (tx) => {
-      await this.validateReferences(tx, productId, [], companyId);
-      for (const variant of data.variants)
-        await this.validateReferences(
-          tx,
-          productId,
-          variant.optionValueIds,
-          companyId
-        );
+      await this.validateReferences(
+        tx,
+        productId,
+        data.variants.map(({ optionValueIds }) => optionValueIds),
+        companyId
+      );
       const created = [];
 
       for (const variantData of data.variants) {
@@ -346,7 +343,7 @@ export abstract class ProductVariantsService {
       await this.validateReferences(
         tx,
         existing.productId,
-        optionValueIds,
+        [optionValueIds],
         companyId
       );
 

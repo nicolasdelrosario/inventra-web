@@ -26,51 +26,17 @@ import {
   DrawerTrigger,
 } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
-import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { ProductOptionsService } from "@/models/product-options/mvc/service";
 import { useBulkCreateProductVariants } from "@/models/product-variants/queries";
-import type { CreateProductVariantSchema } from "@/models/product-variants/schemas";
+import { buildVariantPreview, MAX_GENERATED_VARIANTS } from "@/models/product-variants/variant-generation";
 import { ProductsService } from "@/models/products/mvc/service";
 
 type ProductOptions = Awaited<
   ReturnType<typeof ProductOptionsService.getAllByProduct>
 >;
 type Product = Awaited<ReturnType<typeof ProductsService.getById>>;
-
-type GeneratedVariant = Pick<
-  CreateProductVariantSchema,
-  "name" | "sku" | "optionValueIds"
->;
-
-function cartesian<T>(arrays: T[][]): T[][] {
-  return arrays.reduce<T[][]>(
-    (acc, arr) => acc.flatMap((combo) => arr.map((item) => [...combo, item])),
-    [[]]
-  );
-}
-
-function generateVariants(
-  options: ProductOptions,
-  baseSku: string
-): GeneratedVariant[] {
-  if (!options.length) return [];
-
-  const validOptions = options.filter((o) => o.values.length > 0);
-
-  if (!validOptions.length) return [];
-
-  const combinations = cartesian(validOptions.map((o) => o.values));
-
-  return combinations.map((combo) => ({
-    name: combo.map((v) => v.value).join(" / "),
-    sku:
-      baseSku +
-      "-" +
-      combo.map((v) => v.value.toUpperCase().replace(/\s+/g, "-")).join("-"),
-    optionValueIds: combo.map((v) => v.id),
-  }));
-}
 
 type Props = {
   productId: string;
@@ -86,77 +52,92 @@ export function GenerateProductVariantsDialog({
   showTrigger = true,
 }: Props) {
   const router = useRouter();
-  const { mutateAsync, isPending } = useBulkCreateProductVariants();
+  const { mutateAsync, isPending, error, reset } = useBulkCreateProductVariants();
   const isDesktop = useMediaQuery("(min-width: 640px)");
 
   const [open, setOpen] = React.useState(false);
-  const [variants, setVariants] = React.useState<GeneratedVariant[]>([]);
+  const [preview, setPreview] = React.useState<ReturnType<typeof buildVariantPreview>>({
+    variants: [],
+    exceedsLimit: false,
+  });
+  const { variants, exceedsLimit } = preview;
+  const skus = variants.map(({ sku }) => sku.trim());
+  const duplicateSkus = new Set(skus.filter((sku, index) => skus.indexOf(sku) !== index));
+  const skuError = skus.includes("")
+    ? "Completa el SKU de cada variante."
+    : duplicateSkus.size > 0
+      ? "Asigna un SKU distinto a cada variante."
+      : null;
+  const submitDisabled = isPending || variants.length === 0 || !!skuError;
 
-  React.useEffect(() => {
-    if (open) {
-      setVariants(generateVariants(options, product.sku));
+  function handleOpenChange(next: boolean) {
+    if (isPending) return;
+    if (next) {
+      reset();
+      setPreview(buildVariantPreview(options, product.sku));
     }
-  }, [open, options, product.sku]);
-
-  const updateSku = (index: number, sku: string) => {
-    setVariants((prev) =>
-      prev.map((v, i) => (i === index ? { ...v, sku } : v))
-    );
-  };
-
-  async function handleGenerate() {
-    try {
-      if (variants.length === 0) {
-        toast.error("No hay variantes para generar");
-        return;
-      }
-
-      if (variants.length > 100) {
-        toast.error("Máximo 100 variantes permitidas");
-        return;
-      }
-
-      const hasDuplicateSkus =
-        new Set(variants.map((v) => v.sku)).size !== variants.length;
-
-      if (hasDuplicateSkus) {
-        toast.error("Hay SKUs duplicados");
-        return;
-      }
-
-      await mutateAsync({
-        id: productId,
-        data: {
-          variants: variants.map((v) => ({
-            ...v,
-            costPriceCents: product.costPriceCents,
-            salePriceCents: product.salePriceCents,
-            isActive: true,
-          })),
-        },
-      });
-
-      setOpen(false);
-      router.refresh();
-      toast.success(`${variants.length} variantes generadas`);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Error al generar");
-    }
+    setOpen(next);
   }
 
-  const content = (
+  function updateSku(index: number, sku: string) {
+    if (error) reset();
+    setPreview((current) => ({
+      ...current,
+      variants: current.variants.map((variant, row) => row === index ? { ...variant, sku } : variant),
+    }));
+  }
+
+  async function handleGenerate() {
+    if (submitDisabled) return;
+    const created = await mutateAsync({
+      id: productId,
+      data: {
+        variants: variants.map((variant) => ({
+          ...variant,
+          costPriceCents: product.costPriceCents,
+          salePriceCents: product.salePriceCents,
+          isActive: true,
+        })),
+      },
+    }).catch(() => null);
+    if (!created) return;
+
+    setOpen(false);
+    router.refresh();
+    toast.success(created.length === 1 ? "Variante generada" : `${created.length} variantes generadas`);
+  }
+
+  const previewMessage = exceedsLimit
+    ? `La combinación supera el máximo de ${MAX_GENERATED_VARIANTS} variantes. Puedes crearlas de forma individual.`
+    : variants.length === 0
+      ? "Agrega una opción con valores para generar variantes."
+      : null;
+  const submitError = skuError ?? error?.message;
+
+  const description = previewMessage ?? "Revisa los SKU antes de guardar las combinaciones.";
+
+  const content = previewMessage ? null : (
     <>
-      <div className="max-h-80 overflow-y-auto rounded-md border">
-        <Table>
+      <div className="rounded-md border sm:max-h-80 sm:overflow-y-auto">
+        <Table className="table-fixed">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Combinación</TableHead>
+              <TableHead>SKU</TableHead>
+            </TableRow>
+          </TableHeader>
           <TableBody>
             {variants.map((v, i) => (
-              <TableRow key={i}>
-                <TableCell>
+              <TableRow key={v.optionValueIds.join(",")}>
+                <TableCell className="break-words whitespace-normal">
                   <TypographySmall>{v.name}</TypographySmall>
                 </TableCell>
                 <TableCell>
                   <Input
+                    aria-label={`SKU para ${v.name}`}
+                    aria-invalid={!v.sku.trim() || duplicateSkus.has(v.sku.trim())}
                     value={v.sku}
+                    disabled={isPending}
                     onChange={(e) => updateSku(i, e.target.value)}
                     className="h-8 font-mono"
                   />
@@ -168,14 +149,27 @@ export function GenerateProductVariantsDialog({
       </div>
 
       <TypographyMuted className="text-sm">
-        Se generarán {variants.length} variantes
+        {variants.length === 1 ? "Se generará 1 variante" : `Se generarán ${variants.length} variantes`}
       </TypographyMuted>
+      {submitError && <p role="alert" className="mt-2 break-words text-sm text-destructive">{submitError}</p>}
+    </>
+  );
+
+  const actions = (
+    <>
+      <Button type="button" variant="outline" disabled={isPending} onClick={() => handleOpenChange(false)}>
+        Cancelar
+      </Button>
+      <Button type="button" onClick={handleGenerate} disabled={submitDisabled}>
+        {isPending && <Loader className="size-4 motion-safe:animate-spin" aria-hidden="true" />}
+        {isPending ? "Generando…" : "Generar"}
+      </Button>
     </>
   );
 
   if (isDesktop) {
     return (
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={handleOpenChange}>
         {showTrigger && (
           <DialogTrigger asChild>
             <Button size="sm">
@@ -185,66 +179,44 @@ export function GenerateProductVariantsDialog({
           </DialogTrigger>
         )}
 
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl">
           <DialogHeader>
             <DialogTitle>Generar variantes</DialogTitle>
-            <DialogDescription>
-              Genera automáticamente combinaciones de opciones del producto
+            <DialogDescription role={previewMessage ? "status" : undefined}>
+              {description}
             </DialogDescription>
           </DialogHeader>
 
           {content}
 
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setOpen(false)}>
-              Cancelar
-            </Button>
-            <Button
-              onClick={handleGenerate}
-              disabled={isPending || variants.length === 0}
-            >
-              {isPending && <Loader className="mr-2 size-4 animate-spin" />}
-              Generar
-            </Button>
-          </DialogFooter>
+          <DialogFooter>{actions}</DialogFooter>
         </DialogContent>
       </Dialog>
     );
   }
 
   return (
-    <Drawer open={open} onOpenChange={setOpen}>
+    <Drawer open={open} onOpenChange={handleOpenChange}>
       {showTrigger && (
         <DrawerTrigger asChild>
           <Button size="sm">
             <Sparkles className="mr-2 size-4" />
-            Generar
+            Generar variantes
           </Button>
         </DrawerTrigger>
       )}
 
       <DrawerContent>
-        <DrawerHeader>
+        <DrawerHeader className="shrink-0">
           <DrawerTitle>Generar variantes</DrawerTitle>
-          <DrawerDescription>
-            Genera combinaciones automáticamente
+          <DrawerDescription role={previewMessage ? "status" : undefined}>
+            {description}
           </DrawerDescription>
         </DrawerHeader>
 
-        <div className="px-4 pb-2">{content}</div>
+        {content && <div className="min-h-0 overflow-y-auto px-4 pb-2">{content}</div>}
 
-        <DrawerFooter>
-          <Button variant="outline" onClick={() => setOpen(false)}>
-            Cancelar
-          </Button>
-          <Button
-            onClick={handleGenerate}
-            disabled={isPending || variants.length === 0}
-          >
-            {isPending && <Loader className="mr-2 size-4 animate-spin" />}
-            Generar
-          </Button>
-        </DrawerFooter>
+        <DrawerFooter className="shrink-0">{actions}</DrawerFooter>
       </DrawerContent>
     </Drawer>
   );

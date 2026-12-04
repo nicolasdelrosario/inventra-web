@@ -13,6 +13,7 @@ import {
   parseAsTablePageSize,
 } from "@/lib/parsers";
 import { createScopedTableSearch } from "@/lib/scoped-table-search";
+import { MAX_GENERATED_VARIANTS } from "@/models/product-variants/variant-generation";
 import { catalogPriceCentsSchema, catalogPriceInSolesSchema } from "@/models/products/price-schemas";
 import type { ProductVariant } from "@/server/db/schema";
 
@@ -84,9 +85,10 @@ export const productVariantFormSchema = createProductVariantSchema
 export type ProductVariantFormValues = z.input<typeof productVariantFormSchema>;
 
 export const bulkCreateProductVariantsSchema = z.object({
-  variants: z.array(createProductVariantSchema).min(1).meta({
-    description: "Lista de productos a crear",
-  }),
+  variants: z.array(createProductVariantSchema)
+    .min(1)
+    .max(MAX_GENERATED_VARIANTS, `Puedes generar hasta ${MAX_GENERATED_VARIANTS} variantes por solicitud.`)
+    .meta({ description: "Lista de variantes a crear" }),
 });
 
 export type GetProductVariantsSchema = Awaited<

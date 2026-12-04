@@ -250,6 +250,32 @@ test(
 
       {
         const { eq, inArray } = await import("drizzle-orm");
+        const localValue = optionA.values[0]!.id;
+        const batchVariant = { ...variantUpdate, sku: `batch-${marker}`, optionValueIds: [localValue] };
+        const retrySku = `batch-retry-${marker}`;
+        for (const optionValueIds of [optionA.values.map(({ id }) => id), [optionValueB.id]]) {
+          await assert.rejects(ProductVariantsService.bulkCreate(productA.id, {
+            variants: [batchVariant, { ...batchVariant, sku: retrySku, optionValueIds }],
+          }, companyA.id), /Referencia no encontrada/);
+        }
+        await assert.rejects(ProductVariantsService.bulkCreate(productA.id, {
+          variants: [batchVariant, { ...batchVariant, sku: variantUpdate.sku }],
+        }, companyA.id), /ya está en uso/);
+        assert.equal((await db.select().from(schema.productVariants)
+          .where(eq(schema.productVariants.sku, batchVariant.sku))).length, 0);
+
+        const created = await ProductVariantsService.bulkCreate(productA.id, {
+          variants: [batchVariant, { ...batchVariant, sku: retrySku, optionValueIds: [localValue.toUpperCase()] }],
+        }, companyA.id);
+        assert.deepEqual(created.map(({ sku }) => sku), [batchVariant.sku, retrySku]);
+        const associations = await db.select().from(schema.variantValues)
+          .where(inArray(schema.variantValues.variantId, created.map(({ id }) => id)));
+        assert.equal(associations.length, 2);
+        assert.ok(associations.every(({ companyId, optionValueId }) => companyId === companyA.id && optionValueId === localValue));
+      }
+
+      {
+        const { eq, inArray } = await import("drizzle-orm");
         const addOption = (name: string) => ProductOptionsService.create(productA.id, {
           name: `${name} ${marker}`,
           values: ["uno", "dos"],
