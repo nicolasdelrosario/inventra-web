@@ -71,6 +71,7 @@ test(
         { createPurchaseOrderSchema, purchaseOrdersSearchParamsCache },
         { PurchaseOrderStatus },
         { ConflictError },
+        { ProductsService },
         { SuppliersService },
         { updateSupplierSchema },
       ] = await Promise.all([
@@ -80,6 +81,7 @@ test(
         import("../src/models/purchase-orders/schemas"),
         import("../src/core/constants"),
         import("../src/core/errors"),
+        import("../src/models/products/mvc/service"),
         import("../src/models/suppliers/mvc/service"),
         import("../src/models/suppliers/schemas"),
       ]);
@@ -231,6 +233,23 @@ test(
         [lot.id]
       );
       assert.deepEqual(await PurchaseOrdersService.getLotsForOrder(sameOrderId, otherCompany.id), []);
+      await ProductsService.update(productId, { ...product, hasLots: false }, companyId, userId);
+      const outdatedAllocation = {
+        idempotencyKey: `outdated-lot-mode-${marker}`,
+        items: [{ purchaseOrderItemId: sameOrder.id, quantity: 1, lotId: lot.id }],
+      };
+      await assert.rejects(
+        PurchaseOrdersService.receive(sameOrderId, outdatedAllocation, companyId, userId),
+        (error) => error instanceof ConflictError && /ya no se gestiona por lotes/.test(error.message)
+      );
+      const afterRejectedModeChange = await PurchaseOrdersService.get(sameOrderId, companyId);
+      assert.equal(afterRejectedModeChange.status, PurchaseOrderStatus.SENT);
+      assert.equal(afterRejectedModeChange.items[0]?.receivedQuantity, 0);
+      assert.equal((await db.select().from(schema.purchaseOrderReceipts).where(
+        eq(schema.purchaseOrderReceipts.idempotencyKey, outdatedAllocation.idempotencyKey)
+      )).length, 0);
+      await ProductsService.update(productId, { ...product, hasLots: true }, companyId, userId);
+
       for (const [invalidLotId, message] of [
         [null, /Debe especificar un lote/],
         [unrelatedLot.id, /lote.*ya no está disponible/],
@@ -238,7 +257,7 @@ test(
         await assert.rejects(PurchaseOrdersService.receive(sameOrderId, {
           idempotencyKey: `rejected-${marker}`,
           items: [{ purchaseOrderItemId: sameOrder.id, quantity: 1, lotId: invalidLotId }],
-        }, companyId, userId), message);
+        }, companyId, userId), (error) => error instanceof ConflictError && message.test(error.message));
       }
 
       const retryKey = `same-order-${marker}`;

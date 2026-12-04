@@ -1,0 +1,64 @@
+/* eslint-disable @typescript-eslint/no-unused-expressions -- Playwright CLI evalúa el archivo como una función. */
+// prettier-ignore
+async (page) => {
+  const address = new URL(page.url());
+  if (!["127.0.0.1", "localhost"].includes(address.hostname) || !address.pathname.endsWith("/movimientos")) {
+    throw new Error("Abre el listado local de movimientos con permiso para registrar uno");
+  }
+
+  const productId = "379c50d8-3da9-480d-8a5c-9b6df81bc7b6";
+  const variantId = "a088be5b-12b2-43f6-adac-98abeea8a6df";
+  const warehouseId = "17c6d861-3eba-440e-ad7b-f8183424138c";
+  const lotId = "c93e61ee-60e5-4747-bf9e-1007fb0eefb3";
+  let hasLots = true;
+  const requests = [];
+  const fixtures = {
+    "/api/v1/products": () => [{ id: productId, name: "Producto de prueba", hasLots }],
+    ["/api/v1/product-variants/" + productId]: () => [{ id: variantId, name: "Variante de prueba" }],
+    "/api/v1/warehouses": () => [{ id: warehouseId, name: "Almacén de prueba" }],
+    "/api/v1/movements/lot-options": () => [{ id: lotId, lotNumber: "LOTE-PRUEBA" }],
+  };
+  const fixtureRoute = (url) => url.origin === address.origin && Object.hasOwn(fixtures, url.pathname);
+  const endpoint = address.origin + "/api/v1/movements";
+  await page.route(fixtureRoute, (route) => route.fulfill({ json: fixtures[new URL(route.request().url()).pathname]() }));
+  await page.route(endpoint, (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    requests.push(route.request().postDataJSON());
+    if (requests.length === 1) {
+      hasLots = false;
+      return route.fulfill({ status: 400, json: { message: "El producto ya no se gestiona por lotes. Revisa la partida." } });
+    }
+    return route.fulfill({ status: 201, json: { id: productId } });
+  });
+
+  try {
+    await page.reload();
+    await page.getByRole("button", { name: "Nuevo movimiento", exact: true }).click();
+    const sheet = page.getByRole("dialog", { name: "Registrar movimiento" });
+    for (const [label, option] of [
+      ["Almacén destino", "Almacén de prueba"], ["Producto", "Producto de prueba"],
+      ["Variante", "Variante de prueba"], ["Lote", "LOTE-PRUEBA"],
+    ]) {
+      await sheet.getByRole("combobox", { name: label, exact: true }).click();
+      await page.getByRole("option", { name: option, exact: true }).click();
+    }
+    const quantity = sheet.getByRole("spinbutton", { name: "Cantidad", exact: true });
+    const submit = sheet.getByRole("button", { name: "Registrar", exact: true });
+    await quantity.fill("2");
+    await submit.click();
+    await sheet.getByRole("alert").filter({ hasText: "ya no se gestiona por lotes" }).waitFor();
+    await sheet.getByRole("combobox", { name: "Lote", exact: true }).waitFor({ state: "hidden" });
+    if (await quantity.inputValue() !== "2") throw new Error("Se perdió la cantidad editada");
+    await submit.click();
+    await sheet.waitFor({ state: "hidden" });
+
+    if (requests.length !== 2 || requests[0].items[0].lotId !== lotId ||
+        requests[1].items[0].lotId !== null || requests[1].items[0].quantity !== 2) {
+      throw new Error("La entrada corregida aún contiene el lote anterior o perdió la cantidad");
+    }
+  } finally {
+    await page.unroute(fixtureRoute);
+    await page.unroute(endpoint);
+  }
+  return "Se puede registrar la entrada al desactivar el seguimiento mientras la hoja está abierta";
+}

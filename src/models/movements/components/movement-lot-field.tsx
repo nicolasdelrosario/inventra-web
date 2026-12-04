@@ -23,6 +23,7 @@ type Props = {
   index: number;
   entry: boolean;
   hasLocation: boolean;
+  hasLots: boolean;
   options: QueryHookResult<inferData<typeof useMovementLotOptions>, Error>;
 };
 const automaticLot = "automatic";
@@ -32,6 +33,7 @@ export function MovementLotField({
   index,
   entry,
   hasLocation,
+  hasLots,
   options,
 }: Props) {
   const { data: lots, isPending, isError, refetch } = options;
@@ -41,7 +43,7 @@ export function MovementLotField({
       name={`items[${index}].lotId`}
       validators={{
         onSubmit: ({ value }) => {
-          if (!hasLocation || (!entry && !value)) return;
+          if (!hasLots || !hasLocation || (!entry && !value)) return;
           if (!value) return { message: "Selecciona el lote de entrada." };
           if (!lots?.some((lot) => lot.id === value))
             return { message: "Selecciona un lote de la posición actual." };
@@ -49,6 +51,7 @@ export function MovementLotField({
       }}
     >
       {(field) => {
+        if (!hasLots) return null;
         const lotChosen = lots?.some((lot) => lot.id === field.state.value);
         const value = lotChosen
           ? (field.state.value ?? "")

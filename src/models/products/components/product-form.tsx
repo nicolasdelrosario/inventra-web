@@ -327,12 +327,14 @@ export function ProductForm({ form, children, resetKey, submitError }: Props) {
           {(field) => (
             <Field className="flex flex-row items-center justify-between rounded-lg border p-3">
               <div className="space-y-0.5">
-                <FieldLabel>Tiene lotes</FieldLabel>
-                <FieldDescription>
-                  El producto se gestiona por lotes o fechas de vencimiento
+                <FieldLabel htmlFor={`${formId}-${field.name}`}>Tiene lotes</FieldLabel>
+                <FieldDescription id={`${formId}-${field.name}-help`}>
+                  Para desactivar el seguimiento, todos los lotes deben tener saldo cero.
                 </FieldDescription>
               </div>
               <Switch
+                id={`${formId}-${field.name}`}
+                aria-describedby={`${formId}-${field.name}-help`}
                 checked={field.state.value}
                 onCheckedChange={field.handleChange}
               />

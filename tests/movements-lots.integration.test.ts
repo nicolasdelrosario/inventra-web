@@ -45,7 +45,7 @@ test("movement lot allocation is FEFO/FIFO, atomic on shortage, transferable and
       }
     }
 
-    const [{ db }, schema, { MovementsService }, { MovementReason, MovementType, UserRole }, { StocksService }, { LotsService }, { stockSearchParamsCache }] = await Promise.all([
+    const [{ db }, schema, { MovementsService }, { MovementReason, MovementType, UserRole }, { StocksService }, { LotsService }, { stockSearchParamsCache }, { ProductsService }] = await Promise.all([
       import("../src/server/db"),
       import("../src/server/db/schema"),
       import("../src/models/movements/mvc/service"),
@@ -53,6 +53,7 @@ test("movement lot allocation is FEFO/FIFO, atomic on shortage, transferable and
       import("../src/models/stocks/mvc/service"),
       import("../src/models/lots/mvc/service"),
       import("../src/models/stocks/schemas"),
+      import("../src/models/products/mvc/service"),
     ]);
     appDb = db;
 
@@ -332,11 +333,11 @@ test("movement lot allocation is FEFO/FIFO, atomic on shortage, transferable and
       warehouseDestinationId: origin.id,
       items: [{ productId: concurrentProduct.id, variantId: concurrentVariant.id, lotId: concurrentLot.id, quantity: 5, unitCostCents: 1 }],
     }, company.id, user.id);
-    const concurrentExit = () => MovementsService.create({
+    const concurrentExit = (quantity = 4) => MovementsService.create({
       type: MovementType.EXIT,
       reason: MovementReason.SALE,
       warehouseOriginId: origin.id,
-      items: [{ productId: concurrentProduct.id, variantId: concurrentVariant.id, lotId: null, quantity: 4, unitCostCents: 0 }],
+      items: [{ productId: concurrentProduct.id, variantId: concurrentVariant.id, lotId: null, quantity, unitCostCents: 0 }],
     }, company.id, user.id);
     const concurrentResults = await Promise.allSettled([concurrentExit(), concurrentExit()]);
     assert.equal(concurrentResults.filter((result) => result.status === "fulfilled").length, 1);
@@ -346,6 +347,42 @@ test("movement lot allocation is FEFO/FIFO, atomic on shortage, transferable and
       [company.id, concurrentProduct.id]
     );
     assert.deepEqual(concurrentBalance.rows[0], { stock_quantity: 1, lot_quantity: 1 });
+
+    const disableTracking = () => ProductsService.update(concurrentProduct.id, {
+      ...concurrentProduct, hasLots: false,
+    }, company.id, user.id);
+    const trackedEntry = () => MovementsService.create({
+      type: MovementType.ENTRY,
+      reason: MovementReason.PURCHASE,
+      warehouseDestinationId: origin.id,
+      items: [{ productId: concurrentProduct.id, variantId: concurrentVariant.id, lotId: concurrentLot.id, quantity: 1, unitCostCents: 1 }],
+    }, company.id, user.id);
+    const configurationFootprint = async () => (await client.query(`
+      select has_lots,
+        (select quantity from stock where company_id = $1 and variant_id = $3 and warehouse_id = $4) as stock,
+        (select current_quantity from lots where company_id = $1 and id = $5) as lot,
+        (select count(*)::int from kardex where company_id = $1 and lot_id = $5) as history
+      from products where company_id = $1 and id = $2
+    `, [company.id, concurrentProduct.id, concurrentVariant.id, origin.id, concurrentLot.id])).rows[0];
+
+    const beforeDisable = await configurationFootprint();
+    await assert.rejects(disableTracking(), (error) => error instanceof ConflictError && /lotes.*saldo/.test(error.message));
+    assert.deepEqual(await configurationFootprint(), beforeDisable);
+    await concurrentExit(1);
+
+    const [disable, staleEntry] = await Promise.allSettled([disableTracking(), trackedEntry()]);
+    assert.notEqual(disable.status, staleEntry.status);
+    if (staleEntry.status === "fulfilled") {
+      await concurrentExit(1);
+      await disableTracking();
+    }
+    const disabledFootprint = await configurationFootprint();
+    assert.equal(disabledFootprint.has_lots, false);
+    assert.equal(disabledFootprint.stock, 0);
+    assert.equal(disabledFootprint.lot, 0);
+    assert.ok(disabledFootprint.history > beforeDisable.history);
+    await assert.rejects(trackedEntry(), /ya no se gestiona por lotes/);
+    assert.deepEqual(await configurationFootprint(), disabledFootprint);
 
     const raceLot = await addLot("entry-or-delete", 0, null, new Date());
     const spareLot = await addLot("second-delete-candidate", 0, null, new Date());

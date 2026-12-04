@@ -54,6 +54,8 @@ export class MovementLotUnavailableError extends ServiceError {
   }
 }
 
+export class MovementLotConfigurationError extends ServiceError {}
+
 export abstract class MovementsService {
   static async getLotOptions(location: MovementLotOptions, companyId: string) {
     return db.select({
@@ -399,8 +401,13 @@ export abstract class MovementsService {
         );
       if (!variant) throw new ServiceError("Producto o variante no encontrado");
       if (variant.hasLots) trackedProducts.add(item.productId);
-      if (variant.hasLots && !item.lotId && data.type === MovementType.ENTRY) {
-        throw new ServiceError("Debe especificar un lote para este producto");
+      if (data.type === MovementType.ENTRY) {
+        if (variant.hasLots && !item.lotId) {
+          throw new MovementLotConfigurationError("Debe especificar un lote para este producto");
+        }
+        if (!variant.hasLots && item.lotId) {
+          throw new MovementLotConfigurationError("El producto ya no se gestiona por lotes. Revisa la partida.");
+        }
       }
       if (item.lotId) {
         const expectedWarehouseId =

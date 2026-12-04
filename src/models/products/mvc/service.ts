@@ -591,6 +591,11 @@ export abstract class ProductsService {
             .from(lots)
             .where(and(eq(lots.companyId, companyId), eq(lots.productId, id))),
         ]);
+        if (!values.hasLots && lotRows.some(({ quantity }) => quantity > 0)) {
+          throw new ConflictError(
+            "El producto tiene lotes con saldo. Puedes desactivar el seguimiento cuando todos estén sin saldo."
+          );
+        }
         const balances = new Map<string, number>();
         for (const row of stockRows)
           balances.set(`${row.variantId}:${row.warehouseId}`, row.quantity);

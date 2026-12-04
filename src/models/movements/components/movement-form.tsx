@@ -65,15 +65,23 @@ function MovementItem({
   const entry = type === MovementType.ENTRY;
   const productId = useStore(form.store, (s) => s.values.items[index]?.productId) ?? "";
   const variantId = useStore(form.store, (s) => s.values.items[index]?.variantId) ?? "";
+  const lotId = useStore(form.store, (s) => s.values.items[index]?.lotId);
   const hasLocation = Boolean(productId && variantId && warehouseId);
   const stockBalance = useStockBalance({
     productId,
     variantId,
     warehouseId: entry ? "" : warehouseId,
   });
-  const hasLots = stockBalance.data?.hasLots ?? products.some(
-    (product) => product.id === productId && product.hasLots
-  );
+  const productHasLots = stockBalance.data?.hasLots ??
+    products.find((product) => product.id === productId)?.hasLots;
+  const hasLots = productHasLots === true;
+
+  React.useEffect(() => {
+    if (productHasLots === false && lotId) {
+      form.setFieldValue(`items[${index}].lotId`, null);
+    }
+  }, [form, index, lotId, productHasLots]);
+
   const lotOptions = useMovementLotOptions({
     variables: { type, productId, variantId, warehouseId },
     enabled: hasLots && hasLocation,
@@ -205,15 +213,14 @@ function MovementItem({
         )}
       </form.Field>
 
-      {hasLots && (
-        <MovementLotField
-          entry={entry}
-          form={form}
-          hasLocation={hasLocation}
-          index={index}
-          options={lotOptions}
-        />
-      )}
+      <MovementLotField
+        entry={entry}
+        form={form}
+        hasLocation={hasLocation}
+        hasLots={hasLots}
+        index={index}
+        options={lotOptions}
+      />
 
       <form.Field name={`items[${index}].quantity`}>
         {(field) => {
