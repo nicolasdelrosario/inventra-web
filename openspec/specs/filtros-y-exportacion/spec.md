@@ -7,7 +7,8 @@ Esta capacidad define filtros coherentes para listados paginados y exportaciones
 ## Requirements
 
 ### Requirement: Filtros coherentes y verificables
-El sistema MUST aplicar los filtros declarados de forma consistente entre estado de interfaz, parámetros, consultas y conteo, incluyendo identificadores relacionales y etiquetas. Los rangos numéricos MUST interpretar límites como límites inclusivos cuando ambos extremos se proporcionen, y como límite correspondiente cuando uno esté vacío. Al cambiar operador, el estado MUST conservar o transformar el valor a la forma que exige el operador y MUST NOT emitir una forma incompatible. Los controles MUST conservar el valor numérico que muestran y editan, incluida la precisión decimal permitida para importes.
+
+El sistema MUST aplicar los filtros de forma coherente entre interfaz, URL, consulta y conteo, incluidos campos relacionados y etiquetas. Los rangos numéricos MUST usar límites inclusivos y respetar el único límite informado. Al cambiar operador, el estado MUST conservar o adaptar el valor a su formato válido sin emitir datos incompatibles. Los controles MUST preservar la precisión numérica, incluidos los decimales permitidos para importes.
 
 #### Scenario: Filtrar por etiquetas
 - **WHEN** se aplica un filtro por una o más etiquetas existentes
@@ -188,3 +189,22 @@ Los filtros de fecha de las tablas operativas MUST interpretar el día seleccion
 
 - **WHEN** se filtra una columna de fecha por vacío o por no vacío
 - **THEN** el sistema compara su nulidad sin convertir una cadena vacía a fecha
+
+### Requirement: Estado independiente de las tablas de la ficha de producto
+
+Las tablas de proveedores, opciones y variantes SHALL guardar de forma independiente su página, tamaño, orden, filtros y modo de filtrado. La ficha SHALL restaurar ese estado desde la URL. La exportación SHALL aplicar el estado de la tabla elegida y conservar el alcance del producto y de la empresa.
+
+#### Scenario: Cambiar una tabla de la ficha
+
+- **WHEN** una persona cambia la página, el orden, un filtro o el modo de una tabla
+- **THEN** las otras tablas conservan sus controles y resultados
+
+#### Scenario: Buscar y exportar proveedores
+
+- **WHEN** se busca por el nombre de un proveedor y se exportan los resultados
+- **THEN** la tabla y el CSV contienen las coincidencias del producto autorizado de la empresa, según el alcance elegido
+
+#### Scenario: Abrir un enlace anterior
+
+- **WHEN** se abre una ficha con parámetros anteriores compartidos
+- **THEN** el sistema conserva los parámetros compatibles en las tablas correspondientes y respeta los parámetros específicos ya presentes

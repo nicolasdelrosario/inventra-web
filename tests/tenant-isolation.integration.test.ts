@@ -80,7 +80,7 @@ test(
         { adjustStockSchema, transferStockSchema },
         { stockSearchParamsCache },
         { createMovementSchema, movementsSearchParamsCache },
-        { createProductSupplierSchema, updateProductSupplierSchema, productSuppliersSearchParamsCache },
+        { createProductSupplierSchema, updateProductSupplierSchema, productSuppliersQueryKeys, productSuppliersSearchParamsCache },
         { createWarehouseSchema },
         { movementItemsSearchParamsCache },
         { MovementType, MovementReason },
@@ -1104,8 +1104,21 @@ test(
       const otherName = productB.name;
       const itemAdvanced = await movementItemsSearchParamsCache.parse(advancedNameFilter("productName", otherName));
       assert.equal((await MovementItemsService.getByMovement(movementA.id, itemAdvanced, companyA.id)).data.length, 0);
-      const supplierAdvanced = await productSuppliersSearchParamsCache.parse(advancedNameFilter("supplierName", supplierB.name));
+      const supplierFilter = advancedNameFilter("supplierName", supplierB.name);
+      const supplierAdvanced = await productSuppliersSearchParamsCache.parse({
+        [productSuppliersQueryKeys.perPage]: supplierFilter.perPage,
+        [productSuppliersQueryKeys.filterFlag]: supplierFilter.filterFlag,
+        [productSuppliersQueryKeys.filters]: supplierFilter.filters,
+      });
       assert.equal((await ProductSuppliersService.getByProduct(productA.id, supplierAdvanced, companyA.id)).data.length, 0);
+      const matchesByName = async (name: string) => {
+        const query = await productSuppliersSearchParamsCache.parse({
+          [productSuppliersQueryKeys.supplierName]: name.toLowerCase(),
+        });
+        return (await ProductSuppliersService.getByProduct(productA.id, query, companyA.id)).data;
+      };
+      assert.deepEqual((await matchesByName(supplierA.name)).map(({ id }) => id), [association.id]);
+      assert.deepEqual(await matchesByName(supplierB.name), []);
       const stockAdvanced = await stockSearchParamsCache.parse(advancedNameFilter("productName", otherName));
       assert.equal((await StocksService.getAll(stockAdvanced, companyA.id)).data.length, 0);
       const kardexAdvanced = await kardexSearchParamsCache.parse(advancedNameFilter("productName", otherName));

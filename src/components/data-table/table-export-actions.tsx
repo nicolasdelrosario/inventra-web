@@ -55,9 +55,17 @@ export function TableExportActions<TData>({
   const exportAll = async () => {
     setLoading(true);
     try {
+      const search = new URLSearchParams(window.location.search);
+      const queryKeys = table.options.meta?.queryKeys;
+      if (queryKeys?.filterFlag) {
+        const tableKeys = new Set(Object.values(queryKeys));
+        for (const key of [...search.keys()]) {
+          if (!tableKeys.has(key)) search.delete(key);
+        }
+      }
       const result = await getAllExportRows(
         resource,
-        window.location.search.slice(1),
+        search.toString(),
         fields,
         scopeId
       );

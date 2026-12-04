@@ -1,5 +1,4 @@
 import {
-  createSearchParamsCache,
   parseAsArrayOf,
   parseAsString,
   parseAsStringEnum,
@@ -13,9 +12,13 @@ import {
   parseAsTablePage,
   parseAsTablePageSize,
 } from "@/lib/parsers";
+import { createScopedTableSearch } from "@/lib/scoped-table-search";
 import { type ProductSupplier } from "@/server/db/schema";
 
-export const productSuppliersSearchParamsCache = createSearchParamsCache({
+export const {
+  cache: productSuppliersSearchParamsCache,
+  queryKeys: productSuppliersQueryKeys,
+} = createScopedTableSearch("suppliers", {
   filterFlag: parseAsStringEnum(
     flagConfig.featureFlags.map((flag) => flag.value)
   ),
@@ -25,6 +28,7 @@ export const productSuppliersSearchParamsCache = createSearchParamsCache({
     { id: "createdAt", desc: true },
   ]),
   supplierId: parseAsString.withDefault(""),
+  supplierName: parseAsString.withDefault(""),
   supplierSku: parseAsString.withDefault(""),
   leadTimeDays: parseAsString.withDefault(""),
   lastPriceCents: parseAsString.withDefault(""),

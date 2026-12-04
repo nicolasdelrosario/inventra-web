@@ -7,7 +7,7 @@ import { filterColumns } from "../src/lib/filter-columns";
 import { formatDate } from "../src/lib/format";
 import { parseTableFilterDate, serializeTableFilterDate } from "../src/lib/table-filter-date";
 import { lotsSearchParamsCache } from "../src/models/lots/schemas";
-import { productVariantsSearchParamsCache } from "../src/models/product-variants/schemas";
+import { productVariantsQueryKeys, productVariantsSearchParamsCache } from "../src/models/product-variants/schemas";
 import { productsSearchParamsCache } from "../src/models/products/schemas";
 import { stockSearchParamsCache } from "../src/models/stocks/schemas";
 import { categories, products } from "../src/server/db/schema";
@@ -159,14 +159,11 @@ test("related filter allowlist ignores inherited properties", () => {
 });
 
 test("basic price range parsers preserve decimals and missing endpoints", async () => {
-  for (const cache of [
-    productsSearchParamsCache,
-    productVariantsSearchParamsCache,
-  ]) {
-    const parsed = await cache.parse({
-      costPriceCents: ",3.50",
-      salePriceCents: "0,1.25",
-    });
+  for (const [cache, costKey, saleKey] of [
+    [productsSearchParamsCache, "costPriceCents", "salePriceCents"],
+    [productVariantsSearchParamsCache, productVariantsQueryKeys.costPriceCents, productVariantsQueryKeys.salePriceCents],
+  ] as const) {
+    const parsed = await cache.parse({ [costKey]: ",3.50", [saleKey]: "0,1.25" });
     assert.deepEqual(parsed.costPriceCents, ["", "3.50"]);
     assert.deepEqual(parsed.salePriceCents, ["0", "1.25"]);
   }

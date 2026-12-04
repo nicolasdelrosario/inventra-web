@@ -9,7 +9,6 @@ import { DataTableFilterList } from "@/components/data-table/data-table-filter-l
 import { DataTableFilterMenu } from "@/components/data-table/data-table-filter-menu";
 import { DataTableSortList } from "@/components/data-table/data-table-sort-list";
 import { DataTableToolbar } from "@/components/data-table/data-table-toolbar";
-import { TypographySmall } from "@/components/typography";
 import { useDataTable } from "@/hooks/use-data-table";
 import { DeleteProductOptionsDialog } from "@/models/product-options/components/delete-product-options-dialog";
 import { ProductOptionsTableActionBar } from "@/models/product-options/components/product-options-table-action-bar";
@@ -63,10 +62,6 @@ export function ProductOptionsTable({ promises, productId, queryKeys }: Props) {
 
   return (
     <>
-      <div className="flex items-center border-b px-4 py-3">
-        <TypographySmall>Opciones</TypographySmall>
-      </div>
-
       <DataTable
         table={table}
         actionBar={<ProductOptionsTableActionBar table={table} />}

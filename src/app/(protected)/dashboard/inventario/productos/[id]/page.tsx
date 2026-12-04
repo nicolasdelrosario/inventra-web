@@ -1,5 +1,5 @@
-import { notFound } from "next/navigation";
-import { Suspense } from "react";
+import { notFound, redirect } from "next/navigation";
+import { cache, Suspense } from "react";
 
 import { FeatureFlagsProvider } from "@/app/(protected)/dashboard/components/providers/feature-flags-provider";
 import { ProductHeader } from "@/app/(protected)/dashboard/inventario/productos/[id]/components/product-header";
@@ -9,19 +9,21 @@ import { ProductInfoCardSkeleton } from "@/app/(protected)/dashboard/inventario/
 import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 import { Shell } from "@/components/shell";
 import { ServiceError } from "@/core/errors";
+import { Routes } from "@/core/routes";
 import { verifySession } from "@/lib/dal";
 import { getValidFilters } from "@/lib/data-table";
 import { Permission } from "@/lib/rbac/permissions";
 import { EntityAttachments } from "@/models/attachments/components/entity-attachments";
 import { ProductOptionsTable } from "@/models/product-options/components/product-options-table";
 import { ProductOptionsService } from "@/models/product-options/mvc/service";
-import { productOptionsSearchParamsCache } from "@/models/product-options/schemas";
+import { productOptionsQueryKeys, productOptionsSearchParamsCache } from "@/models/product-options/schemas";
 import { ProductSuppliersTable } from "@/models/product-suppliers/components/product-suppliers-table";
 import { ProductSuppliersService } from "@/models/product-suppliers/mvc/service";
-import { productSuppliersSearchParamsCache } from "@/models/product-suppliers/schemas";
+import { productSuppliersQueryKeys, productSuppliersSearchParamsCache } from "@/models/product-suppliers/schemas";
 import { ProductVariantsTable } from "@/models/product-variants/components/product-variants-table";
 import { ProductVariantsService } from "@/models/product-variants/mvc/service";
-import { productVariantsSearchParamsCache } from "@/models/product-variants/schemas";
+import { productVariantsQueryKeys, productVariantsSearchParamsCache } from "@/models/product-variants/schemas";
+import { scopeLegacyProductDetailParams } from "@/models/products/detail-search-params";
 import { ProductsService } from "@/models/products/mvc/service";
 import { SearchParams } from "@/types";
 
@@ -30,7 +32,21 @@ type Props = {
   searchParams: Promise<SearchParams>;
 };
 
-export default function Page(props: Props) {
+export default async function Page(props: Props) {
+  const scoped = scopeLegacyProductDetailParams(await props.searchParams);
+  if (scoped) {
+    const { id } = await props.params;
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries(scoped)) {
+      if (value === undefined) continue;
+      for (const item of Array.isArray(value) ? value : [value]) {
+        query.append(key, item);
+      }
+    }
+    const payload = query.size > 0 ? `?${query}` : "";
+    redirect(`${Routes.products.path}/${encodeURIComponent(id)}${payload}`);
+  }
+
   return (
     <Shell className="min-w-0 px-4 pt-8 sm:px-6 sm:pt-10">
       <Suspense fallback={<ProductHeaderSkeleton />}>
@@ -51,9 +67,12 @@ export default function Page(props: Props) {
           />
         }
       >
-        <FeatureFlagsProvider>
-          <ProductSuppliersTableWrapper {...props} />
-        </FeatureFlagsProvider>
+        <section aria-labelledby="product-suppliers-heading" className="grid min-w-0 gap-3">
+          <h2 id="product-suppliers-heading" className="border-b pb-2 text-sm font-medium">Proveedores</h2>
+          <FeatureFlagsProvider queryKeys={productSuppliersQueryKeys}>
+            <ProductSuppliersTableWrapper {...props} />
+          </FeatureFlagsProvider>
+        </section>
       </Suspense>
 
       <Suspense
@@ -66,9 +85,12 @@ export default function Page(props: Props) {
           />
         }
       >
-        <FeatureFlagsProvider>
-          <ProductOptionsTableWrapper {...props} />
-        </FeatureFlagsProvider>
+        <section aria-labelledby="product-options-heading" className="grid min-w-0 gap-3">
+          <h2 id="product-options-heading" className="border-b pb-2 text-sm font-medium">Opciones</h2>
+          <FeatureFlagsProvider queryKeys={productOptionsQueryKeys}>
+            <ProductOptionsTableWrapper {...props} />
+          </FeatureFlagsProvider>
+        </section>
       </Suspense>
 
       <Suspense
@@ -90,9 +112,12 @@ export default function Page(props: Props) {
           />
         }
       >
-        <FeatureFlagsProvider>
-          <ProductVariantsTableWrapper {...props} />
-        </FeatureFlagsProvider>
+        <section aria-labelledby="product-variants-heading" className="grid min-w-0 gap-3">
+          <h2 id="product-variants-heading" className="border-b pb-2 text-sm font-medium">Variantes</h2>
+          <FeatureFlagsProvider queryKeys={productVariantsQueryKeys}>
+            <ProductVariantsTableWrapper {...props} />
+          </FeatureFlagsProvider>
+        </section>
       </Suspense>
     </Shell>
   );
@@ -124,14 +149,14 @@ async function ProductInfoCardWrapper({ params }: Pick<Props, "params">) {
   );
 }
 
-async function getProductOrNotFound(productId: string, companyId: string) {
+const getProductOrNotFound = cache(async (productId: string, companyId: string) => {
   try {
     return await ProductsService.getById(productId, companyId);
   } catch (error) {
     if (error instanceof ServiceError) notFound();
     throw error;
   }
-}
+});
 
 async function ProductSuppliersTableWrapper({ params, searchParams }: Props) {
   const { id: productId } = await params;
@@ -148,7 +173,7 @@ async function ProductSuppliersTableWrapper({ params, searchParams }: Props) {
     ),
   ]);
 
-  return <ProductSuppliersTable promises={promises} productId={productId} />;
+  return <ProductSuppliersTable promises={promises} productId={productId} queryKeys={productSuppliersQueryKeys} />;
 }
 
 async function ProductOptionsTableWrapper({ params, searchParams }: Props) {
@@ -166,7 +191,7 @@ async function ProductOptionsTableWrapper({ params, searchParams }: Props) {
     ),
   ]);
 
-  return <ProductOptionsTable promises={promise} productId={productId} />;
+  return <ProductOptionsTable promises={promise} productId={productId} queryKeys={productOptionsQueryKeys} />;
 }
 
 async function ProductVariantsTableWrapper({ params, searchParams }: Props) {
@@ -186,5 +211,5 @@ async function ProductVariantsTableWrapper({ params, searchParams }: Props) {
     getProductOrNotFound(productId, session.companyId),
   ]);
 
-  return <ProductVariantsTable promises={promises} productId={productId} />;
+  return <ProductVariantsTable promises={promises} productId={productId} queryKeys={productVariantsQueryKeys} />;
 }

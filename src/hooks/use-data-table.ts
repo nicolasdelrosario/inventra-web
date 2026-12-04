@@ -162,7 +162,7 @@ export function useDataTable<TData>(props: UseDataTableProps<TData>) {
     },
     {
       ...queryStateOptions,
-      urlKeys: { page: pageKey, perPage: perPageKey, sort: sortKey },
+      urlKeys: { ...queryKeys, page: pageKey, perPage: perPageKey, sort: sortKey },
     }
   );
 
@@ -255,6 +255,7 @@ export function useDataTable<TData>(props: UseDataTableProps<TData>) {
     meta: {
       ...tableProps.meta,
       queryKeys: {
+        ...queryKeys,
         page: pageKey,
         perPage: perPageKey,
         sort: sortKey,

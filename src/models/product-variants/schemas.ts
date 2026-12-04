@@ -1,5 +1,4 @@
 import {
-  createSearchParamsCache,
   parseAsArrayOf,
   parseAsString,
   parseAsStringEnum,
@@ -13,11 +12,14 @@ import {
   parseAsTablePage,
   parseAsTablePageSize,
 } from "@/lib/parsers";
+import { createScopedTableSearch } from "@/lib/scoped-table-search";
 import { catalogPriceCentsSchema, catalogPriceInSolesSchema } from "@/models/products/price-schemas";
-import { ProductVariant } from "@/server/db/schema";
+import type { ProductVariant } from "@/server/db/schema";
 
-
-export const productVariantsSearchParamsCache = createSearchParamsCache({
+export const {
+  cache: productVariantsSearchParamsCache,
+  queryKeys: productVariantsQueryKeys,
+} = createScopedTableSearch("variants", {
   filterFlag: parseAsStringEnum(
     flagConfig.featureFlags.map((flag) => flag.value)
   ),

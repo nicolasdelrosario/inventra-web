@@ -1,7 +1,7 @@
 "use client";
 
 import type { ColumnDef } from "@tanstack/react-table";
-import { CalendarIcon, DollarSign, Ellipsis, Hash } from "lucide-react";
+import { CalendarIcon, DollarSign, Ellipsis, Hash, Text } from "lucide-react";
 import * as React from "react";
 
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
@@ -68,6 +68,13 @@ export function getProductVariantsTableColumns({
       cell: ({ row }) => (
         <span className="font-medium">{row.getValue("name")}</span>
       ),
+      meta: {
+        label: "Nombre",
+        placeholder: "Buscar variante...",
+        variant: "text",
+        icon: Text,
+      },
+      enableColumnFilter: true,
     },
 
     {

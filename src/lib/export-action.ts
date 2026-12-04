@@ -27,6 +27,7 @@ import { ProductSuppliersService } from "@/models/product-suppliers/mvc/service"
 import { productSuppliersSearchParamsCache } from "@/models/product-suppliers/schemas";
 import { ProductVariantsService } from "@/models/product-variants/mvc/service";
 import { productVariantsSearchParamsCache } from "@/models/product-variants/schemas";
+import { scopeLegacyProductDetailParams } from "@/models/products/detail-search-params";
 import { ProductsService } from "@/models/products/mvc/service";
 import { productsSearchParamsCache } from "@/models/products/schemas";
 import { StocksService } from "@/models/stocks/mvc/service";
@@ -199,11 +200,9 @@ export async function getAllExportRows(
     fields.some((field) => field.length > 100)
   )
     throw new Error("Solicitud de exportación inválida");
+  const isProductDetail = resource === "options" || resource === "variants" || resource === "productSuppliers";
   if (
-    (resource === "options" ||
-      resource === "variants" ||
-      resource === "productSuppliers" ||
-      resource === "movementItems") &&
+    (isProductDetail || resource === "movementItems") &&
     (!scopeId ||
       !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
         scopeId
@@ -220,7 +219,8 @@ export async function getAllExportRows(
     await verifySession(Permission.READ_SUPPLIER);
   }
   const searchParams = exportSearchParams(query);
-  const parsedInput = await config.cache.parse(searchParams);
+  const scoped = isProductDetail ? scopeLegacyProductDetailParams(searchParams) : undefined;
+  const parsedInput = await config.cache.parse(scoped ?? searchParams);
   const input = {
     ...parsedInput,
     page: 1,

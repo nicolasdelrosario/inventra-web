@@ -29,6 +29,8 @@ export interface QueryKeys {
   sort: string;
   filters: string;
   joinOperator: string;
+  filterFlag?: string;
+  [key: string]: string | undefined;
 }
 
 export interface Option {

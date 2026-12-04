@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/tooltip";
 import { type FlagConfig, flagConfig } from "@/config/flag";
 import { parseAsTablePage } from "@/lib/parsers";
+import type { QueryKeys } from "@/types/data-table";
 
 type FilterFlag = FlagConfig["featureFlags"][number]["value"];
 
@@ -35,15 +36,16 @@ export function useFeatureFlags() {
 
 interface FeatureFlagsProviderProps {
   children: React.ReactNode;
+  queryKeys?: Pick<QueryKeys, "page" | "filterFlag">;
 }
 
-export function FeatureFlagsProvider({ children }: FeatureFlagsProviderProps) {
+export function FeatureFlagsProvider({ children, queryKeys }: FeatureFlagsProviderProps) {
   const [{ filterFlag }, setQuery] = useQueryStates(
     {
       filterFlag: parseAsStringEnum(flagConfig.featureFlags.map((flag) => flag.value)),
       page: parseAsTablePage,
     },
-    { shallow: false }
+    { shallow: false, urlKeys: queryKeys }
   );
 
   const onFilterFlagChange = React.useCallback(
@@ -81,7 +83,7 @@ export function FeatureFlagsProvider({ children }: FeatureFlagsProviderProps) {
                 asChild
               >
                 <TooltipTrigger>
-                  <flag.icon className="size-3.5 shrink-0" />
+                  <flag.icon aria-hidden="true" className="hidden size-3.5 shrink-0 min-[360px]:block" />
                   {flag.label}
                 </TooltipTrigger>
               </ToggleGroupItem>

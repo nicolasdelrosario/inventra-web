@@ -52,6 +52,10 @@ export abstract class ProductSuppliersService {
             ? eq(productSuppliers.supplierId, input.supplierId)
             : undefined,
 
+          input.supplierName
+            ? ilike(suppliers.name, `%${input.supplierName}%`)
+            : undefined,
+
           input.supplierSku
             ? ilike(productSuppliers.supplierSku, `%${input.supplierSku}%`)
             : undefined,
