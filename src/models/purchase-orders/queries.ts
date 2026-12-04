@@ -7,8 +7,8 @@ import type {
   ReceivePurchaseOrderSchema,
 } from "@/models/purchase-orders/schemas";
 
-function usePurchaseOrderMutation<TVariables>(
-  mutationFn: (variables: TVariables) => Promise<unknown>
+function usePurchaseOrderMutation<TVariables, TResult>(
+  mutationFn: (variables: TVariables) => Promise<TResult>
 ) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -25,7 +25,7 @@ function usePurchaseOrderMutation<TVariables>(
 export function useCreatePurchaseOrder() {
   return usePurchaseOrderMutation(async (data: CreatePurchaseOrderSchema) => {
     const response = await api.v1["purchase-orders"].post(data);
-    if (response.error) {
+    if (!response.data) {
       throw new Error(
         getApiErrorMessage(response.error, "Error al crear la orden")
       );
@@ -77,11 +77,15 @@ export function useReceivePurchaseOrder() {
     async ({ id, data }: { id: string; data: ReceivePurchaseOrderSchema }) => {
       const response = await api.v1["purchase-orders"]({ id }).receive.post(data);
       if (response.error) {
-        throw new Error(
-          getApiErrorMessage(response.error, "Error al registrar recepción")
-        );
+        const message = getApiErrorMessage(response.error, "");
+        if (message && (response.status === 400 || response.status === 422)) {
+          throw new PurchaseReceiptValidationError(message);
+        }
+        throw new Error(message || "No se pudo confirmar la recepción");
       }
       return response.data;
     }
   );
 }
+
+export class PurchaseReceiptValidationError extends Error {}

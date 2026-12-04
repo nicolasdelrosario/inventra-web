@@ -38,15 +38,13 @@ export default async function PurchaseOrderDetailPage({ params }: Props) {
   const canCancel =
     order.status === PurchaseOrderStatus.DRAFT &&
     hasPermission(session.role, Permission.DELETE_ORDER);
-  const canReceive =
-    [PurchaseOrderStatus.SENT, PurchaseOrderStatus.PARTIAL].includes(
-      order.status
-    ) && hasPermission(session.role, Permission.RECEIVE_ORDER);
+  const canReceive = hasPermission(session.role, Permission.RECEIVE_ORDER);
+  const receiptStorageKey = `inventra:receipt:${session.companyId}:${session.userId}:${id}`;
   const [options, lots] = await Promise.all([
     canEdit
       ? PurchaseOrdersService.getFormOptions(session.companyId)
       : Promise.resolve(null),
-    canReceive
+    canReceive && [PurchaseOrderStatus.SENT, PurchaseOrderStatus.PARTIAL].includes(order.status)
       ? PurchaseOrdersService.getLotsForOrder(id, session.companyId)
       : Promise.resolve([]),
   ]);
@@ -65,7 +63,7 @@ export default async function PurchaseOrderDetailPage({ params }: Props) {
             </p>
           </div>
         </header>
-        <section className="grid min-w-0 gap-3 border-t pt-4 break-words sm:grid-cols-2">
+        <section className="grid min-w-0 gap-3 break-words sm:grid-cols-2">
           <p>
             <strong>Proveedor:</strong> {order.supplierName ?? "No disponible"}
           </p>
@@ -132,11 +130,14 @@ export default async function PurchaseOrderDetailPage({ params }: Props) {
           />
         )}
         <PurchaseOrderActions
+          key={receiptStorageKey}
           id={order.id}
           status={order.status}
           canSend={canSend}
           canCancel={canCancel}
           canReceive={canReceive}
+          canReadLots={hasPermission(session.role, Permission.READ_BATCH)}
+          receiptStorageKey={receiptStorageKey}
           items={order.items}
           lots={lots}
         />

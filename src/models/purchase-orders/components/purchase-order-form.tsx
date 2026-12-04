@@ -1,10 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type FormEvent,useState } from "react";
+import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field";
+import { Routes } from "@/core/routes";
 import type {
   PurchaseOrderFormOptions,
   PurchaseOrderFormValues,
@@ -31,6 +33,7 @@ export function PurchaseOrderForm({ options, order }: Props) {
     order?.expectedDate?.toISOString().slice(0, 10) ?? ""
   );
   const [notes, setNotes] = useState(order?.notes ?? "");
+  const [error, setError] = useState<string | null>(null);
   const [items, setItems] = useState(
     order?.items ??
       (firstVariant
@@ -64,6 +67,7 @@ export function PurchaseOrderForm({ options, order }: Props) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setError(null);
     const data: PurchaseOrderFormValues = {
       supplierId,
       warehouseId,
@@ -72,19 +76,23 @@ export function PurchaseOrderForm({ options, order }: Props) {
       items,
     };
     try {
-      if (order) await updateOrder.mutateAsync({ id: order.id, data });
-      else await createOrder.mutateAsync(data);
+      if (order) {
+        await updateOrder.mutateAsync({ id: order.id, data });
+        router.refresh();
+      } else {
+        const created = await createOrder.mutateAsync(data);
+        router.push(`${Routes.purchaseOrders.path}/${created.id}`);
+      }
       toast.success(order ? "Orden actualizada" : "Orden creada");
-      router.refresh();
     } catch (error) {
-      toast.error(
+      setError(
         error instanceof Error ? error.message : "No se pudo guardar la orden"
       );
     }
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-4 rounded-lg border p-4">
+    <form method="post" onSubmit={submit} className="grid gap-4 rounded-lg border p-4">
       <h2 className="font-semibold">
         {order ? "Editar borrador" : "Nueva orden"}
       </h2>
@@ -232,6 +240,7 @@ export function PurchaseOrderForm({ options, order }: Props) {
           className="min-h-20 rounded-md border bg-background p-2"
         />
       </label>
+      <FieldError className="text-sm">{error}</FieldError>
       <Button
         type="submit"
         disabled={

@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, asc, eq, exists, lt, sql } from "drizzle-orm";
 
 import {
   MovementReason,
@@ -163,13 +163,16 @@ export abstract class PurchaseOrdersService {
   }
 
   static async getLotsForOrder(id: string, companyId: string) {
-    const [order] = await db
-      .select({ warehouseId: purchaseOrders.warehouseId })
-      .from(purchaseOrders)
-      .where(
-        and(eq(purchaseOrders.id, id), eq(purchaseOrders.companyId, companyId))
-      );
-    if (!order?.warehouseId) return [];
+    const pendingItems = db
+      .select({ id: purchaseOrderItems.id })
+      .from(purchaseOrderItems)
+      .where(and(
+        eq(purchaseOrderItems.purchaseOrderId, id),
+        eq(purchaseOrderItems.companyId, companyId),
+        eq(purchaseOrderItems.productId, lots.productId),
+        eq(purchaseOrderItems.variantId, lots.variantId),
+        lt(purchaseOrderItems.receivedQuantity, purchaseOrderItems.orderedQuantity)
+      ));
     return db
       .select({
         id: lots.id,
@@ -178,12 +181,16 @@ export abstract class PurchaseOrdersService {
         lotNumber: lots.lotNumber,
       })
       .from(lots)
-      .where(
+      .innerJoin(
+        purchaseOrders,
         and(
-          eq(lots.companyId, companyId),
-          eq(lots.warehouseId, order.warehouseId)
+          eq(purchaseOrders.id, id),
+          eq(purchaseOrders.companyId, companyId),
+          eq(purchaseOrders.warehouseId, lots.warehouseId)
         )
-      );
+      )
+      .where(and(eq(lots.companyId, companyId), exists(pendingItems)))
+      .orderBy(asc(lots.lotNumber), asc(lots.id));
   }
 
   static async create(
@@ -357,10 +364,11 @@ export abstract class PurchaseOrdersService {
         )
       )
       .for("update");
-    for (const [itemId, quantity] of getReceiptQuantitiesByItem(data.items)) {
-      if (!existing.some((item) => item.id === itemId))
-        throw new ServiceError("Partida de orden no encontrada");
-      const line = existing.find((item) => item.id === itemId)!;
+    const orderItems = new Map(existing.map((item) => [item.id, item]));
+    const receiptQuantities = getReceiptQuantitiesByItem(data.items);
+    for (const [itemId, quantity] of receiptQuantities) {
+      const line = orderItems.get(itemId);
+      if (!line) throw new ServiceError("Partida de orden no encontrada");
       if (line.orderedQuantity - line.receivedQuantity < quantity)
         throw new ServiceError(
           "Cantidad recibida excede la cantidad pendiente"
@@ -368,59 +376,27 @@ export abstract class PurchaseOrdersService {
     }
     if (!order.warehouseId)
       throw new ServiceError("La orden no tiene almacén de destino");
-    const destinationWarehouseId = order.warehouseId;
+    const receiptId = crypto.randomUUID();
     const movement = await MovementsService.createInTransaction(
       tx,
       {
         type: MovementType.ENTRY,
         reason: MovementReason.PURCHASE,
-        referenceNumber: order.number,
+        referenceNumber: `${order.number}/${receiptId}`,
         notes: `Recepción de orden ${order.number}`,
         warehouseDestinationId: order.warehouseId,
-        items: await Promise.all(
-          data.items.map(async (requested) => {
-            const line = existing.find(
-              (i) => i.id === requested.purchaseOrderItemId
-            )!;
-            const [product] = await tx
-              .select({ hasLots: products.hasLots })
-              .from(products)
-              .where(
-                and(
-                  eq(products.id, line.productId),
-                  eq(products.companyId, companyId)
-                )
-              );
-            if (!product || !line.variantId)
-              throw new ServiceError("Producto o variante no encontrado");
-            if (product.hasLots && !requested.lotId)
-              throw new ServiceError(
-                "Debe especificar un lote para este producto"
-              );
-            if (requested.lotId) {
-              const [lot] = await tx
-                .select({ id: lots.id })
-                .from(lots)
-                .where(
-                  and(
-                    eq(lots.id, requested.lotId),
-                    eq(lots.companyId, companyId),
-                    eq(lots.productId, line.productId),
-                    eq(lots.variantId, line.variantId),
-                    eq(lots.warehouseId, destinationWarehouseId)
-                  )
-                );
-              if (!lot) throw new ServiceError("Lote no encontrado");
-            }
-            return {
-              productId: line.productId,
-              variantId: line.variantId,
-              lotId: requested.lotId,
-              quantity: requested.quantity,
-              unitCostCents: centsToSoles(line.unitCostCents),
-            };
-          })
-        ),
+        items: data.items.map((requested) => {
+          const line = orderItems.get(requested.purchaseOrderItemId)!;
+          if (!line.variantId)
+            throw new ServiceError("Producto o variante no encontrado");
+          return {
+            productId: line.productId,
+            variantId: line.variantId,
+            lotId: requested.lotId,
+            quantity: requested.quantity,
+            unitCostCents: centsToSoles(line.unitCostCents),
+          };
+        }),
       },
       companyId,
       userId
@@ -428,6 +404,7 @@ export abstract class PurchaseOrdersService {
     const [receipt] = await tx
       .insert(purchaseOrderReceipts)
       .values({
+        id: receiptId,
         companyId,
         purchaseOrderId: id,
         idempotencyKey: data.idempotencyKey,
@@ -445,32 +422,23 @@ export abstract class PurchaseOrdersService {
         lotId: i.lotId ?? null,
       }))
     );
-    for (const i of data.items)
+    for (const [itemId, quantity] of receiptQuantities)
       await tx
         .update(purchaseOrderItems)
         .set({
-          receivedQuantity: sql`${purchaseOrderItems.receivedQuantity} + ${i.quantity}`,
+          receivedQuantity: sql`${purchaseOrderItems.receivedQuantity} + ${quantity}`,
         })
         .where(
           and(
-            eq(purchaseOrderItems.id, i.purchaseOrderItemId),
+            eq(purchaseOrderItems.id, itemId),
             eq(purchaseOrderItems.companyId, companyId)
           )
         );
-    const updatedLines = await tx
-      .select()
-      .from(purchaseOrderItems)
-      .where(
-        and(
-          eq(purchaseOrderItems.purchaseOrderId, id),
-          eq(purchaseOrderItems.companyId, companyId)
-        )
-      );
     await tx
       .update(purchaseOrders)
       .set({
-        status: updatedLines.every(
-          (i) => i.receivedQuantity >= i.orderedQuantity
+        status: existing.every(
+          (i) => i.receivedQuantity + (receiptQuantities.get(i.id) ?? 0) >= i.orderedQuantity
         )
           ? PurchaseOrderStatus.RECEIVED
           : PurchaseOrderStatus.PARTIAL,

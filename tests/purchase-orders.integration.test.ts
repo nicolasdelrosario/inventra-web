@@ -209,6 +209,30 @@ test(
       if (!sameOrder || !itemA || !itemB)
         throw new Error("Failed to create test purchase-order lines");
 
+      const [unrelatedVariant] = await db.insert(schema.productVariants).values({
+        companyId, productId, name: `Unrelated variant ${marker}`, sku: `unrelated-${marker}`,
+      }).returning();
+      assert.ok(unrelatedVariant);
+      const [unrelatedLot] = await db.insert(schema.lots).values({
+        companyId, productId, variantId: unrelatedVariant.id, warehouseId,
+        lotNumber: `unrelated-${marker}`, initialQuantity: 0, currentQuantity: 0,
+      }).returning();
+      assert.ok(unrelatedLot);
+      assert.deepEqual(
+        (await PurchaseOrdersService.getLotsForOrder(sameOrderId, companyId)).map(({ id }) => id),
+        [lot.id]
+      );
+      assert.deepEqual(await PurchaseOrdersService.getLotsForOrder(sameOrderId, otherCompany.id), []);
+      for (const [invalidLotId, message] of [
+        [null, /Debe especificar un lote/],
+        [unrelatedLot.id, /Lote no encontrado/],
+      ] as const) {
+        await assert.rejects(PurchaseOrdersService.receive(sameOrderId, {
+          idempotencyKey: `rejected-${marker}`,
+          items: [{ purchaseOrderItemId: sameOrder.id, quantity: 1, lotId: invalidLotId }],
+        }, companyId, userId), message);
+      }
+
       const retryKey = `same-order-${marker}`;
       const samePayload = {
         idempotencyKey: retryKey,
@@ -350,6 +374,35 @@ test(
         movementItems.every((item) => item.unitCostCents === 1234),
         true
       );
+
+      const completion = {
+        idempotencyKey: `complete-${marker}`,
+        items: Array.from({ length: 2 }, () => ({
+          purchaseOrderItemId: sameOrder.id, quantity: 1, lotId: lot.id,
+        })),
+      };
+      const completedReceipt = await PurchaseOrdersService.receive(sameOrderId, completion, companyId, userId);
+      const completedOrder = await PurchaseOrdersService.get(sameOrderId, companyId);
+      assert.equal(completedOrder.status, PurchaseOrderStatus.RECEIVED);
+      assert.equal(completedOrder.items[0]?.receivedQuantity, 5);
+      assert.deepEqual(await PurchaseOrdersService.getLotsForOrder(sameOrderId, companyId), []);
+      const [completedMovement] = await db.select().from(schema.movements)
+        .where(eq(schema.movements.id, completedReceipt.movementId));
+      assert.equal(completedMovement?.referenceNumber, `${completedOrder.number}/${completedReceipt.receipt.id}`);
+      assert.notEqual(completedMovement?.referenceNumber, movements.find(({ id }) => id === retries[0]?.movementId)?.referenceNumber);
+      const repeatedCompletion = await PurchaseOrdersService.receive(sameOrderId, completion, companyId, userId);
+      assert.equal(repeatedCompletion.replayed, true);
+      assert.equal(repeatedCompletion.movementId, completedReceipt.movementId);
+      assert.ok(stockRow);
+      const [completedStock] = await db.select({ quantity: schema.stock.quantity })
+        .from(schema.stock).where(eq(schema.stock.id, stockRow.id));
+      const [completedLot] = await db.select({ quantity: schema.lots.currentQuantity })
+        .from(schema.lots).where(eq(schema.lots.id, lot.id));
+      const completedEntries = await db.select({ quantity: schema.kardex.entryQuantity })
+        .from(schema.kardex).where(eq(schema.kardex.movementId, completedReceipt.movementId));
+      assert.equal(completedStock?.quantity, 6);
+      assert.equal(completedLot?.quantity, 6);
+      assert.equal(completedEntries.reduce((total, entry) => total + entry.quantity, 0), 2);
     } finally {
       await integrationDb?.$client.end();
       await client.end();
