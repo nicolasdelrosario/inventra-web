@@ -287,35 +287,60 @@ test(
           sku: `v-${marker}`,
         })
         .returning();
-      const [warehouse] = await db
+      const [warehouse, otherWarehouse] = await db
         .insert(schema.warehouses)
-        .values({ companyId: a.id, name: `warehouse ${marker}` })
+        .values([
+          { companyId: a.id, name: `warehouse ${marker}` },
+          { companyId: a.id, name: `other warehouse ${marker}` },
+        ])
         .returning();
-      assert.ok(variant && warehouse);
-      await db.insert(schema.stock).values({
+      assert.ok(variant && warehouse && otherWarehouse);
+      const position = {
         companyId: a.id,
         productId: productA.id,
         variantId: variant.id,
-        warehouseId: warehouse.id,
-        quantity: 0,
-      });
+      };
+      const [basicPosition, advancedPosition] = await db
+        .insert(schema.stock)
+        .values([
+          { ...position, warehouseId: warehouse.id, quantity: 0 },
+          { ...position, warehouseId: otherWarehouse.id, quantity: 5 },
+        ])
+        .returning({ id: schema.stock.id });
+      assert.ok(basicPosition && advancedPosition);
       const stockInput = await stockSearchParamsCache.parse({
+        filterFlag: "advancedFilters",
         perPage: "1",
         filters: JSON.stringify([
           {
-            id: "productName",
+            id: "warehouseName",
             variant: "text",
-            operator: "iLike",
-            value: marker,
+            operator: "eq",
+            value: otherWarehouse.name,
             filterId: "stock",
           },
         ]),
         quantity: ",0",
       });
-      const stockResult = await StocksService.getAll(stockInput, a.id);
-      assert.equal(stockResult.data.length, 1);
-      assert.equal(stockResult.pageCount, 1);
-      assert.equal(stockResult.data[0]?.productId, productA.id);
+      for (const [filterFlag, expected] of [
+        [stockInput.filterFlag, advancedPosition.id],
+        ["commandFilters", advancedPosition.id],
+        [null, basicPosition.id],
+      ] as const) {
+        const input = { ...stockInput, filterFlag };
+        const result = await StocksService.getAll(input, a.id);
+        assert.deepEqual(result.data.map(({ id }) => id), [expected]);
+        assert.equal(result.pageCount, 1);
+      }
+      const scopedInput = { ...stockInput, stockId: advancedPosition.id };
+      const scopedResult = await StocksService.getAll(scopedInput, a.id);
+      assert.deepEqual(scopedResult.data.map(({ id }) => id), [advancedPosition.id]);
+      assert.equal(scopedResult.pageCount, 1);
+      assert.deepEqual(await StocksService.getAll(scopedInput, b.id), { data: [], pageCount: 0 });
+      assert.deepEqual(await StocksService.getAll({ ...scopedInput, filterFlag: null }, a.id), {
+        data: [],
+        pageCount: 0,
+      });
 
       const tiedName = `Orden compartido ${marker}`;
       const tiedProducts = await db.insert(schema.products).values(

@@ -6,6 +6,7 @@ import {
 } from "nuqs/server";
 import * as z from "zod";
 
+import { flagConfig } from "@/config/flag";
 import {
   getFiltersStateParser,
   getSortingStateParser,
@@ -15,6 +16,9 @@ import {
 import { type Stock } from "@/server/db/schema";
 
 export const stockSearchParamsCache = createSearchParamsCache({
+  filterFlag: parseAsStringEnum(
+    flagConfig.featureFlags.map((flag) => flag.value)
+  ),
   page: parseAsTablePage,
   perPage: parseAsTablePageSize,
   stockId: parseAsString,
@@ -26,7 +30,6 @@ export const stockSearchParamsCache = createSearchParamsCache({
   ]),
   quantity: parseAsArrayOf(parseAsString).withDefault([]),
   reservedQuantity: parseAsArrayOf(parseAsString).withDefault([]),
-  // advanced filters
   productId: parseAsArrayOf(parseAsString).withDefault([]),
   variantId: parseAsArrayOf(parseAsString).withDefault([]),
   warehouseId: parseAsArrayOf(parseAsString).withDefault([]),

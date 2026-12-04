@@ -152,64 +152,69 @@ export abstract class StocksService {
       warehouseName: warehouses.name,
     };
 
-    const advancedWhere = filterColumns({
-      table: stock,
-      filters: input.filters,
-      joinOperator: input.joinOperator,
-      relatedColumns,
-    });
-
-    const where = and(
+    const scope = and(
       eq(stock.companyId, companyId),
-      selectedStock ? eq(stock.id, selectedStock.data.id) : undefined,
-      advancedWhere,
-
-      input.warehouseId.length > 0
-        ? inArray(stock.warehouseId, input.warehouseId)
-        : undefined,
-
-      input.productId.length > 0
-        ? inArray(stock.productId, input.productId)
-        : undefined,
-
-      input.variantId.length > 0
-        ? inArray(stock.variantId, input.variantId)
-        : undefined,
-
-      input.quantity.length > 0
-        ? and(
-            input.quantity[0]
-              ? gte(
-                  stock.quantity,
-                  parseNumericFilter(input.quantity[0], false)
-                )
-              : undefined,
-            input.quantity[1]
-              ? lte(
-                  stock.quantity,
-                  parseNumericFilter(input.quantity[1], false)
-                )
-              : undefined
-          )
-        : undefined,
-
-      input.reservedQuantity.length > 0
-        ? and(
-            input.reservedQuantity[0]
-              ? gte(
-                  stock.reservedQuantity,
-                  parseNumericFilter(input.reservedQuantity[0], false)
-                )
-              : undefined,
-            input.reservedQuantity[1]
-              ? lte(
-                  stock.reservedQuantity,
-                  parseNumericFilter(input.reservedQuantity[1], false)
-                )
-              : undefined
-          )
-        : undefined
+      selectedStock ? eq(stock.id, selectedStock.data.id) : undefined
     );
+    const advancedTable =
+      input.filterFlag === "advancedFilters" ||
+      input.filterFlag === "commandFilters";
+    const where = advancedTable
+      ? and(scope, filterColumns({
+          table: stock,
+          filters: input.filters,
+          joinOperator: input.joinOperator,
+          relatedColumns,
+        }))
+      : and(
+          scope,
+
+          input.warehouseId.length > 0
+            ? inArray(stock.warehouseId, input.warehouseId)
+            : undefined,
+
+          input.productId.length > 0
+            ? inArray(stock.productId, input.productId)
+            : undefined,
+
+          input.variantId.length > 0
+            ? inArray(stock.variantId, input.variantId)
+            : undefined,
+
+          input.quantity.length > 0
+            ? and(
+                input.quantity[0]
+                  ? gte(
+                      stock.quantity,
+                      parseNumericFilter(input.quantity[0], false)
+                    )
+                  : undefined,
+                input.quantity[1]
+                  ? lte(
+                      stock.quantity,
+                      parseNumericFilter(input.quantity[1], false)
+                    )
+                  : undefined
+              )
+            : undefined,
+
+          input.reservedQuantity.length > 0
+            ? and(
+                input.reservedQuantity[0]
+                  ? gte(
+                      stock.reservedQuantity,
+                      parseNumericFilter(input.reservedQuantity[0], false)
+                    )
+                  : undefined,
+                input.reservedQuantity[1]
+                  ? lte(
+                      stock.reservedQuantity,
+                      parseNumericFilter(input.reservedQuantity[1], false)
+                    )
+                  : undefined
+              )
+            : undefined
+        );
 
     const sortColumns = {
       ...getTableColumns(stock),
