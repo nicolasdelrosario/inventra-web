@@ -17,10 +17,12 @@ test("historical attachments remain readable and write routes are absent", {
 
   const objects = new Map<string, Buffer>();
   let objectGets = 0;
+  let storageUnavailable = false;
   const storageServer = createServer((req, res) => {
     const key = decodeURIComponent(new URL(req.url!, "http://localhost").pathname.split("/").slice(2).join("/"));
     if (req.method !== "GET") { res.writeHead(405).end(); return; }
     objectGets += 1;
+    if (storageUnavailable) { res.writeHead(503).end(); return; }
     const body = objects.get(key);
     if (!body) { res.writeHead(404).end(); return; }
     res.writeHead(200, { "content-length": String(body.byteLength), "content-type": "application/octet-stream" }).end(body);
@@ -93,6 +95,15 @@ test("historical attachments remain readable and write routes are absent", {
     const download = await request(`/attachments/${attachment.id}/download`);
     assert.equal(download.status, 200);
     assert.deepEqual(Buffer.from(await download.arrayBuffer()), content);
+    storageUnavailable = true;
+    const failedDownload = await request(`/attachments/${attachment.id}/download`);
+    assert.equal(failedDownload.status, 503);
+    assert.match((await failedDownload.json()).message, /almacenamiento.*no está disponible/);
+    assert.equal(failedDownload.headers.get("content-disposition"), null);
+    storageUnavailable = false;
+    const retriedDownload = await request(`/attachments/${attachment.id}/download`);
+    assert.equal(retriedDownload.status, 200);
+    assert.deepEqual(Buffer.from(await retriedDownload.arrayBuffer()), content);
     const getsBeforeForeignAccess = objectGets;
     assert.equal((await request(`/attachments/${foreignAttachment.id}/download`)).status, 404);
     assert.equal(objectGets, getsBeforeForeignAccess, "tenant denial happens before storage access");

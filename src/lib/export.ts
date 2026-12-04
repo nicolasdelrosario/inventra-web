@@ -6,6 +6,7 @@ import {
   type MovementReason,
   type MovementType,
 } from "@/core/constants";
+import { downloadBlob } from "@/lib/download";
 import { centsToSoles } from "@/lib/money";
 
 export const EXPORT_ROW_LIMIT = 1000;
@@ -209,14 +210,5 @@ export function exportTableToCSV<TData>(
 export function downloadCSV(filename: string, headers: string[], rows: unknown[][]) {
   const csvContent = buildCSV(headers, rows);
   const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.setAttribute("href", url);
-  link.setAttribute("download", `${filename}.csv`);
-  link.style.visibility = "hidden";
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  downloadBlob(blob, `${filename}.csv`);
 }
