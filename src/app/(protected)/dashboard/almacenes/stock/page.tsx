@@ -25,6 +25,9 @@ export default function Page(props: Props) {
         <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
           Control de stock
         </h1>
+        <p id="stock-transferable-help" className="mt-2 text-sm text-muted-foreground">
+          El saldo transferible está limitado por las unidades sin reservar y por los lotes vigentes.
+        </p>
       </header>
       <Suspense
         fallback={

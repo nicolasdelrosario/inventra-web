@@ -43,13 +43,14 @@ test("movement lot allocation is FEFO/FIFO, atomic on shortage, transferable and
       }
     }
 
-    const [{ db }, schema, { MovementsService }, { MovementReason, MovementType, UserRole }, { StocksService }, { LotsService }] = await Promise.all([
+    const [{ db }, schema, { MovementsService }, { MovementReason, MovementType, UserRole }, { StocksService }, { LotsService }, { stockSearchParamsCache }] = await Promise.all([
       import("../src/server/db"),
       import("../src/server/db/schema"),
       import("../src/models/movements/mvc/service"),
       import("../src/core/constants"),
       import("../src/models/stocks/mvc/service"),
       import("../src/models/lots/mvc/service"),
+      import("../src/models/stocks/schemas"),
     ]);
     appDb = db;
 
@@ -139,9 +140,27 @@ test("movement lot allocation is FEFO/FIFO, atomic on shortage, transferable and
     assert.deepEqual(await MovementsService.getLotOptions({ ...location, type: MovementType.ENTRY }, otherCompany.id), []);
     assert.deepEqual(await MovementsService.getLotOptions({ ...location, warehouseId: destination.id, type: MovementType.ENTRY }, company.id), []);
 
-    const balance = await StocksService.getBalance(location, company.id);
-    assert.equal(balance.quantity, 18);
-    assert.equal(balance.transferableQuantity, 11);
+    const [foreignLot] = await db.insert(schema.lots).values({
+      ...location, companyId: otherCompany.id, lotNumber: "foreign-balance", initialQuantity: 20, currentQuantity: 20,
+    }).returning();
+    assert.ok(foreignLot);
+    try {
+      const balance = await StocksService.getBalance(location, company.id);
+      const stockQuery = stockSearchParamsCache.parse({ variantId: variant.id });
+      const [listed] = (await StocksService.getAll(stockQuery, company.id)).data;
+      assert.ok(listed);
+      assert.equal(balance.quantity, 18);
+      assert.equal(balance.transferableQuantity, 11);
+      assert.equal(listed.available, balance.transferableQuantity);
+      await client.query("update stock set reserved_quantity=10 where id=$1", [listed.id]);
+      const [reserved] = (await StocksService.getAll(stockQuery, company.id)).data;
+      assert.equal(reserved?.reservedQuantity, 10);
+      assert.equal(reserved?.available, 8);
+      assert.equal((await StocksService.getBalance(location, company.id)).transferableQuantity, 8);
+      await client.query("update stock set reserved_quantity=0 where id=$1", [listed.id]);
+    } finally {
+      await client.query("delete from lots where id=$1 and company_id=$2", [foreignLot.id, otherCompany.id]);
+    }
 
     const exit = (quantity: number) => MovementsService.create({
       type: MovementType.EXIT,
@@ -198,6 +217,25 @@ test("movement lot allocation is FEFO/FIFO, atomic on shortage, transferable and
       [company.id]
     )).rows[0].value;
     assert.equal(afterTransferValue, beforeTransferValue);
+
+    const stockSort = (desc: boolean) => JSON.stringify([{ id: "available", desc }]);
+    const stockPage = (page: number, desc = false) => StocksService.getAll(
+      stockSearchParamsCache.parse({ variantId: variant.id, page: String(page), perPage: "1", sort: stockSort(desc) }),
+      company.id
+    );
+    const firstPage = await stockPage(1);
+    const secondPage = await stockPage(2);
+    const tiedRows = [...firstPage.data, ...secondPage.data];
+    assert.equal(firstPage.pageCount, 2);
+    assert.deepEqual(tiedRows.map(({ available }) => available), [2, 2]);
+    assert.deepEqual(tiedRows.map(({ id }) => id), tiedRows.map(({ id }) => id).sort());
+
+    const source = tiedRows.find(({ warehouseId }) => warehouseId === origin.id);
+    assert.ok(source);
+    await client.query("update stock set reserved_quantity=$1 where id=$2", [source.quantity - 1, source.id]);
+    assert.equal((await stockPage(1)).data[0]?.warehouseId, origin.id);
+    assert.equal((await stockPage(1, true)).data[0]?.warehouseId, destination.id);
+    await client.query("update stock set reserved_quantity=0 where id=$1", [source.id]);
 
     const itemCountBeforeShortage = (await client.query("select count(*)::int count from movement_items where company_id=$1", [company.id])).rows[0].count;
     const balancesBeforeShortage = (await client.query("select coalesce(sum(current_quantity),0)::int quantity from lots where company_id=$1 and warehouse_id=$2", [company.id, origin.id])).rows[0].quantity;

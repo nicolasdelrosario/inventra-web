@@ -53,8 +53,8 @@ test("all-results export matches computed table column values", () => {
     1.25
   );
   assert.equal(
-    getExportValue("stocks", { quantity: 8, reservedQuantity: 3 }, "available"),
-    5
+    getExportValue("stocks", { quantity: 8, reservedQuantity: 3, available: 2 }, "available"),
+    2
   );
   assert.equal(
     getExportValue(

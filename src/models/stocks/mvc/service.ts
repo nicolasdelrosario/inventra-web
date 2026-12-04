@@ -44,30 +44,39 @@ const stockResponseColumns = {
   updatedAt: stock.updatedAt,
 };
 
+function selectTransferableQuantity() {
+  const unreserved = sql`greatest(coalesce(${stock.quantity}, 0) - coalesce(${stock.reservedQuantity}, 0), 0)`;
+  const lotsAvailable = db
+    .select({ quantity: sql`coalesce(sum(${lots.currentQuantity}), 0)` })
+    .from(lots)
+    .where(
+      and(
+        eq(lots.companyId, products.companyId),
+        eq(lots.productId, products.id),
+        eq(lots.variantId, productVariants.id),
+        eq(lots.warehouseId, warehouses.id),
+        eligibleLotBalance()
+      )
+    );
+
+  return sql`case
+    when ${products.id} is null or ${productVariants.id} is null or ${warehouses.id} is null then 0
+    when ${products.hasLots} then least(${unreserved}, (${lotsAvailable}))
+    else ${unreserved}
+  end`.mapWith(Number);
+}
+
 export abstract class StocksService {
   static async getBalance(location: StockLocation, companyId: string) {
     const { productId, variantId, warehouseId } = location;
     const quantity = sql<number>`coalesce(${stock.quantity}, 0)`;
     const reserved = sql<number>`coalesce(${stock.reservedQuantity}, 0)`;
-    const available = sql`greatest(${quantity} - ${reserved}, 0)`;
-    const lotsAvailable = db
-      .select({ quantity: sql`coalesce(sum(${lots.currentQuantity}), 0)` })
-      .from(lots)
-      .where(and(
-        eq(lots.companyId, companyId),
-        eq(lots.productId, productId),
-        eq(lots.variantId, variantId),
-        eq(lots.warehouseId, warehouseId),
-        eligibleLotBalance()
-      ));
-
     const [balance] = await db
       .select({
         quantity,
         reservedQuantity: reserved,
         hasLots: products.hasLots,
-        transferableQuantity: sql`case when ${products.hasLots}
-          then least(${available}, (${lotsAvailable})) else ${available} end`.mapWith(Number),
+        transferableQuantity: selectTransferableQuantity(),
       })
       .from(productVariants)
       .innerJoin(products, and(
@@ -128,17 +137,19 @@ export abstract class StocksService {
 
   static async getAll(input: GetStockSchema, companyId: string) {
     const offset = (input.page - 1) * input.perPage;
+    const available = selectTransferableQuantity().as("available");
+    const relatedColumns = {
+      productName: products.name,
+      productSku: products.sku,
+      variantName: productVariants.name,
+      warehouseName: warehouses.name,
+    };
 
     const advancedWhere = filterColumns({
       table: stock,
       filters: input.filters,
       joinOperator: input.joinOperator,
-      relatedColumns: {
-        productName: products.name,
-        productSku: products.sku,
-        variantName: productVariants.name,
-        warehouseName: warehouses.name,
-      },
+      relatedColumns,
     });
 
     const where = and(
@@ -192,22 +203,20 @@ export abstract class StocksService {
         : undefined
     );
 
-    const columns = getTableColumns(stock);
+    const sortColumns = {
+      ...getTableColumns(stock),
+      ...relatedColumns,
+      productId: products.name,
+      warehouseId: warehouses.name,
+      available,
+    };
 
     const orderBy =
       input.sort.length > 0
         ? input.sort
             .map((item) => {
-              const column =
-                (item.id as string) === "productId" ||
-                (item.id as string) === "productName"
-                  ? products.name
-                  : (item.id as string) === "warehouseId" ||
-                      (item.id as string) === "warehouseName"
-                    ? warehouses.name
-                    : columns[item.id as keyof typeof columns];
-
-              if (!column) return null;
+              if (!Object.hasOwn(sortColumns, item.id)) return null;
+              const column = sortColumns[item.id as keyof typeof sortColumns];
               return item.desc ? desc(column) : asc(column);
             })
             .filter((v) => v !== null)
@@ -217,10 +226,8 @@ export abstract class StocksService {
       const data = await tx
         .select({
           ...stockResponseColumns,
-          productName: products.name,
-          productSku: products.sku,
-          variantName: productVariants.name,
-          warehouseName: warehouses.name,
+          ...relatedColumns,
+          available,
         })
         .from(stock)
         .leftJoin(

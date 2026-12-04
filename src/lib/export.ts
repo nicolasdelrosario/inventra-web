@@ -87,8 +87,6 @@ export function getExportValue(
     (field === "costPriceCents" || field === "salePriceCents")
   )
     return centsToSoles(Number(row[field]));
-  if (resource === "stocks" && field === "available")
-    return Number(row.quantity) - Number(row.reservedQuantity);
   if (resource === "members" && field === "name")
     return `${row.name} ${row.paternalLastName} ${row.maternalLastName}`;
   return Object.hasOwn(row, field) ? row[field] : undefined;

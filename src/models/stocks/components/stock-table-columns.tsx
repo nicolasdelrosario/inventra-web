@@ -59,7 +59,7 @@ export function getStockTableColumns({
       id: "select",
       header: ({ table }) => (
         <Checkbox
-          aria-label="Select all"
+          aria-label="Seleccionar todas las filas de esta página"
           checked={
             table.getIsAllPageRowsSelected() ||
             (table.getIsSomePageRowsSelected() && "indeterminate")
@@ -69,7 +69,7 @@ export function getStockTableColumns({
       ),
       cell: ({ row }) => (
         <Checkbox
-          aria-label="Select row"
+          aria-label="Seleccionar fila de stock"
           checked={row.getIsSelected()}
           onCheckedChange={(v) => row.toggleSelected(!!v)}
         />
@@ -193,10 +193,13 @@ export function getStockTableColumns({
     },
 
     {
-      id: "available",
-      accessorFn: (row) => row.quantity - row.reservedQuantity,
+      accessorKey: "available",
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} label="Disponible" />
+        <DataTableColumnHeader
+          column={column}
+          label="Transferible"
+          aria-describedby="stock-transferable-help"
+        />
       ),
       cell: ({ cell }) => {
         const value = cell.getValue<number>();

@@ -1089,6 +1089,11 @@ test(
       assert.equal((await LotsService.getAll(lotsQuery, companyA.id)).data.some((lot) => lot.id === lotB.id), false);
       const stockQuery = await stockSearchParamsCache.parse({});
       assert.equal((await StocksService.getAll(stockQuery, companyA.id)).data.some((row) => row.id === stockB.id), false);
+      const [legacyStock] = (await StocksService.getAll(
+        stockSearchParamsCache.parse({ productId: productB.id, warehouseId: warehouseB.id }), companyA.id
+      )).data;
+      assert.equal(legacyStock?.id, crossStock.id);
+      assert.equal(legacyStock?.available, 0);
       const kardexQuery = await kardexSearchParamsCache.parse({});
       assert.equal((await KardexService.getAll(kardexQuery, companyA.id)).data.some((entry) => entry.id === kardexB.id), false);
 
