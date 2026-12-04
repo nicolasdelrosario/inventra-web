@@ -46,7 +46,8 @@ export function getMembersTableColumns({
       id: "select",
       header: ({ table }) => (
         <Checkbox
-          aria-label="Seleccionar todos"
+          aria-label="Seleccionar todas las filas de esta página"
+          disabled={table.getRowModel().rows.length === 0}
           className="translate-y-0.5"
           checked={
             table.getIsAllPageRowsSelected() ||

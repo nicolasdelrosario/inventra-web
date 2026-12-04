@@ -28,6 +28,7 @@ export function DataTable<TData>({
 }: DataTableProps<TData>) {
   const pageCount = table.getPageCount();
   const pageUnavailable = pageCount > 0 && table.getState().pagination.pageIndex >= pageCount;
+  const rows = table.getRowModel().rows;
 
   return (
     <div
@@ -60,8 +61,8 @@ export function DataTable<TData>({
             ))}
           </TableHeader>
           <TableBody>
-            {table.getRowModel().rows?.length ? (
-              table.getRowModel().rows.map((row) => (
+            {rows.length ? (
+              rows.map((row) => (
                 <TableRow
                   key={row.id}
                   data-state={row.getIsSelected() && "seleccionados"}
@@ -84,14 +85,14 @@ export function DataTable<TData>({
             ) : (
               <TableRow aria-hidden="true">
                 <TableCell
-                  colSpan={table.getAllColumns().length}
+                  colSpan={Math.max(1, table.getVisibleLeafColumns().length)}
                   className="h-24 text-center"
                 />
               </TableRow>
             )}
           </TableBody>
         </Table>
-        {!table.getRowModel().rows?.length && (
+        {rows.length === 0 && (
           <div className="pointer-events-none absolute inset-x-0 bottom-0 flex h-24 flex-col items-center justify-center gap-2 px-4 text-center text-sm text-muted-foreground">
             <p role="status">
               {pageUnavailable ? "Esta página ya no está disponible." : "Sin resultados."}
@@ -110,12 +111,12 @@ export function DataTable<TData>({
         )}
       </div>
       {!pageUnavailable && (
-        <div className="flex flex-col gap-2.5">
+        <>
           <DataTablePagination table={table} />
           {actionBar &&
             table.getFilteredSelectedRowModel().rows.length > 0 &&
             actionBar}
-        </div>
+        </>
       )}
     </div>
   );

@@ -56,7 +56,8 @@ export function getTagsTableColumns({ setRowAction }: Props): ColumnDef<Tag>[] {
 
       header: ({ table }) => (
         <Checkbox
-          aria-label="Seleccionar todas"
+          aria-label="Seleccionar todas las filas de esta página"
+          disabled={table.getRowModel().rows.length === 0}
           checked={
             table.getIsAllPageRowsSelected() ||
             (table.getIsSomePageRowsSelected() && "indeterminate")

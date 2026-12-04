@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 import type { Table } from "@tanstack/react-table";
@@ -11,25 +10,27 @@ import { DataTablePagination } from "../src/components/data-table/data-table-pag
 import { parseAsTablePage, parseAsTablePageSize } from "../src/lib/parsers";
 import { productsSearchParamsCache } from "../src/models/products/schemas";
 
-const dataTable = await readFile(
-  new URL("../src/components/data-table/data-table.tsx", import.meta.url),
-  "utf8"
-);
-
-test("empty state is independent of the horizontally scrolling table content", () => {
-  assert.match(dataTable, /role="status"[\s\S]*?Sin resultados\./);
+test("an empty table announces the result outside the scroll area and omits the footer", () => {
+  const table = {
+    getHeaderGroups: () => [],
+    getRowModel: () => ({ rows: [] }),
+    getAllColumns: () => [{ id: "name" }, { id: "sku" }, { id: "hidden" }],
+    getVisibleLeafColumns: () => [{ id: "name" }, { id: "sku" }],
+    getPageCount: () => 0,
+  } as unknown as Table<unknown>;
+  const markup = renderToStaticMarkup(createElement(DataTable, { table }));
   assert.match(
-    dataTable,
-    /<TableCell[\s\S]*?className="h-24 text-center"\s*\/>/
+    markup,
+    /aria-hidden="true"[\s\S]*?<td[^>]*colspan="2"[^>]*>[\s\S]*?<\/table>[\s\S]*?<p role="status">Sin resultados\.<\/p>/i
   );
-  assert.match(dataTable, /aria-hidden="true"/);
+  assert.doesNotMatch(markup, /Filas por página|Ir a la página siguiente|filas seleccionadas/);
 });
 
 test("pagination distinguishes zero pages from unknown and positive page counts", () => {
-  const renderPagination = (pageCount: number, pageIndex: number) => {
+  const renderPagination = (pageCount: number, pageIndex: number, selectedCount = 0) => {
     const table = {
-      getFilteredSelectedRowModel: () => ({ rows: [] }),
-      getFilteredRowModel: () => ({ rows: [] }),
+      getFilteredSelectedRowModel: () => ({ rows: Array(selectedCount) }),
+      getFilteredRowModel: () => ({ rows: Array(10) }),
       getState: () => ({ pagination: { pageIndex, pageSize: 10 } }),
       getPageCount: () => pageCount,
       getCanPreviousPage: () => pageIndex > 0,
@@ -50,19 +51,11 @@ test("pagination distinguishes zero pages from unknown and positive page counts"
       `<button(?=[^>]*aria-label="${label}")(?=[^>]*\\sdisabled(?:=|\\s|>))[^>]*>`
     ).test(markup);
 
-  const zeroPages = renderPagination(0, 3);
-  assert.match(zeroPages, /Página 0 de 0/);
-  for (const label of [
-    "Ir a la primera página",
-    "Ir a la página anterior",
-    "Ir a la página siguiente",
-    "Ir a la última página",
-  ]) {
-    assert.ok(isDisabled(zeroPages, label), `${label} debe estar deshabilitado`);
-  }
-
+  assert.equal(renderPagination(0, 3), "");
   assert.match(renderPagination(1, 0), /Página 1 de 1/);
   assert.match(renderPagination(4, 2), /Página 3 de 4/);
+  assert.doesNotMatch(renderPagination(1, 0), /filas seleccionadas/);
+  assert.match(renderPagination(1, 0, 2), /2 de 10 filas seleccionadas/);
 
   const unknownPages = renderPagination(-1, 2);
   assert.match(unknownPages, /Página 3 de —/);
@@ -75,7 +68,7 @@ test("a bookmarked page beyond the results shows a direct recovery action", () =
   const table = {
     getHeaderGroups: () => [],
     getRowModel: () => ({ rows: [] }),
-    getAllColumns: () => [{ id: "name" }],
+    getVisibleLeafColumns: () => [{ id: "name" }],
     getPageCount: () => 3,
     getState: () => ({ pagination: { pageIndex: 99, pageSize: 10 } }),
   } as unknown as Table<unknown>;

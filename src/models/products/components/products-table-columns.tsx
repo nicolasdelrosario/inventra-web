@@ -75,7 +75,8 @@ export function getProductsTableColumns({
       id: "select",
       header: ({ table }) => (
         <Checkbox
-          aria-label="Select all"
+          aria-label="Seleccionar todas las filas de esta página"
+          disabled={table.getRowModel().rows.length === 0}
           checked={
             table.getIsAllPageRowsSelected() ||
             (table.getIsSomePageRowsSelected() && "indeterminate")
@@ -85,7 +86,7 @@ export function getProductsTableColumns({
       ),
       cell: ({ row }) => (
         <Checkbox
-          aria-label="Select row"
+          aria-label="Seleccionar fila"
           checked={row.getIsSelected()}
           onCheckedChange={(v) => row.toggleSelected(!!v)}
         />

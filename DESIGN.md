@@ -164,6 +164,10 @@ Un fallo inesperado usa el mismo margen de la página, un encabezado anunciado y
 - **Muestra de inventario:** tarjeta con borde, radio amplio, filas separadas y la única sombra prominente del hero; identificar siempre el contenido como ejemplo.
 - **CTA:** bloque morado de esquinas amplias con texto claro y botón secundario.
 
+### Tablas sin resultados
+
+El aviso se mantiene centrado dentro del ancho visible de la tabla. Los filtros y las acciones disponibles quedan a la vista. El pie se muestra cuando hay páginas y el contador aparece al seleccionar filas visibles.
+
 ### FAQ
 
 - Acordeón de filas separadas por bordes; cada pregunta es un botón de ancho completo con `aria-expanded` y panel asociado.

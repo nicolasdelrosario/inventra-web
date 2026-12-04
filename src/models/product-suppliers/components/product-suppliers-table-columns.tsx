@@ -35,7 +35,8 @@ export function getProductSuppliersTableColumns({
       id: "select",
       header: ({ table }) => (
         <Checkbox
-          aria-label="Seleccionar todas las filas"
+          aria-label="Seleccionar todas las filas de esta página"
+          disabled={table.getRowModel().rows.length === 0}
           checked={
             table.getIsAllPageRowsSelected() ||
             (table.getIsSomePageRowsSelected() && "indeterminate")

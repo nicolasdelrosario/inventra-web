@@ -27,8 +27,12 @@ export function DataTablePagination<TData>({
   className,
   ...props
 }: DataTablePaginationProps<TData>) {
-  const { pageIndex, pageSize } = table.getState().pagination;
   const pageCount = table.getPageCount();
+  if (pageCount === 0) return null;
+
+  const { pageIndex, pageSize } = table.getState().pagination;
+  const selectedCount = table.getFilteredSelectedRowModel().rows.length;
+  const rowCount = table.getFilteredRowModel().rows.length;
   const sizes = pageSizeOptions.includes(pageSize)
     ? pageSizeOptions
     : [...pageSizeOptions, pageSize].sort((a, b) => a - b);
@@ -36,16 +40,17 @@ export function DataTablePagination<TData>({
   return (
     <div
       className={cn(
-        "flex w-full flex-col-reverse items-center justify-between gap-4 p-1 sm:flex-row sm:flex-wrap sm:gap-8",
+        "flex w-full flex-col-reverse items-center gap-4 p-1 sm:flex-row sm:flex-wrap sm:gap-8",
         className
       )}
       {...props}
     >
-      <div className="min-w-0 flex-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">
-        {table.getFilteredSelectedRowModel().rows.length} de{" "}
-        {table.getFilteredRowModel().rows.length} fila(s) seleccionada(s).
-      </div>
-      <div className="flex max-w-full flex-col-reverse items-center gap-4 sm:flex-row sm:flex-wrap sm:gap-6 lg:gap-8">
+      {selectedCount > 0 && (
+        <div className="min-w-0 flex-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">
+          {selectedCount} de {rowCount} {rowCount === 1 ? "fila seleccionada" : "filas seleccionadas"}.
+        </div>
+      )}
+      <div className="flex max-w-full flex-col-reverse items-center gap-4 sm:ml-auto sm:flex-row sm:flex-wrap sm:gap-6 lg:gap-8">
         <div className="flex min-w-0 max-w-full flex-wrap items-center justify-center gap-x-2">
           <p className="text-center text-sm font-medium [overflow-wrap:anywhere]">
             Filas por página
@@ -72,13 +77,7 @@ export function DataTablePagination<TData>({
           </Select>
         </div>
         <div aria-live="polite" className="max-w-full text-center text-sm font-medium [overflow-wrap:anywhere]">
-          {pageCount === 0 ? (
-            "Página 0 de 0"
-          ) : (
-            <>
-              Página {pageIndex + 1} de {pageCount === -1 ? "—" : pageCount}
-            </>
-          )}
+          Página {pageIndex + 1} de {pageCount === -1 ? "—" : pageCount}
         </div>
         <div className="flex flex-wrap items-center justify-center gap-2">
           <Button
@@ -87,7 +86,7 @@ export function DataTablePagination<TData>({
             size="icon"
             className="hidden size-8 lg:flex"
             onClick={() => table.setPageIndex(0)}
-            disabled={pageCount === 0 || !table.getCanPreviousPage()}
+            disabled={!table.getCanPreviousPage()}
           >
             <ChevronsLeft />
           </Button>
@@ -97,7 +96,7 @@ export function DataTablePagination<TData>({
             size="icon"
             className="size-8"
             onClick={() => table.previousPage()}
-            disabled={pageCount === 0 || !table.getCanPreviousPage()}
+            disabled={!table.getCanPreviousPage()}
           >
             <ChevronLeft />
           </Button>
@@ -107,7 +106,7 @@ export function DataTablePagination<TData>({
             size="icon"
             className="size-8"
             onClick={() => table.nextPage()}
-            disabled={pageCount === 0 || !table.getCanNextPage()}
+            disabled={!table.getCanNextPage()}
           >
             <ChevronRight />
           </Button>
