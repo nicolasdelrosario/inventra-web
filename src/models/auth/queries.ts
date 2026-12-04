@@ -45,7 +45,7 @@ export function useLogin(returnTo?: string) {
       } else if (data.companiesCount === 0) {
         router.push(Routes.createCompany.path);
       } else if (data.companiesCount === 1) {
-        router.push(Routes.users.path);
+        router.push(Routes.dashboard.path);
       } else {
         router.push(Routes.selectWorkspace.path);
       }
