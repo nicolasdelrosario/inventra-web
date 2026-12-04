@@ -1,23 +1,25 @@
 import Link from "next/link";
 
+import { Routes } from "@/core/routes";
 import { MarkAlertReadButton } from "@/models/inventory-alerts/components/mark-alert-read-button";
-import { InventoryAlertsService } from "@/models/inventory-alerts/mvc/service";
+import type { InventoryAlertsService } from "@/models/inventory-alerts/mvc/service";
 import { formatLotDate } from "@/models/lots/calendar";
 
 type Alerts = Awaited<ReturnType<typeof InventoryAlertsService.list>>;
 
 function getAlertText(alert: Alerts[number]) {
   if (alert.type === "stock_low") {
-    return `Stock bajo: ${alert.quantity ?? 0} disponibles; mínimo ${alert.minStock ?? 0}.`;
+    return `Stock bajo. ${alert.quantity ?? 0} en existencias (mínimo ${alert.minStock ?? 0}).`;
   }
 
-  const date = formatLotDate(alert.expirationDate) || "sin fecha";
-  return alert.type === "lot_expired"
-    ? `Lote ${alert.lotNumber} vencido el ${date} (${alert.quantity} unidades).`
-    : `Lote ${alert.lotNumber} vence el ${date} (${alert.quantity} unidades).`;
+  const date = formatLotDate(alert.expirationDate);
+  const verb = alert.type === "lot_expired" ? "venció" : "vence";
+  const units = alert.quantity === 1 ? "unidad" : "unidades";
+  const expiry = date ? `${verb} el ${date}` : "sin fecha de vencimiento";
+  return `${expiry} (${alert.quantity} ${units}).`;
 }
 
-export async function InventoryAlertList({ alerts }: { alerts: Alerts }) {
+export function InventoryAlertList({ alerts }: { alerts: Alerts }) {
   return (
     <div className="grid gap-3">
       {alerts.map((alert) => (
@@ -25,18 +27,28 @@ export async function InventoryAlertList({ alerts }: { alerts: Alerts }) {
           key={alert.id}
           className="flex flex-wrap items-center justify-between gap-4 rounded-lg border p-4"
         >
-          <div className="grid gap-1">
-            <Link
-              href={
-                alert.lotId
-                  ? "/dashboard/almacenes/lotes"
-                  : `/dashboard/inventario/productos/${alert.productId}`
-              }
-              className="font-medium underline-offset-4 hover:underline"
-            >
-              {alert.productName}
-            </Link>
+          <div className="min-w-0 flex-1 basis-52 space-y-1 wrap-anywhere">
+            {alert.lotId ? (
+              <p className="font-medium">{alert.productName}</p>
+            ) : (
+              <Link
+                href={`${Routes.products.path}/${alert.productId}`}
+                className="font-medium underline-offset-4 hover:underline"
+              >
+                {alert.productName}
+              </Link>
+            )}
             <p className="text-sm text-muted-foreground">
+              {alert.lotId && (
+                <>
+                  <Link
+                    href={{ pathname: Routes.batches.path, query: { lotId: alert.lotId } }}
+                    className="font-medium text-foreground underline decoration-muted-foreground underline-offset-4 hover:decoration-current"
+                  >
+                    Lote {alert.lotNumber}
+                  </Link>{" "}
+                </>
+              )}
               {getAlertText(alert)}
             </p>
             {alert.warehouseName && (

@@ -13,6 +13,7 @@ import {
 
 import { ServiceError } from "@/core/errors";
 import { filterColumns, parseNumericFilter } from "@/lib/filter-columns";
+import { idParamsSchema } from "@/lib/schemas";
 import {
   CreateLotSchema,
   GetLotsSchema,
@@ -34,7 +35,16 @@ export abstract class LotsService {
   }
 
   static async getAll(input: GetLotsSchema, companyId: string) {
+    const selectedLot = input.lotId === null
+      ? undefined
+      : idParamsSchema.safeParse({ id: input.lotId });
+    if (selectedLot && !selectedLot.success) return { data: [], pageCount: 0 };
+
     const offset = (input.page - 1) * input.perPage;
+    const scope = and(
+      eq(lots.companyId, companyId),
+      selectedLot ? eq(lots.id, selectedLot.data.id) : undefined
+    );
 
     const advancedTable =
       input.filterFlag === "advancedFilters" ||
@@ -52,9 +62,9 @@ export abstract class LotsService {
     });
 
     const where = advancedTable
-      ? and(eq(lots.companyId, companyId), advancedWhere)
+      ? and(scope, advancedWhere)
       : and(
-          eq(lots.companyId, companyId),
+          scope,
 
           input.lotNumber
             ? ilike(lots.lotNumber, `%${input.lotNumber}%`)

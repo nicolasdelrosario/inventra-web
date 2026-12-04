@@ -1,8 +1,11 @@
+import Link from "next/link";
 import { Suspense } from "react";
 
 import { FeatureFlagsProvider } from "@/app/(protected)/dashboard/components/providers/feature-flags-provider";
 import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 import { Shell } from "@/components/shell";
+import { Button } from "@/components/ui/button";
+import { Routes } from "@/core/routes";
 import { verifySession } from "@/lib/dal";
 import { getValidFilters } from "@/lib/data-table";
 import { Permission } from "@/lib/rbac/permissions";
@@ -56,11 +59,21 @@ async function LotsTableToggle({ searchParams }: Props) {
   ]);
 
   return (
-    <LotsTable
-      promises={promises}
-      canCreate={hasPermission(session.role, Permission.CREATE_BATCH)}
-      canUpdate={hasPermission(session.role, Permission.UPDATE_BATCH)}
-      canDelete={hasPermission(session.role, Permission.DELETE_BATCH)}
-    />
+    <>
+      {search.lotId !== null && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3">
+          <p className="text-sm font-medium">Vista filtrada por lote</p>
+          <Button asChild size="sm" variant="outline">
+            <Link href={Routes.batches.path}>Ver todos los lotes</Link>
+          </Button>
+        </div>
+      )}
+      <LotsTable
+        promises={promises}
+        canCreate={hasPermission(session.role, Permission.CREATE_BATCH)}
+        canUpdate={hasPermission(session.role, Permission.UPDATE_BATCH)}
+        canDelete={hasPermission(session.role, Permission.DELETE_BATCH)}
+      />
+    </>
   );
 }

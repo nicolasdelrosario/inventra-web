@@ -209,6 +209,32 @@ test(
         .returning();
       if (!expiringLot) throw new Error("Failed to create expiry fixture");
 
+      await db.insert(schema.lots).values({
+        companyId: company.id,
+        productId: product.id,
+        variantId: variant.id,
+        warehouseId: warehouseB.id,
+        lotNumber: expiringLot.lotNumber,
+        initialQuantity: 0,
+        currentQuantity: 0,
+      });
+      const [{ lotsSearchParamsCache }, { LotsService }] = await Promise.all([
+        import("../src/models/lots/schemas"),
+        import("../src/models/lots/mvc/service"),
+      ]);
+      for (const filterFlag of [undefined, "advancedFilters", "commandFilters"]) {
+        const search = lotsSearchParamsCache.parse({ lotId: expiringLot.id, filterFlag, perPage: "1" });
+        const match = await LotsService.getAll(search, company.id);
+        assert.deepEqual(match.data.map((lot) => lot.id), [expiringLot.id]);
+        assert.equal(match.pageCount, 1);
+      }
+      for (const lotId of ["invalid-lot", randomUUID()]) {
+        const search = lotsSearchParamsCache.parse({ lotId });
+        assert.deepEqual(await LotsService.getAll(search, company.id), { data: [], pageCount: 0 });
+      }
+      const foreignLot = lotsSearchParamsCache.parse({ lotId: expiringLot.id });
+      assert.deepEqual(await LotsService.getAll(foreignLot, otherCompany.id), { data: [], pageCount: 0 });
+
       const alerts = await InventoryAlertsService.list(
         company.id,
         users[0]!.id
