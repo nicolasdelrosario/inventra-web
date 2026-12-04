@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
+import { setTimeout as wait } from "node:timers/promises";
 
 import { ServiceError } from "../src/core/errors";
+import { prepareTestSchema } from "./helpers/postgres-schema";
 
 const databaseUrl = process.env.TEST_CUSTOM_FIELDS_DATABASE_URL;
 
@@ -15,18 +17,20 @@ test("custom fields tenant, type, restrict and concurrent-delete constraints", {
   assert.equal(process.env.INTEGRATION_ALLOW_SCHEMA_RESET, "1");
   const { Client } = await import("pg");
   const first = new Client({ connectionString: databaseUrl });
-  const second = new Client({ connectionString: databaseUrl });
-  await Promise.all([first.connect(), second.connect()]);
   const companyA = randomUUID();
   const companyB = randomUUID();
   const product = randomUUID();
   const secondProduct = randomUUID();
   const foreignProduct = randomUUID();
+  let appDb: { $client: { end: () => Promise<void> } } | undefined;
+  let fixturesCreated = false;
   try {
-    await first.query("delete from product_custom_field_values");
-    await first.query("delete from product_custom_field_definitions");
-    await first.query("delete from companies");
+    await first.connect();
+    await prepareTestSchema(first, databaseUrl!, [
+      "companies", "products", "product_custom_field_definitions", "product_custom_field_values",
+    ]);
     await first.query("insert into companies (id,name,country) values ($1,'A','PE'),($2,'B','PE')", [companyA, companyB]);
+    fixturesCreated = true;
     await first.query("insert into products (id,company_id,sku,name) values ($1,$2,'SKU-A','A'),($3,$4,'SKU-B','B'),($5,$2,'SKU-C','C')", [product, companyA, foreignProduct, companyB, secondProduct]);
     const defs = new Map<string, string>();
     for (const fieldType of ["text", "number", "date", "boolean"]) {
@@ -50,6 +54,7 @@ test("custom fields tenant, type, restrict and concurrent-delete constraints", {
         import("../src/models/products/schemas"),
         import("../src/server/db"),
       ]);
+    appDb = db;
     const validValues = { [defs.get("text")!]: "", [defs.get("number")!]: 0, [defs.get("date")!]: "2024-02-29", [defs.get("boolean")!]: false };
     await db.transaction((tx) => CustomFieldsService.saveProductValues(tx, product, companyA, validValues));
     await db.transaction((tx) => CustomFieldsService.saveProductValues(tx, secondProduct, companyA, { [defs.get("number")!]: 12 }));
@@ -87,18 +92,36 @@ test("custom fields tenant, type, restrict and concurrent-delete constraints", {
     await first.query("insert into product_custom_field_definitions (id,company_id,name,field_type) values ($1,$2,'race','text')", [raceDefinition, companyA]);
     await first.query("begin");
     await first.query("delete from product_custom_field_definitions where id=$1", [raceDefinition]);
-    const racingSave = db.transaction((tx) => CustomFieldsService.saveProductValues(tx, product, companyA, { [raceDefinition]: "race" }));
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    const waiting = await first.query<{ count: number }>("select count(*)::int as count from pg_stat_activity where datname=current_database() and wait_event_type='Lock'");
-    assert.ok(waiting.rows[0]!.count > 0, "saveProductValues must wait on the deleting definition FK");
+    const outcome = db.transaction((tx) =>
+      CustomFieldsService.saveProductValues(tx, product, companyA, { [raceDefinition]: "race" })
+    ).then(() => undefined, (error: unknown) => error);
+    const deadline = Date.now() + 5_000;
+    let blocked = false;
+    while (!blocked && Date.now() < deadline) {
+      const waiting = await first.query<{ blocked: boolean }>(`
+        select exists (
+          select 1 from pg_stat_activity
+          where datname = current_database() and pg_backend_pid() = any(pg_blocking_pids(pid))
+        ) as blocked
+      `);
+      blocked = waiting.rows[0]!.blocked;
+      if (!blocked) await wait(20);
+    }
     await first.query("commit");
-    await assert.rejects(racingSave, (error) => error instanceof ServiceError && error.message.includes("vuelve a intentarlo"));
+    const error = await outcome;
+    assert.ok(blocked, "saveProductValues must wait on the deleting definition FK");
+    assert.ok(error instanceof ServiceError && error.message.includes("vuelve a intentarlo"));
     assert.equal((await first.query("select count(*)::int as count from product_custom_field_values where definition_id=$1", [raceDefinition])).rows[0].count, 0);
   } finally {
-    await Promise.allSettled([first.query("rollback"), second.query("rollback")]);
-    await first.query("delete from product_custom_field_values where company_id = any($1::uuid[])", [[companyA, companyB]]);
-    await first.query("delete from product_custom_field_definitions where company_id = any($1::uuid[])", [[companyA, companyB]]);
-    await first.query("delete from companies where id = any($1::uuid[])", [[companyA, companyB]]);
-    await Promise.all([first.end(), second.end()]);
+    try {
+      if (fixturesCreated) {
+        await first.query("rollback");
+        await first.query("delete from product_custom_field_values where company_id = any($1::uuid[])", [[companyA, companyB]]);
+        await first.query("delete from product_custom_field_definitions where company_id = any($1::uuid[])", [[companyA, companyB]]);
+        await first.query("delete from companies where id = any($1::uuid[])", [[companyA, companyB]]);
+      }
+    } finally {
+      await Promise.all([first.end(), appDb?.$client.end()]);
+    }
   }
 });
