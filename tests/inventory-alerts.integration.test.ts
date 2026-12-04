@@ -235,6 +235,40 @@ test(
       const foreignLot = lotsSearchParamsCache.parse({ lotId: expiringLot.id });
       assert.deepEqual(await LotsService.getAll(foreignLot, otherCompany.id), { data: [], pageCount: 0 });
 
+      const nextDay = new Date(expirationDate);
+      nextDay.setUTCDate(nextDay.getUTCDate() + 1);
+      const [lateLot, tomorrowLot] = await db.insert(schema.lots).values([
+        {
+          companyId: company.id, productId: product.id, variantId: variant.id,
+          warehouseId: warehouseA.id, lotNumber: `late-${marker}`,
+          expirationDate: new Date(nextDay.getTime() - 1),
+          initialQuantity: 0, currentQuantity: 0,
+        },
+        {
+          companyId: company.id, productId: product.id, variantId: variant.id,
+          warehouseId: warehouseA.id, lotNumber: `tomorrow-${marker}`,
+          expirationDate: nextDay, initialQuantity: 0, currentQuantity: 0,
+        },
+      ]).returning({ id: schema.lots.id });
+      const dayKey = String(expirationDate.getTime());
+      const limaMidnight = String(expirationDate.getTime() + 5 * 60 * 60 * 1000);
+      const expectedLots = [expiringLot.id, lateLot!.id].sort();
+      for (const key of [dayKey, limaMidnight]) {
+        const range = lotsSearchParamsCache.parse({ expirationDate: `${key},${key}` });
+        const result = await LotsService.getAll(range, company.id);
+        assert.deepEqual(result.data.map((lot) => lot.id).sort(), expectedLots);
+      }
+      for (const filterFlag of ["advancedFilters", "commandFilters"]) {
+        for (const [operator, expected] of [
+          ["eq", expectedLots], ["lt", []], ["gt", [tomorrowLot!.id]],
+        ] as const) {
+          const filters = [{ id: "expirationDate", variant: "dateRange", operator, value: dayKey, filterId: "date-test" }];
+          const search = lotsSearchParamsCache.parse({ filterFlag, filters: JSON.stringify(filters) });
+          const result = await LotsService.getAll(search, company.id);
+          assert.deepEqual(result.data.map((lot) => lot.id).sort(), expected);
+        }
+      }
+
       const alerts = await InventoryAlertsService.list(
         company.id,
         users[0]!.id

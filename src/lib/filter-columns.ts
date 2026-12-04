@@ -47,14 +47,14 @@ export function filterColumns<T extends Table>({
   table: T;
   filters: ExtendedColumnFilter<T>[];
   joinOperator: JoinOperator;
-  resolveFilter?: (filter: ExtendedColumnFilter<T>) => SQL | undefined;
+  resolveFilter?: (filter: ExtendedColumnFilter<T>) => SQL | null | undefined;
   relatedColumns?: Record<string, AnyColumn>;
 }): SQL | undefined {
   const joinFn = joinOperator === "and" ? and : or;
 
   const conditions = filters.map((filter) => {
     const resolved = resolveFilter?.(filter);
-    if (resolved) return resolved;
+    if (resolved !== undefined) return resolved ?? undefined;
     const column =
       relatedColumns && Object.hasOwn(relatedColumns, filter.id)
         ? relatedColumns[filter.id]!

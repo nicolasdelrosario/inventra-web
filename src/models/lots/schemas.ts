@@ -1,7 +1,6 @@
 import {
   createSearchParamsCache,
   parseAsArrayOf,
-  parseAsInteger,
   parseAsString,
   parseAsStringEnum,
 } from "nuqs/server";
@@ -30,8 +29,8 @@ export const lotsSearchParamsCache = createSearchParamsCache({
   ]),
   lotId: parseAsString,
   lotNumber: parseAsString.withDefault(""),
-  manufactureDate: parseAsArrayOf(parseAsInteger).withDefault([]),
-  expirationDate: parseAsArrayOf(parseAsInteger).withDefault([]),
+  manufactureDate: parseAsArrayOf(parseAsString).withDefault([]),
+  expirationDate: parseAsArrayOf(parseAsString).withDefault([]),
   initialQuantity: parseAsArrayOf(parseAsString).withDefault([]),
   currentQuantity: parseAsArrayOf(parseAsString).withDefault([]),
   // advanced filters

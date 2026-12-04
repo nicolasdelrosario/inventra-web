@@ -14,6 +14,7 @@ import {
 import { ServiceError } from "@/core/errors";
 import { filterColumns, parseNumericFilter } from "@/lib/filter-columns";
 import { idParamsSchema } from "@/lib/schemas";
+import { filterLotDate } from "@/models/lots/date-filters";
 import {
   CreateLotSchema,
   GetLotsSchema,
@@ -54,6 +55,11 @@ export abstract class LotsService {
       table: lots,
       filters: input.filters,
       joinOperator: input.joinOperator,
+      resolveFilter: (filter) => {
+        if (filter.id === "manufactureDate" || filter.id === "expirationDate") {
+          return filterLotDate(lots[filter.id], filter.operator, filter.value) ?? null;
+        }
+      },
       relatedColumns: {
         productName: products.name,
         variantName: productVariants.name,
@@ -70,33 +76,8 @@ export abstract class LotsService {
             ? ilike(lots.lotNumber, `%${input.lotNumber}%`)
             : undefined,
 
-          input.manufactureDate.length > 0
-            ? and(
-                input.manufactureDate[0]
-                  ? gte(
-                      lots.manufactureDate,
-                      new Date(input.manufactureDate[0])
-                    )
-                  : undefined,
-                input.manufactureDate[1]
-                  ? lte(
-                      lots.manufactureDate,
-                      new Date(input.manufactureDate[1])
-                    )
-                  : undefined
-              )
-            : undefined,
-
-          input.expirationDate.length > 0
-            ? and(
-                input.expirationDate[0]
-                  ? gte(lots.expirationDate, new Date(input.expirationDate[0]))
-                  : undefined,
-                input.expirationDate[1]
-                  ? lte(lots.expirationDate, new Date(input.expirationDate[1]))
-                  : undefined
-              )
-            : undefined,
+          filterLotDate(lots.manufactureDate, "isBetween", input.manufactureDate),
+          filterLotDate(lots.expirationDate, "isBetween", input.expirationDate),
 
           input.initialQuantity.length > 0
             ? and(

@@ -14,19 +14,12 @@ import {
 } from "@/components/ui/popover";
 import { Separator } from "@/components/ui/separator";
 import { formatDate } from "@/lib/format";
+import { parseTableFilterDate, serializeTableFilterDate } from "@/lib/table-filter-date";
 
 type DateSelection = Date[] | DateRange;
 
 function getIsDateRange(value: DateSelection): value is DateRange {
   return value && typeof value === "object" && !Array.isArray(value);
-}
-
-function parseAsDate(timestamp: number | string | undefined): Date | undefined {
-  if (!timestamp) return undefined;
-  const numericTimestamp =
-    typeof timestamp === "string" ? Number(timestamp) : timestamp;
-  const date = new Date(numericTimestamp);
-  return !Number.isNaN(date.getTime()) ? date : undefined;
 }
 
 function parseColumnFilterValue(value: unknown) {
@@ -62,6 +55,7 @@ export function DataTableDateFilter<TData>({
   multiple,
 }: DataTableDateFilterProps<TData>) {
   const columnFilterValue = column.getFilterValue();
+  const calendarDate = column.columnDef.meta?.calendarDate;
 
   const selectedDates = React.useMemo<DateSelection>(() => {
     if (!columnFilterValue) {
@@ -71,15 +65,15 @@ export function DataTableDateFilter<TData>({
     if (multiple) {
       const timestamps = parseColumnFilterValue(columnFilterValue);
       return {
-        from: parseAsDate(timestamps[0]),
-        to: parseAsDate(timestamps[1]),
+        from: parseTableFilterDate(timestamps[0], calendarDate),
+        to: parseTableFilterDate(timestamps[1], calendarDate),
       };
     }
 
     const timestamps = parseColumnFilterValue(columnFilterValue);
-    const date = parseAsDate(timestamps[0]);
+    const date = parseTableFilterDate(timestamps[0], calendarDate);
     return date ? [date] : [];
-  }, [columnFilterValue, multiple]);
+  }, [calendarDate, columnFilterValue, multiple]);
 
   const onSelect = React.useCallback(
     (date: Date | DateRange | undefined) => {
@@ -89,14 +83,16 @@ export function DataTableDateFilter<TData>({
       }
 
       if (multiple && !("getTime" in date)) {
-        const from = date.from?.getTime();
-        const to = date.to?.getTime();
-        column.setFilterValue(from || to ? [from, to] : undefined);
+        const from = serializeTableFilterDate(date.from, calendarDate);
+        const to = serializeTableFilterDate(date.to, calendarDate);
+        column.setFilterValue(from !== undefined || to !== undefined
+          ? [String(from ?? ""), String(to ?? "")]
+          : undefined);
       } else if (!multiple && "getTime" in date) {
-        column.setFilterValue(date.getTime());
+        column.setFilterValue(serializeTableFilterDate(date, calendarDate));
       }
     },
-    [column, multiple]
+    [calendarDate, column, multiple]
   );
 
   const onReset = React.useCallback(
