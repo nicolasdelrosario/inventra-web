@@ -21,6 +21,7 @@ import { useTransferStockForm } from "@/models/stocks/forms";
 import type { StocksService } from "@/models/stocks/mvc/service";
 import { useTransferStock } from "@/models/stocks/queries";
 import type { TransferStockSchema } from "@/models/stocks/schemas";
+import { InactiveWarehouseDestinationError } from "@/models/warehouses/destination-conflict";
 
 type Stocks = Awaited<ReturnType<typeof StocksService.getAll>>;
 type Stock = Stocks["data"][number];
@@ -30,7 +31,10 @@ type Props = React.ComponentPropsWithRef<typeof Sheet> & {
 };
 
 export function TransferStockSheet({ stock, ...props }: Props) {
-  const { mutateAsync, isPending, error, reset } = useTransferStock();
+  const { mutateAsync, isPending, error, reset, variables } = useTransferStock();
+  const rejectedWarehouseId = error instanceof InactiveWarehouseDestinationError
+    ? variables?.toWarehouseId
+    : undefined;
   const router = useRouter();
 
   const form = useTransferStockForm({
@@ -73,10 +77,10 @@ export function TransferStockSheet({ stock, ...props }: Props) {
             Consulta el saldo de origen antes de mover unidades.
           </SheetDescription>
         </SheetHeader>
-        <TransferStockForm form={form} isPending={isPending} onResetError={reset}>
+        <TransferStockForm form={form} isPending={isPending} onResetError={reset} rejectedWarehouseId={rejectedWarehouseId}>
           {(canSubmit) => (
             <>
-              <FieldError>{error?.message}</FieldError>
+              <FieldError>{rejectedWarehouseId ? undefined : error?.message}</FieldError>
               <SheetFooter className="gap-2 pt-2 sm:space-x-0">
                 <SheetClose asChild>
                   <Button type="button" variant="outline" disabled={isPending}>

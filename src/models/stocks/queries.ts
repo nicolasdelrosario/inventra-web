@@ -7,6 +7,7 @@ import {
   StockLocation,
   TransferStockSchema,
 } from "@/models/stocks/schemas";
+import { getInactiveWarehouseDestinationError } from "@/models/warehouses/destination-conflict";
 
 function stockBalanceKey(location: StockLocation) {
   const { productId, variantId, warehouseId } = location;
@@ -67,7 +68,7 @@ export function useTransferStock() {
       const res = await api.v1.stocks.transfer.post(data);
 
       if (res.error) {
-        throw new Error(
+        throw getInactiveWarehouseDestinationError(res.error) ?? new Error(
           getApiErrorMessage(res.error, "Error al transferir stock")
         );
       }
@@ -75,8 +76,11 @@ export function useTransferStock() {
       return res.data;
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["stocks"] }),
-    onError: (_error, { productId, variantId, fromWarehouseId }) => queryClient.invalidateQueries({
-      queryKey: stockBalanceKey({ productId, variantId, warehouseId: fromWarehouseId }),
-    }),
+    onError: (_error, { productId, variantId, fromWarehouseId }) => {
+      void queryClient.invalidateQueries({ queryKey: ["warehouses"] });
+      return queryClient.invalidateQueries({
+        queryKey: stockBalanceKey({ productId, variantId, warehouseId: fromWarehouseId }),
+      });
+    },
   });
 }

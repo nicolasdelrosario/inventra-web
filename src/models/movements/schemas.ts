@@ -66,12 +66,14 @@ export const createMovementSchema = z
 
     warehouseOriginId: z
       .uuid()
+      .toLowerCase()
       .nullable()
       .optional()
       .meta({ description: "ID del almacén de origen" }),
 
     warehouseDestinationId: z
       .uuid()
+      .toLowerCase()
       .nullable()
       .optional()
       .meta({ description: "ID del almacén de destino" }),

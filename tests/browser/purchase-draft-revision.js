@@ -12,9 +12,11 @@ async (page) => {
   };
   if (!(await api("/auth/me")).isDemo) throw new Error("La prueba requiere una demo temporal");
 
-  const [[supplier], [warehouse], [variant]] = await Promise.all([
+  const [[supplier], warehouses, [variant]] = await Promise.all([
     api("/suppliers"), api("/warehouses"), api("/purchase-orders/variant-options"),
   ]);
+  const warehouse = warehouses.find(({ isActive }) => isActive);
+  if (!warehouse) throw new Error("La prueba requiere un almacén activo");
   const input = {
     supplierId: supplier.id, warehouseId: warehouse.id,
     items: [{ productId: variant.productId, variantId: variant.id, orderedQuantity: 1, unitCostCents: 1234 }],

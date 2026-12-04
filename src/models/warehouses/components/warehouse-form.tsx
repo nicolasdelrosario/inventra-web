@@ -28,6 +28,7 @@ type Props = {
 
 export function WarehouseForm({ form, children }: Props) {
   const { data: members } = useMembers();
+  const activeId = React.useId();
 
   return (
     <form
@@ -163,12 +164,15 @@ export function WarehouseForm({ form, children }: Props) {
           {(field) => (
             <Field className="flex flex-row items-center justify-between rounded-lg border p-3">
               <div className="space-y-0.5">
-                <FieldLabel>Almacén activo</FieldLabel>
-                <FieldDescription>
-                  Los almacenes inactivos no aparecen en el inventario
+                <FieldLabel htmlFor={activeId}>Almacén activo</FieldLabel>
+                <FieldDescription id={`${activeId}-help`}>
+                  Al desactivarlo, deja de estar disponible como destino de nuevas entradas,
+                  transferencias y órdenes de compra. Puedes retirar stock y recibir órdenes ya enviadas.
                 </FieldDescription>
               </div>
               <Switch
+                id={activeId}
+                aria-describedby={`${activeId}-help`}
                 checked={field.state.value}
                 onCheckedChange={field.handleChange}
               />

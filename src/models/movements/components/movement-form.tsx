@@ -39,11 +39,13 @@ import { type MovementReferenceConflictError, useMovementLotOptions } from "@/mo
 import { useProductVariantsOptions } from "@/models/product-variants/queries";
 import { useProductOptions } from "@/models/products/queries";
 import { useStockBalance } from "@/models/stocks/queries";
+import { inactiveWarehouseDestinationMessage } from "@/models/warehouses/destination-conflict";
 import { useWarehouses } from "@/models/warehouses/queries";
 
 type Props = {
   form: MovementForm;
   referenceError?: MovementReferenceConflictError;
+  rejectedWarehouseId?: string;
   children: React.ReactNode;
 };
 
@@ -373,8 +375,9 @@ function MovementItem({
   );
 }
 
-export function MovementForm({ form, referenceError, children }: Props) {
+export function MovementForm({ form, referenceError, rejectedWarehouseId, children }: Props) {
   const referenceInput = React.useRef<HTMLInputElement>(null);
+  const destinationInput = React.useRef<HTMLButtonElement>(null);
   React.useEffect(() => {
     if (referenceError && referenceError.referenceNumber === form.getFieldValue("referenceNumber")) {
       referenceInput.current?.focus();
@@ -389,8 +392,19 @@ export function MovementForm({ form, referenceError, children }: Props) {
     form.store,
     (s) => s.values.warehouseDestinationId
   );
+  const inactiveDestination = warehouses?.some(
+    (warehouse) => warehouse.id === destinationId && !warehouse.isActive
+  );
+  const destinationError = inactiveDestination || (rejectedWarehouseId && destinationId === rejectedWarehouseId)
+    ? inactiveWarehouseDestinationMessage
+    : undefined;
+  React.useEffect(() => {
+    if (rejectedWarehouseId && destinationId === rejectedWarehouseId) {
+      destinationInput.current?.focus();
+    }
+  }, [destinationId, rejectedWarehouseId]);
   const warehouseId =
-    (type === MovementType.ENTRY ? destinationId : originId) ?? "";
+    (type === MovementType.ENTRY ? (inactiveDestination ? "" : destinationId) : originId) ?? "";
   const warehouseName = warehouses?.find((warehouse) => warehouse.id === warehouseId)?.name;
 
   function clearLots() {
@@ -403,13 +417,13 @@ export function MovementForm({ form, referenceError, children }: Props) {
         e.preventDefault();
         e.stopPropagation();
         const { ownerDocument } = e.currentTarget;
-        await form.handleSubmit();
+        if (!inactiveDestination) await form.handleSubmit();
 
         const warehouseFields = [
           "warehouseOriginId",
           "warehouseDestinationId",
         ] as const;
-        const invalidWarehouse = warehouseFields.find(
+        const invalidWarehouse = inactiveDestination ? "warehouseDestinationId" : warehouseFields.find(
           (name) => form.getFieldMeta(name)?.isValid === false
         );
         if (invalidWarehouse) {
@@ -544,6 +558,7 @@ export function MovementForm({ form, referenceError, children }: Props) {
                         }
                       >
                         {warehouse.name}
+                        {!warehouse.isActive && " · Inactivo"}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -561,7 +576,7 @@ export function MovementForm({ form, referenceError, children }: Props) {
         {(type === MovementType.ENTRY || type === MovementType.TRANSFER) && (
           <form.Field name="warehouseDestinationId">
             {(field) => (
-              <Field data-invalid={!field.state.meta.isValid}>
+              <Field data-invalid={Boolean(destinationError) || !field.state.meta.isValid}>
                 <FieldLabel htmlFor={field.name}>Almacén destino</FieldLabel>
 
                 <Select
@@ -573,9 +588,10 @@ export function MovementForm({ form, referenceError, children }: Props) {
                 >
                   <SelectTrigger
                     id={field.name}
-                    aria-invalid={!field.state.meta.isValid}
+                    ref={destinationInput}
+                    aria-invalid={Boolean(destinationError) || !field.state.meta.isValid}
                     aria-describedby={
-                      field.state.meta.isValid ? undefined : `${field.name}-error`
+                      field.state.meta.isValid && !destinationError ? undefined : `${field.name}-error`
                     }
                   >
                     <SelectValue placeholder="Seleccionar almacén" />
@@ -587,10 +603,12 @@ export function MovementForm({ form, referenceError, children }: Props) {
                         key={warehouse.id}
                         value={warehouse.id}
                         disabled={
-                          type === MovementType.TRANSFER && warehouse.id === originId
+                          !warehouse.isActive ||
+                          (type === MovementType.TRANSFER && warehouse.id === originId)
                         }
                       >
                         {warehouse.name}
+                        {!warehouse.isActive && " · Inactivo"}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -599,7 +617,12 @@ export function MovementForm({ form, referenceError, children }: Props) {
                 <FieldError
                   id={`${field.name}-error`}
                   errors={field.state.meta.errors}
-                />
+                >
+                  {destinationError}
+                </FieldError>
+                {warehouses?.every((warehouse) => !warehouse.isActive) && (
+                  <FieldDescription>No hay almacenes activos para usar como destino.</FieldDescription>
+                )}
               </Field>
             )}
           </form.Field>

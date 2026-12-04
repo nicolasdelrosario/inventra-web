@@ -28,7 +28,7 @@ async (page) => {
       { id: position.variantId, name: "Estándar", sku: "VAR-123", costPriceCents: 1250 },
       { id: "55410dbc-98e2-4235-be04-4efd11d8192c", name: "Otra variante", sku: "VAR-456", costPriceCents: 0 },
     ],
-    "/api/v1/warehouses": () => [{ id: position.warehouseId, name: "Depósito de prueba" }],
+    "/api/v1/warehouses": () => [{ id: position.warehouseId, name: "Depósito de prueba", isActive: true }],
     "/api/v1/movements/lot-options": () => createdLot ? [createdLot] : [],
   };
   const fixtureRoute = (url) => url.origin === address.origin && Object.hasOwn(fixtures, url.pathname);

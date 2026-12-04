@@ -15,7 +15,7 @@ export const useWarehouses = createQuery({
 
     if (res.error) {
       throw new Error(
-        getApiErrorMessage(res.error, "Error al obtener proveedores")
+        getApiErrorMessage(res.error, "Error al obtener almacenes")
       );
     }
 
@@ -32,7 +32,7 @@ export function useCreateWarehouse() {
 
       if (res.error) {
         throw new Error(
-          getApiErrorMessage(res.error, "Error al crear el proveedor")
+          getApiErrorMessage(res.error, "Error al crear el almacén")
         );
       }
 
@@ -59,7 +59,7 @@ export function useUpdateWarehouse() {
 
       if (res.error) {
         throw new Error(
-          getApiErrorMessage(res.error, "Error al actualizar el proveedor")
+          getApiErrorMessage(res.error, "Error al actualizar el almacén")
         );
       }
 

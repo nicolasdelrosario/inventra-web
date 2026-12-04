@@ -585,6 +585,71 @@ test("movement lot allocation is FEFO/FIFO, atomic on shortage, transferable and
         [movement.id, destination.id]);
       assert.deepEqual(rows, [{ current_quantity: 1, expiration_date: lot.expirationDate }]);
     });
+
+    await context.test("inactive warehouses reject new inbound movements and allow removing stock", async () => {
+      const [closing] = await db.insert(schema.warehouses).values({
+        companyId: company.id, name: `${marker}-closing`,
+      }).returning();
+      const [plainProduct] = await db.insert(schema.products).values({
+        companyId: company.id, name: "Non-tracked closure fixture", sku: `${marker}-closure`,
+      }).returning();
+      assert.ok(closing && plainProduct);
+      const [plainVariant] = await db.insert(schema.productVariants).values({
+        companyId: company.id, productId: plainProduct.id, name: "Standard", sku: `${marker}-closure`,
+      }).returning();
+      assert.ok(plainVariant);
+      const position = { productId: plainProduct.id, variantId: plainVariant.id };
+      const entry = (warehouseDestinationId: string) => MovementsService.create({
+        type: MovementType.ENTRY, reason: MovementReason.PURCHASE, warehouseDestinationId,
+        items: [{ ...position, quantity: 4, unitCostCents: 1.25 }],
+      }, company.id, user.id);
+      await entry(origin.id);
+      await entry(closing.id);
+
+      const inactive = (error: unknown) => error instanceof ConflictError && /destino.*inactivo/.test(error.message);
+      let competingEntry: Promise<unknown> | undefined;
+      await db.transaction(async (tx) => {
+        const { rows: [backend] } = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
+        assert.ok(backend);
+        await tx.update(schema.warehouses).set({ isActive: false }).where(eq(schema.warehouses.id, closing.id));
+        competingEntry = entry(closing.id).then(() => null, (error: unknown) => error);
+        const deadline = Date.now() + 5_000;
+        for (;;) {
+          const { rows: [waiting] } = await client.query<{ blocked: boolean }>(
+            "select exists (select 1 from pg_stat_activity where datname = current_database() and $1::integer = any(pg_blocking_pids(pid))) as blocked",
+            [backend.pid]
+          );
+          if (waiting?.blocked) break;
+          assert.ok(Date.now() < deadline, "expected entry to wait for the warehouse deactivation");
+          await wait(20);
+        }
+      });
+      assert.ok(competingEntry && inactive(await competingEntry));
+      await assert.rejects(entry(closing.id), inactive);
+      await assert.rejects(entry(closing.id.toUpperCase()), inactive);
+      await assert.rejects(StocksService.transfer({
+        ...position, fromWarehouseId: origin.id, toWarehouseId: origin.id.toUpperCase(), quantity: 1,
+      }, company.id, user.id), /distinto del origen/);
+      await assert.rejects(StocksService.transfer({
+        ...position, fromWarehouseId: origin.id, toWarehouseId: closing.id, quantity: 1,
+      }, company.id, user.id), inactive);
+      const unchanged = await client.query("select quantity from stock where product_id=$1 order by quantity", [position.productId]);
+      assert.deepEqual(unchanged.rows, [{ quantity: 4 }, { quantity: 4 }]);
+      const beforeHistory = await client.query("select id from kardex where product_id=$1", [position.productId]);
+      assert.equal(beforeHistory.rowCount, 2);
+
+      await MovementsService.create({
+        type: MovementType.EXIT, reason: MovementReason.SALE, warehouseOriginId: closing.id,
+        items: [{ ...position, quantity: 1 }],
+      }, company.id, user.id);
+      await StocksService.transfer({
+        ...position, fromWarehouseId: closing.id, toWarehouseId: origin.id, quantity: 1,
+      }, company.id, user.id);
+      const adjusted = await StocksService.adjust({
+        ...position, warehouseId: closing.id, quantity: 3, reservedQuantity: 0,
+      }, company.id, user.id);
+      assert.equal(adjusted.quantity, 3);
+    });
   } finally {
     if (appDb) {
       await client.query("delete from audit_events where company_id in (select id from companies where name=$1)", [marker]);

@@ -9,7 +9,8 @@ export const errorHandler = (ctx: Parameters<ErrorHandler>[0]) => {
   }
 
   if (ctx.error instanceof ConflictError) {
-    return ctx.status(409, { message: ctx.error.message });
+    const { message, code } = ctx.error;
+    return ctx.status(409, code ? { message, code } : { message });
   }
 
   if (ctx.error instanceof ServiceError) {

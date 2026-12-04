@@ -15,7 +15,7 @@ async (page) => {
   const fixtures = {
     "/api/v1/products/options": () => [{ id: productId, name: "Producto de prueba", sku: "PROD-123", hasLots }],
     ["/api/v1/product-variants/" + productId]: () => [{ id: variantId, name: "Variante de prueba", sku: "VAR-123" }],
-    "/api/v1/warehouses": () => [{ id: warehouseId, name: "Almacén de prueba" }],
+    "/api/v1/warehouses": () => [{ id: warehouseId, name: "Almacén de prueba", isActive: true }],
     "/api/v1/movements/lot-options": () => [{ id: lotId, lotNumber: "LOTE-PRUEBA" }],
   };
   const fixtureRoute = (url) => url.origin === address.origin && Object.hasOwn(fixtures, url.pathname);

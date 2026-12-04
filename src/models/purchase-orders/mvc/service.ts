@@ -24,6 +24,7 @@ import type {
   ReceivePurchaseOrderSchema,
   UpdatePurchaseOrderSchema,
 } from "@/models/purchase-orders/schemas";
+import { InactiveWarehouseDestinationError } from "@/models/warehouses/destination-conflict";
 import { db } from "@/server/db";
 import {
   lots,
@@ -153,6 +154,7 @@ export abstract class PurchaseOrdersService {
           supplierName: suppliers.name,
           supplierActive: suppliers.isActive,
           warehouseName: warehouses.name,
+          warehouseActive: warehouses.isActive,
         })
         .from(purchaseOrders)
         .leftJoin(suppliers, and(
@@ -200,6 +202,7 @@ export abstract class PurchaseOrdersService {
         supplierName: summary.supplierName ?? undefined,
         supplierActive: summary.supplierActive ?? false,
         warehouseName: summary.warehouseName ?? undefined,
+        warehouseActive: summary.warehouseActive ?? false,
         items,
       };
     }, { isolationLevel: "repeatable read", accessMode: "read only" });
@@ -409,7 +412,7 @@ export abstract class PurchaseOrdersService {
   static async sendInTransaction(tx: Tx, id: string, companyId: string, expectedUpdatedAt: string) {
     const draft = await this.lockDraft(tx, id, companyId, expectedUpdatedAt);
     await this.requireActiveSupplier(tx, draft.supplierId, companyId);
-    await this.requireWarehouse(tx, draft.warehouseId, companyId);
+    await this.requireActiveWarehouse(tx, draft.warehouseId, companyId);
 
     const [order] = await tx
       .update(purchaseOrders)
@@ -520,7 +523,8 @@ export abstract class PurchaseOrdersService {
         }),
       },
       companyId,
-      userId
+      userId,
+      { allowInactiveDestination: true }
     ).catch((error: unknown) => {
       if (
         error instanceof MovementLotConfigurationError ||
@@ -673,7 +677,7 @@ export abstract class PurchaseOrdersService {
     }
   }
 
-  private static async requireWarehouse(
+  private static async requireActiveWarehouse(
     tx: Tx,
     warehouseId: string | null,
     companyId: string
@@ -682,7 +686,7 @@ export abstract class PurchaseOrdersService {
       throw new ConflictError("El borrador necesita un almacén de destino para registrar el envío.");
     }
     const [warehouse] = await tx
-      .select({ id: warehouses.id })
+      .select({ isActive: warehouses.isActive })
       .from(warehouses)
       .where(
         and(
@@ -690,9 +694,11 @@ export abstract class PurchaseOrdersService {
           eq(warehouses.companyId, companyId)
         )
       )
-      .for("key share");
+      .for("share");
     if (!warehouse)
       throw new ServiceError("Proveedor o almacén no encontrado");
+    if (!warehouse.isActive)
+      throw new InactiveWarehouseDestinationError();
   }
 
   private static async validateReferences(
@@ -701,7 +707,7 @@ export abstract class PurchaseOrdersService {
     companyId: string
   ) {
     await this.requireActiveSupplier(tx, data.supplierId, companyId);
-    await this.requireWarehouse(tx, data.warehouseId, companyId);
+    await this.requireActiveWarehouse(tx, data.warehouseId, companyId);
     for (const i of data.items) {
       const [variant] = await tx
         .select({ id: productVariants.id })

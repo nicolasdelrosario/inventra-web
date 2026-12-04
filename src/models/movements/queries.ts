@@ -4,6 +4,7 @@ import { createQuery } from "react-query-kit";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { api } from "@/lib/eden";
 import type { CreateMovementSchema, MovementLotOptions } from "@/models/movements/schemas";
+import { getInactiveWarehouseDestinationError } from "@/models/warehouses/destination-conflict";
 
 export const useMovements = createQuery({
   queryKey: ["movements"],
@@ -60,6 +61,8 @@ export function useCreateMovement() {
       const res = await api.v1.movements.post(data);
 
       if (res.error) {
+        const warehouseError = getInactiveWarehouseDestinationError(res.error);
+        if (warehouseError) throw warehouseError;
         const message = getApiErrorMessage(res.error, "Error al crear movimiento");
         const detail = typeof res.error === "object" && "value" in res.error
           ? res.error.value
@@ -81,6 +84,7 @@ export function useCreateMovement() {
       queryClient.invalidateQueries({ queryKey: ["lots"] });
     },
     onError: () => {
+      void queryClient.invalidateQueries({ queryKey: ["warehouses"] });
       void queryClient.invalidateQueries({ queryKey: ["products"] });
       void queryClient.invalidateQueries({ queryKey: ["stocks", "balance"] });
       void queryClient.invalidateQueries({ queryKey: ["lots", "movement-options"] });

@@ -790,6 +790,52 @@ test(
           ...priorReceipt, idempotencyKey: `missing-destination-${marker}`,
         }, companyId, userId), (error) => error instanceof ConflictError && /almacén de destino/.test(error.message));
       });
+
+      await context.test("only a sent order can receive at its inactive destination", async () => {
+        const [closing] = await db.insert(schema.warehouses).values({
+          companyId, name: `Closing ${marker}`,
+        }).returning();
+        const [plain] = await db.insert(schema.products).values({
+          companyId, name: "Delivery test", sku: `delivery-${marker}`,
+        }).returning();
+        assert.ok(closing && plain);
+        const [plainVariant] = await db.insert(schema.productVariants).values({
+          companyId, productId: plain.id, name: "Standard", sku: `delivery-${marker}`,
+        }).returning();
+        assert.ok(plainVariant);
+        const draftInput = {
+          supplierId: replacement.id, warehouseId: closing.id,
+          items: [{ productId: plain.id, variantId: plainVariant.id, orderedQuantity: 2, unitCostCents: 500 }],
+        };
+        const draft = await PurchaseOrdersService.create(draftInput, companyId, userId);
+        const committed = await PurchaseOrdersService.create(draftInput, companyId, userId);
+        await PurchaseOrdersService.send(committed.id, companyId, committed.updatedAt.toISOString());
+        const [line] = (await PurchaseOrdersService.get(committed.id, companyId)).items;
+        assert.ok(line);
+        await WarehousesService.update(closing.id, { ...closing, isActive: false }, companyId);
+
+        const inactive = (error: unknown) => error instanceof ConflictError && /destino.*inactivo/.test(error.message);
+        const expectedUpdatedAt = draft.updatedAt.toISOString();
+        await assert.rejects(PurchaseOrdersService.create(draftInput, companyId, userId), inactive);
+        await assert.rejects(PurchaseOrdersService.update(draft.id, { ...draftInput, expectedUpdatedAt }, companyId), inactive);
+        await assert.rejects(PurchaseOrdersService.send(draft.id, companyId, expectedUpdatedAt), inactive);
+        const unchanged = await PurchaseOrdersService.get(draft.id, companyId);
+        assert.equal(unchanged.status, PurchaseOrderStatus.DRAFT);
+        assert.equal(unchanged.updatedAt.toISOString(), expectedUpdatedAt);
+        assert.equal(unchanged.warehouseActive, false);
+        const repaired = await PurchaseOrdersService.update(draft.id, {
+          ...draftInput, warehouseId, expectedUpdatedAt,
+        }, companyId);
+        assert.equal(repaired.warehouseId, warehouseId);
+
+        const receipt = { idempotencyKey: `inactive-destination-${marker}`, items: [{ purchaseOrderItemId: line.id, quantity: 2 }] };
+        assert.equal((await PurchaseOrdersService.receive(committed.id, receipt, companyId, userId)).replayed, false);
+        assert.equal((await PurchaseOrdersService.receive(committed.id, receipt, companyId, userId)).replayed, true);
+        const received = await PurchaseOrdersService.get(committed.id, companyId);
+        assert.equal(received.status, PurchaseOrderStatus.RECEIVED);
+        assert.equal(received.warehouseId, closing.id);
+        assert.equal(received.items[0]?.receivedQuantity, 2);
+      });
     } finally {
       await integrationDb?.$client.end();
       await client.end();

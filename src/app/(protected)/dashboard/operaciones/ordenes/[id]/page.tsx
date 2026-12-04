@@ -94,6 +94,7 @@ export default async function PurchaseOrderDetailPage({
           </p>
           <p>
             <strong>Almacén:</strong> {order.warehouseName ?? "No disponible"}
+            {order.warehouseName && !order.warehouseActive && " · Inactivo"}
           </p>
           <p>
             <strong>Fecha esperada:</strong>{" "}
@@ -170,7 +171,7 @@ export default async function PurchaseOrderDetailPage({
           canReceive={canReceive}
           canReadLots={canReadLots}
           warehouse={order.warehouseId && order.warehouseName
-            ? { id: order.warehouseId, name: order.warehouseName }
+            ? { id: order.warehouseId, name: order.warehouseName, isActive: order.warehouseActive }
             : null}
           receiptStorageKey={receiptStorageKey}
           items={order.items}

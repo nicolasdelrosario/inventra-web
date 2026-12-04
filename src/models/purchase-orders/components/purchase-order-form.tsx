@@ -21,6 +21,7 @@ import {
   useCreatePurchaseOrder,
   useUpdatePurchaseOrder,
 } from "@/models/purchase-orders/queries";
+import { InactiveWarehouseDestinationError, inactiveWarehouseDestinationMessage } from "@/models/warehouses/destination-conflict";
 
 type Props = {
   options: PurchaseOrderFormOptions;
@@ -54,6 +55,7 @@ const emptyLine: Omit<LineDraft, "id"> = {
 
 export function PurchaseOrderForm({ options, order }: Props) {
   const formId = useId();
+  const warehouseInput = useRef<HTMLSelectElement>(null);
   const nextLineId = useRef(order?.items.length ?? 1);
   const [supplierId, setSupplierId] = useState(order?.supplierId ?? "");
   const [warehouseId, setWarehouseId] = useState(order?.warehouseId ?? "");
@@ -64,6 +66,7 @@ export function PurchaseOrderForm({ options, order }: Props) {
   const [expectedUpdatedAt, setExpectedUpdatedAt] = useState(order?.updatedAt ?? "");
   const [draftConflict, setDraftConflict] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [rejectedWarehouseId, setRejectedWarehouseId] = useState<string>();
   const [issue, setIssue] = useState<{ id: string; message: string }>();
   const [items, setItems] = useState<LineDraft[]>(
     () =>
@@ -95,6 +98,15 @@ export function PurchaseOrderForm({ options, order }: Props) {
   const unlistedWarehouse =
     order?.warehouseId &&
     !options.warehouses.some(({ id }) => id === order.warehouseId);
+  const activeWarehouseId = options.warehouses.some(({ id }) => id === warehouseId) ? warehouseId : "";
+  const rejectedWarehouse = warehouseId === rejectedWarehouseId;
+  const invalidWarehouse = rejectedWarehouse || Boolean(warehouseId && !activeWarehouseId);
+  const warehouseHelp = invalidWarehouse
+    ? rejectedWarehouse || (warehouseId === order?.warehouseId && order.warehouseName)
+      ? inactiveWarehouseDestinationMessage
+      : "El almacén destino ya no está disponible. Elige un almacén activo."
+    : !options.warehouses.length ? "Activa un almacén para poder guardar la orden." : null;
+  const warehouseFieldId = `${formId}-warehouse`;
 
   function addItem() {
     const id = nextLineId.current++;
@@ -114,8 +126,9 @@ export function PurchaseOrderForm({ options, order }: Props) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (isPending || draftConflict || !activeSupplierId || !warehouseId || !items.length) return;
+    if (isPending || draftConflict || !activeSupplierId || !activeWarehouseId || !items.length) return;
     setError(null);
+    setRejectedWarehouseId(undefined);
     setIssue(undefined);
     const reportIssue = (id: string, message: string) => {
       setIssue({ id, message });
@@ -144,7 +157,7 @@ export function PurchaseOrderForm({ options, order }: Props) {
     }
     const data: PurchaseOrderFormValues = {
       supplierId: activeSupplierId,
-      warehouseId,
+      warehouseId: activeWarehouseId,
       expectedDate: expectedDate ? new Date(expectedDate) : null,
       notes: notes || null,
       items: lines,
@@ -165,6 +178,12 @@ export function PurchaseOrderForm({ options, order }: Props) {
     } catch (error) {
       if (error instanceof PurchaseOrderDraftConflictError) {
         setDraftConflict(true);
+        return;
+      }
+      if (error instanceof InactiveWarehouseDestinationError) {
+        setRejectedWarehouseId(activeWarehouseId);
+        warehouseInput.current?.focus();
+        router.refresh();
         return;
       }
       setError(
@@ -212,21 +231,28 @@ export function PurchaseOrderForm({ options, order }: Props) {
           </span>
         )}
       </div>
-      <label className="grid gap-1 text-sm">
-        Almacén
+      <div className="grid gap-1 text-sm">
+        <label htmlFor={warehouseFieldId}>Almacén</label>
         <select
+          id={warehouseFieldId}
+          ref={warehouseInput}
           required
-          value={warehouseId}
+          value={warehouseId === order?.warehouseId ? warehouseId : activeWarehouseId}
           disabled={isPending}
-          onChange={(event) => setWarehouseId(event.target.value)}
+          aria-invalid={invalidWarehouse || undefined}
+          aria-describedby={warehouseHelp ? `${warehouseFieldId}-help` : undefined}
+          onChange={(event) => {
+            setWarehouseId(event.target.value);
+            setRejectedWarehouseId(undefined);
+          }}
           className="h-9 min-w-0 rounded-md border bg-background px-2"
         >
           <option value="" disabled>
-            Selecciona un almacén
+            Selecciona un almacén activo
           </option>
           {unlistedWarehouse && (
-            <option value={order.warehouseId}>
-              {order.warehouseName ?? "Almacén asignado"}
+            <option value={order.warehouseId} disabled>
+              {order.warehouseName ? `${order.warehouseName} · Inactivo` : "Almacén no disponible"}
             </option>
           )}
           {options.warehouses.map((warehouse) => (
@@ -235,7 +261,12 @@ export function PurchaseOrderForm({ options, order }: Props) {
             </option>
           ))}
         </select>
-      </label>
+        {warehouseHelp && (
+          <p id={`${warehouseFieldId}-help`} role={rejectedWarehouse ? "alert" : undefined} className={invalidWarehouse ? "text-destructive" : "text-muted-foreground"}>
+            {warehouseHelp}
+          </p>
+        )}
+      </div>
       <label className="grid gap-1 text-sm">
         Fecha esperada
         <input
@@ -365,7 +396,7 @@ export function PurchaseOrderForm({ options, order }: Props) {
       <Button
         type="submit"
         disabled={
-          isPending || draftConflict || !activeSupplierId || !warehouseId || !items.length
+          isPending || draftConflict || !activeSupplierId || !activeWarehouseId || !items.length
         }
       >
         {isPending

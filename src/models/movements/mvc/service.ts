@@ -30,6 +30,7 @@ import {
   type GetMovementsSchema,
   type MovementLotOptions,
 } from "@/models/movements/schemas";
+import { InactiveWarehouseDestinationError } from "@/models/warehouses/destination-conflict";
 import { db } from "@/server/db";
 import {
   lots,
@@ -339,7 +340,8 @@ export abstract class MovementsService {
     tx: DbTransaction,
     input: CreateMovementSchema,
     companyId: string,
-    userId: string
+    userId: string,
+    { allowInactiveDestination = false }: { allowInactiveDestination?: boolean } = {}
   ) {
     const result = createMovementSchema.safeParse(input);
     if (!result.success) {
@@ -369,7 +371,7 @@ export abstract class MovementsService {
     ].filter((id): id is string => Boolean(id));
     const ownedWarehouses = warehouseIds.length
       ? await tx
-          .select({ id: warehouses.id })
+          .select({ id: warehouses.id, isActive: warehouses.isActive })
           .from(warehouses)
           .where(
             and(
@@ -377,9 +379,16 @@ export abstract class MovementsService {
               inArray(warehouses.id, warehouseIds)
             )
           )
+          .orderBy(asc(warehouses.id))
+          .for("share")
       : [];
     if (ownedWarehouses.length !== new Set(warehouseIds).size) {
       throw new ServiceError("Almacén no encontrado");
+    }
+    if (!allowInactiveDestination && ownedWarehouses.some(
+      (warehouse) => warehouse.id === data.warehouseDestinationId && !warehouse.isActive
+    )) {
+      throw new InactiveWarehouseDestinationError();
     }
 
     const trackedProducts = new Set<string>();

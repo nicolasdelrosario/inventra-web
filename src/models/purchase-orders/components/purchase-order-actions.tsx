@@ -60,7 +60,7 @@ type Props = {
   canCancel: boolean;
   canReceive: boolean;
   canReadLots: boolean;
-  warehouse: { id: string; name: string } | null;
+  warehouse: { id: string; name: string; isActive: boolean } | null;
   receiptStorageKey: string;
   items: Item[];
   lots: {
@@ -302,7 +302,7 @@ export function PurchaseOrderActions({
           {canSend && (
             <AlertDialog onOpenChange={rememberDraftRevision}>
               <AlertDialogTrigger asChild>
-                <Button disabled={isPending || isRefreshing || draftConflict || !supplierActive || !warehouse}>
+                <Button disabled={isPending || isRefreshing || draftConflict || !supplierActive || !warehouse?.isActive}>
                   Registrar envío
                 </Button>
               </AlertDialogTrigger>
@@ -367,6 +367,11 @@ export function PurchaseOrderActions({
       {isDraft && canSend && !warehouse && (
         <p className="text-sm text-muted-foreground">
           El borrador necesita un almacén de destino para registrar el envío.
+        </p>
+      )}
+      {isDraft && canSend && warehouse?.isActive === false && (
+        <p className="text-sm text-muted-foreground">
+          Guarda un almacén activo en el borrador para registrar el envío.
         </p>
       )}
       {canBeginReceipt && hasReceivePermission && !showReceiptForm && !receiptError && (

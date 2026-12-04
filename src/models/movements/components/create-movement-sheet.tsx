@@ -23,11 +23,15 @@ import { MovementForm } from "@/models/movements/components/movement-form";
 import { useCreateMovementForm } from "@/models/movements/forms";
 import { MovementReferenceConflictError, useCreateMovement } from "@/models/movements/queries";
 import { CreateMovementSchema } from "@/models/movements/schemas";
+import { InactiveWarehouseDestinationError } from "@/models/warehouses/destination-conflict";
 
 export function CreateMovementSheet() {
   const [open, setOpen] = React.useState(false);
-  const { mutateAsync, isPending, error } = useCreateMovement();
+  const { mutateAsync, isPending, error, variables } = useCreateMovement();
   const referenceError = error instanceof MovementReferenceConflictError ? error : undefined;
+  const rejectedWarehouseId = error instanceof InactiveWarehouseDestinationError
+    ? variables?.warehouseDestinationId ?? undefined
+    : undefined;
   const router = useRouter();
 
   const form = useCreateMovementForm({
@@ -82,8 +86,8 @@ export function CreateMovementSheet() {
             Registra una entrada, salida o transferencia de inventario
           </SheetDescription>
         </SheetHeader>
-        <MovementForm form={form} referenceError={referenceError}>
-          <FieldError>{referenceError ? undefined : error?.message}</FieldError>
+        <MovementForm form={form} referenceError={referenceError} rejectedWarehouseId={rejectedWarehouseId}>
+          <FieldError>{referenceError || rejectedWarehouseId ? undefined : error?.message}</FieldError>
           <SheetFooter className="gap-2 pt-2 sm:space-x-0">
             <SheetClose asChild>
               <Button type="button" variant="outline">

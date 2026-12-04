@@ -9,6 +9,7 @@ import type {
   ReceivePurchaseOrderSchema,
   UpdatePurchaseOrderSchema,
 } from "@/models/purchase-orders/schemas";
+import { getInactiveWarehouseDestinationError } from "@/models/warehouses/destination-conflict";
 
 export const usePurchaseOrderVariantOptions = createQuery({
   queryKey: ["product-variants", "purchase-order-options"],
@@ -40,7 +41,7 @@ export function useCreatePurchaseOrder() {
   return usePurchaseOrderMutation(async (data: CreatePurchaseOrderSchema) => {
     const response = await api.v1["purchase-orders"].post(data);
     if (!response.data) {
-      throw new Error(
+      throw getInactiveWarehouseDestinationError(response.error) ?? new Error(
         getApiErrorMessage(response.error, "Error al crear la orden")
       );
     }
@@ -63,6 +64,8 @@ export function useUpdatePurchaseOrder() {
 type DraftTransition = { id: string; expectedUpdatedAt: string };
 
 function draftError(error: unknown, fallback: string) {
+  const warehouseError = getInactiveWarehouseDestinationError(error);
+  if (warehouseError) return warehouseError;
   const detail = typeof error === "object" && error && "value" in error ? error.value : undefined;
   if (typeof detail === "object" && detail && "code" in detail &&
     detail.code === PurchaseOrderDraftConflictError.code) {
