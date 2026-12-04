@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, exists, inArray, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, ilike, inArray, lt, or, sql } from "drizzle-orm";
 
 import {
   MovementReason,
@@ -14,6 +14,7 @@ import {
 } from "@/models/purchase-order-items/receipt-utils";
 import type {
   CreatePurchaseOrderSchema,
+  PurchaseOrdersSearchParams,
   ReceivePurchaseOrderSchema,
 } from "@/models/purchase-orders/schemas";
 import { db } from "@/server/db";
@@ -32,6 +33,7 @@ import {
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 const RECEIPT_HISTORY_PAGE_SIZE = 20;
+const PURCHASE_ORDER_PAGE_SIZE = 20;
 
 export abstract class PurchaseOrdersService {
   static async list(companyId: string) {
@@ -39,6 +41,44 @@ export abstract class PurchaseOrdersService {
       .select()
       .from(purchaseOrders)
       .where(eq(purchaseOrders.companyId, companyId));
+  }
+
+  static async listPage(
+    companyId: string,
+    { q, status, page }: PurchaseOrdersSearchParams
+  ) {
+    const pattern = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
+    const rows = await db
+      .select({
+        id: purchaseOrders.id,
+        number: purchaseOrders.number,
+        status: purchaseOrders.status,
+        createdAt: purchaseOrders.createdAt,
+        supplierName: suppliers.name,
+      })
+      .from(purchaseOrders)
+      .leftJoin(
+        suppliers,
+        and(
+          eq(suppliers.id, purchaseOrders.supplierId),
+          eq(suppliers.companyId, companyId)
+        )
+      )
+      .where(
+        and(
+          eq(purchaseOrders.companyId, companyId),
+          status ? eq(purchaseOrders.status, status) : undefined,
+          q ? or(ilike(purchaseOrders.number, pattern), ilike(suppliers.name, pattern)) : undefined
+        )
+      )
+      .orderBy(desc(purchaseOrders.createdAt), desc(purchaseOrders.id))
+      .limit(PURCHASE_ORDER_PAGE_SIZE + 1)
+      .offset((page - 1) * PURCHASE_ORDER_PAGE_SIZE);
+
+    return {
+      orders: rows.slice(0, PURCHASE_ORDER_PAGE_SIZE),
+      hasNext: rows.length > PURCHASE_ORDER_PAGE_SIZE,
+    };
   }
 
   static async getFormOptions(companyId: string) {

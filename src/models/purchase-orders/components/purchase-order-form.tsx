@@ -101,10 +101,12 @@ export function PurchaseOrderForm({ options, order }: Props) {
   }
 
   return (
-    <form method="post" onSubmit={submit} className="grid gap-4 rounded-lg border p-4">
-      <h2 className="font-semibold">
-        {order ? "Editar borrador" : "Nueva orden"}
-      </h2>
+    <form
+      method="post"
+      onSubmit={submit}
+      className="grid min-w-0 grid-cols-1 gap-4 rounded-lg border p-4"
+    >
+      {order && <h2 className="font-semibold">Editar borrador</h2>}
       <div className="grid gap-1 text-sm">
         <label htmlFor="purchase-order-supplier">Proveedor</label>
         <select
@@ -113,7 +115,7 @@ export function PurchaseOrderForm({ options, order }: Props) {
           value={activeSupplierId}
           aria-describedby={supplierHelp ? "purchase-order-supplier-help" : undefined}
           onChange={(event) => setSupplierId(event.target.value)}
-          className="h-9 rounded-md border bg-background px-2"
+          className="h-9 min-w-0 rounded-md border bg-background px-2"
         >
           <option value="" disabled>Selecciona un proveedor activo</option>
           {options.suppliers.map((supplier) => (
@@ -132,7 +134,7 @@ export function PurchaseOrderForm({ options, order }: Props) {
           required
           value={warehouseId}
           onChange={(event) => setWarehouseId(event.target.value)}
-          className="h-9 rounded-md border bg-background px-2"
+          className="h-9 min-w-0 rounded-md border bg-background px-2"
         >
           {options.warehouses.map((warehouse) => (
             <option key={warehouse.id} value={warehouse.id}>

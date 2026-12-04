@@ -1,9 +1,31 @@
+import {
+  createParser,
+  createSearchParamsCache,
+  parseAsStringEnum,
+} from "nuqs/server";
 import * as z from "zod";
 
+import { PURCHASE_ORDER_STATUSES } from "@/core/constants";
+import { parseAsTablePage } from "@/lib/parsers";
 import {
   purchaseOrderItemSchema,
   purchaseOrderReceiptItemSchema,
 } from "@/models/purchase-order-items/schemas";
+
+export const PURCHASE_ORDER_SEARCH_MAX_LENGTH = 120;
+
+export const purchaseOrdersSearchParamsCache = createSearchParamsCache({
+  q: createParser({
+    parse: (value) => value.trim().slice(0, PURCHASE_ORDER_SEARCH_MAX_LENGTH),
+    serialize: String,
+  }).withDefault(""),
+  status: parseAsStringEnum([...PURCHASE_ORDER_STATUSES]),
+  page: parseAsTablePage,
+});
+
+export type PurchaseOrdersSearchParams = Awaited<
+  ReturnType<typeof purchaseOrdersSearchParamsCache.parse>
+>;
 
 export const createPurchaseOrderSchema = z.object({
   supplierId: z.uuid(),

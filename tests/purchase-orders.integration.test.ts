@@ -68,7 +68,7 @@ test(
         { db },
         schema,
         { PurchaseOrdersService },
-        { createPurchaseOrderSchema },
+        { createPurchaseOrderSchema, purchaseOrdersSearchParamsCache },
         { PurchaseOrderStatus },
         { ConflictError },
         { SuppliersService },
@@ -541,6 +541,50 @@ test(
       assert.equal(older.hasNext, false);
       assert.deepEqual(recent.receipts.map(({ id }) => id), receiptIds.slice(0, 20));
       assert.deepEqual(older.receipts.map(({ id }) => id), receiptIds.slice(20));
+
+      const orderNumberPrefix = `Busca_%\\-${marker}`;
+      const sameDate = new Date("2026-11-25T15:00:00.000Z");
+      const listingOrders = await db
+        .insert(schema.purchaseOrders)
+        .values(Array.from({ length: 22 }, (_, index) => ({
+          companyId,
+          supplierId: replacement.id,
+          number: `${orderNumberPrefix}-${index}`,
+          status: index === 21 ? PurchaseOrderStatus.SENT : PurchaseOrderStatus.DRAFT,
+          createdAt: sameDate,
+        })))
+        .returning();
+      await db.insert(schema.purchaseOrders).values([
+        { companyId, supplierId: replacement.id, number: `BuscaAX-${marker}-similar` },
+        { companyId: otherCompany.id, supplierId: foreign.id, number: `${orderNumberPrefix}-ajena` },
+      ]);
+
+      const filters = purchaseOrdersSearchParamsCache.parse({
+        q: ` ${orderNumberPrefix.toUpperCase()} `,
+        status: "draft",
+        page: "inválida",
+      });
+      assert.equal(filters.page, 1);
+      const [firstListPage, secondListPage] = await Promise.all([
+        PurchaseOrdersService.listPage(companyId, filters),
+        PurchaseOrdersService.listPage(companyId, { ...filters, page: 2 }),
+      ]);
+      const expectedOrderIds = listingOrders
+        .filter(({ status }) => status === PurchaseOrderStatus.DRAFT)
+        .map(({ id }) => id).sort().reverse();
+      assert.equal(firstListPage.hasNext, true);
+      assert.equal(secondListPage.hasNext, false);
+      assert.deepEqual(firstListPage.orders.map(({ id }) => id), expectedOrderIds.slice(0, 20));
+      assert.deepEqual(secondListPage.orders.map(({ id }) => id), expectedOrderIds.slice(20));
+      assert.ok(firstListPage.orders.every(({ supplierName }) => supplierName === replacement.name));
+
+      const bySupplier = await PurchaseOrdersService.listPage(companyId, {
+        q: replacement.name.toUpperCase(), status: PurchaseOrderStatus.SENT, page: 1,
+      });
+      assert.deepEqual(
+        bySupplier.orders.map(({ id }) => id).sort(),
+        [pendingDraft.id, listingOrders[21]!.id].sort()
+      );
     } finally {
       await integrationDb?.$client.end();
       await client.end();
