@@ -465,6 +465,8 @@ test(
         { companyId: otherCompany.id, name: `foreign-${marker}` },
       ]).returning();
       assert.ok(free && linked && replacement && racing && besideRacing && foreign && supplier);
+      assert.equal(await SuppliersService.getById(foreign.id, companyId), undefined);
+      assert.equal(await SuppliersService.getById(randomUUID(), companyId), undefined);
       const [association] = await db.insert(schema.productSuppliers)
         .values({ companyId, productId, supplierId: linked.id }).returning();
       assert.ok(association);
@@ -491,6 +493,9 @@ test(
       const [draftLine] = (await PurchaseOrdersService.get(pendingDraft.id, companyId)).items;
       assert.ok(sentLine && draftLine);
       await SuppliersService.update(supplierId, updateSupplierSchema.parse({ ...supplier, isActive: false }), companyId);
+      const inactiveSupplier = await SuppliersService.getById(supplierId, companyId);
+      assert.equal(inactiveSupplier?.name, supplier.name);
+      assert.equal(inactiveSupplier?.isActive, false);
       await assert.rejects(PurchaseOrdersService.create(input, companyId, userId), /proveedor está inactivo/);
       await assert.rejects(PurchaseOrdersService.update(pendingDraft.id, { ...input, notes: "rejected" }, companyId), /proveedor está inactivo/);
       await assert.rejects(PurchaseOrdersService.send(pendingDraft.id, companyId), /proveedor está inactivo/);

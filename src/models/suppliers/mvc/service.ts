@@ -32,6 +32,15 @@ export abstract class SuppliersService {
       .orderBy(asc(suppliers.name));
   }
 
+  static async getById(id: string, companyId: string) {
+    const [supplier] = await db
+      .select()
+      .from(suppliers)
+      .where(and(eq(suppliers.id, id), eq(suppliers.companyId, companyId)))
+      .limit(1);
+    return supplier;
+  }
+
   static async getAll(input: GetSuppliersSchema, companyId: string) {
     const offset = (input.page - 1) * input.perPage;
 
