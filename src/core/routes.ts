@@ -44,6 +44,9 @@ export const Routes = {
   dashboard: {
     path: "/dashboard",
   },
+  accessDenied: {
+    path: "/dashboard/acceso-restringido",
+  },
   myAccount: {
     path: "/dashboard/mi-cuenta",
   },

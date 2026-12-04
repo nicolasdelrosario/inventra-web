@@ -27,8 +27,7 @@ export const getSession = cache(async (): Promise<Session | null> => {
 });
 
 /**
- * Gets the session and redirects to login if it does not exist or is invalid.
- * Use this in protected layouts and pages.
+ * Requires a workspace session and sends permission failures to the access notice.
  */
 export const verifySession = cache(async (permission?: Permission): Promise<AuthSession> => {
   const session = await getSession();
@@ -38,7 +37,7 @@ export const verifySession = cache(async (permission?: Permission): Promise<Auth
   if (!result.success) redirect(Routes.login.path);
 
   if (permission && !hasPermission(result.data.role, permission))
-    redirect(Routes.login.path);
+    redirect(Routes.accessDenied.path);
 
   return result.data;
 });

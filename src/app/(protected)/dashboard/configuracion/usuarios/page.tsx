@@ -15,7 +15,9 @@ type Props = {
   searchParams: Promise<SearchParams>;
 };
 
-export default function Page(props: Props) {
+export default async function Page(props: Props) {
+  const { companyId } = await verifySession(Permission.READ_USER);
+
   return (
     <Shell className="min-w-0 px-4 pt-8 sm:px-6 sm:pt-10">
       <header className="col-span-1 border-b pb-7">
@@ -34,20 +36,22 @@ export default function Page(props: Props) {
         }
       >
         <FeatureFlagsProvider>
-          <UsersTableWrapper {...props} />
+          <UsersTableWrapper {...props} companyId={companyId} />
         </FeatureFlagsProvider>
       </Suspense>
     </Shell>
   );
 }
 
-async function UsersTableWrapper({ searchParams }: Props) {
+async function UsersTableWrapper({
+  searchParams,
+  companyId,
+}: Props & { companyId: string }) {
   const search = membersSearchParamsCache.parse(await searchParams);
   const validFilters = getValidFilters(search.filters);
-  const session = await verifySession(Permission.READ_USER);
 
   const promises = Promise.all([
-    MembershipsService.getAll(session.companyId, {
+    MembershipsService.getAll(companyId, {
       ...search,
       filters: validFilters,
     }),

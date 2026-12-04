@@ -1,6 +1,6 @@
 import { Shell } from "@/components/shell";
-import { UserRole } from "@/core/constants";
 import { verifySession } from "@/lib/dal";
+import { Permission } from "@/lib/rbac/permissions";
 import {
   AUDIT_PAGE_SIZE,
   getAuditEvents,
@@ -10,14 +10,13 @@ import {
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 export default async function AuditPage({ searchParams }: Props) {
-  const session = await verifySession();
-  const canReadAudit = [UserRole.ADMIN, UserRole.SUPER_ADMIN].includes(session.role);
+  const session = await verifySession(Permission.READ_AUDIT);
   const params = await searchParams;
   const cursorParam = params.cursor;
   const invalidCursor = cursorParam !== undefined && (Array.isArray(cursorParam) || !parseAuditCursor(cursorParam));
   const cursor = Array.isArray(cursorParam) ? undefined : cursorParam;
   const direction = params.direction === "previous" ? "previous" : "next";
-  const rows = invalidCursor || !canReadAudit
+  const rows = invalidCursor
     ? null
     : await getAuditEvents(session.role, session.companyId, cursor, direction);
 
@@ -30,8 +29,6 @@ export default async function AuditPage({ searchParams }: Props) {
         </header>
         {invalidCursor ? (
           <p role="alert">El cursor de paginación de auditoría no es válido. Vuelve a iniciar la navegación.</p>
-        ) : !canReadAudit ? (
-          <p role="alert">Solo administradores pueden consultar la auditoría.</p>
         ) : rows!.rows.length === 0 ? (
           <p>No hay eventos de auditoría.</p>
         ) : (
