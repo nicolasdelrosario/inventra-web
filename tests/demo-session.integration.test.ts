@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import test from "node:test";
 
-import { count, eq } from "drizzle-orm";
+import { asc, count, eq } from "drizzle-orm";
 
 import { MovementReason, MovementType, UserRole } from "../src/core/constants";
 
@@ -21,7 +21,7 @@ test(
       ? "Set TEST_DEMO_DATABASE_URL to disposable demo_session_test PostgreSQL"
       : false,
   },
-  async () => {
+  async (context) => {
     const target = new URL(databaseUrl!);
     assert.ok(["127.0.0.1", "localhost", "::1"].includes(target.hostname));
     assert.equal(target.pathname, "/demo_session_test");
@@ -177,6 +177,68 @@ test(
         DemoService.create(creationIp),
         (error: unknown) => error instanceof RateLimitError
       );
+
+      const rateEvents = fullSchema.demoCreationRateEvents;
+      const ipHash = (ip: string) =>
+        createHmac("sha256", process.env.JWT_SECRET!).update(ip).digest("hex");
+      const [oldestEvent] = await db
+        .select({ id: rateEvents.id })
+        .from(rateEvents)
+        .where(eq(rateEvents.ipHash, ipHash(creationIp)))
+        .orderBy(asc(rateEvents.createdAt))
+        .limit(1);
+      assert.ok(oldestEvent);
+      await db
+        .update(rateEvents)
+        .set({ createdAt: new Date(Date.now() - 50 * 60_000) })
+        .where(eq(rateEvents.id, oldestEvent.id));
+      await assert.rejects(
+        DemoService.create(creationIp),
+        (error: unknown) =>
+          error instanceof RateLimitError &&
+          error.retryAfterSeconds > 590 &&
+          error.retryAfterSeconds <= 600
+      );
+      await db
+        .update(rateEvents)
+        .set({ createdAt: new Date(Date.now() - 61 * 60_000) })
+        .where(eq(rateEvents.id, oldestEvent.id));
+      await DemoService.create(creationIp);
+
+      const failureIp = randomDemoIp();
+      const countSpaces = () =>
+        db.select({ count: count() }).from(fullSchema.demoSpaces);
+      const spacesBeforeFailure = await countSpaces();
+      const { MovementsService } =
+        await import("../src/models/movements/mvc/service");
+      const failure = new Error("synthetic demo seed failure");
+      const seed = context.mock.method(
+        MovementsService,
+        "createInTransaction",
+        async () => {
+          throw failure;
+        }
+      );
+      try {
+        await assert.rejects(
+          DemoService.create(failureIp),
+          (error) => error === failure
+        );
+      } finally {
+        seed.mock.restore();
+      }
+      assert.deepEqual(await countSpaces(), spacesBeforeFailure);
+      assert.equal(
+        (
+          await db
+            .select()
+            .from(rateEvents)
+            .where(eq(rateEvents.ipHash, ipHash(failureIp)))
+        ).length,
+        0
+      );
+      await DemoService.create(failureIp);
+
       const demoAccount = created[0]!;
       const demoSession = {
         userId: demoAccount.id,

@@ -1,7 +1,7 @@
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 
 import bcrypt from "bcryptjs";
-import { and, asc, count, eq, gt, lte, sql } from "drizzle-orm";
+import { and, asc, eq, gt, lte, sql } from "drizzle-orm";
 
 import {
   MovementReason,
@@ -62,10 +62,11 @@ function hashIp(ip: string) {
 export abstract class DemoService {
   static async cleanupExpired() {
     return db.transaction(async (tx) => {
+      const now = new Date();
       const expired = await tx
         .select({ companyId: demoSpaces.companyId })
         .from(demoSpaces)
-        .where(lte(demoSpaces.expiresAt, new Date()))
+        .where(lte(demoSpaces.expiresAt, now))
         .orderBy(asc(demoSpaces.expiresAt))
         .limit(50)
         .for("update", { skipLocked: true });
@@ -167,6 +168,15 @@ export abstract class DemoService {
         }
       }
 
+      await tx
+        .delete(demoCreationRateEvents)
+        .where(
+          lte(
+            demoCreationRateEvents.createdAt,
+            new Date(now.getTime() - DEMO_RATE_WINDOW_MS)
+          )
+        );
+
       return { deleted: expired.length };
     });
   }
@@ -177,30 +187,29 @@ export abstract class DemoService {
 
     await this.cleanupExpired();
     const ipHash = hashIp(ip);
-    await db.transaction(async (tx) => {
+    return db.transaction(async (tx) => {
       await tx.execute(
         sql`SELECT pg_advisory_xact_lock(hashtext(${`demo-create:${ipHash}`}))`
       );
-      const cutoff = new Date(Date.now() - DEMO_RATE_WINDOW_MS);
-      await tx
-        .delete(demoCreationRateEvents)
-        .where(lte(demoCreationRateEvents.createdAt, cutoff));
-      const [usage] = await tx
-        .select({ count: count() })
+      const now = new Date();
+      const cutoff = new Date(now.getTime() - DEMO_RATE_WINDOW_MS);
+      const events = await tx
+        .select({ createdAt: demoCreationRateEvents.createdAt })
         .from(demoCreationRateEvents)
         .where(
           and(
             eq(demoCreationRateEvents.ipHash, ipHash),
             gt(demoCreationRateEvents.createdAt, cutoff)
           )
-        );
-      if ((usage?.count ?? 0) >= DEMO_CREATION_LIMIT)
-        throw new RateLimitError(60 * 60);
-      await tx.insert(demoCreationRateEvents).values({ ipHash });
-    });
+        )
+        .orderBy(asc(demoCreationRateEvents.createdAt))
+        .limit(DEMO_CREATION_LIMIT);
+      const oldestEvent = events[0];
+      if (oldestEvent && events.length === DEMO_CREATION_LIMIT) {
+        const waitMs = oldestEvent.createdAt.getTime() - cutoff.getTime();
+        throw new RateLimitError(Math.ceil(waitMs / 1000));
+      }
 
-    const session = await db.transaction(async (tx) => {
-      const now = new Date();
       const expiresAt = new Date(now.getTime() + DEMO_TTL_MS);
       const [company] = await tx
         .insert(companies)
@@ -237,6 +246,9 @@ export abstract class DemoService {
       await tx.insert(demoSpaces).values({ companyId: company.id, expiresAt });
 
       const ids = await seedDemoData(tx, company.id, user.id);
+      await tx
+        .insert(demoCreationRateEvents)
+        .values({ ipHash, createdAt: now });
       return {
         ...user,
         companyId: company.id,
@@ -245,8 +257,6 @@ export abstract class DemoService {
         ids,
       };
     });
-
-    return session;
   }
 }
 
