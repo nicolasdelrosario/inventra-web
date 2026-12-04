@@ -327,3 +327,11 @@ La baja individual o múltiple de almacenes SHALL conservar el destino de las ó
 #### Scenario: Guardar un destino al mismo tiempo que se intenta eliminar
 - **WHEN** se guarda una orden mientras se elimina el almacén que usaría como destino
 - **THEN** si la orden guarda primero el destino, el almacén SHALL conservarse y la baja SHALL rechazarse; si se elimina primero el almacén, la orden SHALL rechazar ese destino sin aplicar cambios
+
+### Requirement: Contexto del conflicto en el registro de movimientos
+
+La hoja de movimientos SHALL mostrar los conflictos de operación junto a los controles de envío, y asociar al campo «Número de referencia» únicamente el conflicto identificado por el servidor como duplicado de referencia.
+
+#### Scenario: Transferencia rechazada por fechas distintas de lote
+- **WHEN** el registro de una transferencia devuelve conflicto por fechas de lote
+- **THEN** la hoja SHALL anunciar el motivo, conservar almacenes, lotes, cantidades y referencia del borrador, y permitir reintentar

@@ -22,6 +22,7 @@ import { writeAuditEvent } from "@/models/audit/mvc/service";
 import { enforceDemoQuota } from "@/models/demo/quotas";
 import { KardexService } from "@/models/kardex/mvc/service";
 import { eligibleLotBalance } from "@/models/lots/availability";
+import { lotCalendarDay } from "@/models/lots/calendar";
 import { allocateLots } from "@/models/movements/lot-allocation";
 import {
   type CreateMovementSchema,
@@ -55,6 +56,8 @@ export class MovementLotUnavailableError extends ServiceError {
 }
 
 export class MovementLotConfigurationError extends ServiceError {}
+
+export class MovementReferenceInUseError extends ConflictError {}
 
 export abstract class MovementsService {
   static async getLotOptions(location: MovementLotOptions, companyId: string) {
@@ -552,7 +555,7 @@ export abstract class MovementsService {
       .returning()
       .catch((error: unknown) => {
         if (getUniqueViolationConstraint(error) === "movements_reference_company_unique_idx") {
-          throw new ConflictError("Ya existe un movimiento con este número de referencia en la empresa.");
+          throw new MovementReferenceInUseError("Ya existe un movimiento con este número de referencia en la empresa.");
         }
         throw error;
       });
@@ -849,38 +852,48 @@ export abstract class MovementsService {
       eq(lots.warehouseId, warehouseId),
       eq(lots.lotNumber, sourceLot.lotNumber)
     );
-    const [existingDestination] = await tx
-      .select({ id: lots.id })
+    const selectDestination = tx
+      .select({
+        id: lots.id,
+        manufactureDate: lots.manufactureDate,
+        expirationDate: lots.expirationDate,
+      })
       .from(lots)
       .where(destinationScope)
       .for("update");
-    if (existingDestination) return existingDestination.id;
-
-    const [createdDestination] = await tx
-      .insert(lots)
-      .values({
-        companyId,
-        productId,
-        variantId,
-        warehouseId,
-        lotNumber: sourceLot.lotNumber,
-        manufactureDate: sourceLot.manufactureDate,
-        expirationDate: sourceLot.expirationDate,
-        initialQuantity: 0,
-        currentQuantity: 0,
-      })
-      .onConflictDoNothing()
-      .returning({ id: lots.id });
-    if (createdDestination) return createdDestination.id;
-
-    const [concurrentDestination] = await tx
-      .select({ id: lots.id })
-      .from(lots)
-      .where(destinationScope)
-      .limit(1);
-    if (!concurrentDestination) {
+    let [destinationLot] = await selectDestination;
+    if (!destinationLot) {
+      const [createdDestination] = await tx
+        .insert(lots)
+        .values({
+          companyId,
+          productId,
+          variantId,
+          warehouseId,
+          lotNumber: sourceLot.lotNumber,
+          manufactureDate: sourceLot.manufactureDate,
+          expirationDate: sourceLot.expirationDate,
+          initialQuantity: 0,
+          currentQuantity: 0,
+        })
+        .onConflictDoNothing()
+        .returning({ id: lots.id });
+      if (createdDestination) return createdDestination.id;
+      [destinationLot] = await selectDestination;
+    }
+    if (!destinationLot) {
       throw new ServiceError("No se pudo preparar el lote de destino");
     }
-    return concurrentDestination.id;
+
+    for (const field of ["manufactureDate", "expirationDate"] as const) {
+      const sourceDate = sourceLot[field];
+      const destinationDate = destinationLot[field];
+      if ((sourceDate && lotCalendarDay(sourceDate)) !== (destinationDate && lotCalendarDay(destinationDate))) {
+        throw new ConflictError(
+          `El lote «${sourceLot.lotNumber}» tiene fechas distintas en el almacén de destino. Revisa las fechas de fabricación y vencimiento antes de transferir.`
+        );
+      }
+    }
+    return destinationLot.id;
   }
 }

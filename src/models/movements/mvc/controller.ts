@@ -4,7 +4,7 @@ import { ReasonPhrases, StatusCodes } from "http-status-codes";
 import { errorHandler } from "@/app/api/[[...slugs]]/error-handler";
 import { Permission } from "@/lib/rbac/permissions";
 import { idParamsSchema } from "@/lib/schemas";
-import { MovementsService } from "@/models/movements/mvc/service";
+import { MovementReferenceInUseError, MovementsService } from "@/models/movements/mvc/service";
 import { createMovementSchema, movementLotOptionsSchema } from "@/models/movements/schemas";
 import { authPlugin } from "@/server/plugins/auth";
 
@@ -87,13 +87,22 @@ export const movementsController = new Elysia({
           message: ReasonPhrases.UNAUTHORIZED,
         });
 
-      const movement = await MovementsService.create(
-        ctx.body,
-        ctx.session.companyId,
-        ctx.session.userId
-      );
-
-      return ctx.status(StatusCodes.CREATED, movement);
+      try {
+        const movement = await MovementsService.create(
+          ctx.body,
+          ctx.session.companyId,
+          ctx.session.userId
+        );
+        return ctx.status(StatusCodes.CREATED, movement);
+      } catch (error) {
+        if (error instanceof MovementReferenceInUseError) {
+          return ctx.status(StatusCodes.CONFLICT, {
+            message: error.message,
+            field: "referenceNumber" as const,
+          });
+        }
+        throw error;
+      }
     },
     {
       requirePermission: Permission.CREATE_MOVEMENT,

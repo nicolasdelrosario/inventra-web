@@ -261,6 +261,7 @@ export abstract class LotsService {
 
   static async create(data: CreateLotSchema, companyId: string) {
     const [lot] = await db.transaction(async (tx) => {
+      // Bloquear el producto antes de insertar evita un interbloqueo con una transferencia.
       const [product] = await tx
         .select({ id: products.id })
         .from(products)
@@ -270,7 +271,8 @@ export abstract class LotsService {
             eq(products.companyId, companyId)
           )
         )
-        .limit(1);
+        .limit(1)
+        .for("key share");
       const [variant] = await tx
         .select({ id: productVariants.id })
         .from(productVariants)

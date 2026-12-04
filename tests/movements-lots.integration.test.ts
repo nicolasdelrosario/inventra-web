@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
+import { setTimeout as wait } from "node:timers/promises";
+
+import { eq, sql } from "drizzle-orm";
 
 import { ConflictError } from "../src/core/errors";
 
@@ -11,7 +14,7 @@ test("movement lot allocation is FEFO/FIFO, atomic on shortage, transferable and
   skip: !databaseUrl
     ? "Set TEST_MOVEMENTS_LOTS_DATABASE_URL to a disposable loopback PostgreSQL database named movements_lots_test"
     : false,
-}, async () => {
+}, async (context) => {
   const target = new URL(databaseUrl!);
   assert.ok(["127.0.0.1", "localhost", "::1"].includes(target.hostname));
   assert.equal(target.pathname, "/movements_lots_test");
@@ -457,11 +460,11 @@ test("movement lot allocation is FEFO/FIFO, atomic on shortage, transferable and
     const valuedTransfer = () => StocksService.transfer({
       ...roundedPosition, fromWarehouseId: origin.id, toWarehouseId: destination.id, quantity: 4,
     }, company.id, user.id);
-    const transferFootprint = async () => (await client.query(`
+    const transferFootprint = async (variantId = roundedVariant.id) => (await client.query(`
       select warehouse_id, quantity, kardex_sequence,
         (select count(*) from kardex k where k.company_id=s.company_id and k.variant_id=s.variant_id and k.warehouse_id=s.warehouse_id) as events
       from stock s where company_id=$1 and variant_id=$2 order by warehouse_id
-    `, [company.id, roundedVariant.id])).rows;
+    `, [company.id, variantId])).rows;
     const beforeRoundedTransfer = await transferFootprint();
     await assert.rejects(valuedTransfer(), /destino.*sin valoración/);
     assert.deepEqual(await transferFootprint(), beforeRoundedTransfer);
@@ -479,6 +482,104 @@ test("movement lot allocation is FEFO/FIFO, atomic on shortage, transferable and
       { unit_cost_cents: 0, total_cost_cents: "1" },
       { unit_cost_cents: 0, total_cost_cents: "1" },
     ]);
+
+    await context.test("transferring into a homonymous lot requires matching calendar dates", async () => {
+      const [datedVariant] = await db.insert(schema.productVariants).values({
+        companyId: company.id, productId: product.id, name: "Dated transfer", sku: `${marker}-dated`,
+      }).returning();
+      assert.ok(datedVariant);
+      const position = { productId: product.id, variantId: datedVariant.id };
+      const manufactureDate = expirationOnDayOffset(-5);
+      const expirationDate = expirationOnDayOffset(5);
+      const lotFields = { ...position, companyId: company.id, lotNumber: "shared-dates", initialQuantity: 0, currentQuantity: 0 };
+      const [sourceLot, targetLot] = await db.insert(schema.lots).values([
+        { ...lotFields, warehouseId: origin.id, manufactureDate, expirationDate },
+        { ...lotFields, warehouseId: destination.id, expirationDate: expirationOnDayOffset(20) },
+      ]).returning();
+      assert.ok(sourceLot && targetLot);
+      for (const lot of [sourceLot, targetLot]) {
+        await MovementsService.create({
+          type: MovementType.ENTRY, reason: MovementReason.PURCHASE,
+          warehouseDestinationId: lot.warehouseId,
+          items: [{ ...position, lotId: lot.id, quantity: 2, unitCostCents: 1 }],
+        }, company.id, user.id);
+      }
+      const explicitTransfer = () => MovementsService.create({
+        type: MovementType.TRANSFER, reason: MovementReason.MANUAL,
+        warehouseOriginId: origin.id, warehouseDestinationId: destination.id,
+        items: [{ ...position, lotId: sourceLot.id, quantity: 1 }],
+      }, company.id, user.id);
+      const footprint = async () => ({
+        history: await snapshot(),
+        stock: await transferFootprint(datedVariant.id),
+        lots: (await client.query(`select id, manufacture_date, expiration_date, initial_quantity, current_quantity
+          from lots where id = any($1::uuid[]) order by id`, [[sourceLot.id, targetLot.id]])).rows,
+      });
+      const dateConflict = (error: unknown) => error instanceof ConflictError && /shared-dates.*fechas distintas/.test(error.message);
+      const beforeRejection = await footprint();
+      await assert.rejects(explicitTransfer(), dateConflict);
+      await assert.rejects(StocksService.transfer({
+        ...position, fromWarehouseId: origin.id, toWarehouseId: destination.id, quantity: 1,
+      }, company.id, user.id), dateConflict);
+      assert.deepEqual(await footprint(), beforeRejection);
+
+      await LotsService.update(targetLot.id, {
+        lotNumber: targetLot.lotNumber, manufactureDate: null, expirationDate,
+      }, company.id);
+      await assert.rejects(explicitTransfer(), dateConflict);
+
+      const targetManufacture = new Date(manufactureDate.getTime() + 3_600_000);
+      const targetExpiration = new Date(expirationDate.getTime() + 3_600_000);
+      await LotsService.update(targetLot.id, {
+        lotNumber: targetLot.lotNumber, manufactureDate: targetManufacture, expirationDate: targetExpiration,
+      }, company.id);
+      const accepted = await explicitTransfer();
+      const [updatedSource, updatedTarget] = await Promise.all([
+        LotsService.getById(sourceLot.id, company.id), LotsService.getById(targetLot.id, company.id),
+      ]);
+      assert.deepEqual([updatedSource.currentQuantity, updatedTarget.currentQuantity], [1, 3]);
+      assert.deepEqual([updatedTarget.manufactureDate, updatedTarget.expirationDate], [targetManufacture, targetExpiration]);
+      const history = await client.query("select lot_id from kardex where movement_id=$1 order by lot_id", [accepted.id]);
+      assert.deepEqual(history.rows.map(({ lot_id }) => lot_id), [sourceLot.id, targetLot.id].sort());
+    });
+
+    await context.test("a manual lot creation and a transfer serialize without deadlock", async () => {
+      const lot = await addLot("racing-destination", 1, expirationOnDayOffset(6), new Date(now));
+      const position = { productId: product.id, variantId: variant.id };
+      let creation: Promise<unknown> | undefined;
+      const movement = await db.transaction(async (tx) => {
+        const { rows: [backend] } = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
+        assert.ok(backend);
+        await tx.select({ id: schema.products.id }).from(schema.products)
+          .where(eq(schema.products.id, product.id)).for("update");
+        creation = LotsService.create({
+          ...position, warehouseId: destination.id, lotNumber: lot.lotNumber,
+          manufactureDate: null, expirationDate: expirationOnDayOffset(20),
+        }, company.id).then(() => null, (error: unknown) => error);
+        const deadline = Date.now() + 5_000;
+        for (;;) {
+          const { rows: [waiting] } = await client.query<{ blocked: boolean }>(`
+            select exists (select 1 from pg_stat_activity
+              where datname = current_database() and $1::integer = any(pg_blocking_pids(pid))) as blocked
+          `, [backend.pid]);
+          if (waiting?.blocked) break;
+          assert.ok(Date.now() < deadline, "expected lot creation to wait for the locked product");
+          await wait(20);
+        }
+        return MovementsService.createInTransaction(tx, {
+          type: MovementType.TRANSFER, reason: MovementReason.MANUAL,
+          warehouseOriginId: origin.id, warehouseDestinationId: destination.id,
+          items: [{ ...position, lotId: lot.id, quantity: 1 }],
+        }, company.id, user.id);
+      });
+      assert.ok(creation);
+      const failure = await creation;
+      assert.ok(failure instanceof ConflictError, String(failure instanceof Error ? failure.cause ?? failure.message : failure));
+      const { rows } = await client.query(`select l.current_quantity, l.expiration_date from lots l
+        join kardex k on k.lot_id = l.id where k.movement_id=$1 and k.warehouse_id=$2`,
+        [movement.id, destination.id]);
+      assert.deepEqual(rows, [{ current_quantity: 1, expiration_date: lot.expirationDate }]);
+    });
   } finally {
     if (appDb) {
       await client.query("delete from audit_events where company_id in (select id from companies where name=$1)", [marker]);

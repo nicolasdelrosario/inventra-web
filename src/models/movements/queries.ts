@@ -61,7 +61,13 @@ export function useCreateMovement() {
 
       if (res.error) {
         const message = getApiErrorMessage(res.error, "Error al crear movimiento");
-        if (res.status === 409) {
+        const detail = typeof res.error === "object" && "value" in res.error
+          ? res.error.value
+          : undefined;
+        if (
+          res.status === 409 && typeof detail === "object" && detail !== null &&
+          "field" in detail && detail.field === "referenceNumber"
+        ) {
           throw new MovementReferenceConflictError(message, data.referenceNumber);
         }
         throw new Error(message);
