@@ -2,7 +2,7 @@ import { isIP } from "node:net";
 
 import { env } from "@/env.mjs";
 
-export function trustedClientIp(request: Request) {
+export function trustedClientIp(request: { headers: Pick<Headers, "get"> }) {
   const header = env.TRUSTED_PROXY_IP_HEADER;
   if (!header) return null;
   const value = request.headers.get(header)?.trim();

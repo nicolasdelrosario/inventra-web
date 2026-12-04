@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
@@ -8,34 +9,50 @@ import { WA_MSG_COMENZAR } from "@/core/constants";
 import { Routes } from "@/core/routes";
 import { getSession } from "@/lib/dal";
 import { getWhatsAppUrl } from "@/lib/whatsapp";
+import { trustedClientIp } from "@/models/auth/trusted-client-ip";
 
 export default async function Page() {
-  const session = await getSession();
+  const [session, requestHeaders] = await Promise.all([
+    getSession(),
+    headers(),
+  ]);
   if (session?.isDemo) redirect(Routes.dashboard.path);
+  const available = Boolean(trustedClientIp({ headers: requestHeaders }));
 
   return (
     <AuthLayout>
       <div className="mb-8 space-y-3">
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-          Prueba Inventra con un espacio propio
+        <h1 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
+          Prueba Inventra
         </h1>
         <p className="max-w-md leading-7 text-muted-foreground">
-          Explora productos, almacenes, movimientos, compras y reportes con
-          información completamente ficticia. No necesitas registrarte.
+          Explora productos, almacenes, movimientos y compras con datos
+          ficticios. No necesitas registrarte.
         </p>
       </div>
       <div className="space-y-5">
-        <StartDemoButton />
-        <p className="max-w-md text-sm leading-6 text-muted-foreground">
-          El espacio dura 2 horas y luego se elimina automáticamente. Cada
-          visitante recibe sus propios datos aislados; las operaciones no
-          afectan información real.
-        </p>
+        {available ? (
+          <>
+            <StartDemoButton />
+            <p className="max-w-md text-sm leading-6 text-muted-foreground">
+              Tu espacio de práctica se elimina automáticamente después de 2
+              horas.
+            </p>
+          </>
+        ) : (
+          <p className="text-sm leading-6 text-muted-foreground">
+            La demo no está disponible en este momento.
+          </p>
+        )}
         <div className="flex flex-col items-start gap-3 sm:flex-row">
-          <Button asChild variant="outline">
-            <Link href={Routes.login.path}>Ya tengo una cuenta</Link>
+          <Button
+            asChild
+            className="min-h-10"
+            variant={available ? "outline" : "default"}
+          >
+            <Link href={Routes.login.path}>Iniciar sesión</Link>
           </Button>
-          <Button asChild variant="ghost">
+          <Button asChild className="min-h-10" variant="ghost">
             <Link
               href={getWhatsAppUrl(WA_MSG_COMENZAR)}
               target="_blank"

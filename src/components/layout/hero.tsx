@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { WA_MSG_COMENZAR } from "@/core/constants";
 import { Routes } from "@/core/routes";
+import { env } from "@/env.mjs";
 import { getWhatsAppUrl } from "@/lib/whatsapp";
 
 const sampleItems = [
@@ -30,7 +31,7 @@ const sampleItems = [
 export function Hero() {
   return (
     <section className="mx-auto grid w-full max-w-7xl items-center gap-12 px-6 pt-16 pb-20 md:px-10 md:pt-24 md:pb-28 lg:grid-cols-[0.9fr_1.1fr] lg:gap-16">
-      <div className="min-w-0 max-w-xl">
+      <div className="max-w-xl min-w-0">
         <h1 className="text-5xl leading-[1.04] font-semibold tracking-[-0.045em] text-balance text-foreground sm:text-6xl lg:text-7xl">
           Tu inventario,{" "}
           <span className="text-primary dark:text-violet-300">en orden.</span>
@@ -43,23 +44,25 @@ export function Hero() {
           <Button
             asChild
             size="lg"
-            className="h-12 min-w-0 whitespace-normal rounded-md px-3 text-base sm:px-6"
+            className="h-12 min-w-0 rounded-md px-3 text-base whitespace-normal sm:px-6"
           >
             <Link href={Routes.login.path}>
               Iniciar sesión <ArrowRight className="ml-2 h-4 w-4" />
             </Link>
           </Button>
-          <Button
-            asChild
-            size="lg"
-            variant="outline"
-            className="h-12 min-w-0 whitespace-normal rounded-md px-3 text-base sm:px-6"
-          >
-            <Link href={Routes.demo.path}>
-              Probar demo
-              <ArrowRight className="ml-2 h-4 w-4" />
-            </Link>
-          </Button>
+          {env.TRUSTED_PROXY_IP_HEADER && (
+            <Button
+              asChild
+              size="lg"
+              variant="outline"
+              className="h-12 min-w-0 rounded-md px-3 text-base whitespace-normal sm:px-6"
+            >
+              <Link href={Routes.demo.path}>
+                Probar demo
+                <ArrowRight aria-hidden="true" className="ml-2 h-4 w-4" />
+              </Link>
+            </Button>
+          )}
         </div>
         <p className="mt-5 text-sm text-muted-foreground">
           ¿Quieres saber más?{" "}

@@ -111,13 +111,15 @@ El tema combina el acento morado existente con neutrales de alto contraste; el m
 
 La portada usa un contenedor centrado de hasta `80rem`, con padding horizontal de `1.5rem` y `2.5rem` desde `md`. El hero se apila en móvil y adopta dos columnas desde `lg`, manteniendo el texto primero y la representación del inventario después. Las secciones amplían su espacio vertical desde `md`; las capacidades pasan de una columna a dos y luego tres. No convertir cada contenido en una tarjeta: secciones y listas también se separan con bordes y espacio.
 
-Las cinco rutas de acceso y onboarding reutilizan `src/app/(auth)/auth-layout.tsx`: logo arriba, una columna en móvil y composición editorial de dos columnas desde `lg`. El mensaje de marca queda oculto en móvil para que los formularios y acciones sean prioritarios. La creación de empresa conserva un formulario de dos columnas cuando el ancho lo permite.
+El acceso, onboarding y la demo reutilizan `src/app/(auth)/auth-layout.tsx`: logo arriba, una columna en móvil y composición editorial de dos columnas desde `lg`. El mensaje de marca queda oculto en móvil para que los formularios y acciones sean prioritarios. La creación de empresa conserva un formulario de dos columnas cuando el ancho lo permite.
 
 La navegación de escritorio aparece desde `md`; en móvil se reemplaza por un botón que abre navegación vertical accesible. En la portada, el header comienza visible, se oculta al desplazarse hacia abajo y reaparece al subir; permanece visible con el menú móvil abierto o con foco de teclado dentro. Un botón sol/luna cambia de tema en la portada y junto a notificaciones en dashboard, usando la preferencia persistida por `next-themes`. El pie apila sus grupos en pantallas estrechas y los distribuye en fila desde `sm`.
 
 ### Acceso y onboarding
 
 Las cinco rutas comparten marca, espaciado y marco neutral. Recuperación y restablecimiento conservan sus respuestas genéricas y protección de token; crear y seleccionar empresa mantienen sus validaciones y estados. El acento de texto usa violeta claro en modo oscuro.
+
+La demo presenta una acción principal de 44 px de alto y explica la duración del espacio de práctica. Si la solicitud no puede iniciar una demo, conserva acceso a inicio de sesión y contacto como alternativas visibles. El mensaje de cuota indica cuánto esperar para reintentar.
 
 ### Dashboard y navegación operativa
 
@@ -170,6 +172,6 @@ Los controles usan esquinas suavemente redondeadas derivadas del radio base de `
 ### Don't:
 
 - **Don't** inventes testimonios, métricas ni claims comerciales.
-- **Don't** abras registro ni demo: la portada dirige al inicio de sesión y al contacto existente.
+- **Don't** abras el registro público. La portada ofrece la demo temporal cuando está configurada, junto al inicio de sesión y al contacto existente.
 - **Don't** introduzcas ondas animadas, gradientes decorativos, vidrio ni cuadrículas uniformes de tarjetas en esta dirección de portada.
 - **Don't** generalices la sombra del hero ni sustituyas los colores del tema por la paleta de otra marca.

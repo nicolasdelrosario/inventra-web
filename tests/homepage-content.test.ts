@@ -22,6 +22,10 @@ test("homepage keeps its primary navigation and hero actions usable", async () =
   assert.match(landing, /href:\s*["']#faq["']/);
   assert.match(hero, /href=\{Routes\.login\.path\}/);
   assert.match(hero, /href=\{Routes\.demo\.path\}/);
+  assert.match(
+    hero,
+    /env\.TRUSTED_PROXY_IP_HEADER\s*&&\s*\([\s\S]*?href=\{Routes\.demo\.path\}/
+  );
   assert.match(hero, /Probar demo/);
   assert.doesNotMatch(hero, /<canvas\b/i);
   assert.match(hero, /getWhatsAppUrl\s*\(\s*WA_MSG_COMENZAR\s*\)/);
