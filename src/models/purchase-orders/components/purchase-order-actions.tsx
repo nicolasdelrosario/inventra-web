@@ -124,6 +124,8 @@ export function PurchaseOrderActions({
   const canBeginReceipt =
     status === PurchaseOrderStatus.SENT ||
     status === PurchaseOrderStatus.PARTIAL;
+  const showReceiptForm =
+    hasReceivePermission && (canBeginReceipt || Boolean(pendingReceipt));
   const pendingItems = items
     .filter((item) => item.receivedQuantity < item.orderedQuantity)
     .map((item) => ({
@@ -207,14 +209,29 @@ export function PurchaseOrderActions({
       setReceiptConfirmed(true);
       router.refresh();
     } catch (error) {
-      if (!pendingReceipt && error instanceof PurchaseReceiptValidationError) {
-        storePendingReceipt(null);
+      if (!(error instanceof PurchaseReceiptValidationError)) {
+        setReceiptError("No se pudo confirmar la recepción");
+        return;
       }
-      setReceiptError(
-        error instanceof PurchaseReceiptValidationError
-          ? error.message
-          : "No se pudo confirmar la recepción"
-      );
+      setReceiptError(error.message);
+      if (!pendingReceipt || error.isConflict) storePendingReceipt(null);
+      if (error.isConflict) {
+        if (pendingReceipt) {
+          setQuantities(Object.fromEntries(
+            pendingReceipt.items.map((item) => [
+              item.purchaseOrderItemId,
+              String(item.quantity),
+            ])
+          ));
+          setLotIds(Object.fromEntries(
+            pendingReceipt.items.map((item) => [
+              item.purchaseOrderItemId,
+              item.lotId ?? "",
+            ])
+          ));
+        }
+        router.refresh();
+      }
     } finally {
       submittingReceipt.current = false;
       setIsPending(false);
@@ -248,7 +265,7 @@ export function PurchaseOrderActions({
           )}
         </div>
       )}
-      {hasReceivePermission && (canBeginReceipt || pendingReceipt) && (
+      {showReceiptForm && (
         <form
           method="post"
           onSubmit={submitReceipt}
@@ -411,6 +428,9 @@ export function PurchaseOrderActions({
                 : "Registrar recepción"}
           </Button>
         </form>
+      )}
+      {!showReceiptForm && hasReceivePermission && receiptError && (
+        <FieldError className="text-sm">{receiptError}</FieldError>
       )}
       {receiptConfirmed && (
         <p role="status" className="text-sm text-muted-foreground">

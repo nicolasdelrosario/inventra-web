@@ -5,7 +5,7 @@ import {
   MovementType,
   PurchaseOrderStatus,
 } from "@/core/constants";
-import { ServiceError } from "@/core/errors";
+import { ConflictError, ServiceError } from "@/core/errors";
 import { centsToSoles } from "@/lib/money";
 import { MovementsService } from "@/models/movements/mvc/service";
 import {
@@ -349,6 +349,12 @@ export abstract class PurchaseOrdersService {
     const replay = await this.getReceiptReplay(tx, id, data, companyId);
     if (replay) return replay;
     if (
+      order.status === PurchaseOrderStatus.RECEIVED ||
+      order.status === PurchaseOrderStatus.CANCELLED
+    ) {
+      throw new ConflictError("La orden ya está cerrada para recepciones");
+    }
+    if (
       ![PurchaseOrderStatus.SENT, PurchaseOrderStatus.PARTIAL].includes(
         order.status
       )
@@ -370,7 +376,7 @@ export abstract class PurchaseOrdersService {
       const line = orderItems.get(itemId);
       if (!line) throw new ServiceError("Partida de orden no encontrada");
       if (line.orderedQuantity - line.receivedQuantity < quantity)
-        throw new ServiceError(
+        throw new ConflictError(
           "Cantidad recibida excede la cantidad pendiente"
         );
     }

@@ -70,12 +70,14 @@ test(
         { PurchaseOrdersService },
         { createPurchaseOrderSchema },
         { PurchaseOrderStatus },
+        { ConflictError },
       ] = await Promise.all([
         import("../src/server/db/index"),
         import("../src/server/db/schema"),
         import("../src/models/purchase-orders/mvc/service"),
         import("../src/models/purchase-orders/schemas"),
         import("../src/core/constants"),
+        import("../src/core/errors"),
       ]);
       integrationDb = db;
       const marker = randomUUID();
@@ -289,7 +291,7 @@ test(
           company.id,
           user.id
         ),
-        /excede/
+        (error) => error instanceof ConflictError && /excede/.test(error.message)
       );
 
       const crossOrderKey = `cross-order-${marker}`;
@@ -395,6 +397,15 @@ test(
       const repeatedCompletion = await PurchaseOrdersService.receive(sameOrderId, completion, companyId, userId);
       assert.equal(repeatedCompletion.replayed, true);
       assert.equal(repeatedCompletion.movementId, completedReceipt.movementId);
+      await assert.rejects(
+        PurchaseOrdersService.receive(
+          sameOrderId,
+          { ...completion, idempotencyKey: `after-completion-${marker}` },
+          companyId,
+          userId
+        ),
+        (error) => error instanceof ConflictError && /cerrada/.test(error.message)
+      );
       assert.ok(stockRow);
       const [completedStock] = await db.select({ quantity: schema.stock.quantity })
         .from(schema.stock).where(eq(schema.stock.id, stockRow.id));

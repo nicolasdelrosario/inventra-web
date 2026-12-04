@@ -78,8 +78,11 @@ export function useReceivePurchaseOrder() {
       const response = await api.v1["purchase-orders"]({ id }).receive.post(data);
       if (response.error) {
         const message = getApiErrorMessage(response.error, "");
-        if (message && (response.status === 400 || response.status === 422)) {
-          throw new PurchaseReceiptValidationError(message);
+        if (message && [400, 409, 422].includes(response.status)) {
+          throw new PurchaseReceiptValidationError(
+            message,
+            response.status === 409
+          );
         }
         throw new Error(message || "No se pudo confirmar la recepción");
       }
@@ -88,4 +91,8 @@ export function useReceivePurchaseOrder() {
   );
 }
 
-export class PurchaseReceiptValidationError extends Error {}
+export class PurchaseReceiptValidationError extends Error {
+  constructor(message: string, readonly isConflict: boolean) {
+    super(message);
+  }
+}
