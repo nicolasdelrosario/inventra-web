@@ -9,6 +9,8 @@ import {
   FieldError,
   FieldGroup,
   FieldLabel,
+  FieldLegend,
+  FieldSet,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
@@ -19,6 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { Permission } from "@/lib/rbac/permissions";
 import { useRBACContext } from "@/models/auth/components/rbac-context";
 import { useCategories } from "@/models/categories/queries";
 import { CustomFieldDefinitions } from "@/models/custom-fields/components/custom-field-definitions";
@@ -40,10 +43,18 @@ export function ProductForm({ form, children, resetKey, submitError }: Props) {
   const { data: categories } = useCategories();
   const { data: units } = useUnitsOfMeasure();
   const { data: definitions = [] } = useProductCustomFieldDefinitions();
-  const { session } = useRBACContext();
+  const { can } = useRBACContext();
   const formId = React.useId();
 
-  return (
+  function removeCustomFieldValue(id: string) {
+    const previous = form.getFieldValue("customFieldValues");
+    if (!previous || !Object.hasOwn(previous, id)) return;
+    const values = { ...previous };
+    delete values[id];
+    form.setFieldValue("customFieldValues", values);
+  }
+
+  const productForm = (
     <form
       noValidate
       onSubmit={async (event) => {
@@ -53,29 +64,9 @@ export function ProductForm({ form, children, resetKey, submitError }: Props) {
         await form.handleSubmit();
         element.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
       }}
-      className="flex flex-col gap-4 overflow-y-auto px-4"
+      className="flex flex-col gap-4"
     >
       <FieldGroup>
-        <form.Field
-          name="customFieldValues"
-          validators={{
-            onSubmit: ({ value }) => Object.values(getProductCustomFieldErrors(definitions, value))[0],
-          }}
-        >
-          {(field) => (
-            <ProductCustomFields
-              resetKey={resetKey}
-              definitions={definitions}
-              values={field.state.value ?? {}}
-              onChange={(id, value) => field.handleChange((previous) => ({
-                ...previous,
-                [id]: value ?? null,
-              }))}
-              errors={getProductCustomFieldErrors(definitions, field.state.value)}
-            />
-          )}
-        </form.Field>
-        {session?.role && ["admin", "super_admin"].includes(session.role) && <CustomFieldDefinitions />}
         <form.Field name="name">
           {(field) => {
             const hasError = field.state.meta.errors.length > 0;
@@ -365,10 +356,44 @@ export function ProductForm({ form, children, resetKey, submitError }: Props) {
             </Field>
           )}
         </form.Field>
+
+        {definitions.length > 0 && (
+          <FieldSet className="min-w-0 border-t pt-3">
+            <FieldLegend>Campos personalizados</FieldLegend>
+            <form.Field
+              name="customFieldValues"
+              validators={{
+                onSubmit: ({ value }) => Object.values(getProductCustomFieldErrors(definitions, value))[0],
+              }}
+            >
+              {(field) => (
+                <ProductCustomFields
+                  resetKey={resetKey}
+                  definitions={definitions}
+                  values={field.state.value ?? {}}
+                  onChange={(id, value) => field.handleChange((previous) => ({
+                    ...previous,
+                    [id]: value ?? null,
+                  }))}
+                  errors={getProductCustomFieldErrors(definitions, field.state.value)}
+                />
+              )}
+            </form.Field>
+          </FieldSet>
+        )}
       </FieldGroup>
 
       {submitError && <FieldError>{submitError}</FieldError>}
       {children}
     </form>
+  );
+
+  return (
+    <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-4">
+      {can(Permission.MANAGE_CUSTOM_FIELDS) && (
+        <CustomFieldDefinitions onRemove={removeCustomFieldValue} />
+      )}
+      {productForm}
+    </div>
   );
 }

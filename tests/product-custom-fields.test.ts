@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 import type { ReactElement } from "react";
@@ -31,4 +32,16 @@ test("number draft component identity changes on product roundtrip and form rese
   );
 
   assert.deepEqual(innerKeys, keys);
+});
+
+test("definition management is outside the product submit form and uses its own permission", async () => {
+  const source = await readFile("src/models/products/components/product-form.tsx", "utf8");
+  const productFormEnd = source.indexOf("</form>");
+
+  assert.ok(productFormEnd > 0);
+  assert.doesNotMatch(source.slice(0, productFormEnd), /<CustomFieldDefinitions/);
+  assert.match(
+    source.slice(productFormEnd),
+    /can\(Permission\.MANAGE_CUSTOM_FIELDS\) && \(\s*<CustomFieldDefinitions\b/
+  );
 });

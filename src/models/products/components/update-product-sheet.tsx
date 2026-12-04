@@ -71,7 +71,7 @@ export function UpdateProductSheet({ product, ...props }: Props) {
       }
       props.onOpenChange?.(next);
     }}>
-      <SheetContent className="flex flex-col gap-6 sm:max-w-md">
+      <SheetContent className="gap-6 data-[side=right]:w-full data-[side=right]:sm:max-w-md">
         <SheetHeader className="text-left">
           <SheetTitle>Editar producto</SheetTitle>
           <SheetDescription>
