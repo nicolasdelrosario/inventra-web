@@ -127,6 +127,32 @@ test("movement lot allocation is FEFO/FIFO, atomic on shortage, transferable and
     await addLot("undated-new", 3, null, new Date(now - 1_000));
 
     const location = { productId: product.id, variantId: variant.id, warehouseId: origin.id };
+    const snapshot = async () => (await client.query(`
+      select
+        (select count(*) from movements where company_id = $1) as movements,
+        (select count(*) from movement_items where company_id = $1) as items,
+        (select count(*) from kardex where company_id = $1) as kardex,
+        (select quantity from stock where variant_id = $2 and warehouse_id = $3) as stock,
+        (select current_quantity from lots where id = $4) as lot
+    `, [company.id, variant.id, origin.id, expired.id])).rows[0];
+    const beforeInvalidWarehouses = await snapshot();
+    const movementLocation = {
+      warehouseOriginId: origin.id,
+      warehouseDestinationId: origin.id,
+      items: [{ productId: product.id, variantId: variant.id, lotId: expired.id, quantity: 1 }],
+    };
+    for (const [type, reason, error] of [
+      [MovementType.ENTRY, MovementReason.PURCHASE, /Una entrada solo admite almacén destino/],
+      [MovementType.EXIT, MovementReason.SALE, /Una salida solo admite almacén origen/],
+      [MovementType.TRANSFER, MovementReason.MANUAL, /El almacén destino debe ser distinto del origen/],
+    ] as const) {
+      await assert.rejects(
+        MovementsService.create({ type, reason, ...movementLocation }, company.id, user.id),
+        error
+      );
+    }
+    assert.deepEqual(await snapshot(), beforeInvalidWarehouses);
+
     const empty = await addLot("empty", 0, null, new Date(now));
     const entryOptions = await MovementsService.getLotOptions({ ...location, type: MovementType.ENTRY }, company.id);
     assert.equal(entryOptions.find(({ id }) => id === empty.id)?.currentQuantity, 0);

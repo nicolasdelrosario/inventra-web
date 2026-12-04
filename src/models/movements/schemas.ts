@@ -88,42 +88,38 @@ export const createMovementSchema = z
       .meta({ description: "Items" }),
   })
   .superRefine((data, ctx) => {
-    if (data.type === MovementType.ENTRY && !data.warehouseDestinationId) {
+    const requiresOrigin = data.type !== MovementType.ENTRY;
+    if (requiresOrigin !== Boolean(data.warehouseOriginId)) {
       ctx.addIssue({
         code: "custom",
-        message: "Warehouse destino es requerido",
-        path: ["warehouseDestinationId"],
-      });
-    }
-
-    if (data.type === MovementType.EXIT && !data.warehouseOriginId) {
-      ctx.addIssue({
-        code: "custom",
-        message: "Warehouse origen es requerido",
+        message: requiresOrigin
+          ? "Selecciona el almacén origen."
+          : "Una entrada solo admite almacén destino.",
         path: ["warehouseOriginId"],
       });
     }
 
-    if (data.type === MovementType.TRANSFER) {
-      if (!data.warehouseOriginId || !data.warehouseDestinationId) {
-        ctx.addIssue({
-          code: "custom",
-          message: "Transfer requiere ambos warehouses",
-          path: ["warehouseOriginId"],
-        });
-      }
+    const requiresDestination = data.type !== MovementType.EXIT;
+    if (requiresDestination !== Boolean(data.warehouseDestinationId)) {
+      ctx.addIssue({
+        code: "custom",
+        message: requiresDestination
+          ? "Selecciona el almacén destino."
+          : "Una salida solo admite almacén origen.",
+        path: ["warehouseDestinationId"],
+      });
+    }
 
-      if (
-        data.warehouseOriginId &&
-        data.warehouseDestinationId &&
-        data.warehouseOriginId === data.warehouseDestinationId
-      ) {
-        ctx.addIssue({
-          code: "custom",
-          message: "Origen y destino no pueden ser iguales",
-          path: ["warehouseDestinationId"],
-        });
-      }
+    if (
+      data.type === MovementType.TRANSFER &&
+      data.warehouseOriginId &&
+      data.warehouseOriginId === data.warehouseDestinationId
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        message: "El almacén destino debe ser distinto del origen.",
+        path: ["warehouseDestinationId"],
+      });
     }
   });
 

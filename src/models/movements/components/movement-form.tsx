@@ -239,10 +239,14 @@ export function MovementForm({ form, children }: Props) {
   const { data: products } = useProducts();
   const { data: warehouses } = useWarehouses();
 
-  const type = useStore(form.store, (s) => s.values.type) as MovementType;
-  const warehouseId = useStore(form.store, (s) => (
-    s.values.type === MovementType.ENTRY ? s.values.warehouseDestinationId : s.values.warehouseOriginId
-  )) ?? "";
+  const type = useStore(form.store, (s) => s.values.type);
+  const originId = useStore(form.store, (s) => s.values.warehouseOriginId);
+  const destinationId = useStore(
+    form.store,
+    (s) => s.values.warehouseDestinationId
+  );
+  const warehouseId =
+    (type === MovementType.ENTRY ? destinationId : originId) ?? "";
 
   function clearLots() {
     form.setFieldValue("items", (items) => items.map((item) => item.lotId ? { ...item, lotId: null } : item));
@@ -250,10 +254,24 @@ export function MovementForm({ form, children }: Props) {
 
   return (
     <form
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
         e.stopPropagation();
-        form.handleSubmit();
+        const { ownerDocument } = e.currentTarget;
+        await form.handleSubmit();
+
+        const warehouseFields = [
+          "warehouseOriginId",
+          "warehouseDestinationId",
+        ] as const;
+        const invalidWarehouse = warehouseFields.find(
+          (name) => form.getFieldMeta(name)?.isValid === false
+        );
+        if (invalidWarehouse) {
+          const control = ownerDocument.getElementById(invalidWarehouse);
+          control?.focus({ preventScroll: true });
+          control?.scrollIntoView({ block: "center" });
+        }
       }}
       className="flex flex-col gap-4 overflow-y-auto px-4"
     >
@@ -271,7 +289,18 @@ export function MovementForm({ form, children }: Props) {
                   onValueChange={(value) => {
                     const movementType = value as MovementType;
 
-                    if ((type === MovementType.ENTRY) !== (movementType === MovementType.ENTRY)) clearLots();
+                    if (
+                      (type === MovementType.ENTRY) !==
+                      (movementType === MovementType.ENTRY)
+                    ) {
+                      form.setFieldValue("items", (items) =>
+                        items.map((item) => ({
+                          ...item,
+                          lotId: null,
+                          unitCostCents: null,
+                        }))
+                      );
+                    }
                     if (movementType === MovementType.ENTRY) form.setFieldValue("warehouseOriginId", null);
                     if (movementType === MovementType.EXIT) form.setFieldValue("warehouseDestinationId", null);
                     field.handleChange(movementType);
@@ -340,7 +369,7 @@ export function MovementForm({ form, children }: Props) {
         {(type === MovementType.EXIT || type === MovementType.TRANSFER) && (
           <form.Field name="warehouseOriginId">
             {(field) => (
-              <Field>
+              <Field data-invalid={!field.state.meta.isValid}>
                 <FieldLabel htmlFor={field.name}>Almacén origen</FieldLabel>
 
                 <Select
@@ -350,20 +379,35 @@ export function MovementForm({ form, children }: Props) {
                     clearLots();
                   }}
                 >
-                  <SelectTrigger id={field.name}>
+                  <SelectTrigger
+                    id={field.name}
+                    aria-invalid={!field.state.meta.isValid}
+                    aria-describedby={
+                      field.state.meta.isValid ? undefined : `${field.name}-error`
+                    }
+                  >
                     <SelectValue placeholder="Seleccionar almacén" />
                   </SelectTrigger>
 
                   <SelectContent>
                     {warehouses?.map((warehouse) => (
-                      <SelectItem key={warehouse.id} value={warehouse.id}>
+                      <SelectItem
+                        key={warehouse.id}
+                        value={warehouse.id}
+                        disabled={
+                          type === MovementType.TRANSFER && warehouse.id === destinationId
+                        }
+                      >
                         {warehouse.name}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
 
-                <FieldError errors={field.state.meta.errors} />
+                <FieldError
+                  id={`${field.name}-error`}
+                  errors={field.state.meta.errors}
+                />
               </Field>
             )}
           </form.Field>
@@ -372,7 +416,7 @@ export function MovementForm({ form, children }: Props) {
         {(type === MovementType.ENTRY || type === MovementType.TRANSFER) && (
           <form.Field name="warehouseDestinationId">
             {(field) => (
-              <Field>
+              <Field data-invalid={!field.state.meta.isValid}>
                 <FieldLabel htmlFor={field.name}>Almacén destino</FieldLabel>
 
                 <Select
@@ -382,20 +426,35 @@ export function MovementForm({ form, children }: Props) {
                     if (type === MovementType.ENTRY) clearLots();
                   }}
                 >
-                  <SelectTrigger id={field.name}>
+                  <SelectTrigger
+                    id={field.name}
+                    aria-invalid={!field.state.meta.isValid}
+                    aria-describedby={
+                      field.state.meta.isValid ? undefined : `${field.name}-error`
+                    }
+                  >
                     <SelectValue placeholder="Seleccionar almacén" />
                   </SelectTrigger>
 
                   <SelectContent>
                     {warehouses?.map((warehouse) => (
-                      <SelectItem key={warehouse.id} value={warehouse.id}>
+                      <SelectItem
+                        key={warehouse.id}
+                        value={warehouse.id}
+                        disabled={
+                          type === MovementType.TRANSFER && warehouse.id === originId
+                        }
+                      >
                         {warehouse.name}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
 
-                <FieldError errors={field.state.meta.errors} />
+                <FieldError
+                  id={`${field.name}-error`}
+                  errors={field.state.meta.errors}
+                />
               </Field>
             )}
           </form.Field>
@@ -454,7 +513,7 @@ export function MovementForm({ form, children }: Props) {
                     variantId: "",
                     lotId: null,
                     quantity: 1,
-                    unitCostCents: 0,
+                    unitCostCents: null,
                   })
                 }
               >

@@ -24,9 +24,10 @@ import { KardexService } from "@/models/kardex/mvc/service";
 import { eligibleLotBalance } from "@/models/lots/availability";
 import { allocateLots } from "@/models/movements/lot-allocation";
 import {
-  CreateMovementSchema,
-  GetMovementsSchema,
-  MovementLotOptions,
+  type CreateMovementSchema,
+  createMovementSchema,
+  type GetMovementsSchema,
+  type MovementLotOptions,
 } from "@/models/movements/schemas";
 import { db } from "@/server/db";
 import {
@@ -324,10 +325,18 @@ export abstract class MovementsService {
   /** Internal only: callers must validate session, permissions, and tenant; derived effects do not require CREATE_MOVEMENT. */
   static async createInTransaction(
     tx: DbTransaction,
-    data: CreateMovementSchema,
+    input: CreateMovementSchema,
     companyId: string,
     userId: string
   ) {
+    const result = createMovementSchema.safeParse(input);
+    if (!result.success) {
+      throw new ServiceError(
+        result.error.issues[0]?.message ?? "Movimiento inválido."
+      );
+    }
+    const data = result.data;
+
     await enforceDemoQuota(tx, companyId, "movements");
     for (const productId of [
       ...new Set(data.items.map((item) => item.productId)),

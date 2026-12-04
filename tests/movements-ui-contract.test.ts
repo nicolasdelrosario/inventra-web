@@ -12,8 +12,8 @@ test("movement cost form uses the schema field for every item", async () => {
   ]);
 
   assert.match(movementForm, /name=\{`items\[\$\{index\}\]\.unitCostCents`\}/);
-  assert.match(movementForm, /unitCostCents:\s*0/);
-  assert.match(formDefaults, /unitCostCents:\s*0/);
+  assert.match(movementForm, /unitCostCents:\s*null/);
+  assert.match(formDefaults, /unitCostCents:\s*null/);
   assert.doesNotMatch(`${movementForm}\n${formDefaults}`, /\bunitCost\s*:/);
 
   const result = createMovementSchema.parse({
