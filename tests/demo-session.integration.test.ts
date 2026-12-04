@@ -487,6 +487,7 @@ test(
       const cookie = response.headers.get("set-cookie");
       assert.match(cookie ?? "", /HttpOnly/i);
       assert.match(cookie ?? "", /Max-Age=7200/i);
+      assert.doesNotMatch(cookie ?? "", /;\s*Secure\b/i);
       const token = cookie?.match(/session=([^;]+)/)?.[1];
       assert.ok(token);
       const claims = JSON.parse(

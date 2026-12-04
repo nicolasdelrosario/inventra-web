@@ -4,7 +4,6 @@ import { after } from "next/server";
 
 import { errorHandler } from "@/app/api/[[...slugs]]/error-handler";
 import { ServiceError } from "@/core/errors";
-import { env } from "@/env.mjs";
 import { AuthService } from "@/models/auth/mvc/service";
 import {
   forgotPasswordSchema,
@@ -12,15 +11,10 @@ import {
   resetPasswordSchema,
 } from "@/models/auth/schemas";
 import { trustedClientIp } from "@/models/auth/trusted-client-ip";
+import { sessionCookieOptions } from "@/server/auth/session-cookie";
 import { authPlugin } from "@/server/plugins/auth";
 
-const COOKIE_OPTIONS = {
-  httpOnly: true,
-  path: "/",
-  sameSite: "lax" as const,
-  secure: env.COOKIE_SECURE,
-  maxAge: 60 * 60 * 8,
-};
+const SESSION_SECONDS = 60 * 60 * 8;
 
 export const authController = new Elysia({
   prefix: "/auth",
@@ -46,7 +40,10 @@ export const authController = new Elysia({
         role: result.role,
       });
 
-      ctx.cookie.session.set({ value: token, ...COOKIE_OPTIONS });
+      ctx.cookie.session.set({
+        value: token,
+        ...sessionCookieOptions(ctx.request, SESSION_SECONDS),
+      });
 
       return ctx.status(200, {
         user: {
@@ -91,7 +88,10 @@ export const authController = new Elysia({
         role: result.role,
       });
 
-      ctx.cookie.session.set({ value: newToken, ...COOKIE_OPTIONS });
+      ctx.cookie.session.set({
+        value: newToken,
+        ...sessionCookieOptions(ctx.request, SESSION_SECONDS),
+      });
 
       return ctx.status(StatusCodes.OK, {
         companyId: result.companyId,

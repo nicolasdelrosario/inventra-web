@@ -2,9 +2,9 @@ import { Elysia, t } from "elysia";
 
 import { errorHandler } from "@/app/api/[[...slugs]]/error-handler";
 import { ServiceError } from "@/core/errors";
-import { env } from "@/env.mjs";
 import { trustedClientIp } from "@/models/auth/trusted-client-ip";
 import { DemoService } from "@/models/demo/mvc/service";
+import { sessionCookieOptions } from "@/server/auth/session-cookie";
 import { authPlugin } from "@/server/plugins/auth";
 
 const DEMO_SESSION_SECONDS = 2 * 60 * 60;
@@ -36,11 +36,7 @@ export const demoController = new Elysia({
       });
       ctx.cookie.session.set({
         value: token,
-        httpOnly: true,
-        path: "/",
-        sameSite: "lax",
-        secure: ctx.request.url.startsWith("https:") || env.COOKIE_SECURE,
-        maxAge: DEMO_SESSION_SECONDS,
+        ...sessionCookieOptions(ctx.request, DEMO_SESSION_SECONDS),
       });
 
       return {

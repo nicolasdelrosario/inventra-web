@@ -475,6 +475,9 @@ aplican a Production; verifica que el cron aparezca activo después del deploy.
 Las credenciales de PostgreSQL y `CRON_SECRET` deben guardarse en las variables
 de entorno de Vercel, no en el repositorio.
 
+Las cookies de sesión llevan `Secure` en producción o sobre HTTPS. Para las
+pruebas locales por HTTP, `COOKIE_SECURE=false` conserva el acceso de desarrollo.
+
 ## 22. Escalabilidad
 
 El sistema está preparado para:

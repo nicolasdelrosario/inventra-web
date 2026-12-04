@@ -169,8 +169,11 @@ test(
         .use(membershipsController)
         .use(stocksController)
         .use(movementsController);
-      const request = (path: string, init?: RequestInit): Promise<Response> =>
-        app.handle(new Request(`http://localhost/api/v1${path}`, init));
+      const request = (
+        path: string,
+        init?: RequestInit,
+        origin = "http://localhost"
+      ): Promise<Response> => app.handle(new Request(`${origin}/api/v1${path}`, init));
       const { compare, hash } = await import("bcryptjs");
       const resetTokenFor = async (userId: string) => {
         const token = randomBytes(32).toString("hex");
@@ -574,6 +577,8 @@ test(
         "login must issue an HTTP-only session cookie"
       );
       assert.ok(cookie?.toLowerCase().includes("httponly"));
+      assert.doesNotMatch(cookie ?? "", /;\s*Secure\b/i);
+      assert.match(cookie ?? "", /;\s*SameSite=Lax\b/i);
       const adminCookie = cookie!.split(";")[0]!;
       const loginBody = await login.json();
       assert.equal(JSON.stringify(loginBody).includes(passwordHash), false);
@@ -670,12 +675,17 @@ test(
           (await import("drizzle-orm")).eq(memberships.companyId, otherCompany.id)
         )
       );
-      const allowedSwitch = await request("/auth/switch-company", {
-        method: "POST",
-        headers: { cookie: viewerCookie, "content-type": "application/json" },
-        body: JSON.stringify({ companyId: otherCompany.id }),
-      });
+      const allowedSwitch = await request(
+        "/auth/switch-company",
+        {
+          method: "POST",
+          headers: { cookie: viewerCookie, "content-type": "application/json" },
+          body: JSON.stringify({ companyId: otherCompany.id }),
+        },
+        "https://localhost"
+      );
       assert.equal(allowedSwitch.status, 200, "can select an active membership");
+      assert.match(allowedSwitch.headers.get("set-cookie") ?? "", /;\s*Secure\b/i);
       await db.update(users).set({ isActive: false }).where(
         (await import("drizzle-orm")).eq(users.id, viewer.id)
       );
