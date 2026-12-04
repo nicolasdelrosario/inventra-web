@@ -69,7 +69,7 @@ El sistema MUST escapar correctamente delimitadores, comillas y saltos de línea
 - **THEN** el sistema MUST informar el truncamiento y el límite al descargar y MUST incluir ambos datos en el nombre del archivo
 
 ### Requirement: Privacidad de filtros y exportaciones
-Las consultas y exportaciones MUST restringirse a la empresa activa y permisos de servidor, conforme a `validar-aislamiento-multiempresa` y `asegurar-acceso-y-membresias`.
+Las consultas y exportaciones MUST restringirse a la empresa activa y permisos de servidor, conforme a `validar-aislamiento-multiempresa` y `asegurar-acceso-y-membresias`. El servidor MUST limitar las filas de exportación completa a las columnas de datos autorizadas del listado.
 
 #### Scenario: Identificador de otra empresa en filtros
 - **WHEN** un filtro o solicitud de exportación referencia entidades ajenas
@@ -78,6 +78,10 @@ Las consultas y exportaciones MUST restringirse a la empresa activa y permisos d
 #### Scenario: Rol sin permiso para el listado
 - **WHEN** un usuario solicita exportar un listado para el cual no tiene permiso de lectura
 - **THEN** el servidor MUST rechazar la solicitud sin devolver sus filas
+
+#### Scenario: Columnas autorizadas del listado
+- **WHEN** una persona exporta todos los resultados de una tabla a la que tiene acceso
+- **THEN** el servidor MUST enviar únicamente los valores exportables de las columnas de datos para ese recurso, con las listas de etiquetas u opciones reducidas a sus textos exportados
 
 ### Requirement: Controles de listados adaptables al espacio disponible
 Las barras compartidas de filtros y acciones, y la navegación de tablas asociada, MUST permanecer utilizables sin desbordamiento horizontal ni controles comprimidos en los anchos soportados.

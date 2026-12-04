@@ -12,25 +12,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { downloadCSV, EXPORT_ROW_LIMIT, exportTableToCSV } from "@/lib/export";
+import {
+  downloadCSV,
+  EXPORT_ROW_LIMIT,
+  type ExportResource,
+  exportTableToCSV,
+} from "@/lib/export";
 import { getAllExportRows } from "@/lib/export-action";
-
-type Resource =
-  | "categories"
-  | "products"
-  | "suppliers"
-  | "warehouses"
-  | "stocks"
-  | "lots"
-  | "movements"
-  | "kardex"
-  | "tags"
-  | "units"
-  | "members"
-  | "options"
-  | "variants"
-  | "productSuppliers"
-  | "movementItems";
 
 export function TableExportActions<TData>({
   table,
@@ -40,7 +28,7 @@ export function TableExportActions<TData>({
   excludeColumns = ["select", "actions"],
 }: {
   table: Table<TData>;
-  resource: Resource;
+  resource: ExportResource;
   filename: string;
   scopeId?: string;
   excludeColumns?: string[];
@@ -63,12 +51,7 @@ export function TableExportActions<TData>({
           if (!tableKeys.has(key)) search.delete(key);
         }
       }
-      const result = await getAllExportRows(
-        resource,
-        search.toString(),
-        fields,
-        scopeId
-      );
+      const result = await getAllExportRows(resource, search.toString(), scopeId);
       const suffix = result.truncated ? `-truncados-a-${result.limit}` : "";
       downloadCSV(
         `${filename}-resultados${suffix}`,

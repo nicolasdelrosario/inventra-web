@@ -1,12 +1,30 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { getCategoriesTableColumns } from "@/models/categories/components/categories-table-columns";
+import { getKardexTableColumns } from "@/models/kardex/components/kardex-table-columns";
+import { getLotsTableColumns } from "@/models/lots/components/lots-table-columns";
+import { getMembersTableColumns } from "@/models/memberships/components/members-table-columns";
+import { getMovementItemsTableColumns } from "@/models/movement-items/components/movement-items-table-columns";
+import { getMovementsTableColumns } from "@/models/movements/components/movements-table-columns";
+import { getProductOptionsTableColumns } from "@/models/product-options/components/product-options-table-columns";
+import { getProductSuppliersTableColumns } from "@/models/product-suppliers/components/product-suppliers-table-columns";
+import { getProductVariantsTableColumns } from "@/models/product-variants/components/product-variants-table-columns";
+import { getProductsTableColumns } from "@/models/products/components/products-table-columns";
+import { getStockTableColumns } from "@/models/stocks/components/stock-table-columns";
+import { getSuppliersTableColumns } from "@/models/suppliers/components/suppliers-table-columns";
+import { getTagsTableColumns } from "@/models/tags/components/tags-table-columns";
+import { getUnitsOfMeasureTableColumns } from "@/models/units-of-measure/components/units-of-measure-table-columns";
+import { getWarehousesTableColumns } from "@/models/warehouses/components/warehouses-table-columns";
+
 import {
   escapeCSVCell,
+  type ExportResource,
   exportSearchParams,
   getExportRows,
   getExportValue,
   limitExportRows,
+  projectExportRow,
 } from "../src/lib/export";
 
 test("export query retains repeated URL parameters like the listing", () => {
@@ -45,6 +63,65 @@ test("nested list values export as readable CSV text", () => {
     escapeCSVCell([{ value: "Rojo" }, { value: "Azul" }]),
     '"Rojo, Azul"'
   );
+});
+
+test("all-results export projects the data columns of each listing", () => {
+  const setRowAction = () => {};
+  const editable = { setRowAction, canUpdate: true, canDelete: true };
+  const listings = {
+    categories: getCategoriesTableColumns({ tags: [], setRowAction }),
+    products: getProductsTableColumns({ ...editable, tags: [], categories: [], unitsOfMeasure: [] }),
+    suppliers: getSuppliersTableColumns({ setRowAction }),
+    warehouses: getWarehousesTableColumns({ members: [], setRowAction }),
+    stocks: getStockTableColumns({
+      products: [], warehouses: [], setRowAction, canAdjust: true, canTransfer: true,
+    }),
+    lots: getLotsTableColumns({ ...editable, products: [], warehouses: [] }),
+    movements: getMovementsTableColumns({ members: [], warehouses: [], setRowAction }),
+    kardex: getKardexTableColumns({ products: [], warehouses: [] }),
+    members: getMembersTableColumns({ setRowAction }),
+    tags: getTagsTableColumns({ setRowAction }),
+    units: getUnitsOfMeasureTableColumns({ setRowAction }),
+    options: getProductOptionsTableColumns(editable),
+    variants: getProductVariantsTableColumns(editable),
+    productSuppliers: getProductSuppliersTableColumns(editable),
+    movementItems: getMovementItemsTableColumns({ products: [], lots: [] }),
+  } satisfies Record<ExportResource, unknown>;
+
+  for (const resource of Object.keys(listings) as ExportResource[]) {
+    const columns = listings[resource]
+      .map((column) => column.id ?? ("accessorKey" in column ? column.accessorKey : undefined))
+      .filter((field) => field !== "select" && field !== "actions");
+    assert.deepEqual(Object.keys(projectExportRow(resource, {})), columns, resource);
+  }
+});
+
+test("all-results export sends relation text and omits internal row properties", () => {
+  const product = projectExportRow("products", {
+    companyId: "internal-company",
+    categoryId: "internal-category",
+    categoryName: "Panadería",
+    costPriceCents: 125,
+    tags: [
+      { id: "tag-1", name: "Fresco", color: "green" },
+      { id: "tag-2", name: "Local", color: "blue" },
+    ],
+    customFieldValues: [{ value: "Extra" }],
+  });
+  assert.equal(product.categoryId, "Panadería");
+  assert.equal(product.costPriceCents, 1.25);
+  assert.equal(product.tagIds, "Fresco, Local");
+  assert.equal(Object.hasOwn(product, "companyId"), false);
+  assert.equal(Object.hasOwn(product, "customFieldValues"), false);
+
+  const option = projectExportRow("options", {
+    values: [{ id: "value-1", value: "Rojo" }, { id: "value-2", value: "Azul" }],
+  });
+  assert.equal(option.values, "Rojo, Azul");
+  const variant = projectExportRow("variants", {
+    optionValues: [{ optionId: "option-1", value: "Rojo" }],
+  });
+  assert.equal(variant.optionValues, "Rojo");
 });
 
 test("all-results export matches computed table column values", () => {

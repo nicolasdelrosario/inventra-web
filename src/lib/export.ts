@@ -10,6 +10,41 @@ import { centsToSoles } from "@/lib/money";
 
 export const EXPORT_ROW_LIMIT = 1000;
 
+const exportColumns = {
+  categories: ["name", "description", "parentName", "tagIds", "isActive", "createdAt"],
+  products: [
+    "name", "sku", "categoryId", "unitOfMeasureId", "costPriceCents", "salePriceCents",
+    "hasVariants", "hasLots", "tagIds", "isActive", "createdAt",
+  ],
+  suppliers: ["name", "contact", "ruc", "email", "phone", "address", "isActive", "createdAt"],
+  warehouses: ["name", "department", "province", "district", "responsibleUserId", "isActive", "createdAt"],
+  stocks: [
+    "productId", "productSku", "variantName", "warehouseId", "quantity", "reservedQuantity",
+    "available", "updatedAt",
+  ],
+  lots: [
+    "lotNumber", "productId", "warehouseId", "initialQuantity", "currentQuantity",
+    "manufactureDate", "expirationDate", "createdAt",
+  ],
+  movements: [
+    "type", "reason", "referenceNumber", "warehouseOriginId", "warehouseDestinationId",
+    "responsibleUserId", "createdAt",
+  ],
+  kardex: [
+    "createdAt", "sequence", "type", "reason", "productId", "warehouseId", "lotNumber",
+    "entryQuantity", "exitQuantity", "balanceQuantity", "unitCostCents", "totalCostCents",
+  ],
+  members: ["name", "email", "isActive", "role", "joinedAt", "createdAt"],
+  tags: ["name", "color", "isActive", "createdAt"],
+  units: ["name", "symbol", "isActive", "createdAt"],
+  options: ["name", "values", "createdAt"],
+  variants: ["name", "sku", "optionValues", "costPriceCents", "salePriceCents", "isActive", "createdAt"],
+  productSuppliers: ["supplierName", "supplierSku", "leadTimeDays", "lastPriceCents", "createdAt"],
+  movementItems: ["productId", "variantName", "lotId", "quantity", "unitCostCents", "createdAt"],
+};
+
+export type ExportResource = keyof typeof exportColumns;
+
 export function exportSearchParams(
   query: string
 ): Record<string, string | string[]> {
@@ -43,7 +78,7 @@ export function getExportRows<T>(
 }
 
 export function getExportValue(
-  resource: string,
+  resource: ExportResource,
   row: Record<string, unknown>,
   field: string
 ) {
@@ -92,21 +127,35 @@ export function getExportValue(
   return Object.hasOwn(row, field) ? row[field] : undefined;
 }
 
+function formatCSVList(values: unknown[]) {
+  return values
+    .map((item) =>
+      item && typeof item === "object" && ("value" in item || "name" in item)
+        ? String("value" in item ? item.value : item.name)
+        : String(item)
+    )
+    .join(", ");
+}
+
+export function projectExportRow(
+  resource: ExportResource,
+  row: Record<string, unknown>
+) {
+  return Object.fromEntries(
+    exportColumns[resource].map((field) => {
+      const value = getExportValue(resource, row, field);
+      return [field, Array.isArray(value) ? formatCSVList(value) : value];
+    })
+  );
+}
+
 export function escapeCSVCell(value: unknown): string {
   if (value === null || value === undefined) return "";
   let text =
     value instanceof Date
       ? value.toISOString()
       : Array.isArray(value)
-        ? value
-            .map((item) =>
-              item &&
-              typeof item === "object" &&
-              ("value" in item || "name" in item)
-                ? String("value" in item ? item.value : item.name)
-                : String(item)
-            )
-            .join(", ")
+        ? formatCSVList(value)
         : typeof value === "object"
           ? JSON.stringify(value)
           : String(value);

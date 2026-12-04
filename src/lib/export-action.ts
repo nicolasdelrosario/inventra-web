@@ -4,9 +4,10 @@ import { verifySession } from "@/lib/dal";
 import { getValidFilters } from "@/lib/data-table";
 import {
   EXPORT_ROW_LIMIT,
+  type ExportResource,
   exportSearchParams,
-  getExportValue,
   limitExportRows,
+  projectExportRow,
 } from "@/lib/export";
 import { Permission } from "@/lib/rbac/permissions";
 import { CategoriesService } from "@/models/categories/mvc/service";
@@ -178,32 +179,25 @@ const exports = {
         ? MovementItemsService.getByMovement(movementId, input, companyId)
         : Promise.resolve({ data: [] }),
   },
-};
-
-type ExportResource = keyof typeof exports;
+} satisfies Record<ExportResource, unknown>;
 
 export async function getAllExportRows(
   resource: ExportResource,
   query: string,
-  fields: string[],
   scopeId?: string
 ): Promise<{
   rows: Record<string, unknown>[];
   truncated: boolean;
   limit: number;
 }> {
-  if (!Object.hasOwn(exports, resource))
+  if (typeof resource !== "string" || !Object.hasOwn(exports, resource))
     throw new Error("Exportación no admitida");
-  if (
-    query.length > 8192 ||
-    fields.length > 100 ||
-    fields.some((field) => field.length > 100)
-  )
+  if (typeof query !== "string" || query.length > 8192)
     throw new Error("Solicitud de exportación inválida");
   const isProductDetail = resource === "options" || resource === "variants" || resource === "productSuppliers";
   if (
     (isProductDetail || resource === "movementItems") &&
-    (!scopeId ||
+    (typeof scopeId !== "string" ||
       !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
         scopeId
       ))
@@ -228,19 +222,12 @@ export async function getAllExportRows(
     filters: getValidFilters(parsedInput.filters),
   };
   const result = await config.list(input as never, session.companyId, scopeId);
-  const data = result.data as Record<string, unknown>[];
-  let permittedFields = new Set(
-    fields.filter((field) => /^[\w.-]+$/.test(field))
+  const { rows, truncated, limit } = limitExportRows(
+    result.data as Record<string, unknown>[]
   );
-  if (fields.length === 0 && data[0])
-    permittedFields = new Set(Object.keys(data[0]));
-  const rows = data.map((row) =>
-    Object.fromEntries(
-      [...permittedFields].map((field) => [
-        field,
-        getExportValue(resource, row, field),
-      ])
-    )
-  );
-  return limitExportRows(rows);
+  return {
+    rows: rows.map((row) => projectExportRow(resource, row)),
+    truncated,
+    limit,
+  };
 }
