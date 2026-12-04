@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
+  DEFAULT_LOCALE,
   MOVEMENT_REASON_LABEL,
   MOVEMENT_TYPE_LABEL,
   type MovementReason,
@@ -12,11 +13,13 @@ import {
 } from "@/core/constants";
 import { Routes } from "@/core/routes";
 import { verifySession } from "@/lib/dal";
+import { EXPORT_ROW_LIMIT } from "@/lib/export";
 import { formatDate } from "@/lib/format";
+import { parseAsTablePage } from "@/lib/parsers";
 import { Permission } from "@/lib/rbac/permissions";
 import { hasPermission } from "@/lib/rbac/roles";
 import { reportColumnLabels, reportColumns } from "@/models/reports/columns";
-import { getReportFilterOptions, getReportRows } from "@/models/reports/queries";
+import { getReportFilterOptions, getReportPage } from "@/models/reports/queries";
 import { readReportFilterParams, reportFiltersSchema, reportTypeSchema } from "@/models/reports/schemas";
 
 type Props = {
@@ -34,6 +37,7 @@ const labels = {
 const selectClass = "h-8 w-full min-w-0 rounded-lg border border-input bg-background px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm";
 const numericColumns = new Set(["quantity", "minStock", "reservedQuantity", "available"]);
 const reportLinkClass = "inline-block max-w-52 whitespace-normal text-primary underline underline-offset-4 wrap-anywhere";
+const quantities = new Intl.NumberFormat(DEFAULT_LOCALE);
 
 function renderReportCell(
   column: keyof typeof reportColumnLabels,
@@ -85,7 +89,9 @@ export default async function ReportsPage({ searchParams }: Props) {
     stock: hasPermission(session.role, Permission.READ_STOCK),
     movement: hasPermission(session.role, Permission.READ_MOVEMENT),
   };
-  const input = readReportFilterParams(await searchParams);
+  const search = await searchParams;
+  const page = parseAsTablePage.parseServerSide(search.page);
+  const input = readReportFilterParams(search);
   const parsed = reportFiltersSchema.safeParse(input);
   const filters = parsed.success ? parsed.data : null;
   const issue = parsed.success ? undefined : parsed.error.issues[0];
@@ -99,13 +105,18 @@ export default async function ReportsPage({ searchParams }: Props) {
     : issue ? "Revisa el tipo de reporte, las fechas o las opciones seleccionadas."
     : unavailableReference ? "El producto o almacén seleccionado no está disponible."
     : null;
-  const result = filters && !error ? await getReportRows(session.companyId, filters) : null;
+  const result = filters && !error ? await getReportPage(session.companyId, filters, page) : null;
   const columns = reportColumns[report].filter((column) => column !== "productId");
   const exportQuery = new URLSearchParams(
     Object.entries(filters ?? {}).filter((entry): entry is [string, string] =>
       Boolean(entry[1])
     )
   ).toString();
+  const pageHref = (target: number) => {
+    const query = new URLSearchParams(exportQuery);
+    if (target > 1) query.set("page", String(target));
+    return `${Routes.reports.path}?${query}#report-result`;
+  };
 
   return (
     <Shell className="min-w-0 px-4 pt-8 sm:px-6 sm:pt-10">
@@ -113,7 +124,7 @@ export default async function ReportsPage({ searchParams }: Props) {
         <header className="border-b pb-7">
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Reportes de inventario</h1>
         </header>
-        <div key={JSON.stringify(input)} className="grid min-w-0 gap-5 border-b pb-6">
+        <div key={JSON.stringify({ input, page })} className="grid min-w-0 gap-5 border-b pb-6">
           <form className="flex min-w-0 flex-wrap items-end gap-3">
             <label className="grid min-w-0 flex-1 gap-1.5 text-sm font-medium sm:max-w-64">
               Tipo de reporte
@@ -187,18 +198,24 @@ export default async function ReportsPage({ searchParams }: Props) {
           <section aria-labelledby="report-result" className="grid min-w-0 gap-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 id="report-result" className="text-xl font-semibold tracking-tight">{labels[report]}</h2>
+                <h2 id="report-result" className="scroll-mt-20 text-xl font-semibold tracking-tight">{labels[report]}</h2>
                 {result.rows.length > 0 && (
                   <p className="mt-1 text-sm text-muted-foreground">
-                    {result.rows.length} {result.rows.length === 1 ? "fila" : "filas"}
-                    {result.truncated && " · Resultado limitado a las primeras " + result.limit}
+                    {result.rows.length === 1
+                      ? `Fila ${quantities.format(result.offset + 1)}`
+                      : `Filas ${quantities.format(result.offset + 1)}–${quantities.format(result.offset + result.rows.length)}`}
                   </p>
                 )}
               </div>
               {hasPermission(session.role, Permission.EXPORT_REPORTS) && (
-                <Button asChild size="sm" variant="outline">
-                  <a href={Routes.reports.path + "/export?" + exportQuery} download>Exportar CSV</a>
-                </Button>
+                <div className="grid min-w-0 justify-items-start gap-1 sm:justify-items-end">
+                  <Button asChild size="sm" variant="outline">
+                    <a href={Routes.reports.path + "/export?" + exportQuery} aria-describedby="report-export-scope" download>Exportar CSV</a>
+                  </Button>
+                  <p id="report-export-scope" className="text-xs text-muted-foreground">
+                    Desde la primera fila, hasta {quantities.format(EXPORT_ROW_LIMIT)} resultados filtrados.
+                  </p>
+                </div>
               )}
             </div>
             {report === "stock" && (
@@ -212,38 +229,69 @@ export default async function ReportsPage({ searchParams }: Props) {
               </p>
             )}
             {result.rows.length === 0 ? (
-              <p role="status" className="rounded-lg border p-6 text-center text-sm text-muted-foreground">
-                No hay resultados con estos filtros.
-              </p>
+              <div className="grid justify-items-center gap-3 rounded-lg border p-6 text-center text-sm text-muted-foreground">
+                <p role="status">{page > 1 ? "No hay resultados en esta página." : "No hay resultados con estos filtros."}</p>
+                {page > 1 && (
+                  <Button asChild size="sm" variant="outline">
+                    <Link href={pageHref(1)}>Volver a la primera página</Link>
+                  </Button>
+                )}
+              </div>
             ) : (
-              <div className="min-w-0 rounded-lg border">
-                <Table aria-labelledby="report-result">
-                  <TableHeader>
-                    <TableRow>
-                      {columns.map((column) => (
-                        <TableHead scope="col" key={column}
-                          className={numericColumns.has(column) ? "text-right" : undefined}
-                        >
-                          {report === "stock" && column === "quantity" ? "Cantidad física" : reportColumnLabels[column]}
-                        </TableHead>
-                      ))}
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {result.rows.map((row, index) => (
-                      <TableRow key={index}>
+              <>
+                <p id="report-scroll-help" className="text-xs text-muted-foreground sm:sr-only">
+                  Desplázate horizontalmente para ver todas las columnas.
+                </p>
+                <div
+                  role="region"
+                  aria-label="Tabla del reporte"
+                  aria-describedby="report-scroll-help"
+                  tabIndex={0}
+                  className="min-w-0 overflow-x-auto rounded-lg border focus-visible:ring-2 focus-visible:ring-ring [&>[data-slot=table-container]]:overflow-visible"
+                >
+                  <Table aria-labelledby="report-result">
+                    <TableHeader>
+                      <TableRow>
                         {columns.map((column) => (
-                          <TableCell key={column}
-                            className={numericColumns.has(column) ? "text-right tabular-nums" : undefined}
+                          <TableHead scope="col" key={column}
+                            className={numericColumns.has(column) ? "text-right" : undefined}
                           >
-                            {renderReportCell(column, row, canRead)}
-                          </TableCell>
+                            {report === "stock" && column === "quantity" ? "Cantidad física" : reportColumnLabels[column]}
+                          </TableHead>
                         ))}
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
+                    </TableHeader>
+                    <TableBody>
+                      {result.rows.map((row, index) => (
+                        <TableRow key={index}>
+                          {columns.map((column) => (
+                            <TableCell key={column}
+                              className={numericColumns.has(column) ? "text-right tabular-nums" : undefined}
+                            >
+                              {renderReportCell(column, row, canRead)}
+                            </TableCell>
+                          ))}
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </>
+            )}
+            {result.rows.length > 0 && (page > 1 || result.hasNext) && (
+              <nav aria-label="Paginación del reporte" className="flex flex-wrap items-center gap-2">
+                {page > 1 && (
+                  <Button asChild size="sm" variant="outline">
+                    <Link href={pageHref(page - 1)} prefetch={false}>Anterior</Link>
+                  </Button>
+                )}
+                <span aria-current="page" className="px-1 text-sm text-muted-foreground">Página {page}</span>
+                {result.hasNext && (
+                  <Button asChild size="sm" variant="outline">
+                    <Link href={pageHref(page + 1)} prefetch={false}>Siguiente</Link>
+                  </Button>
+                )}
+              </nav>
             )}
           </section>
         )}

@@ -717,7 +717,7 @@ test(
             movementId: movement.id,
             productId: productA!.id,
             variantId: variantA.id,
-            quantity: count,
+            quantity: (count * (count + 1)) / 2,
           })
           .returning();
         assert.ok(item);
@@ -731,8 +731,8 @@ test(
           type: movementConstants.MovementType.ENTRY,
           reason: movementConstants.MovementReason.MANUAL,
           sequence: index + (reference.startsWith("cap-1000") ? 2 : 1002),
-          entryQuantity: 1,
-          balanceQuantity: index + 1,
+          entryQuantity: index + 1,
+          balanceQuantity: ((index + 1) * (index + 2)) / 2,
           createdAt,
           updatedAt: createdAt,
         }));
@@ -748,13 +748,14 @@ test(
       assert.equal(exactLimit.rows.length, 1000);
       assert.equal(exactLimit.truncated, false);
       assert.equal(exactLimit.limit, 1000);
-      const overLimit = await getReportRows(a.id, {
+      const overLimitFilters = {
         report: "movements",
         from: "2026-11-04",
         to: "2026-11-04",
         warehouseId: warehouseA.id,
         productId: productA!.id,
-      });
+      } as const;
+      const overLimit = await getReportRows(a.id, overLimitFilters);
       assert.equal(overLimit.rows.length, 1000);
       assert.equal(overLimit.truncated, true);
       assert.equal(overLimit.limit, 1000);
@@ -1081,6 +1082,41 @@ test(
         );
         assert.equal(largeReportExport.status, 200);
         assert.match(await largeReportExport.text(), /,"4000000000"$/m);
+
+        const pagedParams = new URLSearchParams(overLimitFilters);
+        const fetchReportPage = async (page: number) => {
+          const response = await fetch(`${origin}/dashboard/reportes?${pagedParams}&page=${page}`, { headers: auth });
+          assert.equal(response.status, 200);
+          return response.text();
+        };
+        const tableBody = (html: string) => html.match(/<tbody[^>]*>([\s\S]*?)<\/tbody>/)?.[1] ?? "";
+        const firstReportPage = await fetchReportPage(1);
+        assert.equal((tableBody(firstReportPage).match(/<tr[\s>]/g) ?? []).length, 25);
+        assert.match(firstReportPage, /Filas 1–25/);
+        assert.match(firstReportPage, /page=2#report-result/);
+        assert.match(tableBody(firstReportPage), />1001<\/td>/);
+        assert.doesNotMatch(tableBody(firstReportPage), />976<\/td>/);
+        const secondReportPage = await fetchReportPage(2);
+        assert.match(secondReportPage, /Filas 26–50/);
+        assert.match(tableBody(secondReportPage), />976<\/td>/);
+        assert.doesNotMatch(tableBody(secondReportPage), />1001<\/td>/);
+        const tailReportPage = await fetchReportPage(41);
+        assert.equal((tableBody(tailReportPage).match(/<tr[\s>]/g) ?? []).length, 1);
+        assert.match(tableBody(tailReportPage), />1<\/td>/);
+        assert.match(await fetchReportPage(42), /Volver a la primera página/);
+
+        const paginatedExport = `${origin}/dashboard/reportes/export?${pagedParams}`;
+        const [initialCsv, laterCsv] = await Promise.all([
+          fetch(`${paginatedExport}&page=1`, { headers: auth }),
+          fetch(`${paginatedExport}&page=41`, { headers: auth }),
+        ]);
+        assert.equal(initialCsv.status, 200);
+        assert.equal(laterCsv.status, 200);
+        assert.equal(laterCsv.headers.get("X-Export-Truncated"), "true");
+        const laterCsvText = await laterCsv.text();
+        assert.equal(laterCsvText.split("\n").length, 1001);
+        assert.equal(laterCsvText, await initialCsv.text());
+
         const unauthenticatedPage = await fetch(reportUrl, {
           redirect: "manual",
         });

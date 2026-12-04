@@ -20,9 +20,7 @@ import { decodeIntegerTotal } from "@/server/db/utils";
 const origin = alias(warehouses, "report_origin");
 const destination = alias(warehouses, "report_destination");
 
-async function bounded<T>(query: PromiseLike<T[]>) {
-  return limitExportRows(await query);
-}
+export const REPORT_PAGE_SIZE = 25;
 
 type MovementReportRow = {
   movementId: string;
@@ -102,32 +100,23 @@ export async function getReportRows(
   companyId: string,
   filters: ReportFilters
 ): Promise<BoundedRows<Record<string, unknown>>> {
-  if (filters.productId) {
-    const [product] = await db
-      .select({ id: products.id })
-      .from(products)
-      .where(
-        and(
-          eq(products.id, filters.productId),
-          eq(products.companyId, companyId)
-        )
-      )
-      .limit(1);
-    if (!product) return limitExportRows([]);
-  }
-  if (filters.warehouseId) {
-    const [warehouse] = await db
-      .select({ id: warehouses.id })
-      .from(warehouses)
-      .where(
-        and(
-          eq(warehouses.id, filters.warehouseId),
-          eq(warehouses.companyId, companyId)
-        )
-      )
-      .limit(1);
-    if (!warehouse) return limitExportRows([]);
-  }
+  const rows = await selectReportRows(companyId, filters, EXPORT_ROW_LIMIT + 1, 0);
+  return limitExportRows(rows);
+}
+
+export async function getReportPage(companyId: string, filters: ReportFilters, page: number) {
+  const offset = (page - 1) * REPORT_PAGE_SIZE;
+  const rows = await selectReportRows(companyId, filters, REPORT_PAGE_SIZE + 1, offset);
+  return { rows: rows.slice(0, REPORT_PAGE_SIZE), hasNext: rows.length > REPORT_PAGE_SIZE, offset };
+}
+
+async function selectReportRows(
+  companyId: string,
+  filters: ReportFilters,
+  limit: number,
+  offset: number
+): Promise<Record<string, unknown>[]> {
+  if (!(await hasAvailableReportReferences(companyId, filters))) return [];
 
   const productFilter = filters.productId
     ? eq(products.id, filters.productId)
@@ -142,85 +131,84 @@ export async function getReportRows(
       : undefined;
     toExclusive?.setUTCDate(toExclusive.getUTCDate() + 1);
     const direction = sql<string>`CASE WHEN ${kardex.entryQuantity} > 0 THEN 'Entrada' ELSE 'Salida' END`;
-    return bounded(
-      db
-        .select({
-          movementId: movements.id,
-          date: movements.createdAt,
-          type: kardex.type,
-          reason: kardex.reason,
-          reference: movements.referenceNumber,
-          product: products.name,
-          sku: products.sku,
-          variant: productVariants.name,
-          warehouse: warehouses.name,
-          direction,
-          quantity: sql<number>`CASE WHEN ${kardex.entryQuantity} > 0 THEN ${kardex.entryQuantity} ELSE ${kardex.exitQuantity} END`,
-          origin: origin.name,
-          destination: destination.name,
-        })
-        .from(kardex)
-        .innerJoin(
-          movements,
-          and(
-            eq(kardex.movementId, movements.id),
-            eq(movements.companyId, companyId)
-          )
+    return db
+      .select({
+        movementId: movements.id,
+        date: movements.createdAt,
+        type: kardex.type,
+        reason: kardex.reason,
+        reference: movements.referenceNumber,
+        product: products.name,
+        sku: products.sku,
+        variant: productVariants.name,
+        warehouse: warehouses.name,
+        direction,
+        quantity: sql<number>`CASE WHEN ${kardex.entryQuantity} > 0 THEN ${kardex.entryQuantity} ELSE ${kardex.exitQuantity} END`,
+        origin: origin.name,
+        destination: destination.name,
+      })
+      .from(kardex)
+      .innerJoin(
+        movements,
+        and(
+          eq(kardex.movementId, movements.id),
+          eq(movements.companyId, companyId)
         )
-        .innerJoin(
-          products,
-          and(
-            eq(kardex.productId, products.id),
-            eq(products.companyId, companyId)
-          )
+      )
+      .innerJoin(
+        products,
+        and(
+          eq(kardex.productId, products.id),
+          eq(products.companyId, companyId)
         )
-        .innerJoin(
-          productVariants,
-          and(
-            eq(kardex.variantId, productVariants.id),
-            eq(productVariants.companyId, companyId),
-            eq(productVariants.productId, kardex.productId)
-          )
+      )
+      .innerJoin(
+        productVariants,
+        and(
+          eq(kardex.variantId, productVariants.id),
+          eq(productVariants.companyId, companyId),
+          eq(productVariants.productId, kardex.productId)
         )
-        .innerJoin(
-          warehouses,
-          and(
-            eq(kardex.warehouseId, warehouses.id),
-            eq(warehouses.companyId, companyId)
-          )
+      )
+      .innerJoin(
+        warehouses,
+        and(
+          eq(kardex.warehouseId, warehouses.id),
+          eq(warehouses.companyId, companyId)
         )
-        .leftJoin(
-          origin,
-          and(
-            eq(origin.id, movements.warehouseOriginId),
-            eq(origin.companyId, companyId)
-          )
+      )
+      .leftJoin(
+        origin,
+        and(
+          eq(origin.id, movements.warehouseOriginId),
+          eq(origin.companyId, companyId)
         )
-        .leftJoin(
-          destination,
-          and(
-            eq(destination.id, movements.warehouseDestinationId),
-            eq(destination.companyId, companyId)
-          )
+      )
+      .leftJoin(
+        destination,
+        and(
+          eq(destination.id, movements.warehouseDestinationId),
+          eq(destination.companyId, companyId)
         )
-        .where(
-          and(
-            eq(kardex.companyId, companyId),
-            productFilter,
-            filters.warehouseId
-              ? eq(kardex.warehouseId, filters.warehouseId)
-              : undefined,
-            from ? gte(movements.createdAt, from) : undefined,
-            toExclusive ? lt(movements.createdAt, toExclusive) : undefined
-          )
+      )
+      .where(
+        and(
+          eq(kardex.companyId, companyId),
+          productFilter,
+          filters.warehouseId
+            ? eq(kardex.warehouseId, filters.warehouseId)
+            : undefined,
+          from ? gte(movements.createdAt, from) : undefined,
+          toExclusive ? lt(movements.createdAt, toExclusive) : undefined
         )
-        .orderBy(
-          desc(movements.createdAt),
-          desc(kardex.sequence),
-          desc(kardex.id)
-        )
-        .limit(EXPORT_ROW_LIMIT + 1)
-    );
+      )
+      .orderBy(
+        desc(movements.createdAt),
+        desc(kardex.sequence),
+        desc(kardex.id)
+      )
+      .limit(limit)
+      .offset(offset);
   }
 
   const quantity = sql`coalesce(sum(${stock.quantity}), 0)::text`.mapWith(decodeIntegerTotal);
@@ -235,115 +223,113 @@ export async function getReportRows(
 
   const isStockReport = filters.report === "stock";
   if (isStockReport || filters.report === "warehouse")
-    return bounded(
-      db
-        .select({
-          stockId: stock.id,
-          warehouse: warehouses.name,
-          product: products.name,
-          sku: products.sku,
-          ...variantColumns,
-          quantity: stock.quantity,
-          ...(isStockReport && {
-            reservedQuantity: stock.reservedQuantity,
-            available: selectTransferableQuantity(),
-          }),
-        })
-        .from(stock)
-        .innerJoin(
-          products,
-          and(
-            eq(stock.productId, products.id),
-            eq(products.companyId, companyId)
-          )
+    return db
+      .select({
+        stockId: stock.id,
+        warehouse: warehouses.name,
+        product: products.name,
+        sku: products.sku,
+        ...variantColumns,
+        quantity: stock.quantity,
+        ...(isStockReport && {
+          reservedQuantity: stock.reservedQuantity,
+          available: selectTransferableQuantity(),
+        }),
+      })
+      .from(stock)
+      .innerJoin(
+        products,
+        and(
+          eq(stock.productId, products.id),
+          eq(products.companyId, companyId)
         )
-        .innerJoin(
-          productVariants,
-          and(
-            eq(stock.variantId, productVariants.id),
-            eq(productVariants.companyId, companyId),
-            eq(productVariants.productId, stock.productId)
-          )
+      )
+      .innerJoin(
+        productVariants,
+        and(
+          eq(stock.variantId, productVariants.id),
+          eq(productVariants.companyId, companyId),
+          eq(productVariants.productId, stock.productId)
         )
-        .innerJoin(
-          warehouses,
-          and(
-            eq(stock.warehouseId, warehouses.id),
-            eq(warehouses.companyId, companyId)
-          )
+      )
+      .innerJoin(
+        warehouses,
+        and(
+          eq(stock.warehouseId, warehouses.id),
+          eq(warehouses.companyId, companyId)
         )
-        .where(conditions)
-        .orderBy(
-          asc(warehouses.name),
-          asc(warehouses.id),
-          asc(products.name),
-          asc(products.id),
-          asc(productVariants.name),
-          asc(productVariants.id)
-        )
-        .limit(EXPORT_ROW_LIMIT + 1)
-    );
+      )
+      .where(conditions)
+      .orderBy(
+        asc(warehouses.name),
+        asc(warehouses.id),
+        asc(products.name),
+        asc(products.id),
+        asc(productVariants.name),
+        asc(productVariants.id)
+      )
+      .limit(limit)
+      .offset(offset);
   if (filters.report === "category")
-    return bounded(
-      db
-        .select({
-          category: categories.name,
-          product: products.name,
-          sku: products.sku,
-          ...variantColumns,
-          quantity,
-        })
-        .from(stock)
-        .innerJoin(
-          products,
-          and(
-            eq(stock.productId, products.id),
-            eq(products.companyId, companyId)
-          )
+    return db
+      .select({
+        category: categories.name,
+        product: products.name,
+        sku: products.sku,
+        ...variantColumns,
+        quantity,
+      })
+      .from(stock)
+      .innerJoin(
+        products,
+        and(
+          eq(stock.productId, products.id),
+          eq(products.companyId, companyId)
         )
-        .innerJoin(
-          productVariants,
-          and(
-            eq(stock.variantId, productVariants.id),
-            eq(productVariants.companyId, companyId),
-            eq(productVariants.productId, stock.productId)
-          )
+      )
+      .innerJoin(
+        productVariants,
+        and(
+          eq(stock.variantId, productVariants.id),
+          eq(productVariants.companyId, companyId),
+          eq(productVariants.productId, stock.productId)
         )
-        .leftJoin(
-          categories,
-          and(
-            eq(products.categoryId, categories.id),
-            eq(categories.companyId, companyId)
-          )
+      )
+      .leftJoin(
+        categories,
+        and(
+          eq(products.categoryId, categories.id),
+          eq(categories.companyId, companyId)
         )
-        .innerJoin(
-          warehouses,
-          and(
-            eq(stock.warehouseId, warehouses.id),
-            eq(warehouses.companyId, companyId)
-          )
+      )
+      .innerJoin(
+        warehouses,
+        and(
+          eq(stock.warehouseId, warehouses.id),
+          eq(warehouses.companyId, companyId)
         )
-        .where(conditions)
-        .groupBy(
-          categories.id,
-          categories.name,
-          products.id,
-          products.name,
-          products.sku,
-          productVariants.id,
-          productVariants.name
-        )
-        .orderBy(
-          asc(categories.name),
-          asc(categories.id),
-          asc(products.name),
-          asc(products.id),
-          asc(productVariants.name),
-          asc(productVariants.id)
-        )
-        .limit(EXPORT_ROW_LIMIT + 1)
-    );
-  const rows = await db
+      )
+      .where(conditions)
+      .groupBy(
+        categories.id,
+        categories.name,
+        products.id,
+        products.name,
+        products.sku,
+        productVariants.id,
+        productVariants.name
+      )
+      .orderBy(
+        asc(categories.name),
+        asc(categories.id),
+        asc(products.name),
+        asc(products.id),
+        asc(productVariants.name),
+        asc(productVariants.id)
+      )
+      .limit(limit)
+      .offset(offset);
+  return db
     .select({
       productId: products.id,
       product: products.name,
@@ -367,6 +353,6 @@ export async function getReportRows(
     .groupBy(products.id, products.name, products.sku, products.minStock)
     .having(sql`coalesce(sum(${stock.quantity}), 0) < ${products.minStock}`)
     .orderBy(asc(products.name), asc(products.id))
-    .limit(EXPORT_ROW_LIMIT + 1);
-  return bounded(Promise.resolve(rows));
+    .limit(limit)
+    .offset(offset);
 }
