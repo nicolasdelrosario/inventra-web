@@ -1,17 +1,14 @@
 "use client";
 
 import type { Column } from "@tanstack/react-table";
-import { PlusCircle, XCircle } from "lucide-react";
+import { PlusCircle } from "lucide-react";
 import * as React from "react";
 
+import { DataTableFilterTrigger } from "@/components/data-table/data-table-filter-trigger";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+import { Popover, PopoverContent } from "@/components/ui/popover";
 import { Separator } from "@/components/ui/separator";
 import { Slider } from "@/components/ui/slider";
 import { cn } from "@/lib/utils";
@@ -141,56 +138,35 @@ export function DataTableSliderFilter<TData>({
     [column]
   );
 
-  const onReset = React.useCallback(
-    (event: React.MouseEvent) => {
-      if (event.target instanceof HTMLDivElement) {
-        event.stopPropagation();
-      }
-      column.setFilterValue(undefined);
-    },
-    [column]
-  );
+  const onReset = () => column.setFilterValue(undefined);
 
   return (
     <Popover>
-      <PopoverTrigger asChild>
-        <Button
-          variant="outline"
-          size="sm"
-          className="border-dashed font-normal"
-        >
-          {columnFilterValue ? (
-            <div
-              role="button"
-              aria-label={`Limpiar filtro de ${title}`}
-              tabIndex={0}
-              className="rounded-sm opacity-70 transition-opacity hover:opacity-100 focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
-              onClick={onReset}
-            >
-              <XCircle />
-            </div>
-          ) : (
-            <PlusCircle />
-          )}
-          <span>{title}</span>
-          {columnFilterValue ? (
-            <>
-              <Separator
-                orientation="vertical"
-                className="mx-0.5 data-[orientation=vertical]:h-4"
-              />
-              {columnFilterValue[0] === ""
-                ? "…"
-                : formatValue(Number(columnFilterValue[0]))}{" "}
-              -{" "}
-              {columnFilterValue[1] === ""
-                ? "…"
-                : formatValue(Number(columnFilterValue[1]))}
-              {unit ? ` ${unit}` : ""}
-            </>
-          ) : null}
-        </Button>
-      </PopoverTrigger>
+      <DataTableFilterTrigger
+        title={title}
+        onClear={columnFilterValue ? onReset : undefined}
+      >
+        {!columnFilterValue && <PlusCircle />}
+        <span>{title}</span>
+        {columnFilterValue && (
+          <>
+            <Separator
+              orientation="vertical"
+              className="mx-0.5 data-[orientation=vertical]:h-4"
+            />
+            <span className="min-w-0 truncate">
+            {columnFilterValue[0] === ""
+              ? "…"
+                : formatValue(Number(columnFilterValue[0]))}
+              {" - "}
+            {columnFilterValue[1] === ""
+              ? "…"
+              : formatValue(Number(columnFilterValue[1]))}
+            {unit ? ` ${unit}` : ""}
+            </span>
+          </>
+        )}
+      </DataTableFilterTrigger>
       <PopoverContent align="start" className="flex w-auto flex-col gap-4">
         <div className="flex flex-col gap-3">
           <p className="leading-none font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70">

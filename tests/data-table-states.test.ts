@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import type { Table } from "@tanstack/react-table";
+import type { Column, Table } from "@tanstack/react-table";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { DataTable } from "../src/components/data-table/data-table";
+import { DataTableDateFilter } from "../src/components/data-table/data-table-date-filter";
+import { DataTableFacetedFilter } from "../src/components/data-table/data-table-faceted-filter";
 import { DataTablePagination } from "../src/components/data-table/data-table-pagination";
+import { DataTableSliderFilter } from "../src/components/data-table/data-table-slider-filter";
 import { parseAsTablePage, parseAsTablePageSize } from "../src/lib/parsers";
 import { categoriesSearchParamsCache } from "../src/models/categories/schemas";
 import { membersSearchParamsCache } from "../src/models/memberships/schemas";
@@ -110,5 +113,37 @@ test("administrative lists apply activity only when explicitly selected", () => 
     assert.equal(cache.parse({}).isActive, null, resource);
     assert.equal(cache.parse({ [key]: "false" }).isActive, "false", resource);
     assert.equal(cache.parse({ [key]: "true" }).isActive, "true", resource);
+  }
+});
+
+test("active basic filters render an independent, named clear button", () => {
+  const column = (value: unknown) => ({
+    getFilterValue: () => value,
+    columnDef: { meta: { range: [0, 100] } },
+  }) as unknown as Column<unknown, unknown>;
+  const filters = [
+    ["Estado", createElement(DataTableFacetedFilter, {
+      column: column(["false"]),
+      title: "Estado",
+      options: [{ label: "Inactivo", value: "false" }],
+    })],
+    ["Costo", createElement(DataTableSliderFilter, {
+      column: column(["1", ""]),
+      title: "Costo",
+    })],
+    ["Creado", createElement(DataTableDateFilter, {
+      column: column(["1735689600000"]),
+      title: "Creado",
+      multiple: true,
+    })],
+  ] as const;
+
+  for (const [title, filter] of filters) {
+    const markup = renderToStaticMarkup(filter);
+    assert.match(
+      markup,
+      new RegExp(`</button><button\\b[^>]*aria-label="Limpiar filtro de ${title}"`)
+    );
+    assert.doesNotMatch(markup, /role="button"/);
   }
 });

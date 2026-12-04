@@ -132,11 +132,20 @@ Los controles de campo, operador, valor, quitar filtro, reinicio y trigger SHALL
 - **THEN** cada control de su grupo y el trigger usan el alto estándar de 28 px, el contenido es visible y las acciones existentes siguen disponibles.
 
 ### Requirement: Botón de quitar filtro accesible
-El botón X que retira un filtro SHALL exponer un nombre accesible específico para esa acción.
+
+El botón X que retira un filtro SHALL exponer un nombre accesible específico para esa acción. En selección, rango y fecha básicos, el botón SHALL ser independiente del botón que abre sus opciones.
 
 #### Scenario: Retirar filtro
 - **WHEN** una tecnología de asistencia enfoca el botón X de un filtro
 - **THEN** el botón anuncia que retira ese filtro y conserva la acción de quitarlo.
+
+#### Scenario: Limpiar un filtro básico con teclado
+- **WHEN** una persona activa con Enter o Espacio el botón que limpia un filtro básico de selección, rango o fecha
+- **THEN** el sistema SHALL limpiar únicamente ese filtro, conservar los demás filtros y devolver el foco al activador de su panel cerrado.
+
+#### Scenario: Rango numérico extenso en pantalla estrecha
+- **WHEN** la vista previa de un rango numérico requiere más espacio que el disponible en la barra de filtros
+- **THEN** el nombre y el botón de limpieza SHALL permanecer visibles, y el panel SHALL presentar ambos límites completos.
 
 ### Requirement: Paginación válida y recuperable
 Los listados con paginación por número MUST interpretar página y tamaño como enteros positivos seguros con las mismas reglas en servidor e interfaz. MUST limitar la vista a 100 filas por página, mantener el límite propio de exportación y conservar los filtros al regresar de una página fuera de rango.

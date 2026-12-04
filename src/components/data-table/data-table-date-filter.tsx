@@ -1,17 +1,13 @@
 "use client";
 
 import type { Column } from "@tanstack/react-table";
-import { CalendarIcon, XCircle } from "lucide-react";
+import { CalendarIcon } from "lucide-react";
 import * as React from "react";
 import type { DateRange } from "react-day-picker";
 
-import { Button } from "@/components/ui/button";
+import { DataTableFilterTrigger } from "@/components/data-table/data-table-filter-trigger";
 import { Calendar } from "@/components/ui/calendar";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+import { Popover, PopoverContent } from "@/components/ui/popover";
 import { Separator } from "@/components/ui/separator";
 import { formatTableFilterDate, parseTableFilterDate, serializeTableFilterDate } from "@/lib/table-filter-date";
 
@@ -54,7 +50,6 @@ export function DataTableDateFilter<TData>({
   multiple,
 }: DataTableDateFilterProps<TData>) {
   const columnFilterValue = column.getFilterValue();
-  const triggerRef = React.useRef<HTMLButtonElement>(null);
 
   const selectedDates = React.useMemo<DateSelection>(() => {
     if (!columnFilterValue) {
@@ -121,7 +116,7 @@ export function DataTableDateFilter<TData>({
         : "Seleccionar rango de fechas";
 
       return (
-        <span className="flex items-center gap-2">
+        <span className="flex min-w-0 items-center gap-2">
           <span>{title}</span>
           {hasSelectedDates && (
             <>
@@ -129,7 +124,7 @@ export function DataTableDateFilter<TData>({
                 orientation="vertical"
                 className="mx-0.5 data-[orientation=vertical]:h-4"
               />
-              <span>{dateText}</span>
+              <span className="min-w-0 truncate">{dateText}</span>
             </>
           )}
         </span>
@@ -144,7 +139,7 @@ export function DataTableDateFilter<TData>({
       : "Seleccionar fecha";
 
     return (
-      <span className="flex items-center gap-2">
+      <span className="flex min-w-0 items-center gap-2">
         <span>{title}</span>
         {hasSelectedDate && (
           <>
@@ -152,7 +147,7 @@ export function DataTableDateFilter<TData>({
               orientation="vertical"
               className="mx-0.5 data-[orientation=vertical]:h-4"
             />
-            <span>{dateText}</span>
+            <span className="min-w-0 truncate">{dateText}</span>
           </>
         )}
       </span>
@@ -160,49 +155,38 @@ export function DataTableDateFilter<TData>({
   }, [selectedDates, multiple, formatDateRange, title]);
 
   return (
-    <div className="inline-flex min-w-0 items-center gap-1">
-      <Popover>
-        <PopoverTrigger asChild>
-          <Button ref={triggerRef} type="button" variant="outline" size="sm" className="border-dashed font-normal">
-            <CalendarIcon />
-            {label}
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent className="w-auto p-0" align="start">
-          {multiple ? (
-            <Calendar
-              autoFocus
-              captionLayout="dropdown"
-              mode="range"
-              selected={
-                getIsDateRange(selectedDates)
-                  ? selectedDates
-                  : { from: undefined, to: undefined }
-              }
-              onSelect={onSelect}
-            />
-          ) : (
-            <Calendar
-              captionLayout="dropdown"
-              mode="single"
-              selected={
-                !getIsDateRange(selectedDates) ? selectedDates[0] : undefined
-              }
-              onSelect={onSelect}
-            />
-          )}
-        </PopoverContent>
-      </Popover>
-      {hasValue && (
-        <Button type="button" variant="ghost" size="icon-sm" aria-label={`Limpiar filtro de ${title}`}
-          onClick={() => {
-            column.setFilterValue(undefined);
-            triggerRef.current?.focus();
-          }}
-        >
-          <XCircle />
-        </Button>
-      )}
-    </div>
+    <Popover>
+      <DataTableFilterTrigger
+        title={title}
+        onClear={hasValue ? () => column.setFilterValue(undefined) : undefined}
+      >
+        <CalendarIcon />
+        {label}
+      </DataTableFilterTrigger>
+      <PopoverContent className="w-auto p-0" align="start">
+        {multiple ? (
+          <Calendar
+            autoFocus
+            captionLayout="dropdown"
+            mode="range"
+            selected={
+              getIsDateRange(selectedDates)
+                ? selectedDates
+                : { from: undefined, to: undefined }
+            }
+            onSelect={onSelect}
+          />
+        ) : (
+          <Calendar
+            captionLayout="dropdown"
+            mode="single"
+            selected={
+              !getIsDateRange(selectedDates) ? selectedDates[0] : undefined
+            }
+            onSelect={onSelect}
+          />
+        )}
+      </PopoverContent>
+    </Popover>
   );
 }
