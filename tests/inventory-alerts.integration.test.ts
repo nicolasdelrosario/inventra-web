@@ -328,6 +328,30 @@ test(
       )!;
       assert.equal(lowStockAlert.quantity, 4);
       assert.equal(expiringAlert.lotId, expiringLot.id);
+
+      const [{ stockSearchParamsCache }, { StocksService }] = await Promise.all([
+        import("../src/models/stocks/schemas"),
+        import("../src/models/stocks/mvc/service"),
+      ]);
+      const expectedPositions = stockRows.slice(0, 2).map(({ id }) => id).sort();
+      for (const filterFlag of [undefined, "advancedFilters", "commandFilters"]) {
+        const query = stockSearchParamsCache.parse({
+          stockProductId: lowStockAlert.productId,
+          filterFlag,
+          perPage: "1",
+        });
+        const pages: Awaited<ReturnType<typeof StocksService.getAll>>[] = await Promise.all([
+          StocksService.getAll(query, company.id),
+          StocksService.getAll({ ...query, page: 2 }, company.id),
+        ]);
+        assert.deepEqual(pages.map(({ pageCount }) => pageCount), [2, 2]);
+        assert.deepEqual(pages.flatMap(({ data }) => data.map(({ id }) => id)).sort(), expectedPositions);
+      }
+      for (const stockProductId of [otherProduct.id, randomUUID(), "invalid-product"]) {
+        const query = stockSearchParamsCache.parse({ stockProductId });
+        assert.deepEqual(await StocksService.getAll(query, company.id), { data: [], pageCount: 0 });
+      }
+
       const unreadCount = (companyId: string, userId = users[0]!.id) =>
         InventoryAlertsService.getUnreadCount(companyId, userId);
       assert.equal(await unreadCount(company.id), 2);
@@ -497,6 +521,8 @@ test(
         byRecency.slice(0, 5).map((alert) => alert.id)
       );
       assert.ok(summary.alerts.every((alert) => alert.productName.startsWith("Alert preview")));
+      const emptyProduct = stockSearchParamsCache.parse({ stockProductId: summary.alerts[0]!.productId });
+      assert.deepEqual(await StocksService.getAll(emptyProduct, company.id), { data: [], pageCount: 0 });
       const otherSummary = await InventoryAlertsService.getDashboardSummary(otherCompany.id, users[0]!.id);
       assert.equal(otherSummary.total, 1);
       assert.equal(otherSummary.alerts[0]?.productId, otherProduct.id);

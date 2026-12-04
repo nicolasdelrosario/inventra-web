@@ -141,7 +141,12 @@ export abstract class StocksService {
     const selectedStock = input.stockId === null
       ? undefined
       : idParamsSchema.safeParse({ id: input.stockId });
-    if (selectedStock && !selectedStock.success) return { data: [], pageCount: 0 };
+    const selectedProduct = input.stockProductId === null
+      ? undefined
+      : idParamsSchema.safeParse({ id: input.stockProductId });
+    if ((selectedStock && !selectedStock.success) || (selectedProduct && !selectedProduct.success)) {
+      return { data: [], pageCount: 0 };
+    }
 
     const offset = (input.page - 1) * input.perPage;
     const available = selectTransferableQuantity().as("available");
@@ -154,7 +159,8 @@ export abstract class StocksService {
 
     const scope = and(
       eq(stock.companyId, companyId),
-      selectedStock ? eq(stock.id, selectedStock.data.id) : undefined
+      selectedStock ? eq(stock.id, selectedStock.data.id) : undefined,
+      selectedProduct ? eq(products.id, selectedProduct.data.id) : undefined
     );
     const advancedTable =
       input.filterFlag === "advancedFilters" ||

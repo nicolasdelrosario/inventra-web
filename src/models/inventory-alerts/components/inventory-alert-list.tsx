@@ -68,6 +68,18 @@ export function InventoryAlertList({
                   </>
                 )}
                 {getAlertText(alert)}
+                {alert.type === "stock_low" && (
+                  <>
+                    {" "}
+                    <Link
+                      href={{ pathname: Routes.stock.path, query: { stockProductId: alert.productId } }}
+                      aria-label={`Ver stock de ${alert.productName}`}
+                      className="font-medium text-foreground underline decoration-muted-foreground underline-offset-4 hover:decoration-current"
+                    >
+                      Ver stock
+                    </Link>
+                  </>
+                )}
               </p>
               {alert.warehouseName && (
                 <p className="text-sm text-muted-foreground">

@@ -22,6 +22,7 @@ export const stockSearchParamsCache = createSearchParamsCache({
   page: parseAsTablePage,
   perPage: parseAsTablePageSize,
   stockId: parseAsString,
+  stockProductId: parseAsString,
   sort: getSortingStateParser<Stock>().withDefault([
     {
       id: "updatedAt",

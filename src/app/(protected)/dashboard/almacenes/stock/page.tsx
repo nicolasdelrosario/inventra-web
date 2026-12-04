@@ -54,6 +54,7 @@ async function StocksTableWrapper({ searchParams }: Props) {
   const search = stockSearchParamsCache.parse(await searchParams);
   const validFilters = getValidFilters(search.filters);
   const session = await verifySession(Permission.READ_STOCK);
+  const products = ProductsService.get(session.companyId);
 
   const promises = Promise.all([
     StocksService.getAll(
@@ -63,15 +64,21 @@ async function StocksTableWrapper({ searchParams }: Props) {
       },
       session.companyId
     ),
-    ProductsService.get(session.companyId),
+    products,
     WarehousesService.get(session.companyId),
   ]);
+  const scopedProduct = search.stockProductId !== null
+    ? (await products).find(({ id }) => id === search.stockProductId)
+    : undefined;
+  const scopeLabel = search.stockId !== null
+    ? "Vista filtrada por posición de stock"
+    : scopedProduct ? `Stock de ${scopedProduct.name}` : "Vista filtrada por producto";
 
   return (
     <>
-      {search.stockId !== null && (
+      {(search.stockId !== null || search.stockProductId !== null) && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3">
-          <p className="text-sm font-medium">Vista filtrada por posición de stock</p>
+          <p className="min-w-0 text-sm font-medium wrap-anywhere">{scopeLabel}</p>
           <Button asChild size="sm" variant="outline">
             <Link href={Routes.stock.path}>Ver todo el stock</Link>
           </Button>
