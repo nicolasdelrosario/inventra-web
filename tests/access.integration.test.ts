@@ -145,6 +145,7 @@ test(
         { movementsController },
         { productsController },
         { productVariantsController },
+        { purchaseOrdersController },
         { lotsController },
         { warehousesController },
         { authPlugin },
@@ -162,6 +163,7 @@ test(
         import("../src/models/movements/mvc/controller"),
         import("../src/models/products/mvc/controller"),
         import("../src/models/product-variants/mvc/controller"),
+        import("../src/models/purchase-orders/mvc/controller"),
         import("../src/models/lots/mvc/controller"),
         import("../src/models/warehouses/mvc/controller"),
         import("../src/server/plugins/auth"),
@@ -179,6 +181,7 @@ test(
         .use(movementsController)
         .use(productsController)
         .use(productVariantsController)
+        .use(purchaseOrdersController)
         .use(lotsController)
         .use(warehousesController);
       const request = (
@@ -521,6 +524,8 @@ test(
         { userId: viewer.id, companyId: company.id, role: UserRole.VIEWER },
       ]);
 
+      const variantOptionsPath = "/purchase-orders/variant-options";
+      assert.equal((await request(variantOptionsPath)).status, 401);
       for (const role of Object.values(UserRole)) {
         const [member] = await db.insert(users).values({
           name: "Role test",
@@ -538,6 +543,8 @@ test(
         });
         assert.equal(roleLogin.status, 200);
         const roleCookie = roleLogin.headers.get("set-cookie")!.split(";")[0]!;
+        const variantOptions = await request(variantOptionsPath, { headers: { cookie: roleCookie } });
+        assert.equal(variantOptions.status, role === UserRole.VIEWER ? 403 : 200);
         if (role === UserRole.VIEWER) {
           const headers = {
             cookie: roleCookie,

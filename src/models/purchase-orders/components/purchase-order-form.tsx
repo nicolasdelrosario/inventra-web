@@ -28,6 +28,7 @@ type Props = {
     items: (PurchaseOrderFormValues["items"][number] & {
       productName: string;
       variantName: string | null;
+      variantSku: string | null;
     })[];
   };
 };
@@ -66,11 +67,11 @@ export function PurchaseOrderForm({ options, order }: Props) {
         productId: item.productId,
         variantId: item.variantId,
         variantLabel: item.variantId
-          ? [item.productName, item.variantName].filter(Boolean).join(" · ")
+          ? [item.productName, item.variantName, item.variantSku].filter(Boolean).join(" · ")
           : undefined,
         quantity: String(item.orderedQuantity),
         cost: centsToSoles(item.unitCostCents).toFixed(2),
-      })) ?? (options.variants.length ? [{ ...emptyLine, id: 0 }] : [])
+      })) ?? [{ ...emptyLine, id: 0 }]
   );
   const createOrder = useCreatePurchaseOrder();
   const updateOrder = useUpdatePurchaseOrder();
@@ -240,13 +241,6 @@ export function PurchaseOrderForm({ options, order }: Props) {
           const costId = inputId(item.id, "cost");
           const variantInvalid = issue?.id === variantId;
           const costInvalid = issue?.id === costId;
-          const selected = options.variants.find(
-            ({ id }) => id === item.variantId
-          );
-          const selectedLabel = selected
-            ? `${selected.productName} · ${selected.name} (${selected.sku})`
-            : item.variantLabel;
-
           return (
             <div
               key={item.id}
@@ -259,15 +253,14 @@ export function PurchaseOrderForm({ options, order }: Props) {
                 <PurchaseOrderVariantPicker
                   id={variantId}
                   value={item.variantId}
-                  selectedLabel={selectedLabel}
-                  variants={options.variants}
-                  disabled={isPending || !options.variants.length}
+                  selectedLabel={item.variantLabel}
+                  disabled={isPending}
                   errorId={variantInvalid ? `${variantId}-error` : undefined}
                   onSelect={(variant) =>
                     updateItem(item.id, {
                       productId: variant.productId,
                       variantId: variant.id,
-                      variantLabel: `${variant.productName} · ${variant.name} (${variant.sku})`,
+                      variantLabel: `${variant.productName} · ${variant.name} · ${variant.sku}`,
                       cost: centsToSoles(variant.costPriceCents).toFixed(2),
                     })
                   }
@@ -336,16 +329,11 @@ export function PurchaseOrderForm({ options, order }: Props) {
             </div>
           );
         })}
-        {!options.variants.length && (
-          <p className="text-sm text-muted-foreground">
-            No hay variantes activas para añadir partidas.
-          </p>
-        )}
         <Button
           type="button"
           variant="outline"
           onClick={addItem}
-          disabled={isPending || !options.variants.length}
+          disabled={isPending}
         >
           Añadir partida
         </Button>

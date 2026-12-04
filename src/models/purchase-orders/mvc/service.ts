@@ -87,7 +87,7 @@ export abstract class PurchaseOrdersService {
   }
 
   static async getFormOptions(companyId: string) {
-    const [companySuppliers, companyWarehouses, variants] = await Promise.all([
+    const [companySuppliers, companyWarehouses] = await Promise.all([
       db
         .select({ id: suppliers.id, name: suppliers.name })
         .from(suppliers)
@@ -103,37 +103,42 @@ export abstract class PurchaseOrdersService {
             eq(warehouses.isActive, true)
           )
         ),
-      db
-        .select({
-          id: productVariants.id,
-          productId: products.id,
-          productName: products.name,
-          productHasLots: products.hasLots,
-          name: productVariants.name,
-          sku: productVariants.sku,
-          costPriceCents: productVariants.costPriceCents,
-        })
-        .from(productVariants)
-        .innerJoin(
-          products,
-          and(
-            eq(products.id, productVariants.productId),
-            eq(products.companyId, companyId)
-          )
-        )
-        .where(
-          and(
-            eq(productVariants.companyId, companyId),
-            eq(productVariants.isActive, true),
-            eq(products.isActive, true)
-          )
-        ),
     ]);
     return {
       suppliers: companySuppliers,
       warehouses: companyWarehouses,
-      variants,
     };
+  }
+
+  static async getVariantOptions(companyId: string, q = "") {
+    const search = q.trim().replace(/[\\%_]/g, "\\$&");
+    const searchableText = sql`concat_ws(' ', ${products.name}, ${productVariants.name}, ${productVariants.sku})`;
+
+    return db
+      .select({
+        id: productVariants.id,
+        productId: products.id,
+        productName: products.name,
+        name: productVariants.name,
+        sku: productVariants.sku,
+        costPriceCents: productVariants.costPriceCents,
+      })
+      .from(productVariants)
+      .innerJoin(products, and(
+        eq(products.id, productVariants.productId),
+        eq(products.companyId, companyId),
+        eq(products.isActive, true)
+      ))
+      .where(and(
+        eq(productVariants.companyId, companyId),
+        eq(productVariants.isActive, true),
+        search ? ilike(searchableText, `%${search}%`) : undefined
+      ))
+      .orderBy(
+        ...(search ? [desc(ilike(productVariants.sku, search))] : []),
+        asc(products.name), asc(productVariants.name), asc(productVariants.id)
+      )
+      .limit(20);
   }
 
   static async get(id: string, companyId: string) {
@@ -179,6 +184,7 @@ export abstract class PurchaseOrdersService {
         productName: products.name,
         productHasLots: products.hasLots,
         variantName: productVariants.name,
+        variantSku: productVariants.sku,
       })
       .from(purchaseOrderItems)
       .innerJoin(
@@ -192,6 +198,7 @@ export abstract class PurchaseOrdersService {
         productVariants,
         and(
           eq(productVariants.id, purchaseOrderItems.variantId),
+          eq(productVariants.productId, purchaseOrderItems.productId),
           eq(productVariants.companyId, companyId)
         )
       )

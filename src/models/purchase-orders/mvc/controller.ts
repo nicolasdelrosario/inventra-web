@@ -3,10 +3,12 @@ import { ReasonPhrases, StatusCodes } from "http-status-codes";
 
 import { errorHandler } from "@/app/api/[[...slugs]]/error-handler";
 import { Permission } from "@/lib/rbac/permissions";
+import { hasAnyPermission } from "@/lib/rbac/roles";
 import { idParamsSchema } from "@/lib/schemas";
 import { PurchaseOrdersService } from "@/models/purchase-orders/mvc/service";
 import {
   createPurchaseOrderSchema,
+  purchaseVariantOptionsQuerySchema,
   receivePurchaseOrderSchema,
 } from "@/models/purchase-orders/schemas";
 import { authPlugin } from "@/server/plugins/auth";
@@ -30,6 +32,25 @@ export const purchaseOrdersController = new Elysia({
       );
     },
     { requirePermission: Permission.READ_ORDER }
+  )
+  .get(
+    "/variant-options",
+    async ({ session, query, status, set }) => {
+      if (!session?.companyId || !session.role)
+        return status(StatusCodes.UNAUTHORIZED, {
+          message: ReasonPhrases.UNAUTHORIZED,
+        });
+      if (!hasAnyPermission(session.role, [Permission.CREATE_ORDER, Permission.UPDATE_ORDER]))
+        return status(StatusCodes.FORBIDDEN, { message: ReasonPhrases.FORBIDDEN });
+
+      set.headers["cache-control"] = "private, no-store";
+      return PurchaseOrdersService.getVariantOptions(session.companyId, query.q);
+    },
+    {
+      requireAuth: true,
+      query: purchaseVariantOptionsQuerySchema,
+      detail: { summary: "Buscar variantes para partidas de compra" },
+    }
   )
   .get(
     "/:id",

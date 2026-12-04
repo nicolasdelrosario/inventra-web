@@ -145,11 +145,12 @@ export default async function PurchaseOrderDetailPage({
               expectedDate: order.expectedDate,
               notes: order.notes,
               items: order.items.map(
-                ({ productId, productName, variantId, variantName, orderedQuantity, unitCostCents }) => ({
+                ({ productId, productName, variantId, variantName, variantSku, orderedQuantity, unitCostCents }) => ({
                   productId,
                   productName,
                   variantId: variantId ?? "",
                   variantName,
+                  variantSku,
                   orderedQuantity,
                   unitCostCents,
                 })

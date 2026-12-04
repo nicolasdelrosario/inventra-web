@@ -13,6 +13,12 @@ import {
 } from "@/models/purchase-order-items/schemas";
 
 export const PURCHASE_ORDER_SEARCH_MAX_LENGTH = 120;
+export const PURCHASE_VARIANT_SEARCH_MAX_LENGTH = 200;
+
+export const purchaseVariantOptionsQuerySchema = z.object({
+  q: z.string().trim().max(PURCHASE_VARIANT_SEARCH_MAX_LENGTH)
+    .refine((term) => !term.includes("\0")).optional(),
+});
 
 export const purchaseOrdersSearchParamsCache = createSearchParamsCache({
   q: createParser({

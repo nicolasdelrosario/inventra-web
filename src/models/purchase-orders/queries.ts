@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { createQuery } from "react-query-kit";
 
 import { getApiErrorMessage } from "@/lib/api-error";
 import { api } from "@/lib/eden";
@@ -6,6 +7,17 @@ import type {
   CreatePurchaseOrderSchema,
   ReceivePurchaseOrderSchema,
 } from "@/models/purchase-orders/schemas";
+
+export const usePurchaseOrderVariantOptions = createQuery({
+  queryKey: ["product-variants", "purchase-order-options"],
+  fetcher: async (query: { q: string }, { signal }) => {
+    const response = await api.v1["purchase-orders"]["variant-options"].get({ query, fetch: { signal } });
+    if (response.error) {
+      throw new Error(getApiErrorMessage(response.error, "No se pudieron buscar variantes"));
+    }
+    return response.data;
+  },
+});
 
 function usePurchaseOrderMutation<TVariables, TResult>(
   mutationFn: (variables: TVariables) => Promise<TResult>

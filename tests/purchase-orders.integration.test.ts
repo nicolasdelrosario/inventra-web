@@ -137,7 +137,7 @@ test(
           companyId: company.id,
           productId: product.id,
           name: `Variant ${marker}`,
-          sku: `variant-${marker}`,
+          sku: `variant_${marker}%`,
           costPriceCents: 1234,
         })
         .returning();
@@ -162,6 +162,42 @@ test(
       const warehouseId = warehouse.id;
       const productId = product.id;
       const variantId = variant.id;
+
+      await context.test("draft variant lookup is bounded, ranked and tenant-scoped", async () => {
+        const [inactiveProduct, otherProduct] = await db.insert(schema.products).values([
+          { companyId, name: "Inactive search fixture", sku: `inactive-parent-${marker}`, isActive: false },
+          { companyId: otherCompany.id, name: "Foreign search fixture", sku: marker },
+        ]).returning();
+        assert.ok(inactiveProduct && otherProduct);
+        await db.insert(schema.productVariants).values([
+          ...Array.from({ length: 22 }, (_, index) => ({
+            companyId, productId, name: `A ${variant.sku} ${index}`, sku: `partial-${marker}-${index}`,
+          })),
+          { companyId, productId, name: "Inactive", sku: `inactive-variant-${marker}`, isActive: false },
+          { companyId, productId: inactiveProduct.id, name: "Inactive parent", sku: `hidden-parent-${marker}` },
+          { companyId: otherCompany.id, productId: otherProduct.id, name: "Foreign exact match", sku: variant.sku },
+          { companyId, productId: otherProduct.id, name: "Invalid foreign parent", sku: `cross-scope-${marker}` },
+        ]);
+        assert.equal((await PurchaseOrdersService.getVariantOptions(companyId)).length, 20);
+        const matches = await PurchaseOrdersService.getVariantOptions(companyId, ` ${variant.sku.toUpperCase()} `);
+        assert.equal(matches.length, 20);
+        assert.deepEqual(matches[0], {
+          id: variantId, productId, productName: product.name,
+          name: variant.name, sku: variant.sku, costPriceCents: variant.costPriceCents,
+        });
+        const [byName] = await PurchaseOrdersService.getVariantOptions(companyId, `${product.name} ${variant.name}`);
+        assert.equal(byName?.id, variantId);
+        for (const term of [
+          variant.sku.replace("_", "X"), `inactive-variant-${marker}`,
+          `hidden-parent-${marker}`, `cross-scope-${marker}`, "Foreign exact match",
+        ]) {
+          assert.deepEqual(await PurchaseOrdersService.getVariantOptions(companyId, term), []);
+        }
+        assert.deepEqual(await PurchaseOrdersService.getFormOptions(companyId), {
+          suppliers: [{ id: supplierId, name: supplier.name }],
+          warehouses: [{ id: warehouseId, name: warehouse.name }],
+        });
+      });
 
       async function createSentOrder() {
         const input = createPurchaseOrderSchema.parse({
@@ -190,6 +226,7 @@ test(
       const [sameOrderId, competingOrderA, competingOrderB] = await Promise.all(
         [createSentOrder(), createSentOrder(), createSentOrder()]
       );
+      assert.equal((await PurchaseOrdersService.get(sameOrderId, companyId)).items[0]?.variantSku, variant.sku);
       await assert.rejects(
         PurchaseOrdersService.get(sameOrderId, otherCompany.id),
         /no encontrada/
