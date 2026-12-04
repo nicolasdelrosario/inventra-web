@@ -17,8 +17,8 @@ import { filterColumns, parseNumericFilter } from "@/lib/filter-columns";
 import { idParamsSchema } from "@/lib/schemas";
 import { writeAuditEvent } from "@/models/audit/mvc/service";
 import { lockDemoSpace } from "@/models/demo/quotas";
-import { eligibleLotBalance } from "@/models/lots/availability";
 import { MovementsService } from "@/models/movements/mvc/service";
+import { selectTransferableQuantity } from "@/models/stocks/availability";
 import {
   AdjustStockSchema,
   GetStockSchema,
@@ -27,7 +27,6 @@ import {
 } from "@/models/stocks/schemas";
 import { db } from "@/server/db";
 import {
-  lots,
   products,
   productVariants,
   stock,
@@ -45,28 +44,6 @@ const stockResponseColumns = {
   createdAt: stock.createdAt,
   updatedAt: stock.updatedAt,
 };
-
-function selectTransferableQuantity() {
-  const unreserved = sql`greatest(coalesce(${stock.quantity}, 0) - coalesce(${stock.reservedQuantity}, 0), 0)`;
-  const lotsAvailable = db
-    .select({ quantity: sql`coalesce(sum(${lots.currentQuantity}), 0)` })
-    .from(lots)
-    .where(
-      and(
-        eq(lots.companyId, products.companyId),
-        eq(lots.productId, products.id),
-        eq(lots.variantId, productVariants.id),
-        eq(lots.warehouseId, warehouses.id),
-        eligibleLotBalance()
-      )
-    );
-
-  return sql`case
-    when ${products.id} is null or ${productVariants.id} is null or ${warehouses.id} is null then 0
-    when ${products.hasLots} then least(${unreserved}, (${lotsAvailable}))
-    else ${unreserved}
-  end`.mapWith(Number);
-}
 
 export abstract class StocksService {
   static async getBalance(location: StockLocation, companyId: string) {

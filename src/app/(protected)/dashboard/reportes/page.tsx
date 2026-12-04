@@ -32,6 +32,7 @@ const labels = {
 };
 
 const selectClass = "h-8 w-full min-w-0 rounded-lg border border-input bg-background px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm";
+const numericColumns = new Set(["quantity", "minStock", "reservedQuantity", "available"]);
 
 function formatReportCell(column: keyof typeof reportColumnLabels, value: unknown) {
   if (column === "date" && value instanceof Date)
@@ -161,6 +162,11 @@ export default async function ReportsPage({ searchParams }: Props) {
                 </Button>
               )}
             </div>
+            {report === "stock" && (
+              <p className="text-sm text-muted-foreground">
+                El saldo transferible está limitado por las unidades sin reservar y por los lotes vigentes.
+              </p>
+            )}
             {report === "low-stock" && (
               <p className="text-sm text-muted-foreground">
                 Existencias agregadas de todos los almacenes por producto con su mínimo global configurado.
@@ -177,9 +183,9 @@ export default async function ReportsPage({ searchParams }: Props) {
                     <TableRow>
                       {columns.map((column) => (
                         <TableHead scope="col" key={column}
-                          className={column === "quantity" || column === "minStock" ? "text-right" : undefined}
+                          className={numericColumns.has(column) ? "text-right" : undefined}
                         >
-                          {reportColumnLabels[column]}
+                          {report === "stock" && column === "quantity" ? "Cantidad física" : reportColumnLabels[column]}
                         </TableHead>
                       ))}
                     </TableRow>
@@ -189,7 +195,7 @@ export default async function ReportsPage({ searchParams }: Props) {
                       <TableRow key={index}>
                         {columns.map((column) => (
                           <TableCell key={column}
-                            className={column === "quantity" || column === "minStock" ? "text-right tabular-nums" : undefined}
+                            className={numericColumns.has(column) ? "text-right tabular-nums" : undefined}
                           >
                             {formatReportCell(column, row[column])}
                           </TableCell>

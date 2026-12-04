@@ -6,6 +6,8 @@ export const reportColumnLabels = {
   sku: "SKU",
   variant: "Variante",
   quantity: "Cantidad",
+  reservedQuantity: "Reservado",
+  available: "Transferible",
   category: "Categoría",
   productId: "Identificador del producto",
   minStock: "Stock mínimo",
@@ -21,7 +23,7 @@ export const reportColumnLabels = {
 const warehouseColumns = ["warehouse", "product", "sku", "variant", "quantity"] as const;
 
 export const reportColumns = {
-  stock: warehouseColumns,
+  stock: [...warehouseColumns, "reservedQuantity", "available"],
   warehouse: warehouseColumns,
   category: ["category", "product", "sku", "variant", "quantity"],
   "low-stock": ["productId", "product", "sku", "minStock", "quantity"],

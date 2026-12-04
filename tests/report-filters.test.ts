@@ -168,6 +168,7 @@ test(
             sku: `low-${marker}`,
             categoryId: category!.id,
             minStock: 5,
+            hasLots: true,
           },
           {
             companyId: b.id,
@@ -251,6 +252,7 @@ test(
           variantId: variantA.id,
           warehouseId: warehouseA.id,
           quantity: 2,
+          reservedQuantity: 1,
         },
         {
           companyId: a.id,
@@ -265,6 +267,27 @@ test(
           variantId: variantB.id,
           warehouseId: warehouseB.id,
           quantity: 1,
+        },
+      ]);
+      await db.insert(schema.lots).values([
+        {
+          companyId: a.id,
+          productId: productA!.id,
+          variantId: variantA.id,
+          warehouseId: warehouseA.id,
+          lotNumber: `current-${marker}`,
+          initialQuantity: 2,
+          currentQuantity: 2,
+        },
+        {
+          companyId: a.id,
+          productId: productA!.id,
+          variantId: variantA.id,
+          warehouseId: warehouseOther.id,
+          lotNumber: `expired-${marker}`,
+          expirationDate: new Date("2000-01-01T00:00:00Z"),
+          initialQuantity: 1,
+          currentQuantity: 1,
         },
       ]);
       const base = { productId: productA!.id };
@@ -332,6 +355,7 @@ test(
         .rows;
       assert.equal(warehouseRows.length, 2);
       assert.deepEqual(warehouseRows.map((row) => row.quantity).sort(), [1, 2]);
+      assert.ok(warehouseRows.every((row) => !("available" in row)));
       assert.deepEqual(
         (await getReportRows(a.id, { report: "category" })).rows.map(
           (row) => row.quantity
@@ -380,17 +404,21 @@ test(
         "sku",
         "variant",
         "quantity",
+        "reservedQuantity",
+        "available",
       ]);
       assert.equal(
         csv,
         buildCSV(headers, [
-          [warehouseA.name, productA!.name, productA!.sku, variantA.name, 2],
+          [warehouseA.name, productA!.name, productA!.sku, variantA.name, 2, 1, 1],
           [
             warehouseOther.name,
             productA!.name,
             productA!.sku,
             variantA.name,
             1,
+            0,
+            0,
           ],
         ])
       );
@@ -1136,6 +1164,10 @@ test(
           assert.equal(exportResponse.status, 200);
           assert.ok(pageText.includes(productA!.name));
           assert.ok(csvText.includes(productA!.name));
+          assert.match(pageText, />Cantidad física<\/th>/);
+          assert.match(pageText, />Reservado<\/th>/);
+          assert.match(pageText, />Transferible<\/th>/);
+          if (key === "productId") assert.equal(csvText, csv);
           assert.equal(pageText.includes(productB!.name), false);
           assert.equal(csvText.includes(productB!.name), false);
         }

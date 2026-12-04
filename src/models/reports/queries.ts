@@ -3,6 +3,7 @@ import { alias } from "drizzle-orm/pg-core";
 
 import { EXPORT_ROW_LIMIT, limitExportRows } from "@/lib/export";
 import type { ReportFilters } from "@/models/reports/schemas";
+import { selectTransferableQuantity } from "@/models/stocks/availability";
 import { db } from "@/server/db";
 import type { Movement } from "@/server/db/schema";
 import {
@@ -230,7 +231,8 @@ export async function getReportRows(
     variant: productVariants.name,
   };
 
-  if (filters.report === "warehouse")
+  const isStockReport = filters.report === "stock";
+  if (isStockReport || filters.report === "warehouse")
     return bounded(
       db
         .select({
@@ -238,7 +240,11 @@ export async function getReportRows(
           product: products.name,
           sku: products.sku,
           ...variantColumns,
-          quantity,
+          quantity: stock.quantity,
+          ...(isStockReport && {
+            reservedQuantity: stock.reservedQuantity,
+            available: selectTransferableQuantity(),
+          }),
         })
         .from(stock)
         .innerJoin(
@@ -264,15 +270,6 @@ export async function getReportRows(
           )
         )
         .where(conditions)
-        .groupBy(
-          warehouses.id,
-          warehouses.name,
-          products.id,
-          products.name,
-          products.sku,
-          productVariants.id,
-          productVariants.name
-        )
         .orderBy(
           asc(warehouses.name),
           asc(warehouses.id),
@@ -343,60 +340,6 @@ export async function getReportRows(
         )
         .limit(EXPORT_ROW_LIMIT + 1)
     );
-  if (filters.report === "stock")
-    return bounded(
-      db
-        .select({
-          warehouse: warehouses.name,
-          product: products.name,
-          sku: products.sku,
-          ...variantColumns,
-          quantity,
-        })
-        .from(stock)
-        .innerJoin(
-          products,
-          and(
-            eq(stock.productId, products.id),
-            eq(products.companyId, companyId)
-          )
-        )
-        .innerJoin(
-          productVariants,
-          and(
-            eq(stock.variantId, productVariants.id),
-            eq(productVariants.companyId, companyId),
-            eq(productVariants.productId, stock.productId)
-          )
-        )
-        .innerJoin(
-          warehouses,
-          and(
-            eq(stock.warehouseId, warehouses.id),
-            eq(warehouses.companyId, companyId)
-          )
-        )
-        .where(conditions)
-        .groupBy(
-          warehouses.id,
-          warehouses.name,
-          products.id,
-          products.name,
-          products.sku,
-          productVariants.id,
-          productVariants.name
-        )
-        .orderBy(
-          asc(warehouses.name),
-          asc(warehouses.id),
-          asc(products.name),
-          asc(products.id),
-          asc(productVariants.name),
-          asc(productVariants.id)
-        )
-        .limit(EXPORT_ROW_LIMIT + 1)
-    );
-
   const rows = await db
     .select({
       productId: products.id,
