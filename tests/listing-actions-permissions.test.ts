@@ -111,8 +111,10 @@ test("each listing gates toolbar, row and selection writes while retaining expor
   );
   assert.match(
     productPage,
-    /canUpdate=\{hasPermission\(session\.role, Permission\.UPDATE_PRODUCT\)\}/
+    /const canUpdate = hasPermission\(session\.role, Permission\.UPDATE_PRODUCT\)/
   );
+  assert.match(productPage, /includeCustomFieldValues: canUpdate/);
+  assert.match(productPage, /canUpdate=\{canUpdate\}/);
   assert.match(
     productPage,
     /canDelete=\{hasPermission\(session\.role, Permission\.DELETE_PRODUCT\)\}/

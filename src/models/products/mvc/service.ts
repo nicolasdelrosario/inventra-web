@@ -52,7 +52,11 @@ export abstract class ProductsService {
       );
   }
 
-  static async getAll(input: GetProductsSchema, companyId: string) {
+  static async getAll(
+    input: GetProductsSchema,
+    companyId: string,
+    { includeCustomFieldValues = true }: { includeCustomFieldValues?: boolean } = {}
+  ) {
     const offset = (input.page - 1) * input.perPage;
 
     const advancedTable =
@@ -256,9 +260,17 @@ export abstract class ProductsService {
         {}
       );
 
-      const customValues = productIds.length
+      const customValues = includeCustomFieldValues && productIds.length
         ? await tx
-            .select()
+            .select({
+              productId: productCustomFieldValues.productId,
+              definitionId: productCustomFieldValues.definitionId,
+              fieldType: productCustomFieldValues.fieldType,
+              textValue: productCustomFieldValues.textValue,
+              numberValue: productCustomFieldValues.numberValue,
+              dateValue: productCustomFieldValues.dateValue,
+              booleanValue: productCustomFieldValues.booleanValue,
+            })
             .from(productCustomFieldValues)
             .where(
               and(
@@ -267,21 +279,24 @@ export abstract class ProductsService {
               )
             )
         : [];
+      const customValuesByProduct: Record<string, typeof customValues> = {};
+      for (const value of customValues) {
+        (customValuesByProduct[value.productId] ??= []).push(value);
+      }
+
       return {
         data: data.map((p) => ({
           ...p,
           tags: tagsByProduct[p.id] ?? [],
-          customFieldValues: customValues
-            .filter((value) => value.productId === p.id)
-            .map((value) => ({
-              id: value.definitionId,
-              type: value.fieldType,
-              value:
-                value.textValue ??
-                value.numberValue ??
-                value.dateValue ??
-                value.booleanValue,
-            })),
+          customFieldValues: (customValuesByProduct[p.id] ?? []).map((value) => ({
+            id: value.definitionId,
+            type: value.fieldType,
+            value:
+              value.textValue ??
+              value.numberValue ??
+              value.dateValue ??
+              value.booleanValue,
+          })),
         })),
         pageCount: Math.ceil(total / input.perPage),
       };

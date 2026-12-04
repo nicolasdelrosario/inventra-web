@@ -57,7 +57,8 @@ const exports = {
     list: (
       input: Parameters<typeof ProductsService.getAll>[0],
       companyId: string
-    ) => ProductsService.getAll(input, companyId),
+    ) =>
+      ProductsService.getAll(input, companyId, { includeCustomFieldValues: false }),
   },
   suppliers: {
     permission: Permission.READ_SUPPLIER,

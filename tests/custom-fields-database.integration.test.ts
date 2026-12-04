@@ -20,13 +20,14 @@ test("custom fields tenant, type, restrict and concurrent-delete constraints", {
   const companyA = randomUUID();
   const companyB = randomUUID();
   const product = randomUUID();
+  const secondProduct = randomUUID();
   const foreignProduct = randomUUID();
   try {
     await first.query("delete from product_custom_field_values");
     await first.query("delete from product_custom_field_definitions");
     await first.query("delete from companies");
     await first.query("insert into companies (id,name,country) values ($1,'A','PE'),($2,'B','PE')", [companyA, companyB]);
-    await first.query("insert into products (id,company_id,sku,name) values ($1,$2,'SKU-A','A'),($3,$4,'SKU-B','B')", [product, companyA, foreignProduct, companyB]);
+    await first.query("insert into products (id,company_id,sku,name) values ($1,$2,'SKU-A','A'),($3,$4,'SKU-B','B'),($5,$2,'SKU-C','C')", [product, companyA, foreignProduct, companyB, secondProduct]);
     const defs = new Map<string, string>();
     for (const fieldType of ["text", "number", "date", "boolean"]) {
       const id = randomUUID();
@@ -42,11 +43,30 @@ test("custom fields tenant, type, restrict and concurrent-delete constraints", {
       NODE_ENV: "test", DATABASE_URL: databaseUrl, JWT_SECRET: "isolated-integration-test-secret",
       COOKIE_SECURE: "false", NEXT_PUBLIC_API_URL: "http://localhost:3000",
     });
-    const [{ CustomFieldsService }, { db }] = await Promise.all([
-      import("../src/models/custom-fields/mvc/service"), import("../src/server/db"),
-    ]);
+    const [{ CustomFieldsService }, { ProductsService }, { productsSearchParamsCache }, { db }] =
+      await Promise.all([
+        import("../src/models/custom-fields/mvc/service"),
+        import("../src/models/products/mvc/service"),
+        import("../src/models/products/schemas"),
+        import("../src/server/db"),
+      ]);
     const validValues = { [defs.get("text")!]: "", [defs.get("number")!]: 0, [defs.get("date")!]: "2024-02-29", [defs.get("boolean")!]: false };
     await db.transaction((tx) => CustomFieldsService.saveProductValues(tx, product, companyA, validValues));
+    await db.transaction((tx) => CustomFieldsService.saveProductValues(tx, secondProduct, companyA, { [defs.get("number")!]: 12 }));
+    const search = productsSearchParamsCache.parse({ sku: "SKU-" });
+    const editable = await ProductsService.getAll(search, companyA);
+    assert.deepEqual(editable.data.map(({ id }) => id).sort(), [product, secondProduct].sort());
+    const storedByProduct = new Map(editable.data.map(({ id, customFieldValues }) => [
+      id,
+      Object.fromEntries(customFieldValues.map(({ id: definitionId, value }) => [definitionId, value])),
+    ]));
+    assert.deepEqual(storedByProduct.get(product), validValues);
+    assert.deepEqual(storedByProduct.get(secondProduct), { [defs.get("number")!]: 12 });
+    const readonly = await ProductsService.getAll(search, companyA, { includeCustomFieldValues: false });
+    assert.deepEqual(readonly, {
+      ...editable,
+      data: editable.data.map((row) => ({ ...row, customFieldValues: [] })),
+    });
     await db.transaction((tx) => CustomFieldsService.saveProductValues(tx, product, companyA, {}));
     await db.transaction((tx) => CustomFieldsService.saveProductValues(tx, product, companyA, { [defs.get("number")!]: undefined }));
     assert.equal((await first.query("select count(*)::int as count from product_custom_field_values where product_id=$1", [product])).rows[0].count, 4);

@@ -55,6 +55,7 @@ async function ProductsTableToggle({ searchParams }: Props) {
   const search = productsSearchParamsCache.parse(params);
   const validFilters = getValidFilters(search.filters);
   const session = await verifySession(Permission.READ_PRODUCT);
+  const canUpdate = hasPermission(session.role, Permission.UPDATE_PRODUCT);
 
   const promises = Promise.all([
     ProductsService.getAll(
@@ -62,7 +63,8 @@ async function ProductsTableToggle({ searchParams }: Props) {
         ...search,
         filters: validFilters,
       },
-      session.companyId
+      session.companyId,
+      { includeCustomFieldValues: canUpdate }
     ),
     hasPermission(session.role, Permission.READ_TAGS)
       ? TagsService.get(session.companyId)
@@ -75,7 +77,7 @@ async function ProductsTableToggle({ searchParams }: Props) {
     <ProductsTable
       promises={promises}
       canCreate={hasPermission(session.role, Permission.CREATE_PRODUCT)}
-      canUpdate={hasPermission(session.role, Permission.UPDATE_PRODUCT)}
+      canUpdate={canUpdate}
       canDelete={hasPermission(session.role, Permission.DELETE_PRODUCT)}
     />
   );
