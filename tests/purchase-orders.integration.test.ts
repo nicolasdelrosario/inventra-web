@@ -233,7 +233,7 @@ test(
       assert.deepEqual(await PurchaseOrdersService.getLotsForOrder(sameOrderId, otherCompany.id), []);
       for (const [invalidLotId, message] of [
         [null, /Debe especificar un lote/],
-        [unrelatedLot.id, /Lote no encontrado/],
+        [unrelatedLot.id, /lote.*ya no está disponible/],
       ] as const) {
         await assert.rejects(PurchaseOrdersService.receive(sameOrderId, {
           idempotencyKey: `rejected-${marker}`,
@@ -269,6 +269,27 @@ test(
         .from(schema.purchaseOrders)
         .where(eq(schema.purchaseOrders.id, sameOrderId));
       assert.equal(partiallyReceivedOrder?.status, PurchaseOrderStatus.PARTIAL);
+      const stockScope = and(
+        eq(schema.stock.companyId, companyId),
+        eq(schema.stock.variantId, variantId),
+        eq(schema.stock.warehouseId, warehouseId)
+      );
+      const beforeRejectedLot = await db.select().from(schema.stock).where(stockScope);
+      const rejectedLotKey = `unavailable-lot-${marker}`;
+      await assert.rejects(
+        PurchaseOrdersService.receive(sameOrderId, {
+          idempotencyKey: rejectedLotKey,
+          items: [
+            { purchaseOrderItemId: sameOrder.id, quantity: 1, lotId: lot.id },
+            { purchaseOrderItemId: sameOrder.id, quantity: 1, lotId: randomUUID() },
+          ],
+        }, companyId, userId),
+        (error) => error instanceof ConflictError && /lote.*ya no está disponible/.test(error.message)
+      );
+      assert.deepEqual(await db.select().from(schema.stock).where(stockScope), beforeRejectedLot);
+      assert.equal((await db.select().from(schema.purchaseOrderReceipts).where(
+        eq(schema.purchaseOrderReceipts.idempotencyKey, rejectedLotKey)
+      )).length, 0);
       await assert.rejects(
         PurchaseOrdersService.receive(
           sameOrderId,

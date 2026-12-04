@@ -7,7 +7,7 @@ import {
 } from "@/core/constants";
 import { ConflictError, ServiceError } from "@/core/errors";
 import { centsToSoles } from "@/lib/money";
-import { MovementsService } from "@/models/movements/mvc/service";
+import { MovementLotUnavailableError, MovementsService } from "@/models/movements/mvc/service";
 import {
   getReceiptQuantitiesByItem,
   sameReceiptItems,
@@ -537,7 +537,12 @@ export abstract class PurchaseOrdersService {
       },
       companyId,
       userId
-    );
+    ).catch((error: unknown) => {
+      if (error instanceof MovementLotUnavailableError) {
+        throw new ConflictError("Un lote de la recepción ya no está disponible. Revisa los lotes de la partida.");
+      }
+      throw error;
+    });
     const [receipt] = await tx
       .insert(purchaseOrderReceipts)
       .values({

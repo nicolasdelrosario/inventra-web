@@ -48,6 +48,12 @@ const warehouseOrigin = alias(warehouses, "warehouse_origin");
 const warehouseDestination = alias(warehouses, "warehouse_destination");
 const responsibleMembership = alias(memberships, "responsible_membership");
 
+export class MovementLotUnavailableError extends ServiceError {
+  constructor() {
+    super("Lote no encontrado");
+  }
+}
+
 export abstract class MovementsService {
   static async getLotOptions(location: MovementLotOptions, companyId: string) {
     return db.select({
@@ -415,7 +421,7 @@ export abstract class MovementsService {
                 : undefined
             )
           );
-        if (!lot) throw new ServiceError("Lote no encontrado");
+        if (!lot) throw new MovementLotUnavailableError();
         if (data.type !== MovementType.ENTRY) {
           reservedLotQuantities.set(
             item.lotId,
@@ -785,7 +791,7 @@ export abstract class MovementsService {
         .for("update");
 
       if (!lot) {
-        throw new ServiceError("Lote no encontrado");
+        throw new MovementLotUnavailableError();
       }
 
       if (action === "decrease" && lot.currentQuantity < quantity) {
