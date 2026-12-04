@@ -66,17 +66,22 @@ El sistema SHALL ofrecer reportes de stock actual, movimientos, inventario por a
 
 ### Requirement: Exportación coherente
 
-El sistema SHALL exportar el mismo conjunto de filas filtradas y autorizadas que presenta el reporte, reutilizando las reglas de `corregir-filtros-y-exportacion`. Los formatos admitidos SHALL seguir las capacidades aprobadas de exportación; importes monetarios, si se incorporan, SHALL expresarse en céntimos.
+El sistema SHALL exportar el mismo conjunto de filas filtradas y autorizadas que presenta el reporte, reutilizando las reglas de `corregir-filtros-y-exportacion`. Los formatos admitidos SHALL seguir las capacidades aprobadas de exportación. Los importes monetarios, si se incorporan, SHALL expresarse en céntimos.
 
 #### Scenario: Exportar reporte filtrado
 
 - **WHEN** un usuario autorizado exporta un reporte con filtros activos
-- **THEN** el archivo SHALL contener los mismos registros filtrados y tenant-scoped que la consulta
+- **THEN** el archivo SHALL contener los mismos registros filtrados y autorizados de la empresa activa
 
 #### Scenario: Intento de exportación cruzada
 
 - **WHEN** una petición de exportación incluye un filtro de otra empresa
 - **THEN** el servidor SHALL impedir que el archivo contenga datos ajenos
+
+#### Scenario: Descargar desde el reporte
+
+- **WHEN** se muestra un reporte y el usuario activa el enlace de exportación
+- **THEN** el navegador SHALL solicitar el CSV solo al activar el enlace y la página del reporte SHALL seguir abierta
 
 ### Requirement: Gráficos operativos con métricas definidas
 El dashboard SHALL mostrar actividad diaria de unidades de entrada/salida en los últimos siete días calendario UTC (sin transferencias) y variantes con saldo positivo por almacén. SHALL usar exclusivamente datos del tenant y respetar permisos de lectura de movimientos/stock/almacenes. Cada representación gráfica SHALL tener una tabla HTML equivalente; no habrá polling ni dependencia externa de visualización.

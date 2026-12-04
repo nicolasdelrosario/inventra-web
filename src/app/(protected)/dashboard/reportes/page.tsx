@@ -157,7 +157,7 @@ export default async function ReportsPage({ searchParams }: Props) {
               </div>
               {hasPermission(session.role, Permission.EXPORT_REPORTS) && (
                 <Button asChild size="sm" variant="outline">
-                  <Link href={Routes.reports.path + "/export?" + exportQuery}>Exportar CSV</Link>
+                  <a href={Routes.reports.path + "/export?" + exportQuery} download>Exportar CSV</a>
                 </Button>
               )}
             </div>

@@ -47,15 +47,15 @@ El sistema MUST distinguir la exportación de la página actual, todos los resul
 
 #### Scenario: Exportar página actual
 - **WHEN** se solicita exportar la página visible
-- **THEN** el archivo MUST contener únicamente las filas de esa página y el interfaz MUST identificar este alcance
+- **THEN** el archivo MUST contener únicamente las filas de esa página, el interfaz MUST identificar este alcance y el nombre del archivo MUST incluir el número de página
 
 #### Scenario: Exportar resultados filtrados
 - **WHEN** se solicita exportar todos los resultados filtrados
-- **THEN** el archivo MUST incluir todas las coincidencias autorizadas, no solo la página en memoria, dentro de límites de tamaño declarados
+- **THEN** el archivo MUST incluir todas las coincidencias autorizadas, dentro de límites de tamaño declarados, y el nombre del archivo MUST identificar los resultados
 
 #### Scenario: Exportar selección
 - **WHEN** se solicita exportar filas seleccionadas
-- **THEN** el archivo MUST contener únicamente filas seleccionadas visibles/autorizadas según el contrato del listado
+- **THEN** el archivo MUST contener únicamente filas seleccionadas visibles/autorizadas según el contrato del listado y el nombre del archivo MUST identificar la selección
 
 ### Requirement: CSV seguro y límites comunicados
 El sistema MUST escapar correctamente delimitadores, comillas y saltos de línea, neutralizar valores que una hoja de cálculo interprete como fórmulas y comunicar cualquier límite o truncamiento en vez de presentar un archivo incompleto como completo.
@@ -66,7 +66,7 @@ El sistema MUST escapar correctamente delimitadores, comillas y saltos de línea
 
 #### Scenario: Límite alcanzado
 - **WHEN** la cantidad de filas supera el límite de exportación permitido
-- **THEN** el sistema MUST informar el límite y MUST NOT afirmar que el archivo contiene todos los resultados
+- **THEN** el sistema MUST informar el truncamiento y el límite al descargar y MUST incluir ambos datos en el nombre del archivo
 
 ### Requirement: Privacidad de filtros y exportaciones
 Las consultas y exportaciones MUST restringirse a la empresa activa y permisos de servidor, conforme a `validar-aislamiento-multiempresa` y `asegurar-acceso-y-membresias`.

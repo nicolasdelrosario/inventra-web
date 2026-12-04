@@ -12,7 +12,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { buildCSV, exportTableToCSV } from "@/lib/export";
+import { downloadCSV, EXPORT_ROW_LIMIT, exportTableToCSV } from "@/lib/export";
 import { getAllExportRows } from "@/lib/export-action";
 
 type Resource =
@@ -69,17 +69,12 @@ export function TableExportActions<TData>({
         fields,
         scopeId
       );
-      const csv = buildCSV(
+      const suffix = result.truncated ? `-truncados-a-${result.limit}` : "";
+      downloadCSV(
+        `${filename}-resultados${suffix}`,
         fields,
         result.rows.map((row) => fields.map((field) => row[field]))
       );
-      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `${filename}.csv`;
-      link.click();
-      URL.revokeObjectURL(url);
       if (result.truncated)
         toast.warning(
           `Exportación limitada a ${result.limit} filas; el resultado fue truncado.`
@@ -119,7 +114,7 @@ export function TableExportActions<TData>({
           <DropdownMenuItem
             onSelect={() =>
               exportTableToCSV(table, {
-                filename: `${filename}-seleccion`,
+                filename,
                 excludeColumns: excludeColumns as (
                   | keyof TData
                   | "select"
@@ -137,7 +132,7 @@ export function TableExportActions<TData>({
           onSelect={exportAll}
         >
           <Download className="size-4" />{" "}
-          {loading ? "Exportando…" : "Todos los resultados (máx. 1000)"}
+          {loading ? "Exportando…" : `Todos los resultados (máx. ${EXPORT_ROW_LIMIT})`}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

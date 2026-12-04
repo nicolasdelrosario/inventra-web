@@ -1002,6 +1002,10 @@ test(
         const largeReportHtml = await largeReportPage.text();
         assert.match(largeReportHtml, />4000000000</);
         assert.match(largeReportHtml, />Categoría<\/th>/);
+        assert.match(
+          largeReportHtml,
+          /<a(?=[^>]*\shref="\/dashboard\/reportes\/export\?)(?=[^>]*\sdownload="")[^>]*>Exportar CSV<\/a>/
+        );
         assert.equal(largeReportExport.status, 200);
         assert.match(await largeReportExport.text(), /,"4000000000"$/m);
         const unauthenticatedPage = await fetch(reportUrl, {

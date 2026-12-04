@@ -151,8 +151,14 @@ export function exportTableToCSV<TData>(
     table.getFilteredSelectedRowModel().rows,
     onlySelected
   ).map((row) => headers.map((header) => row.getValue(header)));
-  const csvContent = buildCSV(headers, rows);
+  const scope = onlySelected
+    ? "seleccion"
+    : `pagina-${table.getState().pagination.pageIndex + 1}`;
+  downloadCSV(`${filename}-${scope}`, headers, rows);
+}
 
+export function downloadCSV(filename: string, headers: string[], rows: unknown[][]) {
+  const csvContent = buildCSV(headers, rows);
   const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
 
   const url = URL.createObjectURL(blob);
