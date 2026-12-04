@@ -4,6 +4,7 @@ import { getSession } from "@/lib/dal";
 import { buildCSV } from "@/lib/export";
 import { Permission } from "@/lib/rbac/permissions";
 import { hasPermission } from "@/lib/rbac/roles";
+import { reportColumns } from "@/models/reports/columns";
 import {
   getReportRows,
   hasAvailableReportReferences,
@@ -35,11 +36,10 @@ export async function GET(request: NextRequest) {
     session.companyId,
     parsed.data
   );
-  const records = rows as Record<string, unknown>[];
-  const headers = records.length ? Object.keys(records[0]!) : [];
+  const headers = [...reportColumns[parsed.data.report]];
   const csv = buildCSV(
     headers,
-    records.map((row) => headers.map((key) => row[key]))
+    rows.map((row) => headers.map((key) => row[key]))
   );
   return new NextResponse(csv, {
     headers: {

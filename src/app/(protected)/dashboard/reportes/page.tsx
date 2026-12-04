@@ -1,15 +1,23 @@
 import Link from "next/link";
 
 import { Shell } from "@/components/shell";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  MOVEMENT_REASON_LABEL,
+  MOVEMENT_TYPE_LABEL,
+  type MovementReason,
+  type MovementType,
+} from "@/core/constants";
+import { Routes } from "@/core/routes";
 import { verifySession } from "@/lib/dal";
+import { formatDate } from "@/lib/format";
 import { Permission } from "@/lib/rbac/permissions";
 import { hasPermission } from "@/lib/rbac/roles";
-import {
-  getReportFilterOptions,
-  getReportRows,
-  hasAvailableReportReferences,
-} from "@/models/reports/queries";
-import { parseReportFilters } from "@/models/reports/schemas";
+import { reportColumnLabels, reportColumns } from "@/models/reports/columns";
+import { getReportFilterOptions, getReportRows } from "@/models/reports/queries";
+import { readReportFilterParams, reportFiltersSchema, reportTypeSchema } from "@/models/reports/schemas";
 
 type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -23,188 +31,177 @@ const labels = {
   "low-stock": "Stock bajo",
 };
 
+const selectClass = "h-8 w-full min-w-0 rounded-lg border border-input bg-background px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm";
+
+function formatReportCell(column: keyof typeof reportColumnLabels, value: unknown) {
+  if (column === "date" && value instanceof Date)
+    return formatDate(value, { timeZone: "UTC", hour: "2-digit", minute: "2-digit" });
+  if (column === "type" && typeof value === "string")
+    return MOVEMENT_TYPE_LABEL[value as MovementType] ?? value;
+  if (column === "reason" && typeof value === "string")
+    return MOVEMENT_REASON_LABEL[value as MovementReason] ?? value;
+  return String(value ?? "—");
+}
+
 export default async function ReportsPage({ searchParams }: Props) {
   const session = await verifySession(Permission.VIEW_REPORTS);
-  const params = await searchParams;
-  const parsedFilters = parseReportFilters(params);
-  if (!parsedFilters.success)
-    return (
-      <Shell className="min-w-0 px-4 pt-8 sm:px-6 sm:pt-10">
-        <div className="mx-auto grid w-full max-w-6xl min-w-0 gap-6">
-          <header className="border-b pb-7">
-            <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Reportes de inventario</h1>
-          </header>
-          <p role="alert">
-            Filtros inválidos. Revisa las fechas y los identificadores.
-          </p>
-        </div>
-      </Shell>
-    );
-  const filters = parsedFilters.data;
-  if (!(await hasAvailableReportReferences(session.companyId, filters)))
-    return (
-      <Shell className="min-w-0 px-4 pt-8 sm:px-6 sm:pt-10">
-        <div className="mx-auto grid w-full max-w-6xl min-w-0 gap-6">
-          <header className="border-b pb-7">
-            <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Reportes de inventario</h1>
-          </header>
-          <p role="alert">
-            El producto o almacén seleccionado no está disponible.
-          </p>
-        </div>
-      </Shell>
-    );
+  const input = readReportFilterParams(await searchParams);
+  const parsed = reportFiltersSchema.safeParse(input);
+  const filters = parsed.success ? parsed.data : null;
+  const issue = parsed.success ? undefined : parsed.error.issues[0];
+  const report = filters?.report ?? reportTypeSchema.safeParse(input.report).data ?? "stock";
   const options = await getReportFilterOptions(session.companyId);
-  const result = await getReportRows(session.companyId, filters);
-  const { rows, truncated, limit } = result;
-  const records = rows as Record<string, unknown>[];
-  const columns = records.length ? Object.keys(records[0]!) : [];
+  const productId = options.products.find(({ id }) => id === input.productId?.toLowerCase())?.id;
+  const warehouseId = options.warehouses.find(({ id }) => id === input.warehouseId?.toLowerCase())?.id;
+  const unavailableReference = (filters?.productId && !productId) || (filters?.warehouseId && !warehouseId);
+
+  const error = issue?.code === "custom" ? issue.message
+    : issue ? "Revisa el tipo de reporte, las fechas o las opciones seleccionadas."
+    : unavailableReference ? "El producto o almacén seleccionado no está disponible."
+    : null;
+  const result = filters && !error ? await getReportRows(session.companyId, filters) : null;
+  const columns = reportColumns[report].filter((column) => column !== "productId");
   const exportQuery = new URLSearchParams(
-    Object.entries(filters).filter((entry): entry is [string, string] =>
+    Object.entries(filters ?? {}).filter((entry): entry is [string, string] =>
       Boolean(entry[1])
     )
   ).toString();
+
   return (
     <Shell className="min-w-0 px-4 pt-8 sm:px-6 sm:pt-10">
       <div className="mx-auto grid w-full max-w-6xl min-w-0 gap-6">
         <header className="border-b pb-7">
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Reportes de inventario</h1>
         </header>
-        <form className="flex min-w-0 flex-wrap items-end gap-3">
-          <label className="min-w-0 flex-1">
-            Cambiar reporte
-            <select
-              className="block w-full max-w-full rounded border p-2 sm:w-auto"
-              name="report"
-              defaultValue={filters.report}
-            >
-              {Object.entries(labels).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          {filters.productId && (
-            <input type="hidden" name="productId" value={filters.productId} />
-          )}
-          <button className="rounded border px-4 py-2">Ver reporte</button>
-        </form>
-        <p className="text-muted-foreground">
-          Al cambiar de reporte se conserva el producto; las fechas y el almacén
-          se vuelven a seleccionar según corresponda.
-        </p>
-        <form className="flex min-w-0 flex-wrap items-end gap-3">
-          <input type="hidden" name="report" value={filters.report} />
-          {filters.report === "movements" && (
-            <>
-              <label className="min-w-0 flex-1">
-                Desde
-                <input
-                  className="block w-full max-w-full rounded border p-2 sm:w-auto"
-                  type="date"
-                  name="from"
-                  defaultValue={filters.from}
-                />
-              </label>
-              <label className="min-w-0 flex-1">
-                Hasta
-                <input
-                  className="block w-full max-w-full rounded border p-2 sm:w-auto"
-                  type="date"
-                  name="to"
-                  defaultValue={filters.to}
-                />
-              </label>
-            </>
-          )}
-          <label className="min-w-0 flex-1">
-            Producto
-            <select
-              className="block w-full max-w-full rounded border p-2 sm:w-auto"
-              name="productId"
-              defaultValue={filters.productId}
-            >
-              <option value="">Todos los productos</option>
-              {options.products.map((product) => (
-                <option key={product.id} value={product.id}>
-                  {product.name} ({product.sku})
-                </option>
-              ))}
-            </select>
-          </label>
-          {filters.report !== "low-stock" && (
-            <label className="min-w-0 flex-1">
-              Almacén
-              <select
-                className="block w-full max-w-full rounded border p-2 sm:w-auto"
-                name="warehouseId"
-                defaultValue={filters.warehouseId}
-              >
-                <option value="">Todos los almacenes</option>
-                {options.warehouses.map((warehouse) => (
-                  <option key={warehouse.id} value={warehouse.id}>
-                    {warehouse.name}
-                  </option>
+        <div className="grid min-w-0 gap-5 border-b pb-6">
+          <form className="flex min-w-0 flex-wrap items-end gap-3">
+            <label className="grid min-w-0 flex-1 gap-1.5 text-sm font-medium sm:max-w-64">
+              Tipo de reporte
+              <select className={selectClass} name="report" defaultValue={report}>
+                {Object.entries(labels).map(([value, label]) => (
+                  <option key={value} value={value}>{label}</option>
                 ))}
               </select>
             </label>
-          )}
-          <button className="rounded bg-primary px-4 py-2 text-primary-foreground">
-            Filtrar
-          </button>
-        </form>
-        {hasPermission(session.role, Permission.EXPORT_REPORTS) && (
-          <Link
-            className="w-fit rounded border px-4 py-2"
-            href={`/dashboard/reportes/export?${exportQuery}`}
-          >
-            Exportar CSV
-          </Link>
-        )}
-        <p>
-          {labels[filters.report]} · {rows.length} filas
-          {truncated
-            ? ` (mostrando las primeras ${limit}; el resultado está truncado)`
-            : ""}
-        </p>
-        {filters.report === "low-stock" && (
-          <p className="text-muted-foreground">
-            Existencias agregadas de todos los almacenes por producto; se aplica
-            el mínimo global configurado.
-          </p>
-        )}
-        {(filters.report === "stock" ||
-          filters.report === "warehouse" ||
-          filters.report === "category") && (
-          <p className="text-muted-foreground">
-            Existencias desglosadas por variante.
-          </p>
-        )}
-        <div className="overflow-x-auto">
-          <table className="w-full text-left">
-            <thead>
-              <tr>
-                {columns.map((column) => (
-                  <th className="border-b p-2" key={column}>
-                    {column}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {records.map((row, index) => (
-                <tr key={index}>
-                  {columns.map((column) => (
-                    <td className="border-b p-2" key={column}>
-                      {String(row[column] ?? "—")}
-                    </td>
+            {productId && <input type="hidden" name="productId" value={productId} />}
+            <Button type="submit" size="sm" variant="outline">Ver reporte</Button>
+          </form>
+
+          <form className="grid min-w-0 gap-3" aria-label="Filtros del reporte">
+            <input type="hidden" name="report" value={report} />
+            <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {report === "movements" && (
+                <>
+                  <label className="grid min-w-0 gap-1.5 text-sm font-medium">
+                    Desde
+                    <Input type="date" name="from" defaultValue={input.from}
+                      aria-invalid={issue?.path[0] === "from" || undefined}
+                      aria-describedby={issue?.path[0] === "from" ? "report-error" : undefined}
+                    />
+                  </label>
+                  <label className="grid min-w-0 gap-1.5 text-sm font-medium">
+                    Hasta
+                    <Input type="date" name="to" defaultValue={input.to}
+                      aria-invalid={issue?.path[0] === "to" || undefined}
+                      aria-describedby={issue?.path[0] === "to" ? "report-error" : undefined}
+                    />
+                  </label>
+                </>
+              )}
+              <label className="grid min-w-0 gap-1.5 text-sm font-medium">
+                Producto
+                <select className={selectClass} name="productId" defaultValue={productId ?? ""}>
+                  <option value="">Todos los productos</option>
+                  {options.products.map((product) => (
+                    <option key={product.id} value={product.id}>
+                      {product.name} ({product.sku})
+                    </option>
                   ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                </select>
+              </label>
+              {report !== "low-stock" && (
+                <label className="grid min-w-0 gap-1.5 text-sm font-medium">
+                  Almacén
+                  <select className={selectClass} name="warehouseId" defaultValue={warehouseId ?? ""}>
+                    <option value="">Todos los almacenes</option>
+                    {options.warehouses.map((warehouse) => (
+                      <option key={warehouse.id} value={warehouse.id}>{warehouse.name}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
+            </div>
+            {error && <p id="report-error" role="alert" className="text-sm text-destructive">{error}</p>}
+            <div className="flex flex-wrap gap-2">
+              <Button type="submit" size="sm">Aplicar filtros</Button>
+              {(error || filters?.from || filters?.to || productId || warehouseId) && (
+                <Button asChild size="sm" variant="ghost">
+                  <Link href={Routes.reports.path + "?report=" + report}>Limpiar filtros</Link>
+                </Button>
+              )}
+            </div>
+          </form>
         </div>
+
+        {result && (
+          <section aria-labelledby="report-result" className="grid min-w-0 gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 id="report-result" className="text-xl font-semibold tracking-tight">{labels[report]}</h2>
+                {result.rows.length > 0 && (
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {result.rows.length} {result.rows.length === 1 ? "fila" : "filas"}
+                    {result.truncated && " · Resultado limitado a las primeras " + result.limit}
+                  </p>
+                )}
+              </div>
+              {hasPermission(session.role, Permission.EXPORT_REPORTS) && (
+                <Button asChild size="sm" variant="outline">
+                  <Link href={Routes.reports.path + "/export?" + exportQuery}>Exportar CSV</Link>
+                </Button>
+              )}
+            </div>
+            {report === "low-stock" && (
+              <p className="text-sm text-muted-foreground">
+                Existencias agregadas de todos los almacenes por producto con su mínimo global configurado.
+              </p>
+            )}
+            {result.rows.length === 0 ? (
+              <p role="status" className="rounded-lg border p-6 text-center text-sm text-muted-foreground">
+                No hay resultados con estos filtros.
+              </p>
+            ) : (
+              <div className="min-w-0 rounded-lg border">
+                <Table aria-labelledby="report-result">
+                  <TableHeader>
+                    <TableRow>
+                      {columns.map((column) => (
+                        <TableHead scope="col" key={column}
+                          className={column === "quantity" || column === "minStock" ? "text-right" : undefined}
+                        >
+                          {reportColumnLabels[column]}
+                        </TableHead>
+                      ))}
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {result.rows.map((row, index) => (
+                      <TableRow key={index}>
+                        {columns.map((column) => (
+                          <TableCell key={column}
+                            className={column === "quantity" || column === "minStock" ? "text-right tabular-nums" : undefined}
+                          >
+                            {formatReportCell(column, row[column])}
+                          </TableCell>
+                        ))}
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </section>
+        )}
       </div>
     </Shell>
   );

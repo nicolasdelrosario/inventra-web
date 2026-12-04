@@ -7,11 +7,13 @@ const optionalFilter = <T extends z.ZodType>(schema: T) =>
     schema.optional()
   );
 
+export const reportTypeSchema = z.enum([
+  "stock", "movements", "warehouse", "category", "low-stock",
+]);
+
 export const reportFiltersSchema = z
   .object({
-    report: z
-      .enum(["stock", "movements", "warehouse", "category", "low-stock"])
-      .default("stock"),
+    report: reportTypeSchema.default("stock"),
     from: optionalFilter(z.iso.date()),
     to: optionalFilter(z.iso.date()),
     productId: optionalFilter(z.uuid()),
@@ -21,7 +23,7 @@ export const reportFiltersSchema = z
     if (from && to && from > to)
       ctx.addIssue({
         code: "custom",
-        message: "La fecha inicial debe ser anterior a la final",
+        message: "La fecha inicial debe ser igual o anterior a la final",
         path: ["to"],
       });
     if (report !== "movements" && (from || to))
@@ -40,7 +42,7 @@ export const reportFiltersSchema = z
 
 type ReportSearchParams = Record<string, string | string[] | undefined>;
 
-export function parseReportFilters(
+export function readReportFilterParams(
   params: URLSearchParams | ReportSearchParams
 ) {
   const first = (key: keyof ReportSearchParams) => {
@@ -49,13 +51,17 @@ export function parseReportFilters(
     return Array.isArray(value) ? value[0] : value;
   };
 
-  return reportFiltersSchema.safeParse({
+  return {
     report: first("report"),
     from: first("from"),
     to: first("to"),
     productId: first("productId"),
     warehouseId: first("warehouseId"),
-  });
+  };
+}
+
+export function parseReportFilters(params: URLSearchParams | ReportSearchParams) {
+  return reportFiltersSchema.safeParse(readReportFilterParams(params));
 }
 
 export type ReportFilters = z.infer<typeof reportFiltersSchema>;

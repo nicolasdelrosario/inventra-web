@@ -897,7 +897,9 @@ test(
           }),
         ]);
         assert.equal(largeReportPage.status, 200);
-        assert.match(await largeReportPage.text(), />4000000000</);
+        const largeReportHtml = await largeReportPage.text();
+        assert.match(largeReportHtml, />4000000000</);
+        assert.match(largeReportHtml, />Categoría<\/th>/);
         assert.equal(largeReportExport.status, 200);
         assert.match(await largeReportExport.text(), /,"4000000000"$/m);
         const unauthenticatedPage = await fetch(reportUrl, {
@@ -908,6 +910,33 @@ test(
           redirect: "manual",
         });
         assert.equal(unauthenticatedExport.status, 307);
+
+        const reversedDates = "report=movements&from=2026-12-02&to=2026-12-01";
+        const [reversedPage, reversedExport] = await Promise.all([
+          fetch(`${origin}/dashboard/reportes?${reversedDates}`, { headers: auth }),
+          fetch(`${origin}/dashboard/reportes/export?${reversedDates}`, { headers: auth }),
+        ]);
+        const reversedHtml = await reversedPage.text();
+        assert.equal(reversedPage.status, 200);
+        assert.match(reversedHtml, /La fecha inicial debe ser igual o anterior a la final/);
+        assert.match(reversedHtml, />Aplicar filtros<\/button>/);
+        assert.match(reversedHtml, /name="from"[^>]*value="2026-12-02"|value="2026-12-02"[^>]*name="from"/);
+        assert.match(reversedHtml, /name="to"[^>]*value="2026-12-01"|value="2026-12-01"[^>]*name="to"/);
+        assert.doesNotMatch(reversedHtml, />Exportar CSV<\/a>/);
+        assert.equal(reversedExport.status, 400);
+
+        const noMovements = "report=movements&from=1900-01-01&to=1900-01-01";
+        const [emptyPage, emptyExport] = await Promise.all([
+          fetch(`${origin}/dashboard/reportes?${noMovements}`, { headers: auth }),
+          fetch(`${origin}/dashboard/reportes/export?${noMovements}`, { headers: auth }),
+        ]);
+        assert.equal(emptyPage.status, 200);
+        assert.match(await emptyPage.text(), /No hay resultados con estos filtros\./);
+        assert.equal(emptyExport.status, 200);
+        assert.equal(
+          await emptyExport.text(),
+          '"date","type","reason","reference","product","sku","variant","warehouse","direction","quantity","origin","destination"'
+        );
         const [viewer] = await db
           .insert(schema.users)
           .values({
@@ -973,6 +1002,8 @@ test(
               "El producto o almacén seleccionado no está disponible."
             );
             assert.equal(pageText.includes(productB!.name), false);
+            assert.match(pageText, />Aplicar filtros<\/button>/);
+            assert.doesNotMatch(pageText, />Exportar CSV<\/a>/);
             assert.equal(exportResponse.status, 400);
             assert.deepEqual(exportBody, {
               message: "El producto o almacén seleccionado no está disponible",
