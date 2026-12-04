@@ -1,14 +1,19 @@
 import { Shell } from "@/components/shell";
+import { Routes } from "@/core/routes";
 import { verifySession } from "@/lib/dal";
+import { parseAsTablePage } from "@/lib/parsers";
 import { Permission } from "@/lib/rbac/permissions";
-import { InventoryAlertList } from "@/models/inventory-alerts/components/inventory-alert-list";
+import { InventoryAlertFeed } from "@/models/inventory-alerts/components/inventory-alert-feed";
 import { InventoryAlertsService } from "@/models/inventory-alerts/mvc/service";
+import type { SearchParams } from "@/types";
 
-export default async function InventoryAlertsPage() {
+export default async function InventoryAlertsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const session = await verifySession(Permission.READ_ALERT);
-  const alerts = await InventoryAlertsService.list(
+  const page = parseAsTablePage.parseServerSide((await searchParams).page);
+  const result = await InventoryAlertsService.listPage(
     session.companyId,
-    session.userId
+    session.userId,
+    { page }
   );
 
   return (
@@ -20,7 +25,7 @@ export default async function InventoryAlertsPage() {
             Stock bajo y lotes vencidos o próximos a vencer.
           </p>
         </header>
-        <InventoryAlertList alerts={alerts} />
+        <InventoryAlertFeed path={Routes.alerts.path} result={result} />
       </div>
     </Shell>
   );

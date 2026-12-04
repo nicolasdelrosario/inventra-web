@@ -14,6 +14,8 @@ import {
 
 const RECONCILIATION_BATCH_SIZE = 500;
 const DASHBOARD_ALERT_LIMIT = 5;
+const ALERT_PAGE_SIZE = 20;
+type AlertReader = Pick<Parameters<Parameters<typeof db.transaction>[0]>[0], "select">;
 
 const alertFields = {
   id: inventoryAlerts.id,
@@ -150,6 +152,35 @@ export abstract class InventoryAlertsService {
     return this.selectActiveAlerts(companyId, userId, {});
   }
 
+  static async listPage(
+    companyId: string,
+    userId: string,
+    { page, unreadOnly = false }: { page: number; unreadOnly?: boolean }
+  ) {
+    await this.reconcile(companyId);
+    return db.transaction(async (tx) => {
+      const [counts] = await tx
+        .select({
+          total: count(),
+          unread: sql<number>`count(*) filter (where ${inventoryAlertReads.id} is null)`.mapWith(Number),
+        })
+        .from(inventoryAlerts)
+        .innerJoin(products, alertProduct(companyId))
+        .leftJoin(inventoryAlertReads, alertReadByUser(companyId, userId))
+        .where(activeInCompany(companyId));
+
+      const unreadCount = counts?.unread ?? 0;
+      const matchingCount = unreadOnly ? unreadCount : (counts?.total ?? 0);
+      const pageCount = Math.max(1, Math.ceil(matchingCount / ALERT_PAGE_SIZE));
+      const currentPage = Math.max(1, Math.min(page, pageCount));
+      const alerts = matchingCount === 0 ? [] : await this
+        .selectActiveAlerts(companyId, userId, {}, { reader: tx, unreadOnly })
+        .limit(ALERT_PAGE_SIZE)
+        .offset((currentPage - 1) * ALERT_PAGE_SIZE);
+      return { alerts, page: currentPage, pageCount, unreadCount };
+    }, { isolationLevel: "repeatable read", accessMode: "read only" });
+  }
+
   static async getDashboardSummary(companyId: string, userId: string) {
     await this.reconcile(companyId);
     const alerts = await this.selectActiveAlerts(companyId, userId, {
@@ -172,9 +203,10 @@ export abstract class InventoryAlertsService {
   private static selectActiveAlerts<Fields extends SelectedFields>(
     companyId: string,
     userId: string,
-    extraFields: Fields
+    extraFields: Fields,
+    { reader = db, unreadOnly = false }: { reader?: AlertReader; unreadOnly?: boolean } = {}
   ) {
-    return db
+    return reader
       .select({ ...alertFields, ...extraFields })
       .from(inventoryAlerts)
       .innerJoin(products, alertProduct(companyId))
@@ -190,7 +222,10 @@ export abstract class InventoryAlertsService {
         )
       )
       .leftJoin(inventoryAlertReads, alertReadByUser(companyId, userId))
-      .where(activeInCompany(companyId))
+      .where(and(
+        activeInCompany(companyId),
+        unreadOnly ? isNull(inventoryAlertReads.id) : undefined
+      ))
       .orderBy(desc(inventoryAlerts.lastTriggeredAt), desc(inventoryAlerts.id));
   }
 

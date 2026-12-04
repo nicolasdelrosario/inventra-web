@@ -22,84 +22,75 @@ function getAlertText(alert: Alerts[number]) {
 
 export function InventoryAlertList({
   alerts,
-  showReadAll = false,
+  emptyMessage = "No hay alertas de inventario activas.",
 }: {
   alerts: Alerts;
-  showReadAll?: boolean;
+  emptyMessage?: string;
 }) {
-  const unread = showReadAll ? alerts.filter((alert) => !alert.isRead).length : 0;
-
   return (
     <RefreshUnreadAlerts>
-      <div className="grid gap-3">
-        {showReadAll && alerts.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p role="status" className="text-sm text-muted-foreground">
-              {unread > 0 ? `${unread} sin leer` : "Todas las alertas están leídas"}
-            </p>
-            {unread > 0 && <MarkAlertReadButton />}
-          </div>
-        )}
-        {alerts.map((alert) => (
-          <article
-            key={alert.id}
-            className="flex flex-wrap items-center justify-between gap-4 rounded-lg border p-4"
-          >
-            <div className="min-w-0 flex-1 basis-52 space-y-1 wrap-anywhere">
-              {alert.lotId ? (
-                <p className="font-medium">{alert.productName}</p>
-              ) : (
-                <Link
-                  href={`${Routes.products.path}/${alert.productId}`}
-                  className="font-medium underline-offset-4 hover:underline"
-                >
-                  {alert.productName}
-                </Link>
-              )}
-              <p className="text-sm text-muted-foreground">
-                {alert.lotId && (
-                  <>
-                    <Link
-                      href={{ pathname: Routes.batches.path, query: { lotId: alert.lotId } }}
-                      className="font-medium text-foreground underline decoration-muted-foreground underline-offset-4 hover:decoration-current"
-                    >
-                      Lote {alert.lotNumber}
-                    </Link>{" "}
-                  </>
+      {alerts.length > 0 ? (
+        <ul role="list" aria-label="Alertas activas" className="divide-y border-y">
+          {alerts.map((alert) => (
+            <li
+              key={alert.id}
+              className="flex flex-wrap items-center justify-between gap-3 px-1 py-3"
+            >
+              <div className="min-w-0 flex-1 basis-52 space-y-1 wrap-anywhere">
+                {alert.lotId ? (
+                  <p className="font-medium">{alert.productName}</p>
+                ) : (
+                  <Link
+                    href={`${Routes.products.path}/${alert.productId}`}
+                    className="font-medium underline-offset-4 hover:underline"
+                  >
+                    {alert.productName}
+                  </Link>
                 )}
-                {getAlertText(alert)}
-                {alert.type === "stock_low" && (
-                  <>
-                    {" "}
-                    <Link
-                      href={{ pathname: Routes.stock.path, query: { stockProductId: alert.productId } }}
-                      aria-label={`Ver stock de ${alert.productName}`}
-                      className="font-medium text-foreground underline decoration-muted-foreground underline-offset-4 hover:decoration-current"
-                    >
-                      Ver stock
-                    </Link>
-                  </>
-                )}
-              </p>
-              {alert.warehouseName && (
                 <p className="text-sm text-muted-foreground">
-                  Almacén: {alert.warehouseName}
+                  {alert.lotId && (
+                    <>
+                      <Link
+                        href={{ pathname: Routes.batches.path, query: { lotId: alert.lotId } }}
+                        className="font-medium text-foreground underline decoration-muted-foreground underline-offset-4 hover:decoration-current"
+                      >
+                        Lote {alert.lotNumber}
+                      </Link>{" "}
+                    </>
+                  )}
+                  {getAlertText(alert)}
+                  {alert.type === "stock_low" && (
+                    <>
+                      {" "}
+                      <Link
+                        href={{ pathname: Routes.stock.path, query: { stockProductId: alert.productId } }}
+                        aria-label={`Ver stock de ${alert.productName}`}
+                        className="font-medium text-foreground underline decoration-muted-foreground underline-offset-4 hover:decoration-current"
+                      >
+                        Ver stock
+                      </Link>
+                    </>
+                  )}
                 </p>
+                {alert.warehouseName && (
+                  <p className="text-sm text-muted-foreground">
+                    Almacén: {alert.warehouseName}
+                  </p>
+                )}
+              </div>
+              {alert.isRead ? (
+                <span className="text-sm text-muted-foreground">Leída</span>
+              ) : (
+                <MarkAlertReadButton alertId={alert.id} />
               )}
-            </div>
-            {alert.isRead ? (
-              <span className="text-sm text-muted-foreground">Leída</span>
-            ) : (
-              <MarkAlertReadButton alertId={alert.id} />
-            )}
-          </article>
-        ))}
-        {!alerts.length && (
-          <p className="rounded-lg border p-6 text-center text-muted-foreground">
-            No hay alertas de inventario activas.
-          </p>
-        )}
-      </div>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="border-y px-1 py-5 text-sm text-muted-foreground">
+          {emptyMessage}
+        </p>
+      )}
     </RefreshUnreadAlerts>
   );
 }

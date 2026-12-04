@@ -526,6 +526,46 @@ test(
       const otherSummary = await InventoryAlertsService.getDashboardSummary(otherCompany.id, users[0]!.id);
       assert.equal(otherSummary.total, 1);
       assert.equal(otherSummary.alerts[0]?.productId, otherProduct.id);
+
+      await t.test("pages active alerts and filters unread alerts before paginating", async () => {
+        await db.insert(schema.products).values(
+          Array.from({ length: 17 }, (_, index) => ({
+            companyId: company.id,
+            name: `Paged alert ${index} ${marker}`,
+            sku: `alert-page-${index}-${marker}`,
+            minStock: 1,
+          }))
+        );
+        const pageFor = (page: number, unreadOnly = false, userId = users[0]!.id) =>
+          InventoryAlertsService.listPage(company.id, userId, { page, unreadOnly });
+        const first = await pageFor(1);
+        const last = await pageFor(2);
+        assert.deepEqual([first.page, last.page, first.pageCount], [1, 2, 2]);
+        assert.deepEqual([first.alerts.length, last.alerts.length, last.unreadCount], [20, 5, 25]);
+        const allIds = (await InventoryAlertsService.list(company.id, users[0]!.id))
+          .sort((a, b) => b.lastTriggeredAt.getTime() - a.lastTriggeredAt.getTime() || b.id.localeCompare(a.id))
+          .map(({ id }) => id);
+        assert.deepEqual([...first.alerts, ...last.alerts].map(({ id }) => id), allIds);
+
+        await InventoryAlertsService.markRead(allIds[0]!, company.id, users[0]!.id);
+        const unreadLast = await pageFor(2, true);
+        assert.equal(unreadLast.unreadCount, 24);
+        assert.deepEqual(unreadLast.alerts.map(({ id }) => id), allIds.slice(21));
+        for (const { id } of unreadLast.alerts) {
+          await InventoryAlertsService.markRead(id, company.id, users[0]!.id);
+        }
+        const onlyPage = await pageFor(2, true);
+        assert.deepEqual([onlyPage.page, onlyPage.pageCount, onlyPage.unreadCount], [1, 1, 20]);
+        assert.deepEqual(onlyPage.alerts.map(({ id }) => id), allIds.slice(1, 21));
+
+        await InventoryAlertsService.markAllRead(company.id, users[0]!.id);
+        assert.deepEqual(await pageFor(2, true), { alerts: [], page: 1, pageCount: 1, unreadCount: 0 });
+        assert.equal((await pageFor(1, true, users[1]!.id)).unreadCount, 25);
+        assert.equal(await unreadCount(otherCompany.id), otherTenantAlerts.length);
+        const lastReadPage = await pageFor(Number.MAX_SAFE_INTEGER);
+        assert.deepEqual([lastReadPage.page, lastReadPage.unreadCount], [2, 0]);
+        assert.ok(lastReadPage.alerts.every(({ isRead }) => isRead));
+      });
     } finally {
       await integrationDb?.$client.end();
       await client.end();
