@@ -5,6 +5,7 @@ import {
   formatAuditCursor,
   mapAuditEvent,
   parseAuditCursor,
+  parseAuditFilters,
 } from "../src/models/audit/queries";
 
 test("audit read mapping redacts snapshot fields and preserves explicit actor", () => {
@@ -51,5 +52,16 @@ test("only migration action values pass through unchanged", () => {
       entity_type: "products", entity_id: "entity-id", before_data: null,
       after_data: {}, created_at: "2026-11-02T00:00:00Z",
     }).action, action);
+  }
+});
+
+test("audit filters validate exact record IDs and reject repeated or unknown values", () => {
+  const record = "123e4567-e89b-42d3-a456-426614174000";
+  assert.deepEqual(parseAuditFilters({ entity: "products", action: "update", record: ` ${record} ` }).data, {
+    entity: "products", action: "update", record,
+  });
+  assert.ok(parseAuditFilters({ entity: "", action: "", record: " " }).success);
+  for (const params of [{ record: "123" }, { record: [record, record] }, { entity: "warehouses" }, { action: "change" }]) {
+    assert.equal(parseAuditFilters(params).success, false);
   }
 });

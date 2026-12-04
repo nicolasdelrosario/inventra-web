@@ -68,6 +68,43 @@ test("audit keyset pagination preserves microsecond ties and isolates tenant and
     const tenantRows = await getAuditEvents(UserRole.SUPER_ADMIN, company.id);
     assert.equal(tenantRows.rows.length, 50);
     assert.ok(tenantRows.rows.every((row) => !row.id.startsWith("ffffffff")));
+
+    const [product, foreignProduct] = await db.insert(schema.products).values([
+      { companyId: company.id, name: "audit-product", sku: "audit-product" },
+      { companyId: foreignCompany.id, name: "foreign-audit-product", sku: "foreign-audit-product" },
+    ]).returning();
+    assert.ok(product && foreignProduct);
+    const matching = await client.query<{ id: string }>(
+      "insert into audit_events(company_id,actor_type,action,entity_type,entity_id,after_data,created_at) select $1, 'system', 'update', 'products', $2, '{\"hasLots\":true}', '2026-11-03T12:00:00.000042Z' from generate_series(1,55) returning id",
+      [company.id, product.id]
+    );
+    await client.query(
+      "insert into audit_events(company_id,actor_type,action,entity_type,entity_id,after_data,created_at) select $1, 'system', 'create', 'products', $2, '{}', '2026-11-03T13:00:00Z' from generate_series(1,60)",
+      [company.id, product.id]
+    );
+    await client.query(
+      "insert into audit_events(company_id,actor_type,action,entity_type,entity_id,after_data,created_at) values ($1,'system','update','memberships',$2,'{}','2026-11-03T13:00:00Z'), ($1,'system','update','products',$3,'{}','2026-11-03T13:00:00Z'), ($4,'system','update','products',$2,'{}','2026-11-03T13:00:00Z')",
+      [company.id, product.id, foreignProduct.id, foreignCompany.id]
+    );
+
+    const filters = { entity: "products", action: "update", record: product.id } as const;
+    const filtered = await getAuditEvents(UserRole.ADMIN, company.id, undefined, "next", filters);
+    assert.equal(filtered.rows.length, 50);
+    assert.equal(filtered.hasNext, true);
+    assert.equal(filtered.hasPrevious, false);
+    assert.ok(filtered.rows.every((event) => event.recordAvailable && event.entityId === product.id));
+    const filteredNext = await getAuditEvents(UserRole.ADMIN, company.id, filtered.lastCursor!, "next", filters);
+    assert.equal(filteredNext.hasNext, false);
+    assert.equal(filteredNext.hasPrevious, true);
+    assert.deepEqual([...filtered.rows, ...filteredNext.rows].map(({ id }) => id), matching.rows.map(({ id }) => id).sort().reverse());
+    const filteredPrevious = await getAuditEvents(UserRole.ADMIN, company.id, filteredNext.firstCursor!, "previous", filters);
+    assert.deepEqual(filteredPrevious.rows.map(({ id }) => id), filtered.rows.map(({ id }) => id));
+    const foreignLink = await getAuditEvents(UserRole.ADMIN, company.id, undefined, "next", { ...filters, record: foreignProduct.id });
+    assert.equal(foreignLink.rows.length, 1);
+    assert.equal(foreignLink.rows[0]!.recordAvailable, false);
+
+    await client.query("delete from products where id=$1 and company_id=$2", [product.id, company.id]);
+    assert.ok((await getAuditEvents(UserRole.ADMIN, company.id, undefined, "next", filters)).rows.every((event) => !event.recordAvailable));
   } finally {
     await appDb?.$client.end();
     await client.end();
