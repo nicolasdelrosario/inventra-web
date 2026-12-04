@@ -2,24 +2,25 @@
 export function getMovementCostCents(
   quantity: number,
   balanceQuantity: number,
-  balanceValueCents: number
+  balanceValueCents: bigint
 ) {
   if (quantity <= 0 || quantity > balanceQuantity || balanceQuantity < 0) {
     throw new Error("Cantidad de salida inválida");
   }
   if (balanceValueCents < 0) throw new Error("Valor de inventario inválido");
   if (quantity === balanceQuantity) return balanceValueCents;
-  const numerator = BigInt(balanceValueCents) * BigInt(quantity);
-  return Number((numerator + BigInt(Math.floor(balanceQuantity / 2))) / BigInt(balanceQuantity));
+  const numerator = balanceValueCents * BigInt(quantity);
+  return (numerator + BigInt(Math.floor(balanceQuantity / 2))) / BigInt(balanceQuantity);
 }
 
 export function getWeightedAverageUnitCostCents(
   quantity: number,
-  balanceValueCents: number
+  balanceValueCents: bigint
 ) {
-  return quantity > 0 ? Math.round(balanceValueCents / quantity) : 0;
+  if (quantity <= 0) return 0;
+  return Number((balanceValueCents + BigInt(Math.floor(quantity / 2))) / BigInt(quantity));
 }
 
-export function hasUnknownPositiveValue(quantity: number, balanceValueCents: number) {
-  return quantity > 0 && balanceValueCents === 0;
+export function hasUnknownPositiveValue(quantity: number, balanceValueCents: bigint) {
+  return quantity > 0 && balanceValueCents === BigInt(0);
 }

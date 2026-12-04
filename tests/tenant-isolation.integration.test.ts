@@ -535,8 +535,8 @@ test(
         totalCostCents,
         balanceValueCents,
       ]), [
-        [150, 300, 300],
-        [0, 0, 300],
+        [150, BigInt(300), BigInt(300)],
+        [0, BigInt(0), BigInt(300)],
       ]);
       await MovementsService.create(createMovementSchema.parse({
         type: MovementType.EXIT,
@@ -557,7 +557,7 @@ test(
       ).orderBy((await import("drizzle-orm")).desc(schema.kardex.sequence)).limit(1);
       assert.deepEqual(
         [exitEntry?.unitCostCents, exitEntry?.totalCostCents, exitEntry?.balanceValueCents],
-        [100, 100, 200]
+        [100, BigInt(100), BigInt(200)]
       );
       const costTransfer = await MovementsService.create(createMovementSchema.parse({
         type: MovementType.TRANSFER,
@@ -577,7 +577,7 @@ test(
           unitCostCents,
           totalCostCents,
           balanceValueCents,
-        ]).sort((a, b) => a[2]! - b[2]!),
+        ]),
         [[100, 100, 100], [100, 100, 100]]
       );
       await db.update(schema.stock).set({ quantity: 4 }).where(
@@ -965,6 +965,69 @@ test(
       assert.equal((await KardexService.getAll(kardexAdvanced, companyA.id)).data.length, 0);
       const movementsAdvanced = await movementsSearchParamsCache.parse(advancedNameFilter("warehouseOriginName", warehouseB.name));
       assert.equal((await MovementsService.getAll(movementsAdvanced, companyA.id)).data.length, 0);
+
+      const [wideProduct] = await db.insert(schema.products).values({
+        name: `Wide costs ${marker}`, sku: `wide-cost-${marker}`, companyId: companyA.id,
+      }).returning();
+      assert.ok(wideProduct);
+      const [wideVariant] = await db.insert(schema.productVariants).values({
+        name: `Wide costs variant ${marker}`, sku: `wide-cost-variant-${marker}`,
+        companyId: companyA.id, productId: wideProduct.id,
+      }).returning();
+      assert.ok(wideVariant);
+      const item = { productId: wideProduct.id, variantId: wideVariant.id };
+      const unitCost = BigInt(2_147_483_647);
+      const entryQuantity = 2_000_000_001;
+      const totalCost = BigInt(entryQuantity) * unitCost;
+      const wideEntry = await MovementsService.create(createMovementSchema.parse({
+        type: MovementType.ENTRY,
+        reason: MovementReason.PURCHASE,
+        warehouseDestinationId: warehouseA.id,
+        items: [{ ...item, quantity: entryQuantity, unitCostCents: 21_474_836.47 }],
+      }), companyA.id, userA.id);
+      const [wideRow] = await KardexService.getMovementHistory(wideEntry.id, companyA.id);
+      assert.ok(wideRow);
+      const bigCostRows = [
+        wideRow,
+        await KardexService.getById(wideRow.id, companyA.id),
+        (await KardexService.getProductHistory(wideProduct.id, companyA.id))[0],
+        (await KardexService.getWarehouseHistory(warehouseA.id, companyA.id)).find((row) => row.id === wideRow.id),
+        (await KardexService.getAll({ ...kardexQuery, productId: [wideProduct.id] }, companyA.id)).data[0],
+      ];
+      for (const row of bigCostRows) {
+        assert.equal(row?.totalCostCents, totalCost.toString());
+        assert.equal(row.balanceValueCents, totalCost.toString());
+      }
+      assert.equal(JSON.parse(JSON.stringify(wideRow)).totalCostCents, totalCost.toString());
+      const { buildCSV } = await import("../src/lib/export");
+      assert.equal(buildCSV(["totalCostCents"], [[wideRow.totalCostCents]]), `"totalCostCents"\n"${totalCost}"`);
+
+      const transferQuantity = 1_000_000_001;
+      const transferCost = BigInt(transferQuantity) * unitCost;
+      const wideTransfer = await MovementsService.create(createMovementSchema.parse({
+        type: MovementType.TRANSFER,
+        reason: MovementReason.MANUAL,
+        warehouseOriginId: warehouseA.id,
+        warehouseDestinationId: warehouseA2.id,
+        items: [{ ...item, quantity: transferQuantity }],
+      }), companyA.id, userA.id);
+      const wideTransferRows = await KardexService.getMovementHistory(wideTransfer.id, companyA.id);
+      assert.equal(wideTransferRows.length, 2);
+      for (const row of wideTransferRows) {
+        assert.equal(row.totalCostCents, transferCost.toString());
+        assert.equal(row.unitCostCents, Number(unitCost));
+      }
+      assert.equal(wideTransferRows.reduce((value, row) => value + BigInt(row.balanceValueCents), BigInt(0)), totalCost);
+
+      const wideExit = await MovementsService.create(createMovementSchema.parse({
+        type: MovementType.EXIT,
+        reason: MovementReason.SALE,
+        warehouseOriginId: warehouseA2.id,
+        items: [{ ...item, quantity: 1 }],
+      }), companyA.id, userA.id);
+      const [wideExitRow] = await KardexService.getMovementHistory(wideExit.id, companyA.id);
+      assert.equal(wideExitRow?.totalCostCents, Number(unitCost));
+      assert.equal(wideExitRow?.balanceValueCents, (transferCost - unitCost).toString());
     } finally {
       await integrationDb?.$client.end();
       await client.end();

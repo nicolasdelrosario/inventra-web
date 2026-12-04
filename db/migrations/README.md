@@ -60,6 +60,15 @@ revoke `SELECT`/`INSERT` while any running or rollback-capable version can use
 it. Removing the storage requires a separate approved data-retention and
 rollback plan.
 
+## Kardex valuation
+
+`20261203_kardex_bigint_costs.sql` widens both kardex amount columns to `bigint`
+and preserves their existing values. Stop application traffic during the change,
+apply the SQL, then start the version that supports the widened columns. PostgreSQL
+may rewrite the table under an exclusive lock. The migration waits up to five
+seconds for the lock. Keep the widened columns and use a compatible application
+version during rollback.
+
 ## Fresh local development databases
 
 For an explicitly authorized empty local database, the Drizzle schema at commit

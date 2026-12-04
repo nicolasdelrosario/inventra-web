@@ -6,6 +6,7 @@ import * as React from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field";
 import {
   Sheet,
   SheetClose,
@@ -25,7 +26,7 @@ import { CreateMovementSchema } from "@/models/movements/schemas";
 
 export function CreateMovementSheet() {
   const [open, setOpen] = React.useState(false);
-  const { mutateAsync, isPending } = useCreateMovement();
+  const { mutateAsync, isPending, error } = useCreateMovement();
   const router = useRouter();
 
   const form = useCreateMovementForm({
@@ -52,17 +53,16 @@ export function CreateMovementSheet() {
       ],
     },
     onSubmit: async (values: CreateMovementSchema) => {
-      await mutateAsync(values, {
-        onSuccess: () => {
-          form.reset();
-          setOpen(false);
-          router.refresh();
-          toast.success("Movimiento registrado");
-        },
-        onError: (err) => {
-          toast.error(err.message);
-        },
-      });
+      try {
+        await mutateAsync(values);
+      } catch {
+        return;
+      }
+
+      form.reset();
+      setOpen(false);
+      router.refresh();
+      toast.success("Movimiento registrado");
     },
   });
 
@@ -82,6 +82,7 @@ export function CreateMovementSheet() {
           </SheetDescription>
         </SheetHeader>
         <MovementForm form={form}>
+          <FieldError>{error?.message}</FieldError>
           <SheetFooter className="gap-2 pt-2 sm:space-x-0">
             <SheetClose asChild>
               <Button type="button" variant="outline">

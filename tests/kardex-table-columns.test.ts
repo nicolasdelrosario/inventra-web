@@ -7,7 +7,7 @@ import { getKardexTableColumns } from "@/models/kardex/components/kardex-table-c
 
 const columns = getKardexTableColumns({ products: [], warehouses: [] });
 
-function renderCell(id: string, value: number | null) {
+function renderCell(id: string, value: number | string | null) {
   const column = columns.find((candidate) => candidate.id === id);
   assert.ok(column && "cell" in column && typeof column.cell === "function");
   return renderToStaticMarkup(
@@ -33,6 +33,7 @@ test("kardex quantity and cost columns use real fields and render their values",
   assert.match(renderCell("exitQuantity", 10), />10</);
   assert.match(renderCell("balanceQuantity", 10), />10</);
   assert.match(renderCell("totalCostCents", 1250), /S\/\s?12\.50/);
+  assert.match(renderCell("totalCostCents", "2147483647000000001"), /21,474,836,470,000,000\.01/);
 });
 
 test("kardex columns preserve zero and display null as unavailable", () => {

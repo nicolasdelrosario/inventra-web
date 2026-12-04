@@ -191,12 +191,15 @@ function MovementItem({
       {type === MovementType.ENTRY && (
         <form.Field name={`items[${index}].unitCostCents`}>
           {(field) => (
-            <Field>
-              <FieldLabel>Costo unitario</FieldLabel>
+            <Field data-invalid={!field.state.meta.isValid}>
+              <FieldLabel htmlFor={field.name}>Costo unitario (S/)</FieldLabel>
 
               <Input
+                id={field.name}
                 type="number"
                 step="0.01"
+                aria-invalid={!field.state.meta.isValid}
+                aria-describedby={field.state.meta.isValid ? undefined : `${field.name}-error`}
                 value={field.state.value ?? ""}
                 onChange={(e) =>
                   field.handleChange(
@@ -206,7 +209,7 @@ function MovementItem({
                 onBlur={field.handleBlur}
               />
 
-              <FieldError errors={field.state.meta.errors} />
+              <FieldError id={`${field.name}-error`} errors={field.state.meta.errors} />
             </Field>
           )}
         </form.Field>

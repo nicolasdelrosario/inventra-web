@@ -1,5 +1,13 @@
 import { CENTS_PER_SOL, PEN_CURRENCY, PEN_LOCALE } from "@/core/constants";
 
+const fractionDigits = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
+const solesWithSymbol = new Intl.NumberFormat(PEN_LOCALE, {
+  ...fractionDigits,
+  style: "currency",
+  currency: PEN_CURRENCY,
+});
+const solesWithoutSymbol = new Intl.NumberFormat(PEN_LOCALE, fractionDigits);
+
 function isValidNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
@@ -29,27 +37,28 @@ export function formatSoles(
   const { withSymbol = true } = options ?? {};
   const safeValue = isValidNumber(valueInSoles) ? valueInSoles : 0;
 
-  if (withSymbol) {
-    return new Intl.NumberFormat(PEN_LOCALE, {
-      style: "currency",
-      currency: PEN_CURRENCY,
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(safeValue);
-  }
-
-  return new Intl.NumberFormat(PEN_LOCALE, {
-    style: "decimal",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(safeValue);
+  return (withSymbol ? solesWithSymbol : solesWithoutSymbol).format(safeValue);
 }
 
 export function formatSolesFromCents(
-  valueInCents: number,
-  options?: { withSymbol?: boolean }
+  valueInCents: number | string | bigint,
+  { withSymbol = true }: { withSymbol?: boolean } = {}
 ): string {
-  return formatSoles(centsToSoles(valueInCents), options);
+  if (typeof valueInCents === "number" && !Number.isSafeInteger(valueInCents)) {
+    return formatSoles(centsToSoles(valueInCents), { withSymbol });
+  }
+
+  const cents = BigInt(valueInCents);
+  const divisor = BigInt(CENTS_PER_SOL);
+  const whole = cents / divisor;
+  const remainder = cents % divisor;
+  const fraction = (remainder < 0 ? -remainder : remainder).toString().padStart(2, "0");
+  const signedWhole = whole === BigInt(0) && cents < 0 ? -0 : whole;
+  const formatter = withSymbol ? solesWithSymbol : solesWithoutSymbol;
+
+  return formatter.formatToParts(signedWhole)
+    .map((part) => part.type === "fraction" ? fraction : part.value)
+    .join("");
 }
 
 export function parseSoles(value: string): number {

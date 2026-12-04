@@ -346,7 +346,7 @@ export function getKardexTableColumns({
       ),
 
       cell: ({ cell }) => {
-        const value = cell.getValue<number | null>();
+        const value = cell.getValue<number | string | null>();
 
         if (value == null) {
           return <span className="text-muted-foreground">—</span>;

@@ -32,8 +32,14 @@ import {
   users,
   warehouses,
 } from "@/server/db/schema";
+import { decodeIntegerTotal } from "@/server/db/utils";
 
 type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+const historyColumns = {
+  ...getTableColumns(kardex),
+  totalCostCents: sql`${kardex.totalCostCents}::text`.mapWith(decodeIntegerTotal),
+  balanceValueCents: sql`${kardex.balanceValueCents}::text`.mapWith(decodeIntegerTotal),
+};
 const responsibleMembership = alias(
   memberships,
   "kardex_responsible_membership"
@@ -269,7 +275,7 @@ export abstract class KardexService {
     return db.transaction(async (tx) => {
       const data = await tx
         .select({
-          ...getTableColumns(kardex),
+          ...historyColumns,
 
           movementReferenceNumber: movements.referenceNumber,
           movementNotes: movements.notes,
@@ -400,7 +406,7 @@ export abstract class KardexService {
   static async getById(id: string, companyId: string) {
     const [entry] = await db
       .select({
-        ...getTableColumns(kardex),
+        ...historyColumns,
 
         movementReferenceNumber: movements.referenceNumber,
         movementNotes: movements.notes,
@@ -500,7 +506,7 @@ export abstract class KardexService {
       reason: (typeof kardex.$inferInsert)["reason"];
       quantity: number;
       unitCostCents: number;
-      totalCostCents?: number;
+      totalCostCents?: bigint;
       isEntry: boolean;
       previousBalanceQuantity?: number;
     }
@@ -535,7 +541,7 @@ export abstract class KardexService {
     const previousQuantity =
       previousBalanceQuantity ?? lastEntry?.balanceQuantity ?? 0;
 
-    const previousBalanceValue = lastEntry?.balanceValueCents ?? 0;
+    const previousBalanceValue = lastEntry?.balanceValueCents ?? BigInt(0);
 
     if (
       hasUnknownPositiveValue(previousQuantity, previousBalanceValue) &&
@@ -559,7 +565,7 @@ export abstract class KardexService {
       : previousQuantity - quantity;
 
     const totalCostCents = isEntry
-      ? (explicitTotalCostCents ?? quantity * unitCostCents)
+      ? (explicitTotalCostCents ?? BigInt(quantity) * BigInt(unitCostCents))
       : getMovementCostCents(quantity, previousQuantity, previousBalanceValue);
     const appliedUnitCostCents = isEntry
       ? unitCostCents
@@ -597,7 +603,7 @@ export abstract class KardexService {
   static async getProductHistory(productId: string, companyId: string) {
     return db
       .select({
-        ...getTableColumns(kardex),
+        ...historyColumns,
 
         movementReferenceNumber: movements.referenceNumber,
 
@@ -643,7 +649,7 @@ export abstract class KardexService {
   static async getWarehouseHistory(warehouseId: string, companyId: string) {
     return db
       .select({
-        ...getTableColumns(kardex),
+        ...historyColumns,
 
         productName: products.name,
 
@@ -683,7 +689,7 @@ export abstract class KardexService {
   static async getMovementHistory(movementId: string, companyId: string) {
     return db
       .select({
-        ...getTableColumns(kardex),
+        ...historyColumns,
 
         productName: products.name,
 

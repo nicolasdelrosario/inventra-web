@@ -8,6 +8,7 @@ import {
 import * as z from "zod";
 
 import { flagConfig } from "@/config/flag";
+import { solesToCents } from "@/lib/money";
 import { getFiltersStateParser, getSortingStateParser } from "@/lib/parsers";
 import { type MovementItem } from "@/server/db/schema";
 
@@ -40,5 +41,11 @@ export const movementItemSchema = z.object({
   variantId: z.uuid({ error: "Selecciona una variante válida." }),
   lotId: z.uuid().nullable().optional(),
   quantity: z.number().int().max(2147483647).positive(),
-  unitCostCents: z.number().nonnegative().nullable().optional(),
+  unitCostCents: z.number()
+    .nonnegative()
+    .refine((value) => solesToCents(value) <= 2_147_483_647, {
+      error: "El costo unitario máximo es S/ 21 474 836.47.",
+    })
+    .nullable()
+    .optional(),
 });

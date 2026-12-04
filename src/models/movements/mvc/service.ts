@@ -687,9 +687,7 @@ export abstract class MovementsService {
           reason: movement.reason,
           quantity: item.quantity,
           previousBalanceQuantity: destinationStockBefore,
-          unitCostCents: Math.round(
-            originKardexEntry.totalCostCents / item.quantity
-          ),
+          unitCostCents: originKardexEntry.unitCostCents,
           totalCostCents: originKardexEntry.totalCostCents,
           isEntry: true,
         });

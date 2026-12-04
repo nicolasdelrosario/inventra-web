@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
 import { verifySession } from "@/lib/dal";
+import { formatSolesFromCents } from "@/lib/money";
 import { Permission } from "@/lib/rbac/permissions";
 import { hasPermission } from "@/lib/rbac/roles";
 import { getVisibleAlertCount } from "@/models/dashboard/alert-count";
@@ -73,9 +74,9 @@ export default async function Page() {
           <p className="mt-1 text-sm text-muted-foreground">
             Estimación de control interno; no es una valoración contable ni tributaria.
           </p>
-          {metrics.valuationComplete ? (
-            <p className="mt-3 text-2xl font-semibold tabular-nums">
-              S/ {((metrics.valuationCents ?? 0) / 100).toFixed(2)}
+          {metrics.valuationCents !== undefined ? (
+            <p className="mt-3 text-lg font-semibold wrap-anywhere tabular-nums min-[360px]:text-xl sm:text-2xl">
+              {formatSolesFromCents(metrics.valuationCents)}
             </p>
           ) : (
             <p role="status" className="mt-3 text-sm font-medium">Valoración incompleta</p>

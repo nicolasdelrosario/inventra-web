@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   AnyPgColumn,
+  bigint,
   boolean,
   check,
   date,
@@ -992,8 +993,12 @@ export const kardex = pgTable(
     balanceQuantity: integer("balance_quantity").notNull(),
 
     unitCostCents: integer("unit_cost_cents").notNull().default(0),
-    totalCostCents: integer("total_cost_cents").notNull().default(0),
-    balanceValueCents: integer("balance_value_cents").notNull().default(0),
+    totalCostCents: bigint("total_cost_cents", { mode: "bigint" })
+      .notNull()
+      .default(BigInt(0)),
+    balanceValueCents: bigint("balance_value_cents", { mode: "bigint" })
+      .notNull()
+      .default(BigInt(0)),
 
     ...timestamps,
   },

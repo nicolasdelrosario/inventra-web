@@ -149,7 +149,7 @@ export async function getDashboardMetrics(
       (row.sequence !== null && row.balanceQuantity === row.quantity && (row.balanceValueCents ?? 0) > 0)
   );
   const valuationCents = valuationComplete
-    ? valuationRows.reduce((total, row) => total + (row.balanceValueCents ?? 0), 0)
+    ? valuationRows.reduce((total, row) => total + (row.balanceValueCents ?? BigInt(0)), BigInt(0))
     : undefined;
 
   return {

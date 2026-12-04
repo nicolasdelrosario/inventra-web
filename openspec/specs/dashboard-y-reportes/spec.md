@@ -104,3 +104,10 @@ El sistema MUST calcular y mostrar las cantidades agregadas de inventario sin im
 
 - **WHEN** las existencias o movimientos válidos de un tenant suman más de 2 147 483 647 unidades
 - **THEN** el Resumen, Reportes y CSV conservan los totales aplicables sin afectar las consultas de alertas ni los datos de otra empresa
+
+### Requirement: Precisión de la valoración interna
+El resumen MUST mostrar la suma exacta en céntimos de los saldos de una valoración interna completa y autorizada.
+
+#### Scenario: Suma de saldos grandes
+- **WHEN** la valoración interna está completa y la suma supera el rango seguro de JavaScript
+- **THEN** el resumen MUST mostrar el importe total en soles con ambos decimales exactos
