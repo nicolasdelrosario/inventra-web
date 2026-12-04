@@ -95,7 +95,7 @@ export function CreateMovementSheet() {
           </SheetDescription>
         </SheetHeader>
         <MovementForm form={form} referenceError={referenceError} rejectedWarehouseId={rejectedWarehouseId}>
-          <FieldError>{referenceError || rejectedWarehouseId || previousCatalogChanged ? undefined : error?.message}</FieldError>
+          <FieldError className="wrap-anywhere">{referenceError || rejectedWarehouseId || previousCatalogChanged ? undefined : error?.message}</FieldError>
           <SheetFooter className="gap-2 pt-2 sm:space-x-0">
             <SheetClose asChild>
               <Button type="button" variant="outline">

@@ -659,6 +659,57 @@ test("movement lot allocation is FEFO/FIFO, atomic on shortage, transferable and
       assert.equal(adjusted.quantity, 3);
     });
 
+    await context.test("inbound capacity is checked across lines and rolls back transfers and lot changes", async () => {
+      const maximum = 2_147_483_647;
+      const [capacityVariant] = await db.insert(schema.productVariants).values({
+        companyId: company.id, productId: product.id, name: "Capacidad", sku: `${marker}-capacity`,
+      }).returning();
+      assert.ok(capacityVariant);
+      const position = { productId: product.id, variantId: capacityVariant.id };
+      const sourceLot = await addLot("CAPACIDAD", 2, null, new Date(now), position.variantId);
+      const destinationLot = await LotsService.create({
+        ...position, warehouseId: destination.id, lotNumber: sourceLot.lotNumber,
+        manufactureDate: null, expirationDate: null,
+      }, company.id);
+      const entry = (quantities: number[], warehouseId = destination.id, lotId = destinationLot.id) => MovementsService.create({
+        type: MovementType.ENTRY, reason: MovementReason.PURCHASE, warehouseDestinationId: warehouseId,
+        items: quantities.map(quantity => ({ ...position, lotId, quantity, unitCostCents: 1 })),
+      }, company.id, user.id);
+      await entry([maximum - 1]);
+      const balances = async () => (await client.query(`select
+        (select array_agg(quantity order by warehouse_id) from stock where variant_id=$1) stock,
+        (select array_agg(current_quantity order by id) from lots where variant_id=$1) lots,
+        (select count(*) from movement_items where variant_id=$1) movement_items,
+        (select count(*) from movements where company_id=$2) movements,
+        (select count(*) from kardex where variant_id=$1) kardex
+      `, [position.variantId, company.id])).rows[0];
+      const before = await balances();
+      const assertCapacityConflict = (error: unknown) => error instanceof ConflictError &&
+        error.message.includes(destination.name) && error.message.includes(capacityVariant.name) &&
+        /1 unidad adicional/.test(error.message);
+      await assert.rejects(entry([1, 1]), assertCapacityConflict);
+      const transfer = (quantity: number) => StocksService.transfer({
+        ...position, fromWarehouseId: origin.id, toWarehouseId: destination.id, quantity,
+      }, company.id, user.id);
+      await assert.rejects(transfer(2), assertCapacityConflict);
+      assert.deepEqual(await balances(), before);
+      const competingTransfers = await Promise.allSettled([transfer(1), transfer(1)]);
+      assert.equal(competingTransfers.filter(({ status }) => status === "fulfilled").length, 1);
+      const blocked = competingTransfers.find(result => result.status === "rejected");
+      assert.ok(blocked?.reason instanceof ConflictError);
+      assert.match(blocked.reason.message, /0 unidades adicionales/);
+      assert.equal((await StocksService.getBalance({ ...position, warehouseId: destination.id }, company.id)).quantity, maximum);
+      assert.equal((await LotsService.getById(destinationLot.id, company.id)).currentQuantity, maximum);
+
+      const historical = await addLot("CAPACIDAD-HISTORICA", 0, null, new Date(now), position.variantId);
+      await db.update(schema.lots).set({ currentQuantity: maximum, initialQuantity: maximum })
+        .where(eq(schema.lots.id, historical.id));
+      const beforeHistorical = await balances();
+      await assert.rejects(entry([1], origin.id, historical.id), (error: unknown) =>
+        error instanceof ConflictError && error.message.includes(historical.lotNumber));
+      assert.deepEqual(await balances(), beforeHistorical);
+    });
+
     await context.test("lot writes accept the same calendar day and reject earlier dates", async () => {
       const dates = {
         lotNumber: "same-day",

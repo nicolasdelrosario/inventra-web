@@ -11,7 +11,7 @@ import {
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
-import { MovementReason, MovementType } from "@/core/constants";
+import { DEFAULT_LOCALE, MAX_INVENTORY_QUANTITY, MovementReason, MovementType } from "@/core/constants";
 import { ConflictError, ServiceError } from "@/core/errors";
 import { filterColumns } from "@/lib/filter-columns";
 import { filterDateColumn } from "@/lib/filter-date-column";
@@ -372,7 +372,7 @@ export abstract class MovementsService {
     ].filter((id): id is string => Boolean(id));
     const ownedWarehouses = warehouseIds.length
       ? await tx
-          .select({ id: warehouses.id, isActive: warehouses.isActive })
+          .select({ id: warehouses.id, name: warehouses.name, isActive: warehouses.isActive })
           .from(warehouses)
           .where(
             and(
@@ -386,18 +386,18 @@ export abstract class MovementsService {
     if (ownedWarehouses.length !== new Set(warehouseIds).size) {
       throw new ServiceError("Almacén no encontrado");
     }
-    if (!allowInactiveInbound && ownedWarehouses.some(
-      (warehouse) => warehouse.id === data.warehouseDestinationId && !warehouse.isActive
-    )) {
+    const destination = ownedWarehouses.find(({ id }) => id === data.warehouseDestinationId);
+    if (!allowInactiveInbound && destination?.isActive === false) {
       throw new InactiveWarehouseDestinationError();
     }
 
     const trackedProducts = new Set<string>();
     const reservedLotQuantities = new Map<string, number>();
+    const inboundByVariant = new Map<string, { quantity: number; label: string }>();
     for (const item of data.items) {
       const [variant] = await tx
         .select({
-          id: productVariants.id, hasLots: products.hasLots,
+          productName: products.name, variantName: productVariants.name, hasLots: products.hasLots,
           productActive: products.isActive, variantActive: productVariants.isActive,
         })
         .from(productVariants)
@@ -421,6 +421,13 @@ export abstract class MovementsService {
           "Una partida está inactiva. Elige un producto y una variante activos para registrar la entrada.",
           inactiveMovementCatalogCode
         );
+      }
+      if (destination) {
+        const inbound = inboundByVariant.get(item.variantId);
+        inboundByVariant.set(item.variantId, {
+          quantity: (inbound?.quantity ?? 0) + item.quantity,
+          label: `${variant.productName} · ${variant.variantName}`,
+        });
       }
       if (variant.hasLots) trackedProducts.add(item.productId);
       if (data.type === MovementType.ENTRY) {
@@ -496,8 +503,8 @@ export abstract class MovementsService {
             stock.warehouseId,
           ],
         });
-      await tx
-        .select({ id: stock.id })
+      const [lockedStock] = await tx
+        .select({ quantity: stock.quantity })
         .from(stock)
         .where(
           and(
@@ -508,6 +515,16 @@ export abstract class MovementsService {
           )
         )
         .for("update");
+
+      if (destination?.id !== key.warehouseId) continue;
+      const inbound = inboundByVariant.get(key.variantId);
+      const capacity = MAX_INVENTORY_QUANTITY - (lockedStock?.quantity ?? 0);
+      if (inbound && inbound.quantity > capacity) {
+        const units = capacity === 1 ? "unidad adicional" : "unidades adicionales";
+        throw new ConflictError(
+          `El almacén «${destination.name}» solo admite ${capacity.toLocaleString(DEFAULT_LOCALE)} ${units} de «${inbound.label}».`
+        );
+      }
     }
 
     const items: CreateMovementSchema["items"] = [];
@@ -825,6 +842,9 @@ export abstract class MovementsService {
 
       if (action === "decrease" && lot.currentQuantity < quantity) {
         throw new ServiceError("Stock insuficiente en lote");
+      }
+      if (lot.currentQuantity + qtyChange > MAX_INVENTORY_QUANTITY) {
+        throw new ConflictError(`La operación superaría el saldo máximo del lote «${lot.lotNumber}». Revisa la cantidad o el lote.`);
       }
 
       await tx

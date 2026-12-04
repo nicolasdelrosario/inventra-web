@@ -7,6 +7,7 @@ import {
 import * as z from "zod";
 
 import { flagConfig } from "@/config/flag";
+import { MAX_INVENTORY_QUANTITY } from "@/core/constants";
 import { solesToCents } from "@/lib/money";
 import {
   getFiltersStateParser,
@@ -44,7 +45,7 @@ export const movementItemSchema = z.object({
   productId: z.uuid(),
   variantId: z.uuid({ error: "Selecciona una variante válida." }),
   lotId: z.uuid().nullable().optional(),
-  quantity: z.number().int().max(2147483647).positive(),
+  quantity: z.number().int().max(MAX_INVENTORY_QUANTITY).positive(),
   unitCostCents: z.number()
     .nonnegative()
     .refine((value) => solesToCents(value) <= 2_147_483_647, {

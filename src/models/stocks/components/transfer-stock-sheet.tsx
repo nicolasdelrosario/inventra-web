@@ -80,7 +80,7 @@ export function TransferStockSheet({ stock, ...props }: Props) {
         <TransferStockForm form={form} isPending={isPending} onResetError={reset} rejectedWarehouseId={rejectedWarehouseId}>
           {(canSubmit) => (
             <>
-              <FieldError>{rejectedWarehouseId ? undefined : error?.message}</FieldError>
+              <FieldError className="wrap-anywhere">{rejectedWarehouseId ? undefined : error?.message}</FieldError>
               <SheetFooter className="gap-2 pt-2 sm:space-x-0">
                 <SheetClose asChild>
                   <Button type="button" variant="outline" disabled={isPending}>

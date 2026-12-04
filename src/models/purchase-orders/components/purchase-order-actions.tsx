@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import {
   type FormEvent,
   useCallback,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -106,6 +107,7 @@ export function PurchaseOrderActions({
   const [receiptOverride, setReceiptOverride] =
     useState<PendingReceipt | null>();
   const [receiptError, setReceiptError] = useState<string | null>(null);
+  const receiptErrorRef = useRef<HTMLDivElement>(null);
   const [receiptConfirmed, setReceiptConfirmed] = useState(false);
   const [isPending, setIsPending] = useState(false);
   const [isRefreshing, startRefresh] = useTransition();
@@ -137,6 +139,10 @@ export function PurchaseOrderActions({
     status === PurchaseOrderStatus.PARTIAL;
   const showReceiptForm =
     hasReceivePermission && Boolean(pendingReceipt || (canBeginReceipt && warehouse));
+  useEffect(() => {
+    if (receiptError) receiptErrorRef.current?.scrollIntoView({ block: "nearest" });
+  }, [receiptError, showReceiptForm]);
+
   const pendingItems = items
     .filter((item) => item.receivedQuantity < item.orderedQuantity)
     .map((item) => {
@@ -444,7 +450,7 @@ export function PurchaseOrderActions({
               />
             ))
           )}
-          <FieldError className="text-sm">{receiptError}</FieldError>
+          <FieldError ref={receiptErrorRef} className="scroll-my-20 text-sm wrap-anywhere">{receiptError}</FieldError>
           <Button
             type="submit"
             className="sm:justify-self-start"
@@ -463,7 +469,7 @@ export function PurchaseOrderActions({
         </form>
       )}
       {!showReceiptForm && hasReceivePermission && receiptError && (
-        <FieldError className="text-sm">{receiptError}</FieldError>
+        <FieldError ref={receiptErrorRef} className="scroll-my-20 text-sm wrap-anywhere">{receiptError}</FieldError>
       )}
       {receiptConfirmed && (
         <p role="status" className="text-sm text-muted-foreground">

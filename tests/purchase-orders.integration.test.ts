@@ -881,6 +881,53 @@ test(
         assert.equal(balance.quantity, 1);
         assert.equal(balance.transferableQuantity, 0);
       });
+
+      await context.test("a receipt can correct a destination capacity conflict", async () => {
+        const maximum = 2_147_483_647;
+        const [capacityVariant] = await db.insert(schema.productVariants).values({
+          companyId, productId, name: "Capacidad de recepción", sku: `capacity-${marker}`,
+        }).returning();
+        assert.ok(capacityVariant);
+        const position = { productId, variantId: capacityVariant.id, warehouseId };
+        const [capacityLot] = await db.insert(schema.lots).values({
+          ...position, companyId, lotNumber: "RECEPCION-LIMITE", initialQuantity: 0, currentQuantity: 0,
+        }).returning();
+        assert.ok(capacityLot);
+        await MovementsService.create({
+          type: MovementType.ENTRY, reason: MovementReason.PURCHASE, warehouseDestinationId: warehouseId,
+          items: [{ productId, variantId: capacityVariant.id, lotId: capacityLot.id, quantity: maximum - 1, unitCostCents: 5 }],
+        }, companyId, userId);
+
+        const order = await PurchaseOrdersService.create({
+          supplierId: replacement.id, warehouseId,
+          items: [{ productId, variantId: capacityVariant.id, orderedQuantity: 2, unitCostCents: 500 }],
+        }, companyId, userId);
+        await PurchaseOrdersService.send(order.id, companyId, order.updatedAt.toISOString());
+        const [line] = (await PurchaseOrdersService.get(order.id, companyId)).items;
+        assert.ok(line);
+        const receive = (quantity: number) => PurchaseOrdersService.receive(order.id, {
+          idempotencyKey: `capacity-${marker}`,
+          items: [{ purchaseOrderItemId: line.id, quantity, lotId: capacityLot.id }],
+        }, companyId, userId);
+        await assert.rejects(receive(2), (error: unknown) => error instanceof ConflictError &&
+          /1 unidad adicional/.test(error.message) && error.message.includes(capacityVariant.name));
+        const unchanged = await PurchaseOrdersService.get(order.id, companyId);
+        assert.equal(unchanged.status, PurchaseOrderStatus.SENT);
+        assert.equal(unchanged.items[0]?.receivedQuantity, 0);
+        const history = () => PurchaseOrdersService.getReceiptHistory(order.id, companyId, 1, {
+          includeLots: true, includeMovements: true,
+        });
+        assert.equal((await history()).receipts.length, 0);
+        const balance = () => db.select({ quantity: schema.stock.quantity }).from(schema.stock)
+          .where(eq(schema.stock.variantId, capacityVariant.id));
+        assert.deepEqual(await balance(), [{ quantity: maximum - 1 }]);
+
+        assert.equal((await receive(1)).replayed, false);
+        assert.equal((await receive(1)).replayed, true);
+        assert.equal((await PurchaseOrdersService.get(order.id, companyId)).items[0]?.receivedQuantity, 1);
+        assert.equal((await history()).receipts.length, 1);
+        assert.deepEqual(await balance(), [{ quantity: maximum }]);
+      });
     } finally {
       await integrationDb?.$client.end();
       await client.end();

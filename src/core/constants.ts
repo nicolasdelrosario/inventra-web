@@ -62,6 +62,8 @@ export const TAG_ENTITY_TYPE_LABEL: Record<TagEntityType, string> = {
   [TagEntityType.COMPANY]: "Empresa",
 };
 
+export const MAX_INVENTORY_QUANTITY = 2_147_483_647;
+
 export enum MovementType {
   ENTRY = "entry",
   EXIT = "exit",
