@@ -155,7 +155,6 @@ export const NAVIGATION_CONFIG: NavigationItem[] = [
     href: Routes.reports.path,
     icon: FileBarChart,
     permission: Permission.VIEW_REPORTS,
-    badge: "Encargado+",
     dividerAfter: true,
   },
 
@@ -184,15 +183,13 @@ export const NAVIGATION_CONFIG: NavigationItem[] = [
     label: "Configuración",
     href: Routes.settings.path,
     icon: Settings,
-    permission: Permission.READ_COMPANY_SETTINGS,
     children: [
       {
         id: "company-settings",
         label: "Empresa",
         href: Routes.companySettings.path,
         icon: Building,
-        permission: Permission.MANAGE_COMPANY_SETTINGS,
-        badge: "Administrador",
+        permission: Permission.READ_COMPANY_SETTINGS,
       },
 
       {
@@ -201,7 +198,6 @@ export const NAVIGATION_CONFIG: NavigationItem[] = [
         href: Routes.users.path,
         icon: Users,
         permission: Permission.READ_USER,
-        badge: "Administrador",
       },
 
       {

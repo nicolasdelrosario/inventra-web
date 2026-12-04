@@ -54,7 +54,7 @@ export function UpdateCompanyForm({ company }: Props) {
       await mutateAsync(values, {
         onSuccess: () => {
           router.refresh();
-          toast.success("Empresa actualizado");
+          toast.success("Empresa actualizada");
         },
         onError: (err) => toast.error(err.message),
       });
@@ -104,7 +104,7 @@ export function UpdateCompanyForm({ company }: Props) {
                 const hasError = field.state.meta.errors.length > 0;
 
                 return (
-                  <Field data-invalid={hasError} className="col-span-2">
+                  <Field data-invalid={hasError} className="md:col-span-2">
                     <FieldLabel htmlFor="company-name">Nombre</FieldLabel>
 
                     <Input
@@ -241,7 +241,7 @@ export function UpdateCompanyForm({ company }: Props) {
                 const hasError = field.state.meta.errors.length > 0;
 
                 return (
-                  <Field data-invalid={hasError} className="col-span-2">
+                  <Field data-invalid={hasError} className="md:col-span-2">
                     <FieldLabel htmlFor="company-description">
                       Descripción
                     </FieldLabel>
@@ -281,7 +281,7 @@ export function UpdateCompanyForm({ company }: Props) {
                     Guardando...
                   </span>
                 ) : (
-                  <span>Guardar</span>
+                  <span>Guardar cambios</span>
                 )}
               </Button>
             </div>

@@ -38,18 +38,7 @@ export function getNavigationForRole(role: UserRole): NavigationItem[] {
 
 /** Check if a user can access a specific route */
 export function canAccessRoute(role: UserRole, href: string): boolean {
-  const findItem = (items: NavigationItem[]): NavigationItem | null => {
-    for (const item of items) {
-      if (item.href === href) return item;
-      if (item.children) {
-        const found = findItem(item.children);
-        if (found) return found;
-      }
-    }
-    return null;
-  };
-
-  const item = findItem(NAVIGATION_CONFIG);
+  const item = findItemByHref(NAVIGATION_CONFIG, href);
 
   if (!item) return true;
 
@@ -64,11 +53,11 @@ export function findItemByHref(
   href: string
 ): NavigationItem | null {
   for (const item of items) {
-    if (item.href === href) return item;
     if (item.children) {
       const found = findItemByHref(item.children, href);
       if (found) return found;
     }
+    if (item.href === href) return item;
   }
   return null;
 }
