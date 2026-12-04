@@ -8,19 +8,23 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useDebouncedCallback } from "@/hooks/use-debounced-callback";
 import { useProductOptions } from "@/models/products/queries";
 
-type CatalogOption = { id: string; name: string; sku: string };
+type CatalogOption = { id: string; name: string; sku: string; isActive: boolean };
+type VariantQueryState = { isPending: boolean; isError: boolean; refetch: () => Promise<unknown> };
 type PickerProps = {
   id: string;
   label: "Producto" | "Variante";
   selected?: CatalogOption;
+  warehouseId?: string;
+  includeInactive?: "true";
   variants?: CatalogOption[];
+  variantQuery?: VariantQueryState;
   disabled?: boolean;
   errorId?: string;
   onSelect: (id: string) => void;
 };
 
-export function MovementCatalogPicker({
-  id, label, selected, variants, disabled, errorId, onSelect,
+export function CatalogPicker({
+  id, label, selected, warehouseId, includeInactive, variants, variantQuery, disabled, errorId, onSelect,
 }: PickerProps) {
   const [open, setOpen] = useState(false);
 
@@ -38,7 +42,12 @@ export function MovementCatalogPicker({
         >
           <span id={`${id}-selection`} className="min-w-0 wrap-anywhere">
             {selected ? (
-              <>{selected.name} <span className="text-xs text-muted-foreground">· {selected.sku}</span></>
+              <>
+                {selected.name}{" "}
+                <span className="text-xs text-muted-foreground">
+                  · {selected.sku}{selected.isActive === false && " · Inactivo"}
+                </span>
+              </>
             ) : (
               <span className="text-muted-foreground">Seleccionar {label.toLowerCase()}</span>
             )}
@@ -54,7 +63,10 @@ export function MovementCatalogPicker({
         <CatalogSearch
           label={label}
           selected={selected}
+          warehouseId={warehouseId}
+          includeInactive={includeInactive}
           variants={variants}
+          variantQuery={variantQuery}
           onSelect={(optionId) => {
             setOpen(false);
             if (optionId !== selected?.id) onSelect(optionId);
@@ -66,16 +78,23 @@ export function MovementCatalogPicker({
 }
 
 function CatalogSearch({
-  label, selected, variants, onSelect,
-}: Pick<PickerProps, "label" | "selected" | "variants" | "onSelect">) {
+  label, selected, warehouseId, includeInactive, variants, variantQuery, onSelect,
+}: Pick<PickerProps, "label" | "selected" | "warehouseId" | "includeInactive" | "variants" | "variantQuery" | "onSelect">) {
   const [term, setTerm] = useState("");
   const [query, setQuery] = useState("");
   const queryClient = useQueryClient();
   const searchProducts = label === "Producto";
   const scheduleQuery = useDebouncedCallback(setQuery, 200);
-  const products = useProductOptions({ variables: { q: query }, enabled: searchProducts });
-  const awaitingQuery = searchProducts && (term.trim() !== query || products.isPending);
-  const queryFailed = searchProducts && !awaitingQuery && products.isError;
+  const products = useProductOptions({
+    variables: { q: query, warehouseId, includeInactive }, enabled: searchProducts,
+    ...(warehouseId ? { staleTime: 0 } : {}),
+  });
+  const awaitingQuery = searchProducts
+    ? term.trim() !== query || products.isPending || Boolean(warehouseId && products.isFetching)
+    : variantQuery?.isPending;
+  const queryFailed = !awaitingQuery && (searchProducts ? products.isError : variantQuery?.isError);
+  const retry = searchProducts ? products.refetch : variantQuery?.refetch;
+  const optionLabel = searchProducts ? "productos" : "variantes";
   const options = searchProducts ? products.data : variants;
 
   return (
@@ -90,11 +109,11 @@ function CatalogSearch({
           if (searchProducts) scheduleQuery(value.trim());
         }}
       />
-      {awaitingQuery && <p role="status" className="p-3 text-sm text-muted-foreground">Buscando productos…</p>}
+      {awaitingQuery && <p role="status" className="p-3 text-sm text-muted-foreground">Buscando {optionLabel}…</p>}
       {queryFailed && (
         <p role="alert" className="p-3 text-sm text-destructive">
-          No se pudieron buscar productos.{" "}
-          <button type="button" onClick={() => void products.refetch()} className="underline underline-offset-4">
+          No se pudieron buscar {optionLabel}.{" "}
+          <button type="button" onClick={() => void retry?.()} className="underline underline-offset-4">
             Reintentar
           </button>
         </p>
@@ -102,7 +121,9 @@ function CatalogSearch({
       <CommandList className="max-h-[min(18rem,max(5rem,calc(var(--radix-popover-content-available-height)-3rem)))]">
         {!awaitingQuery && !queryFailed && (
           <>
-            <CommandEmpty role="status">No se encontraron coincidencias.</CommandEmpty>
+            <CommandEmpty role="status">
+              {warehouseId ? "No se encontraron productos con saldo en el almacén origen." : "No se encontraron coincidencias."}
+            </CommandEmpty>
             {options?.map((option) => (
               <CommandItem
                 key={option.id}
@@ -121,7 +142,9 @@ function CatalogSearch({
               >
                 <div className="min-w-0 flex-1 wrap-anywhere">
                   <p>{option.name}</p>
-                  <p className="text-xs text-muted-foreground">{option.sku}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {option.sku}{option.isActive === false && " · Inactivo"}
+                  </p>
                 </div>
               </CommandItem>
             ))}

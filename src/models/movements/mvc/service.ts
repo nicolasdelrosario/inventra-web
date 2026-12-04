@@ -12,7 +12,7 @@ import {
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
-import { MovementType } from "@/core/constants";
+import { MovementReason, MovementType } from "@/core/constants";
 import { ConflictError, ServiceError } from "@/core/errors";
 import { filterColumns } from "@/lib/filter-columns";
 import { filterDateColumn } from "@/lib/filter-date-column";
@@ -28,6 +28,7 @@ import {
   type CreateMovementSchema,
   createMovementSchema,
   type GetMovementsSchema,
+  inactiveMovementCatalogCode,
   type MovementLotOptions,
 } from "@/models/movements/schemas";
 import { InactiveWarehouseDestinationError } from "@/models/warehouses/destination-conflict";
@@ -341,7 +342,7 @@ export abstract class MovementsService {
     input: CreateMovementSchema,
     companyId: string,
     userId: string,
-    { allowInactiveDestination = false }: { allowInactiveDestination?: boolean } = {}
+    { allowInactiveInbound = false }: { allowInactiveInbound?: boolean } = {}
   ) {
     const result = createMovementSchema.safeParse(input);
     if (!result.success) {
@@ -350,6 +351,8 @@ export abstract class MovementsService {
       );
     }
     const data = result.data;
+    const requireActiveCatalog = data.type === MovementType.ENTRY &&
+      data.reason !== MovementReason.ADJUSTMENT && !allowInactiveInbound;
 
     await enforceDemoQuota(tx, companyId, "movements");
     for (const productId of [
@@ -385,7 +388,7 @@ export abstract class MovementsService {
     if (ownedWarehouses.length !== new Set(warehouseIds).size) {
       throw new ServiceError("Almacén no encontrado");
     }
-    if (!allowInactiveDestination && ownedWarehouses.some(
+    if (!allowInactiveInbound && ownedWarehouses.some(
       (warehouse) => warehouse.id === data.warehouseDestinationId && !warehouse.isActive
     )) {
       throw new InactiveWarehouseDestinationError();
@@ -395,7 +398,10 @@ export abstract class MovementsService {
     const reservedLotQuantities = new Map<string, number>();
     for (const item of data.items) {
       const [variant] = await tx
-        .select({ id: productVariants.id, hasLots: products.hasLots })
+        .select({
+          id: productVariants.id, hasLots: products.hasLots,
+          productActive: products.isActive, variantActive: productVariants.isActive,
+        })
         .from(productVariants)
         .innerJoin(
           products,
@@ -412,6 +418,12 @@ export abstract class MovementsService {
           )
         );
       if (!variant) throw new ServiceError("Producto o variante no encontrado");
+      if (requireActiveCatalog && (!variant.productActive || !variant.variantActive)) {
+        throw new ConflictError(
+          "Una partida está inactiva. Elige un producto y una variante activos para registrar la entrada.",
+          inactiveMovementCatalogCode
+        );
+      }
       if (variant.hasLots) trackedProducts.add(item.productId);
       if (data.type === MovementType.ENTRY) {
         if (variant.hasLots && !item.lotId) {

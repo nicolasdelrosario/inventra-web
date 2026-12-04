@@ -791,7 +791,7 @@ test(
         }, companyId, userId), (error) => error instanceof ConflictError && /almacén de destino/.test(error.message));
       });
 
-      await context.test("only a sent order can receive at its inactive destination", async () => {
+      await context.test("only a sent order can receive at its inactive destination, even with discontinued items", async () => {
         const [closing] = await db.insert(schema.warehouses).values({
           companyId, name: `Closing ${marker}`,
         }).returning();
@@ -828,6 +828,8 @@ test(
         }, companyId);
         assert.equal(repaired.warehouseId, warehouseId);
 
+        await db.update(schema.products).set({ isActive: false }).where(eq(schema.products.id, plain.id));
+        await db.update(schema.productVariants).set({ isActive: false }).where(eq(schema.productVariants.id, plainVariant.id));
         const receipt = { idempotencyKey: `inactive-destination-${marker}`, items: [{ purchaseOrderItemId: line.id, quantity: 2 }] };
         assert.equal((await PurchaseOrdersService.receive(committed.id, receipt, companyId, userId)).replayed, false);
         assert.equal((await PurchaseOrdersService.receive(committed.id, receipt, companyId, userId)).replayed, true);

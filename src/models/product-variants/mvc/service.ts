@@ -9,6 +9,7 @@ import {
   ilike,
   inArray,
   lte,
+  or,
   sql,
 } from "drizzle-orm";
 
@@ -22,6 +23,7 @@ import {
   UpdateProductVariantSchema,
 } from "@/models/product-variants/schemas";
 import { rethrowCatalogWriteError } from "@/models/products/write-conflicts";
+import { variantHasStockInWarehouse } from "@/models/stocks/catalog";
 import { db } from "@/server/db";
 import {
   productOptions,
@@ -71,15 +73,23 @@ export abstract class ProductVariantsService {
     }
   }
 
-  static async getOptionsByProduct(productId: string, companyId: string) {
+  static async getOptionsByProduct(
+    productId: string,
+    companyId: string,
+    { warehouseId, selectedId, includeInactive }: { warehouseId?: string; selectedId?: string; includeInactive?: "true" } = {}
+  ) {
+    const selectable = warehouseId
+      ? variantHasStockInWarehouse(companyId, warehouseId)
+      : includeInactive ? sql`true` : eq(productVariants.isActive, true);
     return db
-      .select()
+      .select({ ...getTableColumns(productVariants), selectable: sql<boolean>`${selectable}` })
       .from(productVariants)
+      .innerJoin(products, and(eq(products.id, productVariants.productId), eq(products.companyId, companyId)))
       .where(
         and(
           eq(productVariants.productId, productId),
           eq(productVariants.companyId, companyId),
-          eq(productVariants.isActive, true)
+          selectedId ? or(selectable, eq(productVariants.id, selectedId)) : selectable
         )
       )
       .orderBy(asc(productVariants.name));

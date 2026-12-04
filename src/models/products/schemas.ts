@@ -22,6 +22,8 @@ const stockThresholdSchema = z.number().int().min(0).max(maxInteger);
 
 export const productOptionsQuerySchema = z.object({
   id: z.uuid().optional(),
+  warehouseId: z.uuid().optional(),
+  includeInactive: z.literal("true").optional(),
   q: z.string().trim().max(200).refine((term) => !term.includes("\0")).optional(),
 });
 

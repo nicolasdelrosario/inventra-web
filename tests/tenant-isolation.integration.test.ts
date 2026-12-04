@@ -210,10 +210,35 @@ test(
           assert.deepEqual(await ProductsService.getOptions(companyA.id, { q }), []);
         }
         const { id, name, hasLots } = productA;
-        assert.deepEqual(await ProductsService.getOptions(companyA.id, { id }), [{ id, name, hasLots, sku: productA.sku }]);
-        for (const id of [productB.id, inactive.id]) {
-          assert.deepEqual(await ProductsService.getOptions(companyA.id, { id }), []);
-        }
+        assert.deepEqual(await ProductsService.getOptions(companyA.id, { id }), [{ id, name, hasLots, sku: productA.sku, isActive: true }]);
+        assert.deepEqual(await ProductsService.getOptions(companyA.id, { id: productB.id }), []);
+        assert.equal((await ProductsService.getOptions(companyA.id, { id: inactive.id }))[0]?.isActive, false);
+
+        const [retired, empty] = await db.insert(schema.productVariants).values([
+          { name: "Retired with stock", sku: `retired_${marker}%`, companyId: companyA.id, productId: inactive.id, isActive: false },
+          { name: "Variant without stock", sku: `no-stock-${marker}`, companyId: companyA.id, productId: inactive.id },
+        ]).returning();
+        assert.ok(retired && empty);
+        const [balance] = await db.insert(schema.stock).values({
+          companyId: companyA.id, warehouseId: warehouseA.id, productId: inactive.id, variantId: retired.id, quantity: 1,
+        }).returning();
+        assert.ok(balance);
+        const originSearch = { q: retired.sku, warehouseId: warehouseA.id };
+        assert.equal((await ProductsService.getOptions(companyA.id, originSearch))[0]?.id, inactive.id);
+        assert.deepEqual(await ProductsService.getOptions(companyA.id, { ...originSearch, warehouseId: warehouseB.id }), []);
+        assert.deepEqual(await ProductsService.getOptions(companyA.id, { ...originSearch, q: empty.sku }), []);
+        assert.deepEqual(await ProductsService.getOptions(companyA.id, { q: retired.sku }), []);
+        assert.equal((await ProductsService.getOptions(companyA.id, { q: retired.sku, includeInactive: "true" }))[0]?.id, inactive.id);
+        const variantOptions = await ProductVariantsService.getOptionsByProduct(inactive.id, companyA.id, {
+          warehouseId: warehouseA.id, selectedId: empty.id,
+        });
+        assert.deepEqual(variantOptions.map(({ id, selectable }) => ({ id, selectable })), [
+          { id: retired.id, selectable: true }, { id: empty.id, selectable: false },
+        ]);
+        assert.deepEqual(await ProductVariantsService.getOptionsByProduct(inactive.id, companyA.id, { warehouseId: warehouseB.id }), []);
+        const countVariants = await ProductVariantsService.getOptionsByProduct(inactive.id, companyA.id, { includeInactive: "true" });
+        assert.ok(countVariants.find(({ id }) => id === retired.id)?.selectable);
+        await client.query("delete from stock where id=$1", [balance.id]);
       }
       const [sourceStock] = await db.insert(schema.stock).values({
         companyId: companyA.id, productId: productA.id, variantId: variantA.id, warehouseId: warehouseA.id, quantity: 10,

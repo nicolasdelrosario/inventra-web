@@ -28,6 +28,7 @@ import {
   UpdateProductSchema,
 } from "@/models/products/schemas";
 import { rethrowCatalogWriteError } from "@/models/products/write-conflicts";
+import { variantHasStockInWarehouse } from "@/models/stocks/catalog";
 import { filterEntityTags } from "@/models/taggings/filter";
 import { db } from "@/server/db";
 import {
@@ -56,30 +57,37 @@ export abstract class ProductsService {
       );
   }
 
-  static async getOptions(companyId: string, { id, q }: { id?: string; q?: string }) {
+  static async getOptions(
+    companyId: string,
+    { id, q, warehouseId, includeInactive }: { id?: string; q?: string; warehouseId?: string; includeInactive?: "true" }
+  ) {
     const search = id ? "" : (q ?? "").trim().replace(/[\\%_]/g, "\\$&");
-    const variantSkuMatches = (pattern: string) => exists(
+    const variantMatches = (pattern?: string) => exists(
       db.select({ id: productVariants.id }).from(productVariants).where(and(
         eq(productVariants.companyId, companyId),
         eq(productVariants.productId, products.id),
-        eq(productVariants.isActive, true),
-        ilike(productVariants.sku, pattern)
+        warehouseId
+          ? variantHasStockInWarehouse(companyId, warehouseId)
+          : includeInactive ? undefined : eq(productVariants.isActive, true),
+        pattern ? ilike(productVariants.sku, pattern) : undefined
       ))
     );
     const pattern = `%${search}%`;
     const exactSkuMatch = search
-      ? or(ilike(products.sku, search), variantSkuMatches(search))
+      ? or(ilike(products.sku, search), variantMatches(search))
       : undefined;
 
     return db
-      .select({ id: products.id, name: products.name, sku: products.sku, hasLots: products.hasLots })
+      .select({
+        id: products.id, name: products.name, sku: products.sku,
+        hasLots: products.hasLots, isActive: products.isActive,
+      })
       .from(products)
       .where(and(
         eq(products.companyId, companyId),
-        eq(products.isActive, true),
-        id ? eq(products.id, id) : undefined,
+        id ? eq(products.id, id) : warehouseId ? variantMatches() : includeInactive ? undefined : eq(products.isActive, true),
         search ? or(
-          ilike(products.name, pattern), ilike(products.sku, pattern), variantSkuMatches(pattern)
+          ilike(products.name, pattern), ilike(products.sku, pattern), variantMatches(pattern)
         ) : undefined
       ))
       .orderBy(...(exactSkuMatch ? [desc(exactSkuMatch)] : []), asc(products.name), asc(products.id))

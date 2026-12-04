@@ -1,5 +1,6 @@
 "use client";
 
+import { useStore } from "@tanstack/react-form-nextjs";
 import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import * as React from "react";
@@ -21,7 +22,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { MovementReason, MovementType } from "@/core/constants";
 import { MovementForm } from "@/models/movements/components/movement-form";
 import { useCreateMovementForm } from "@/models/movements/forms";
-import { MovementReferenceConflictError, useCreateMovement } from "@/models/movements/queries";
+import { MovementCatalogConflictError, MovementReferenceConflictError, useCreateMovement } from "@/models/movements/queries";
 import { CreateMovementSchema } from "@/models/movements/schemas";
 import { InactiveWarehouseDestinationError } from "@/models/warehouses/destination-conflict";
 
@@ -70,6 +71,13 @@ export function CreateMovementSheet() {
       toast.success("Movimiento registrado");
     },
   });
+  const previousCatalogChanged = useStore(form.store, ({ values }) => {
+    if (!(error instanceof MovementCatalogConflictError) || !variables) return false;
+    return values.type !== variables.type || values.reason !== variables.reason ||
+      values.items.length !== variables.items.length || values.items.some((item, index) =>
+        item.productId !== variables.items[index]?.productId || item.variantId !== variables.items[index]?.variantId
+      );
+  });
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -87,7 +95,7 @@ export function CreateMovementSheet() {
           </SheetDescription>
         </SheetHeader>
         <MovementForm form={form} referenceError={referenceError} rejectedWarehouseId={rejectedWarehouseId}>
-          <FieldError>{referenceError || rejectedWarehouseId ? undefined : error?.message}</FieldError>
+          <FieldError>{referenceError || rejectedWarehouseId || previousCatalogChanged ? undefined : error?.message}</FieldError>
           <SheetFooter className="gap-2 pt-2 sm:space-x-0">
             <SheetClose asChild>
               <Button type="button" variant="outline">

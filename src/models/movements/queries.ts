@@ -3,7 +3,7 @@ import { createQuery } from "react-query-kit";
 
 import { getApiErrorMessage } from "@/lib/api-error";
 import { api } from "@/lib/eden";
-import type { CreateMovementSchema, MovementLotOptions } from "@/models/movements/schemas";
+import { type CreateMovementSchema, inactiveMovementCatalogCode, type MovementLotOptions } from "@/models/movements/schemas";
 import { getInactiveWarehouseDestinationError } from "@/models/warehouses/destination-conflict";
 
 export const useMovements = createQuery({
@@ -53,6 +53,8 @@ export class MovementReferenceConflictError extends Error {
   }
 }
 
+export class MovementCatalogConflictError extends Error {}
+
 export function useCreateMovement() {
   const queryClient = useQueryClient();
 
@@ -67,6 +69,10 @@ export function useCreateMovement() {
         const detail = typeof res.error === "object" && "value" in res.error
           ? res.error.value
           : undefined;
+        if (res.status === 409 && typeof detail === "object" && detail &&
+          "code" in detail && detail.code === inactiveMovementCatalogCode) {
+          throw new MovementCatalogConflictError(message);
+        }
         if (
           res.status === 409 && typeof detail === "object" && detail !== null &&
           "field" in detail && detail.field === "referenceNumber"
@@ -86,6 +92,7 @@ export function useCreateMovement() {
     onError: () => {
       void queryClient.invalidateQueries({ queryKey: ["warehouses"] });
       void queryClient.invalidateQueries({ queryKey: ["products"] });
+      void queryClient.invalidateQueries({ queryKey: ["product-variants"] });
       void queryClient.invalidateQueries({ queryKey: ["stocks", "balance"] });
       void queryClient.invalidateQueries({ queryKey: ["lots", "movement-options"] });
     },

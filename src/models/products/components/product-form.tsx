@@ -351,12 +351,15 @@ export function ProductForm({ form, children, resetKey, submitError, isCreating 
           {(field) => (
             <Field className="flex flex-row items-center justify-between rounded-lg border p-3">
               <div className="space-y-0.5">
-                <FieldLabel>Producto activo</FieldLabel>
-                <FieldDescription>
-                  Los productos inactivos no aparecen en el inventario
+                <FieldLabel htmlFor={`${formId}-active`}>Producto activo</FieldLabel>
+                <FieldDescription id={`${formId}-active-help`}>
+                  Al desactivarlo, se retira de las entradas por compra o devolución.
+                  Podrás consultar, ajustar y retirar el saldo.
                 </FieldDescription>
               </div>
               <Switch
+                id={`${formId}-active`}
+                aria-describedby={`${formId}-active-help`}
                 checked={field.state.value}
                 onCheckedChange={field.handleChange}
               />

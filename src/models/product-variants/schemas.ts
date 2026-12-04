@@ -17,6 +17,12 @@ import { MAX_GENERATED_VARIANTS } from "@/models/product-variants/variant-genera
 import { catalogPriceCentsSchema, catalogPriceInSolesSchema } from "@/models/products/price-schemas";
 import type { ProductVariant } from "@/server/db/schema";
 
+export const variantOptionsQuerySchema = z.object({
+  warehouseId: z.uuid().optional(),
+  selectedId: z.uuid().optional(),
+  includeInactive: z.literal("true").optional(),
+});
+
 export const {
   cache: productVariantsSearchParamsCache,
   queryKeys: productVariantsQueryKeys,

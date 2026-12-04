@@ -20,7 +20,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useProductVariantsOptions } from "@/models/product-variants/queries";
-import { useProducts } from "@/models/products/queries";
+import { CatalogPicker } from "@/models/products/components/catalog-picker";
+import { useProductOptions } from "@/models/products/queries";
 import type { AdjustStockForm } from "@/models/stocks/forms";
 import { useStockBalance } from "@/models/stocks/queries";
 import { adjustStockSchema } from "@/models/stocks/schemas";
@@ -34,12 +35,14 @@ type Props = {
 };
 
 export function AdjustStockForm({ form, isPending, onResetError, children }: Props) {
-  const { data: products } = useProducts();
   const { data: warehouses } = useWarehouses();
 
   const values = useStore(form.store, (s) => s.values);
   const { productId, variantId, warehouseId, quantity, reservedQuantity, expectedBalance } =
     values;
+  const { data: selectedProduct } = useProductOptions({
+    variables: { id: productId }, enabled: !!productId, staleTime: 0,
+  });
   const fieldId = React.useId();
   const quantityErrorId = `${fieldId}-quantity-error`;
   const reservedErrorId = `${fieldId}-reserved-error`;
@@ -97,17 +100,19 @@ export function AdjustStockForm({ form, isPending, onResetError, children }: Pro
     onResetError();
   }
 
-  const { data: variants } = useProductVariantsOptions({
-    variables: { id: productId },
+  const variantQuery = useProductVariantsOptions({
+    variables: { id: productId, includeInactive: "true" },
     enabled: !!productId,
   });
+  const selectedVariant = variantQuery.data?.find(({ id }) => id === variantId);
+  const canSave = canSubmit && Boolean(selectedProduct?.[0] && selectedVariant);
 
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
         e.stopPropagation();
-        if (canSubmit && !isPending) void form.handleSubmit();
+        if (canSave && !isPending) void form.handleSubmit();
       }}
       className="flex flex-col gap-4 overflow-y-auto px-4"
     >
@@ -118,29 +123,20 @@ export function AdjustStockForm({ form, isPending, onResetError, children }: Pro
             return (
               <Field data-invalid={hasError}>
                 <FieldLabel htmlFor={`${fieldId}-product`}>Producto</FieldLabel>
-                <Select
-                  value={field.state.value}
-                  onValueChange={(value) => {
+                <CatalogPicker
+                  id={`${fieldId}-product`}
+                  label="Producto"
+                  selected={selectedProduct?.[0]}
+                  includeInactive="true"
+                  disabled={isPending}
+                  errorId={hasError ? `${fieldId}-product-error` : undefined}
+                  onSelect={(value) => {
                     field.handleChange(value);
                     form.setFieldValue("variantId", "");
                     changeLocation();
                   }}
-                >
-                  <SelectTrigger
-                    id={`${fieldId}-product`}
-                    onBlur={field.handleBlur}
-                  >
-                    <SelectValue placeholder="Seleccionar producto" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {products?.map((p) => (
-                      <SelectItem key={p.id} value={p.id}>
-                        {p.name} — {p.sku}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {hasError && <FieldError errors={field.state.meta.errors} />}
+                />
+                <FieldError id={`${fieldId}-product-error`} errors={field.state.meta.errors} />
               </Field>
             );
           }}
@@ -153,29 +149,20 @@ export function AdjustStockForm({ form, isPending, onResetError, children }: Pro
             return (
               <Field data-invalid={hasError}>
                 <FieldLabel htmlFor={`${fieldId}-variant`}>Variante</FieldLabel>
-                <Select
-                  value={field.state.value}
-                  onValueChange={(value) => {
+                <CatalogPicker
+                  id={`${fieldId}-variant`}
+                  label="Variante"
+                  selected={selectedVariant}
+                  variants={variantQuery.data ?? undefined}
+                  variantQuery={variantQuery}
+                  disabled={isPending || !productId}
+                  errorId={hasError ? `${fieldId}-variant-error` : undefined}
+                  onSelect={(value) => {
                     field.handleChange(value);
                     changeLocation();
                   }}
-                  disabled={!productId}
-                >
-                  <SelectTrigger
-                    id={`${fieldId}-variant`}
-                    onBlur={field.handleBlur}
-                  >
-                    <SelectValue placeholder="Seleccionar variante" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {variants?.map((v) => (
-                      <SelectItem key={v.id} value={v.id}>
-                        {v.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {hasError && <FieldError errors={field.state.meta.errors} />}
+                />
+                <FieldError id={`${fieldId}-variant-error`} errors={field.state.meta.errors} />
               </Field>
             );
           }}
@@ -315,7 +302,7 @@ export function AdjustStockForm({ form, isPending, onResetError, children }: Pro
         )}
       </FieldSet>
 
-      {children(canSubmit)}
+      {children(canSave)}
     </form>
   );
 }

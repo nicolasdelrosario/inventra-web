@@ -11,8 +11,11 @@ import {
 
 export const useProductVariantsOptions = createQuery({
   queryKey: ["product-variants"],
-  fetcher: async (variables: { id: string }) => {
-    const res = await api.v1["product-variants"](variables).get();
+  fetcher: async (
+    { id, ...query }: { id: string; warehouseId?: string; selectedId?: string; includeInactive?: "true" },
+    { signal }
+  ) => {
+    const res = await api.v1["product-variants"]({ id }).get({ query, fetch: { signal } });
 
     if (res.error)
       throw new Error(

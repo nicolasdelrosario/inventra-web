@@ -524,7 +524,7 @@ export abstract class PurchaseOrdersService {
       },
       companyId,
       userId,
-      { allowInactiveDestination: true }
+      { allowInactiveInbound: true }
     ).catch((error: unknown) => {
       if (
         error instanceof MovementLotConfigurationError ||

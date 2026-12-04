@@ -3,12 +3,14 @@ import { ReasonPhrases, StatusCodes } from "http-status-codes";
 
 import { errorHandler } from "@/app/api/[[...slugs]]/error-handler";
 import { Permission } from "@/lib/rbac/permissions";
+import { hasPermission } from "@/lib/rbac/roles";
 import { bulkDeleteIdsSchema, idParamsSchema } from "@/lib/schemas";
 import { ProductVariantsService } from "@/models/product-variants/mvc/service";
 import {
   bulkCreateProductVariantsSchema,
   createProductVariantSchema,
   updateProductVariantSchema,
+  variantOptionsQuerySchema,
 } from "@/models/product-variants/schemas";
 import { authPlugin } from "@/server/plugins/auth";
 
@@ -27,9 +29,13 @@ export const productVariantsController = new Elysia({
           message: ReasonPhrases.UNAUTHORIZED,
         });
 
+      if (ctx.query.warehouseId && (!ctx.session.role || !hasPermission(ctx.session.role, Permission.READ_STOCK))) {
+        return ctx.status(StatusCodes.FORBIDDEN, { message: ReasonPhrases.FORBIDDEN });
+      }
       const data = await ProductVariantsService.getOptionsByProduct(
         ctx.params.id,
-        ctx.session.companyId
+        ctx.session.companyId,
+        ctx.query
       );
 
       return ctx.status(StatusCodes.OK as 200, data);
@@ -37,6 +43,7 @@ export const productVariantsController = new Elysia({
     {
       requirePermission: Permission.READ_VARIANT,
       params: idParamsSchema,
+      query: variantOptionsQuerySchema,
       detail: {
         summary: "Listar variantes del producto",
         description:

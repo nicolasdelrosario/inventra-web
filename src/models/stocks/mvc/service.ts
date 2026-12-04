@@ -444,7 +444,7 @@ export abstract class StocksService {
           },
           companyId,
           userId,
-          { allowInactiveDestination: true }
+          { allowInactiveInbound: true }
         );
       }
 

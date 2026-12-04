@@ -27,16 +27,17 @@ import {
   MOVEMENT_TYPE_DEFAULT_REASON,
   MOVEMENT_TYPE_LABEL,
   MOVEMENT_TYPE_REASONS,
+  MovementReason,
   MovementType,
 } from "@/core/constants";
 import { Routes } from "@/core/routes";
 import { centsToSoles, formatSolesFromCents } from "@/lib/money";
-import { MovementCatalogPicker } from "@/models/movements/components/movement-catalog-picker";
 import { MovementLotField } from "@/models/movements/components/movement-lot-field";
 import type { MovementForm } from "@/models/movements/forms";
 import { getMovementItemAvailability } from "@/models/movements/item-availability";
 import { type MovementReferenceConflictError, useMovementLotOptions } from "@/models/movements/queries";
 import { useProductVariantsOptions } from "@/models/product-variants/queries";
+import { CatalogPicker } from "@/models/products/components/catalog-picker";
 import { useProductOptions } from "@/models/products/queries";
 import { useStockBalance } from "@/models/stocks/queries";
 import { inactiveWarehouseDestinationMessage } from "@/models/warehouses/destination-conflict";
@@ -69,6 +70,9 @@ function MovementItem({
   onRemove,
 }: MovementItemProps) {
   const entry = type === MovementType.ENTRY;
+  const originId = entry ? undefined : warehouseId || undefined;
+  const reason = useStore(form.store, (s) => s.values.reason);
+  const includeInactive = entry && reason === MovementReason.ADJUSTMENT ? "true" : undefined;
   const productId = useStore(form.store, (s) => s.values.items[index]?.productId) ?? "";
   const variantId = useStore(form.store, (s) => s.values.items[index]?.variantId) ?? "";
   const lotId = useStore(form.store, (s) => s.values.items[index]?.lotId);
@@ -84,7 +88,8 @@ function MovementItem({
     staleTime: 0,
   });
   const product = selectedProduct.data?.[0];
-  const unavailableProduct = selectedProduct.isSuccess && !product;
+  const unavailableProduct = selectedProduct.isSuccess &&
+    (!product || (entry && !includeInactive && product.isActive === false));
   const productHasLots = stockBalance.data?.hasLots ?? product?.hasLots;
   const hasLots = productHasLots === true;
 
@@ -121,12 +126,18 @@ function MovementItem({
     isError: hasVariantLoadError,
     refetch: refetchVariants,
   } = useProductVariantsOptions({
-    variables: { id: productId },
+    variables: { id: productId, warehouseId: originId, selectedId: variantId || undefined, includeInactive },
     enabled: !!productId,
+    ...(originId ? { staleTime: 0 } : {}),
   });
   const variant = variants?.find((variant) => variant.id === variantId);
+  const variantOptions = variants?.filter(({ selectable }) => selectable !== false);
+  const unavailableVariant = variant?.selectable === false;
+  const variantUnavailableMessage = originId
+    ? "La variante elegida no tiene saldo en el almacén origen."
+    : entry ? "Elige una variante activa." : "Selecciona el almacén origen para verificar esta variante.";
   const catalogCostCents = variant?.costPriceCents ?? 0;
-  const lotPosition = entry && product && variant && warehouseId && warehouseName
+  const lotPosition = entry && product && !unavailableProduct && variant && !unavailableVariant && warehouseId && warehouseName
     ? {
       productId,
       variantId,
@@ -154,10 +165,12 @@ function MovementItem({
           <Field data-invalid={!field.state.meta.isValid || unavailableProduct}>
             <FieldLabel htmlFor={field.name}>Producto</FieldLabel>
 
-            <MovementCatalogPicker
+            <CatalogPicker
               id={field.name}
               label="Producto"
               selected={product}
+              warehouseId={originId}
+              includeInactive={includeInactive}
               errorId={!field.state.meta.isValid || unavailableProduct ? `${field.name}-error` : undefined}
               onSelect={(value) => {
                 if (value === field.state.value) return;
@@ -181,7 +194,7 @@ function MovementItem({
             )}
 
             <FieldError id={`${field.name}-error`} errors={unavailableProduct
-              ? [{ message: "Elige un producto activo." }]
+              ? [{ message: entry ? "Elige un producto activo." : "Elige un producto disponible." }]
               : field.state.meta.errors} />
           </Field>
         )}
@@ -189,16 +202,16 @@ function MovementItem({
 
       <form.Field name={`items[${index}].variantId`}>
         {(field) => (
-          <Field data-invalid={!field.state.meta.isValid}>
+          <Field data-invalid={!field.state.meta.isValid || unavailableVariant}>
             <FieldLabel htmlFor={field.name}>Variante</FieldLabel>
 
-            <MovementCatalogPicker
+            <CatalogPicker
               id={field.name}
               label="Variante"
               selected={variant}
-              variants={variants ?? undefined}
-              disabled={!productId || unavailableProduct || !variants?.length}
-              errorId={field.state.meta.isValid ? undefined : `${field.name}-error`}
+              variants={variantOptions}
+              disabled={!productId || unavailableProduct || !variantOptions?.length}
+              errorId={field.state.meta.isValid && !unavailableVariant ? undefined : `${field.name}-error`}
               onSelect={(value) => {
                 field.handleChange(value);
                 form.setFieldValue(`items[${index}].lotId`, null);
@@ -226,11 +239,14 @@ function MovementItem({
             {productId &&
               !isLoadingVariants &&
               !hasVariantLoadError &&
-              variants?.length === 0 && (
+              variantOptions?.length === 0 && !unavailableVariant && (
                 <div className="grid gap-1 text-sm text-muted-foreground">
-                  <p role="status">Este producto no tiene variantes activas.</p>
+                  <p role="status">{originId
+                    ? "Este producto no tiene variantes con saldo en el almacén origen."
+                    : includeInactive ? "Este producto no tiene variantes."
+                      : "Este producto no tiene variantes activas."}</p>
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <Link
+                    {!originId && <Link
                       href={`${Routes.products.path}/${productId}#variantes`}
                       target="_blank"
                       rel="noopener"
@@ -239,7 +255,7 @@ function MovementItem({
                       className="underline underline-offset-4"
                     >
                       Abrir ficha del producto
-                    </Link>
+                    </Link>}
                     <button
                       type="button"
                       className="underline underline-offset-4 disabled:no-underline"
@@ -252,7 +268,9 @@ function MovementItem({
                 </div>
               )}
 
-            <FieldError id={`${field.name}-error`} errors={field.state.meta.errors} />
+            <FieldError id={`${field.name}-error`} errors={field.state.meta.errors}>
+              {unavailableVariant ? variantUnavailableMessage : undefined}
+            </FieldError>
           </Field>
         )}
       </form.Field>
@@ -568,6 +586,9 @@ export function MovementForm({ form, referenceError, rejectedWarehouseId, childr
                   id={`${field.name}-error`}
                   errors={field.state.meta.errors}
                 />
+                {!originId && (
+                  <FieldDescription>Elige el almacén origen para buscar artículos con saldo.</FieldDescription>
+                )}
               </Field>
             )}
           </form.Field>

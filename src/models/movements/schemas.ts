@@ -48,6 +48,8 @@ export const movementsSearchParamsCache = createSearchParamsCache({
   joinOperator: parseAsStringEnum(["and", "or"]).withDefault("and"),
 });
 
+export const inactiveMovementCatalogCode = "INACTIVE_MOVEMENT_CATALOG";
+
 export const createMovementSchema = z
   .object({
     type: z.enum(MovementType).meta({ description: "Tipo de movimiento" }),

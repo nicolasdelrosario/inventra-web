@@ -586,7 +586,7 @@ test("movement lot allocation is FEFO/FIFO, atomic on shortage, transferable and
       assert.deepEqual(rows, [{ current_quantity: 1, expiration_date: lot.expirationDate }]);
     });
 
-    await context.test("inactive warehouses reject new inbound movements and allow removing stock", async () => {
+    await context.test("inactive destinations and items reject new entries while allowing stock removal", async () => {
       const [closing] = await db.insert(schema.warehouses).values({
         companyId: company.id, name: `${marker}-closing`,
       }).returning();
@@ -633,6 +633,13 @@ test("movement lot allocation is FEFO/FIFO, atomic on shortage, transferable and
       await assert.rejects(StocksService.transfer({
         ...position, fromWarehouseId: origin.id, toWarehouseId: closing.id, quantity: 1,
       }, company.id, user.id), inactive);
+      const inactiveItem = (error: unknown) => error instanceof ConflictError && /partida está inactiva/.test(error.message);
+      await db.update(schema.productVariants).set({ isActive: false }).where(eq(schema.productVariants.id, plainVariant.id));
+      await assert.rejects(entry(origin.id), inactiveItem);
+      await db.update(schema.productVariants).set({ isActive: true }).where(eq(schema.productVariants.id, plainVariant.id));
+      await db.update(schema.products).set({ isActive: false }).where(eq(schema.products.id, plainProduct.id));
+      await assert.rejects(entry(origin.id), inactiveItem);
+      await db.update(schema.productVariants).set({ isActive: false }).where(eq(schema.productVariants.id, plainVariant.id));
       const unchanged = await client.query("select quantity from stock where product_id=$1 order by quantity", [position.productId]);
       assert.deepEqual(unchanged.rows, [{ quantity: 4 }, { quantity: 4 }]);
       const beforeHistory = await client.query("select id from kardex where product_id=$1", [position.productId]);
@@ -649,6 +656,17 @@ test("movement lot allocation is FEFO/FIFO, atomic on shortage, transferable and
         ...position, warehouseId: closing.id, quantity: 3, reservedQuantity: 0,
       }, company.id, user.id);
       assert.equal(adjusted.quantity, 3);
+    });
+
+    await context.test("a counted lot of a retired variant can be corrected", async () => {
+      const counted = await addLot("retired-count", 0, expirationOnDayOffset(10), new Date(now));
+      await db.update(schema.products).set({ isActive: false }).where(eq(schema.products.id, product.id));
+      await db.update(schema.productVariants).set({ isActive: false }).where(eq(schema.productVariants.id, variant.id));
+      await MovementsService.create({
+        type: MovementType.ENTRY, reason: MovementReason.ADJUSTMENT, warehouseDestinationId: origin.id,
+        items: [{ productId: product.id, variantId: variant.id, lotId: counted.id, quantity: 1 }],
+      }, company.id, user.id);
+      assert.equal((await LotsService.getById(counted.id, company.id)).currentQuantity, 1);
     });
   } finally {
     if (appDb) {

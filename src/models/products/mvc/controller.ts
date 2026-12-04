@@ -49,12 +49,15 @@ export const productsController = new Elysia({
           message: ReasonPhrases.UNAUTHORIZED,
         });
 
+      if (ctx.query.warehouseId && (!ctx.session.role || !hasPermission(ctx.session.role, Permission.READ_STOCK))) {
+        return ctx.status(StatusCodes.FORBIDDEN, { message: ReasonPhrases.FORBIDDEN });
+      }
       return ProductsService.getOptions(ctx.session.companyId, ctx.query);
     },
     {
       requirePermission: Permission.READ_PRODUCT,
       query: productOptionsQuerySchema,
-      detail: { summary: "Buscar opciones de productos activos" },
+      detail: { summary: "Buscar productos para seleccionar partidas" },
     }
   )
 

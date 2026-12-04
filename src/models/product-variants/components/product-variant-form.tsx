@@ -4,6 +4,7 @@ import * as React from "react";
 
 import {
   Field,
+  FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
@@ -175,9 +176,15 @@ export function ProductVariantForm({ form, productId, children, submitError }: P
           {(field) => (
             <Field className="flex flex-row items-center justify-between rounded-lg border p-3">
               <div className="space-y-0.5">
-                <FieldLabel>Variante activa</FieldLabel>
+                <FieldLabel htmlFor={`${formId}-active`}>Variante activa</FieldLabel>
+                <FieldDescription id={`${formId}-active-help`}>
+                  Al desactivarla, se retira de las entradas por compra o devolución.
+                  Podrás consultar, ajustar y retirar el saldo.
+                </FieldDescription>
               </div>
               <Switch
+                id={`${formId}-active`}
+                aria-describedby={`${formId}-active-help`}
                 checked={field.state.value}
                 onCheckedChange={field.handleChange}
               />

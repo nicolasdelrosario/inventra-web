@@ -20,7 +20,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useProductVariantsOptions } from "@/models/product-variants/queries";
-import { useProducts } from "@/models/products/queries";
+import { CatalogPicker } from "@/models/products/components/catalog-picker";
+import { useProductOptions } from "@/models/products/queries";
 import type { TransferStockForm } from "@/models/stocks/forms";
 import { useStockBalance } from "@/models/stocks/queries";
 import { inactiveWarehouseDestinationMessage } from "@/models/warehouses/destination-conflict";
@@ -35,12 +36,14 @@ type Props = {
 };
 
 export function TransferStockForm({ form, isPending, rejectedWarehouseId, onResetError, children }: Props) {
-  const { data: products } = useProducts();
   const { data: warehouses } = useWarehouses();
   const { productId, variantId, fromWarehouseId, toWarehouseId, quantity } = useStore(
     form.store,
     (s) => s.values
   );
+  const { data: selectedProduct } = useProductOptions({
+    variables: { id: productId }, enabled: !!productId, staleTime: 0,
+  });
   const fieldId = React.useId();
   const destinationInput = React.useRef<HTMLButtonElement>(null);
   const hasOrigin = Boolean(productId && variantId && fromWarehouseId);
@@ -74,91 +77,24 @@ export function TransferStockForm({ form, isPending, rejectedWarehouseId, onRese
     transferable > 0 &&
     Boolean(toWarehouseId && toWarehouseId !== fromWarehouseId);
 
-  const { data: variants } = useProductVariantsOptions({
-    variables: { id: productId },
+  const variantQuery = useProductVariantsOptions({
+    variables: { id: productId, warehouseId: fromWarehouseId || undefined, selectedId: variantId || undefined },
     enabled: !!productId,
+    ...(fromWarehouseId ? { staleTime: 0 } : {}),
   });
+  const selectedVariant = variantQuery.data?.find(({ id }) => id === variantId);
+  const canSave = canSubmit && Boolean(selectedProduct?.[0] && selectedVariant);
 
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
         e.stopPropagation();
-        if (canSubmit) void form.handleSubmit();
+        if (canSave) void form.handleSubmit();
       }}
       className="flex flex-col gap-4 overflow-y-auto px-4"
     >
       <FieldSet disabled={isPending} className="min-w-0">
-        <form.Field name="productId">
-          {(field) => {
-            const hasError = field.state.meta.errors.length > 0;
-
-            return (
-              <Field data-invalid={hasError}>
-                <FieldLabel htmlFor={`${fieldId}-product`}>Producto</FieldLabel>
-                <Select
-                  value={field.state.value}
-                  onValueChange={(value) => {
-                    field.handleChange(value);
-                    form.setFieldValue("variantId", "");
-                    onResetError();
-                  }}
-                >
-                  <SelectTrigger
-                    id={`${fieldId}-product`}
-                    onBlur={field.handleBlur}
-                  >
-                    <SelectValue placeholder="Seleccionar producto" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {products?.map((p) => (
-                      <SelectItem key={p.id} value={p.id}>
-                        {p.name} — {p.sku}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {hasError && <FieldError errors={field.state.meta.errors} />}
-              </Field>
-            );
-          }}
-        </form.Field>
-
-        <form.Field name="variantId">
-          {(field) => {
-            const hasError = field.state.meta.errors.length > 0;
-
-            return (
-              <Field data-invalid={hasError}>
-                <FieldLabel htmlFor={`${fieldId}-variant`}>Variante</FieldLabel>
-                <Select
-                  value={field.state.value}
-                  onValueChange={(value) => {
-                    field.handleChange(value);
-                    onResetError();
-                  }}
-                  disabled={!productId}
-                >
-                  <SelectTrigger
-                    id={`${fieldId}-variant`}
-                    onBlur={field.handleBlur}
-                  >
-                    <SelectValue placeholder="Seleccionar variante" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {variants?.map((v) => (
-                      <SelectItem key={v.id} value={v.id}>
-                        {v.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {hasError && <FieldError errors={field.state.meta.errors} />}
-              </Field>
-            );
-          }}
-        </form.Field>
-
         <form.Field name="fromWarehouseId">
           {(field) => {
             const hasError = field.state.meta.errors.length > 0;
@@ -194,6 +130,58 @@ export function TransferStockForm({ form, isPending, rejectedWarehouseId, onRese
                   </SelectContent>
                 </Select>
                 {hasError && <FieldError errors={field.state.meta.errors} />}
+              </Field>
+            );
+          }}
+        </form.Field>
+
+        <form.Field name="productId">
+          {(field) => {
+            const hasError = field.state.meta.errors.length > 0;
+
+            return (
+              <Field data-invalid={hasError}>
+                <FieldLabel htmlFor={`${fieldId}-product`}>Producto</FieldLabel>
+                <CatalogPicker
+                  id={`${fieldId}-product`}
+                  label="Producto"
+                  selected={selectedProduct?.[0]}
+                  warehouseId={fromWarehouseId || undefined}
+                  disabled={isPending}
+                  errorId={hasError ? `${fieldId}-product-error` : undefined}
+                  onSelect={(value) => {
+                    field.handleChange(value);
+                    form.setFieldValue("variantId", "");
+                    onResetError();
+                  }}
+                />
+                <FieldError id={`${fieldId}-product-error`} errors={field.state.meta.errors} />
+              </Field>
+            );
+          }}
+        </form.Field>
+
+        <form.Field name="variantId">
+          {(field) => {
+            const hasError = field.state.meta.errors.length > 0;
+
+            return (
+              <Field data-invalid={hasError}>
+                <FieldLabel htmlFor={`${fieldId}-variant`}>Variante</FieldLabel>
+                <CatalogPicker
+                  id={`${fieldId}-variant`}
+                  label="Variante"
+                  selected={selectedVariant}
+                  variants={variantQuery.data?.filter(({ selectable }) => selectable)}
+                  variantQuery={variantQuery}
+                  disabled={isPending || !productId}
+                  errorId={hasError ? `${fieldId}-variant-error` : undefined}
+                  onSelect={(value) => {
+                    field.handleChange(value);
+                    onResetError();
+                  }}
+                />
+                <FieldError id={`${fieldId}-variant-error`} errors={field.state.meta.errors} />
               </Field>
             );
           }}
@@ -299,7 +287,7 @@ export function TransferStockForm({ form, isPending, rejectedWarehouseId, onRese
         </form.Field>
       </FieldSet>
 
-      {children(canSubmit)}
+      {children(canSave)}
     </form>
   );
 }
