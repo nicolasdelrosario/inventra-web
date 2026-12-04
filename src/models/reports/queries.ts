@@ -2,6 +2,7 @@ import { and, asc, desc, eq, gt, gte, lt, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import { EXPORT_ROW_LIMIT, limitExportRows } from "@/lib/export";
+import { ProductsService } from "@/models/products/mvc/service";
 import type { ReportFilters } from "@/models/reports/schemas";
 import { selectTransferableQuantity } from "@/models/stocks/availability";
 import { db } from "@/server/db";
@@ -39,20 +40,16 @@ type MovementReportRow = {
 };
 type BoundedRows<T> = { rows: T[]; truncated: boolean; limit: number };
 
-export async function getReportFilterOptions(companyId: string) {
+export async function getReportFilterOptions(companyId: string, productId?: string) {
   const [productOptions, warehouseOptions] = await Promise.all([
-    db
-      .select({ id: products.id, name: products.name, sku: products.sku })
-      .from(products)
-      .where(eq(products.companyId, companyId))
-      .orderBy(asc(products.name)),
+    productId ? ProductsService.getOptions(companyId, { id: productId }) : [],
     db
       .select({ id: warehouses.id, name: warehouses.name })
       .from(warehouses)
       .where(eq(warehouses.companyId, companyId))
       .orderBy(asc(warehouses.name)),
   ]);
-  return { products: productOptions, warehouses: warehouseOptions };
+  return { product: productOptions[0], warehouses: warehouseOptions };
 }
 
 export async function hasAvailableReportReferences(

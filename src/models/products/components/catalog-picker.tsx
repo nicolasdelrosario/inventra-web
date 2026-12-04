@@ -8,23 +8,24 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useDebouncedCallback } from "@/hooks/use-debounced-callback";
 import { useProductOptions } from "@/models/products/queries";
 
-type CatalogOption = { id: string; name: string; sku: string; isActive: boolean };
+export type CatalogOption = { id: string; name: string; sku: string; isActive: boolean };
 type VariantQueryState = { isPending: boolean; isError: boolean; refetch: () => Promise<unknown> };
 type PickerProps = {
   id: string;
   label: "Producto" | "Variante";
   selected?: CatalogOption;
+  placeholder?: string;
   warehouseId?: string;
   includeInactive?: "true";
   variants?: CatalogOption[];
   variantQuery?: VariantQueryState;
   disabled?: boolean;
   errorId?: string;
-  onSelect: (id: string) => void;
+  onSelect: (id: string, option: CatalogOption) => void;
 };
 
 export function CatalogPicker({
-  id, label, selected, warehouseId, includeInactive, variants, variantQuery, disabled, errorId, onSelect,
+  id, label, selected, placeholder, warehouseId, includeInactive, variants, variantQuery, disabled, errorId, onSelect,
 }: PickerProps) {
   const [open, setOpen] = useState(false);
 
@@ -49,7 +50,7 @@ export function CatalogPicker({
                 </span>
               </>
             ) : (
-              <span className="text-muted-foreground">Seleccionar {label.toLowerCase()}</span>
+              <span className="text-muted-foreground">{placeholder ?? `Seleccionar ${label.toLowerCase()}`}</span>
             )}
           </span>
           <ChevronsUpDown className="text-muted-foreground" />
@@ -67,9 +68,9 @@ export function CatalogPicker({
           includeInactive={includeInactive}
           variants={variants}
           variantQuery={variantQuery}
-          onSelect={(optionId) => {
+          onSelect={(optionId, option) => {
             setOpen(false);
-            if (optionId !== selected?.id) onSelect(optionId);
+            if (optionId !== selected?.id) onSelect(optionId, option);
           }}
         />
       </PopoverContent>
@@ -137,7 +138,7 @@ function CatalogSearch({
                       useProductOptions.getKey({ id: option.id }), (previous) => previous ?? [product]
                     );
                   }
-                  onSelect(option.id);
+                  onSelect(option.id, option);
                 }}
               >
                 <div className="min-w-0 flex-1 wrap-anywhere">

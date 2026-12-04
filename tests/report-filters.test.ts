@@ -160,7 +160,7 @@ test(
         .insert(schema.categories)
         .values({ companyId: a.id, name: `category ${marker}` })
         .returning();
-      const [productA, productB] = await db
+      const [productA, productB, inactiveProduct] = await db
         .insert(schema.products)
         .values([
           {
@@ -186,6 +186,7 @@ test(
           },
         ])
         .returning();
+      assert.ok(inactiveProduct);
       const [variantA, variantB] = await db
         .insert(schema.productVariants)
         .values([
@@ -220,10 +221,13 @@ test(
         variantA && variantB && warehouseA && warehouseOther && warehouseB
       );
       const filterOptions = await getReportFilterOptions(a.id);
-      assert.ok(filterOptions.products.some(({ id }) => id === productA!.id));
+      assert.equal(filterOptions.product, undefined);
       assert.ok(filterOptions.warehouses.some(({ id }) => id === warehouseA.id));
-      assert.equal(filterOptions.products.some(({ id }) => id === productB!.id), false);
       assert.equal(filterOptions.warehouses.some(({ id }) => id === warehouseB.id), false);
+      const localSelection = await getReportFilterOptions(a.id, inactiveProduct.id);
+      assert.equal(localSelection.product?.id, inactiveProduct.id);
+      assert.equal(localSelection.product?.isActive, false);
+      assert.equal((await getReportFilterOptions(a.id, productB!.id)).product, undefined);
       const unavailable = randomUUID();
       for (const [reference, localId, foreignId] of [
         ["productId", productA!.id, productB!.id],
@@ -1126,7 +1130,7 @@ test(
         });
         assert.equal(unauthenticatedExport.status, 307);
 
-        const reversedDates = "report=movements&from=2026-12-02&to=2026-12-01";
+        const reversedDates = `report=movements&from=2026-12-02&to=2026-12-01&productId=${inactiveProduct.id}`;
         const [reversedPage, reversedExport] = await Promise.all([
           fetch(`${origin}/dashboard/reportes?${reversedDates}`, { headers: auth }),
           fetch(`${origin}/dashboard/reportes/export?${reversedDates}`, { headers: auth }),
@@ -1139,6 +1143,8 @@ test(
         assert.match(reversedHtml, />Aplicar filtros<\/button>/);
         assert.match(reversedHtml, /name="from"[^>]*value="2026-12-02"|value="2026-12-02"[^>]*name="from"/);
         assert.match(reversedHtml, /name="to"[^>]*value="2026-12-01"|value="2026-12-01"[^>]*name="to"/);
+        assert.ok(reversedHtml.includes(inactiveProduct.name));
+        assert.ok(reversedHtml.includes(inactiveProduct.sku));
         assert.doesNotMatch(reversedHtml, />Exportar CSV<\/a>/);
         assert.equal(reversedExport.status, 400);
 
@@ -1148,7 +1154,9 @@ test(
           fetch(`${origin}/dashboard/reportes/export?${noMovements}`, { headers: auth }),
         ]);
         assert.equal(emptyPage.status, 200);
-        assert.match(await emptyPage.text(), /No hay resultados con estos filtros\./);
+        const emptyHtml = await emptyPage.text();
+        assert.match(emptyHtml, /No hay resultados con estos filtros\./);
+        assert.ok(!emptyHtml.includes(inactiveProduct.name), "empty unfiltered report must not render catalog options");
         assert.equal(emptyExport.status, 200);
         assert.equal(
           await emptyExport.text(),
@@ -1186,6 +1194,25 @@ test(
         assert.equal(viewerPage.status, 200);
         assert.equal(viewerExport.status, 403);
         const viewerAuth = { cookie: `session=${viewerToken}` };
+        await db.insert(schema.products).values(Array.from({ length: 21 }, (_, index) => ({
+          companyId: a.id, name: `A catálogo ${index} ${marker}`, sku: `catalog-${marker}-${index}`,
+        })));
+        const productOptions = (query: string) => fetch(
+          `${origin}/api/v1/products/options?${new URLSearchParams({ includeInactive: "true", q: query })}`,
+          { headers: viewerAuth }
+        );
+        const firstOptionsResponse = await productOptions("");
+        assert.equal(firstOptionsResponse.status, 200);
+        const firstOptions = await firstOptionsResponse.json();
+        assert.equal(firstOptions.length, 20);
+        assert.ok(firstOptions.every(({ id }: { id: string }) => id !== inactiveProduct.id));
+        const searchedInactive = await productOptions(inactiveProduct.sku);
+        assert.equal(searchedInactive.status, 200);
+        assert.deepEqual((await searchedInactive.json()).map(({ id, isActive }: { id: string; isActive: boolean }) =>
+          ({ id, isActive })), [{ id: inactiveProduct.id, isActive: false }]);
+        const searchedForeign = await productOptions(productB!.sku);
+        assert.equal(searchedForeign.status, 200);
+        assert.deepEqual(await searchedForeign.json(), []);
         const viewerDiagnosis = await fetch(`${origin}${diagnosisPath}`, { headers: viewerAuth, redirect: "manual" });
         assert.equal(viewerDiagnosis.status, 307);
         assert.equal(viewerDiagnosis.headers.get("location"), "/dashboard/acceso-restringido");

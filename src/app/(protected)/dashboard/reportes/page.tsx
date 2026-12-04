@@ -18,7 +18,9 @@ import { formatDate } from "@/lib/format";
 import { parseAsTablePage } from "@/lib/parsers";
 import { Permission } from "@/lib/rbac/permissions";
 import { hasPermission } from "@/lib/rbac/roles";
+import { idParamsSchema } from "@/lib/schemas";
 import { reportColumnLabels, reportColumns } from "@/models/reports/columns";
+import { ReportProductFilter } from "@/models/reports/components/report-product-filter";
 import { getReportFilterOptions, getReportPage } from "@/models/reports/queries";
 import { readReportFilterParams, reportFiltersSchema, reportTypeSchema } from "@/models/reports/schemas";
 
@@ -96,8 +98,9 @@ export default async function ReportsPage({ searchParams }: Props) {
   const filters = parsed.success ? parsed.data : null;
   const issue = parsed.success ? undefined : parsed.error.issues[0];
   const report = filters?.report ?? reportTypeSchema.safeParse(input.report).data ?? "stock";
-  const options = await getReportFilterOptions(session.companyId);
-  const productId = options.products.find(({ id }) => id === input.productId?.toLowerCase())?.id;
+  const selectedId = idParamsSchema.safeParse({ id: input.productId }).data?.id;
+  const options = await getReportFilterOptions(session.companyId, selectedId);
+  const productId = options.product?.id;
   const warehouseId = options.warehouses.find(({ id }) => id === input.warehouseId?.toLowerCase())?.id;
   const unavailableReference = (filters?.productId && !productId) || (filters?.warehouseId && !warehouseId);
 
@@ -159,17 +162,10 @@ export default async function ReportsPage({ searchParams }: Props) {
                   </label>
                 </>
               )}
-              <label className="grid min-w-0 gap-1.5 text-sm font-medium">
-                Producto
-                <select className={selectClass} name="productId" defaultValue={productId ?? ""}>
-                  <option value="">Todos los productos</option>
-                  {options.products.map((product) => (
-                    <option key={product.id} value={product.id}>
-                      {product.name} ({product.sku})
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <ReportProductFilter
+                selected={options.product}
+                errorId={issue?.path[0] === "productId" || (filters?.productId && !productId) ? "report-error" : undefined}
+              />
               {report !== "low-stock" && (
                 <label className="grid min-w-0 gap-1.5 text-sm font-medium">
                   Almacén
