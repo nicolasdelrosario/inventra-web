@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   type FormEvent,
@@ -11,35 +10,22 @@ import {
   useSyncExternalStore,
 } from "react";
 import { toast } from "sonner";
+import * as z from "zod";
 
 import { Button } from "@/components/ui/button";
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-  FieldTitle,
-} from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { FieldError } from "@/components/ui/field";
 import { PurchaseOrderStatus } from "@/core/constants";
-import { Routes } from "@/core/routes";
+import {
+  PurchaseOrderReceiptFields,
+  type ReceiptAllocation,
+} from "@/models/purchase-orders/components/purchase-order-receipt-fields";
 import {
   PurchaseReceiptValidationError,
   useCancelPurchaseOrder,
   useReceivePurchaseOrder,
   useSendPurchaseOrder,
 } from "@/models/purchase-orders/queries";
-import {
-  type ReceivePurchaseOrderSchema,
-  receivePurchaseOrderSchema,
-} from "@/models/purchase-orders/schemas";
+import { receivePurchaseOrderSchema } from "@/models/purchase-orders/schemas";
 import type { PurchaseOrderItem } from "@/server/db/schema";
 
 type Item = Pick<
@@ -69,11 +55,15 @@ type Props = {
 };
 
 const noopSubscribe = () => () => {};
+const storedReceiptSchema = receivePurchaseOrderSchema.extend({
+  lotNames: z.record(z.uuid(), z.string()).optional().catch(undefined),
+});
+type PendingReceipt = z.infer<typeof storedReceiptSchema>;
 
 function parseStoredReceipt(value: string | null | undefined) {
   if (!value) return null;
   try {
-    return receivePurchaseOrderSchema.safeParse(JSON.parse(value)).data ?? null;
+    return storedReceiptSchema.safeParse(JSON.parse(value)).data ?? null;
   } catch {
     return null;
   }
@@ -94,10 +84,11 @@ export function PurchaseOrderActions({
   const send = useSendPurchaseOrder();
   const cancel = useCancelPurchaseOrder();
   const receive = useReceivePurchaseOrder();
-  const [quantities, setQuantities] = useState<Record<string, string>>({});
-  const [lotIds, setLotIds] = useState<Record<string, string>>({});
+  const [receiptDraft, setReceiptDraft] = useState<
+    Record<string, ReceiptAllocation[]>
+  >({});
   const [receiptOverride, setReceiptOverride] =
-    useState<ReceivePurchaseOrderSchema | null>();
+    useState<PendingReceipt | null>();
   const [receiptError, setReceiptError] = useState<string | null>(null);
   const [receiptConfirmed, setReceiptConfirmed] = useState(false);
   const [isPending, setIsPending] = useState(false);
@@ -128,19 +119,37 @@ export function PurchaseOrderActions({
     hasReceivePermission && (canBeginReceipt || Boolean(pendingReceipt));
   const pendingItems = items
     .filter((item) => item.receivedQuantity < item.orderedQuantity)
-    .map((item) => ({
-      item,
-      availableLots: lots.filter(
-        (lot) =>
-          lot.productId === item.productId && lot.variantId === item.variantId
-      ),
-    }));
+    .map((item) => {
+      const remaining = item.orderedQuantity - item.receivedQuantity;
+      const availableLots = item.productHasLots
+        ? lots.filter(
+            (lot) =>
+              lot.productId === item.productId &&
+              lot.variantId === item.variantId
+          )
+        : [];
+      const allocations = (
+        receiptDraft[item.id] ?? [{ id: item.id, quantity: "", lotId: "" }]
+      ).map((row) =>
+        row.lotId && !availableLots.some(({ id }) => id === row.lotId)
+          ? { ...row, lotId: "" }
+          : row
+      );
+      const allocated = allocations.reduce(
+        (total, row) => total + Math.max(0, Number(row.quantity)),
+        0
+      );
+      return { item, remaining, availableLots, allocations, allocated };
+    });
   const eligibleItems = pendingItems.filter(
     ({ item, availableLots }) =>
       !item.productHasLots || availableLots.length > 0
   );
+  const overLimit = eligibleItems.some(
+    ({ allocated, remaining }) => allocated > remaining
+  );
 
-  function storePendingReceipt(receipt: ReceivePurchaseOrderSchema | null) {
+  function storePendingReceipt(receipt: PendingReceipt | null) {
     setReceiptOverride(receipt);
     try {
       if (receipt)
@@ -177,23 +186,41 @@ export function PurchaseOrderActions({
 
     let data = pendingReceipt;
     if (!data) {
-      const receivedItems = eligibleItems.flatMap(({ item }) => {
-        const quantity = Number(quantities[item.id] ?? 0);
-        return quantity > 0
-          ? [
-              {
-                purchaseOrderItemId: item.id,
-                quantity,
-                lotId: lotIds[item.id] || null,
-              },
-            ]
-          : [];
-      });
+      if (overLimit) return;
+      if (
+        eligibleItems.some(
+          ({ item, allocations }) =>
+            item.productHasLots &&
+            allocations.some((row) => Number(row.quantity) > 0 && !row.lotId)
+        )
+      ) {
+        setReceiptError("Selecciona un lote para cada cantidad recibida.");
+        return;
+      }
+      const receivedItems = eligibleItems.flatMap(({ item, allocations }) =>
+        allocations
+          .filter((row) => Number(row.quantity) > 0)
+          .map((row) => ({
+            purchaseOrderItemId: item.id,
+            quantity: Number(row.quantity),
+            lotId: row.lotId || null,
+          }))
+      );
       if (!receivedItems.length) {
         setReceiptError("Indica al menos una cantidad recibida.");
         return;
       }
-      data = { idempotencyKey: crypto.randomUUID(), items: receivedItems };
+      const receivedLotIds = new Set(receivedItems.map(({ lotId }) => lotId));
+      const lotNames = Object.fromEntries(
+        lots
+          .filter((lot) => receivedLotIds.has(lot.id))
+          .map((lot) => [lot.id, lot.lotNumber])
+      );
+      data = {
+        idempotencyKey: crypto.randomUUID(),
+        items: receivedItems,
+        lotNames,
+      };
     }
 
     submittingReceipt.current = true;
@@ -202,10 +229,10 @@ export function PurchaseOrderActions({
     setReceiptConfirmed(false);
     storePendingReceipt(data);
     try {
-      await receive.mutateAsync({ id, data });
+      const { idempotencyKey, items } = data;
+      await receive.mutateAsync({ id, data: { idempotencyKey, items } });
       storePendingReceipt(null);
-      setQuantities({});
-      setLotIds({});
+      setReceiptDraft({});
       setReceiptConfirmed(true);
       router.refresh();
     } catch (error) {
@@ -217,18 +244,15 @@ export function PurchaseOrderActions({
       if (!pendingReceipt || error.isConflict) storePendingReceipt(null);
       if (error.isConflict) {
         if (pendingReceipt) {
-          setQuantities(Object.fromEntries(
-            pendingReceipt.items.map((item) => [
-              item.purchaseOrderItemId,
-              String(item.quantity),
-            ])
-          ));
-          setLotIds(Object.fromEntries(
-            pendingReceipt.items.map((item) => [
-              item.purchaseOrderItemId,
-              item.lotId ?? "",
-            ])
-          ));
+          const restoredDraft: Record<string, ReceiptAllocation[]> = {};
+          for (const [index, item] of pendingReceipt.items.entries()) {
+            (restoredDraft[item.purchaseOrderItemId] ??= []).push({
+              id: `${item.purchaseOrderItemId}-${index}`,
+              quantity: String(item.quantity),
+              lotId: item.lotId ?? "",
+            });
+          }
+          setReceiptDraft(restoredDraft);
         }
         router.refresh();
       }
@@ -286,9 +310,10 @@ export function PurchaseOrderActions({
                   const item = items.find(
                     (line) => line.id === requested.purchaseOrderItemId
                   );
-                  const lot = lots.find(
-                    (option) => option.id === requested.lotId
-                  );
+                  const lotNumber = requested.lotId
+                    ? (pendingReceipt.lotNames?.[requested.lotId] ??
+                      lots.find((lot) => lot.id === requested.lotId)?.lotNumber)
+                    : undefined;
                   return (
                     <li
                       key={index}
@@ -297,7 +322,7 @@ export function PurchaseOrderActions({
                       <span>
                         {item?.productName ?? "Partida"}
                         {item?.variantName ? ` · ${item.variantName}` : ""}
-                        {lot ? ` · ${lot.lotNumber}` : ""}
+                        {lotNumber ? ` · ${lotNumber}` : ""}
                       </span>
                       <span className="tabular-nums">
                         {requested.quantity}{" "}
@@ -309,107 +334,21 @@ export function PurchaseOrderActions({
               </ul>
             </div>
           ) : (
-            pendingItems.map(({ item, availableLots }) => {
-              const remaining = item.orderedQuantity - item.receivedQuantity;
-              const needsLot = item.productHasLots && !availableLots.length;
-              const disabled =
-                storedReceipt === undefined || isPending || needsLot;
-              return (
-                <div
-                  key={item.id}
-                  className="grid min-w-0 items-start gap-3 border-b pb-3 sm:grid-cols-[minmax(0,1fr)_9rem_minmax(0,1fr)]"
-                >
-                  <div className="min-w-0 text-sm wrap-anywhere">
-                    <p id={`receipt-item-${item.id}`} className="font-medium">
-                      {item.productName}
-                      {item.variantName ? ` · ${item.variantName}` : ""}
-                    </p>
-                    <p className="mt-1 text-muted-foreground tabular-nums">
-                      {remaining}{" "}
-                      {remaining === 1
-                        ? "unidad pendiente"
-                        : "unidades pendientes"}
-                    </p>
-                  </div>
-                  <Field>
-                    <FieldLabel htmlFor={`receipt-quantity-${item.id}`}>
-                      Cantidad recibida
-                    </FieldLabel>
-                    <Input
-                      id={`receipt-quantity-${item.id}`}
-                      aria-describedby={`receipt-item-${item.id}`}
-                      type="number"
-                      min="0"
-                      max={remaining}
-                      step="1"
-                      disabled={disabled}
-                      value={quantities[item.id] ?? ""}
-                      placeholder="0"
-                      onChange={(event) => {
-                        const value = event.currentTarget.value;
-                        setQuantities((current) => ({
-                          ...current,
-                          [item.id]: value,
-                        }));
-                      }}
-                    />
-                  </Field>
-                  {item.productHasLots && (
-                    <Field className="min-w-0">
-                      {needsLot ? (
-                        <>
-                          <FieldTitle>Lote</FieldTitle>
-                          <FieldDescription>
-                            Registra un lote para esta variante en el almacén de
-                            destino.
-                            {canReadLots && (
-                              <>
-                                {" "}
-                                <Link href={Routes.batches.path}>
-                                  Ver lotes
-                                </Link>
-                              </>
-                            )}
-                          </FieldDescription>
-                        </>
-                      ) : (
-                        <>
-                          <FieldLabel htmlFor={`receipt-lot-${item.id}`}>
-                            Lote
-                          </FieldLabel>
-                          <Select
-                            value={lotIds[item.id] ?? ""}
-                            required={Number(quantities[item.id] ?? 0) > 0}
-                            disabled={disabled}
-                            onValueChange={(value) =>
-                              setLotIds((current) => ({
-                                ...current,
-                                [item.id]: value,
-                              }))
-                            }
-                          >
-                            <SelectTrigger
-                              id={`receipt-lot-${item.id}`}
-                              aria-describedby={`receipt-item-${item.id}`}
-                              className="w-full min-w-0"
-                            >
-                              <SelectValue placeholder="Seleccionar lote" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {availableLots.map((lot) => (
-                                <SelectItem key={lot.id} value={lot.id}>
-                                  {lot.lotNumber}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </>
-                      )}
-                    </Field>
-                  )}
-                </div>
-              );
-            })
+            pendingItems.map((line) => (
+              <PurchaseOrderReceiptFields
+                key={line.item.id}
+                {...line}
+                canReadLots={canReadLots}
+                disabled={storedReceipt === undefined || isPending}
+                onChange={(allocations) => {
+                  setReceiptError(null);
+                  setReceiptDraft((current) => ({
+                    ...current,
+                    [line.item.id]: allocations,
+                  }));
+                }}
+              />
+            ))
           )}
           <FieldError className="text-sm">{receiptError}</FieldError>
           <Button
@@ -418,7 +357,7 @@ export function PurchaseOrderActions({
             disabled={
               storedReceipt === undefined ||
               isPending ||
-              (!pendingReceipt && !eligibleItems.length)
+              (!pendingReceipt && (!eligibleItems.length || overLimit))
             }
           >
             {isPending

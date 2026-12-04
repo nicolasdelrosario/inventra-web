@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 
@@ -379,10 +379,21 @@ test(
         true
       );
 
+      const [secondLot] = await db.insert(schema.lots).values({
+        companyId,
+        productId,
+        variantId,
+        warehouseId,
+        lotNumber: `second-lot-${marker}`,
+        initialQuantity: 0,
+        currentQuantity: 0,
+      }).returning();
+      assert.ok(secondLot);
+      const lotIds = [lot.id, secondLot.id];
       const completion = {
         idempotencyKey: `complete-${marker}`,
-        items: Array.from({ length: 2 }, () => ({
-          purchaseOrderItemId: sameOrder.id, quantity: 1, lotId: lot.id,
+        items: lotIds.map((lotId) => ({
+          purchaseOrderItemId: sameOrder.id, quantity: 1, lotId,
         })),
       };
       const completedReceipt = await PurchaseOrdersService.receive(sameOrderId, completion, companyId, userId);
@@ -409,13 +420,18 @@ test(
       assert.ok(stockRow);
       const [completedStock] = await db.select({ quantity: schema.stock.quantity })
         .from(schema.stock).where(eq(schema.stock.id, stockRow.id));
-      const [completedLot] = await db.select({ quantity: schema.lots.currentQuantity })
-        .from(schema.lots).where(eq(schema.lots.id, lot.id));
-      const completedEntries = await db.select({ quantity: schema.kardex.entryQuantity })
+      const completedLots = await db.select({ id: schema.lots.id, quantity: schema.lots.currentQuantity })
+        .from(schema.lots).where(inArray(schema.lots.id, lotIds));
+      const completedEntries = await db.select({ lotId: schema.kardex.lotId, quantity: schema.kardex.entryQuantity })
         .from(schema.kardex).where(eq(schema.kardex.movementId, completedReceipt.movementId));
       assert.equal(completedStock?.quantity, 6);
-      assert.equal(completedLot?.quantity, 6);
-      assert.equal(completedEntries.reduce((total, entry) => total + entry.quantity, 0), 2);
+      assert.deepEqual(new Map(completedLots.map((row) => [row.id, row.quantity])), new Map([
+        [lot.id, 5], [secondLot.id, 1],
+      ]));
+      assert.equal(completedEntries.length, 2);
+      assert.deepEqual(new Map(completedEntries.map((row) => [row.lotId, row.quantity])), new Map([
+        [lot.id, 1], [secondLot.id, 1],
+      ]));
     } finally {
       await integrationDb?.$client.end();
       await client.end();
