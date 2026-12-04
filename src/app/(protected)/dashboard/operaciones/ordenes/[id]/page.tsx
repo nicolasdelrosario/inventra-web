@@ -139,6 +139,7 @@ export default async function PurchaseOrderDetailPage({
             options={options}
             order={{
               id: order.id,
+              updatedAt: order.updatedAt.toISOString(),
               supplierId: order.supplierId,
               warehouseId: order.warehouseId ?? "",
               warehouseName: order.warehouseName,
@@ -161,6 +162,7 @@ export default async function PurchaseOrderDetailPage({
         <PurchaseOrderActions
           key={receiptStorageKey}
           id={order.id}
+          updatedAt={order.updatedAt.toISOString()}
           status={order.status}
           supplierActive={order.supplierActive}
           canSend={canSend}

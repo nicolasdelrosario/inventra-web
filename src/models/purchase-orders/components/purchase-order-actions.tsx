@@ -27,10 +27,12 @@ import {
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { PurchaseOrderStatus } from "@/core/constants";
+import { PurchaseOrderDraftConflict } from "@/models/purchase-orders/components/purchase-order-draft-conflict";
 import {
   PurchaseOrderReceiptFields,
   type ReceiptAllocation,
 } from "@/models/purchase-orders/components/purchase-order-receipt-fields";
+import { PurchaseOrderDraftConflictError } from "@/models/purchase-orders/errors";
 import {
   PurchaseReceiptValidationError,
   useCancelPurchaseOrder,
@@ -51,6 +53,7 @@ type Item = Pick<
 
 type Props = {
   id: string;
+  updatedAt: string;
   status: PurchaseOrderStatus;
   supplierActive: boolean;
   canSend: boolean;
@@ -85,6 +88,7 @@ function parseStoredReceipt(value: string | null | undefined) {
 
 export function PurchaseOrderActions({
   id,
+  updatedAt,
   status,
   supplierActive,
   canSend,
@@ -109,6 +113,9 @@ export function PurchaseOrderActions({
   const [receiptConfirmed, setReceiptConfirmed] = useState(false);
   const [isPending, setIsPending] = useState(false);
   const [isRefreshing, startRefresh] = useTransition();
+  const [conflictedRevision, setConflictedRevision] = useState<string>();
+  const revisionAtConfirmation = useRef(updatedAt);
+  const draftConflict = conflictedRevision === updatedAt;
   const submittingReceipt = useRef(false);
   const getStoredReceipt = useCallback(() => {
     try {
@@ -180,21 +187,30 @@ export function PurchaseOrderActions({
     }
   }
 
-  async function run(action: () => Promise<unknown>, message: string) {
+  function rememberDraftRevision(open: boolean) {
+    if (open) revisionAtConfirmation.current = updatedAt;
+  }
+
+  async function run(action: (expectedUpdatedAt: string) => Promise<unknown>, message: string) {
+    const expectedUpdatedAt = revisionAtConfirmation.current;
     setIsPending(true);
     try {
-      await action();
+      await action(expectedUpdatedAt);
       toast.success(message);
     } catch (error) {
+      if (error instanceof PurchaseOrderDraftConflictError) {
+        setConflictedRevision(expectedUpdatedAt);
+        return;
+      }
       toast.error(
         error instanceof Error
           ? error.message
           : "No se pudo completar la operación"
       );
     } finally {
-      startRefresh(() => router.refresh());
       setIsPending(false);
     }
+    startRefresh(() => router.refresh());
   }
 
   async function submitReceipt(event: FormEvent<HTMLFormElement>) {
@@ -284,9 +300,9 @@ export function PurchaseOrderActions({
       {isDraft && (canSend || canCancel) && (
         <div className="flex flex-wrap gap-2">
           {canSend && (
-            <AlertDialog>
+            <AlertDialog onOpenChange={rememberDraftRevision}>
               <AlertDialogTrigger asChild>
-                <Button disabled={isPending || isRefreshing || !supplierActive || !warehouse}>
+                <Button disabled={isPending || isRefreshing || draftConflict || !supplierActive || !warehouse}>
                   Registrar envío
                 </Button>
               </AlertDialogTrigger>
@@ -302,7 +318,7 @@ export function PurchaseOrderActions({
                   <AlertDialogCancel>Volver</AlertDialogCancel>
                   <AlertDialogAction
                     onClick={() =>
-                      void run(() => send.mutateAsync(id), "Envío registrado")
+                      void run((expectedUpdatedAt) => send.mutateAsync({ id, expectedUpdatedAt }), "Envío registrado")
                     }
                   >
                     Confirmar envío
@@ -312,9 +328,9 @@ export function PurchaseOrderActions({
             </AlertDialog>
           )}
           {canCancel && (
-            <AlertDialog>
+            <AlertDialog onOpenChange={rememberDraftRevision}>
               <AlertDialogTrigger asChild>
-                <Button variant="outline" disabled={isPending || isRefreshing}>
+                <Button variant="outline" disabled={isPending || isRefreshing || draftConflict}>
                   Cancelar borrador
                 </Button>
               </AlertDialogTrigger>
@@ -331,7 +347,7 @@ export function PurchaseOrderActions({
                   <AlertDialogAction
                     variant="destructive"
                     onClick={() =>
-                      void run(() => cancel.mutateAsync(id), "Borrador cancelado")
+                      void run((expectedUpdatedAt) => cancel.mutateAsync({ id, expectedUpdatedAt }), "Borrador cancelado")
                     }
                   >
                     Confirmar cancelación
@@ -342,6 +358,7 @@ export function PurchaseOrderActions({
           )}
         </div>
       )}
+      {isDraft && draftConflict && <PurchaseOrderDraftConflict id={id} />}
       {isDraft && canSend && !supplierActive && (
         <p className="text-sm text-muted-foreground">
           El proveedor debe estar activo para registrar el envío.

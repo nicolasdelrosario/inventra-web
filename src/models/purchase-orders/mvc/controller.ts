@@ -5,11 +5,14 @@ import { errorHandler } from "@/app/api/[[...slugs]]/error-handler";
 import { Permission } from "@/lib/rbac/permissions";
 import { hasAnyPermission } from "@/lib/rbac/roles";
 import { idParamsSchema } from "@/lib/schemas";
+import { PurchaseOrderDraftConflictError } from "@/models/purchase-orders/errors";
 import { PurchaseOrdersService } from "@/models/purchase-orders/mvc/service";
 import {
   createPurchaseOrderSchema,
+  purchaseOrderRevisionSchema,
   purchaseVariantOptionsQuerySchema,
   receivePurchaseOrderSchema,
+  updatePurchaseOrderSchema,
 } from "@/models/purchase-orders/schemas";
 import { authPlugin } from "@/server/plugins/auth";
 
@@ -17,7 +20,15 @@ export const purchaseOrdersController = new Elysia({
   prefix: "/purchase-orders",
   detail: { tags: ["Órdenes de compra"] },
 })
-  .onError(errorHandler)
+  .onError((ctx) => {
+    if (ctx.error instanceof PurchaseOrderDraftConflictError) {
+      return ctx.status(StatusCodes.CONFLICT, {
+        code: PurchaseOrderDraftConflictError.code,
+        message: ctx.error.message,
+      });
+    }
+    return errorHandler(ctx);
+  })
   .use(authPlugin)
   .get(
     "/",
@@ -94,30 +105,31 @@ export const purchaseOrdersController = new Elysia({
         return status(StatusCodes.UNAUTHORIZED, {
           message: ReasonPhrases.UNAUTHORIZED,
         });
-      return status(
-        StatusCodes.OK,
-        await PurchaseOrdersService.update(params.id, body, session.companyId)
-      );
+      return PurchaseOrdersService.update(params.id, body, session.companyId);
     },
     {
       requirePermission: Permission.UPDATE_ORDER,
       params: idParamsSchema,
-      body: createPurchaseOrderSchema,
+      body: updatePurchaseOrderSchema,
     }
   )
   .post(
     "/:id/send",
-    async ({ session, params, status }) => {
+    async ({ session, params, body, status }) => {
       if (!session?.companyId)
         return status(StatusCodes.UNAUTHORIZED, {
           message: ReasonPhrases.UNAUTHORIZED,
         });
       return status(
         StatusCodes.OK,
-        await PurchaseOrdersService.send(params.id, session.companyId)
+        await PurchaseOrdersService.send(params.id, session.companyId, body.expectedUpdatedAt)
       );
     },
-    { requirePermission: Permission.APPROVE_ORDER, params: idParamsSchema }
+    {
+      requirePermission: Permission.APPROVE_ORDER,
+      params: idParamsSchema,
+      body: purchaseOrderRevisionSchema,
+    }
   )
   .post(
     "/:id/receive",
@@ -144,13 +156,17 @@ export const purchaseOrdersController = new Elysia({
   )
   .delete(
     "/:id",
-    async ({ session, params, status }) => {
+    async ({ session, params, query, status }) => {
       if (!session?.companyId)
         return status(StatusCodes.UNAUTHORIZED, {
           message: ReasonPhrases.UNAUTHORIZED,
         });
-      await PurchaseOrdersService.cancel(params.id, session.companyId);
+      await PurchaseOrdersService.cancel(params.id, session.companyId, query.expectedUpdatedAt);
       return status(StatusCodes.NO_CONTENT);
     },
-    { requirePermission: Permission.DELETE_ORDER, params: idParamsSchema }
+    {
+      requirePermission: Permission.DELETE_ORDER,
+      params: idParamsSchema,
+      query: purchaseOrderRevisionSchema,
+    }
   );

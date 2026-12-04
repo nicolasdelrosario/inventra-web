@@ -96,7 +96,7 @@ test("indirect stock adjustments and purchase receipts audit atomically without 
     const [receiptVariant] = await db.insert(schema.productVariants).values({ companyId: company.id, productId: receiptProduct.id, name: `${marker}-receipt`, sku: `${marker}-receipt-variant`, costPriceCents: 100 }).returning();
     assert.ok(receiptVariant);
     const order = await PurchaseOrdersService.create(createPurchaseOrderSchema.parse({ supplierId: supplier.id, warehouseId: warehouse.id, items: [{ productId: receiptProduct.id, variantId: receiptVariant.id, orderedQuantity: 2, unitCostCents: 100 }] }), company.id, user.id);
-    await PurchaseOrdersService.send(order.id, company.id);
+    await PurchaseOrdersService.send(order.id, company.id, order.updatedAt.toISOString());
     const [orderItem] = await db.select().from(schema.purchaseOrderItems).where((await import("drizzle-orm")).eq(schema.purchaseOrderItems.purchaseOrderId, order.id));
     assert.ok(orderItem);
     const receive = { idempotencyKey: `audit-${marker}`, items: [{ purchaseOrderItemId: orderItem.id, quantity: 2 }] };

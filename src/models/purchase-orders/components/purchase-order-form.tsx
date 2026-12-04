@@ -10,7 +10,9 @@ import { Input } from "@/components/ui/input";
 import { Routes } from "@/core/routes";
 import { centsToSoles } from "@/lib/money";
 import { purchaseOrderCostInSolesSchema } from "@/models/purchase-order-items/schemas";
+import { PurchaseOrderDraftConflict } from "@/models/purchase-orders/components/purchase-order-draft-conflict";
 import { PurchaseOrderVariantPicker } from "@/models/purchase-orders/components/purchase-order-variant-picker";
+import { PurchaseOrderDraftConflictError } from "@/models/purchase-orders/errors";
 import type {
   PurchaseOrderFormOptions,
   PurchaseOrderFormValues,
@@ -24,6 +26,7 @@ type Props = {
   options: PurchaseOrderFormOptions;
   order?: Omit<PurchaseOrderFormValues, "items"> & {
     id: string;
+    updatedAt: string;
     warehouseName?: string;
     items: (PurchaseOrderFormValues["items"][number] & {
       productName: string;
@@ -58,6 +61,8 @@ export function PurchaseOrderForm({ options, order }: Props) {
     order?.expectedDate?.toISOString().slice(0, 10) ?? ""
   );
   const [notes, setNotes] = useState(order?.notes ?? "");
+  const [expectedUpdatedAt, setExpectedUpdatedAt] = useState(order?.updatedAt ?? "");
+  const [draftConflict, setDraftConflict] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [issue, setIssue] = useState<{ id: string; message: string }>();
   const [items, setItems] = useState<LineDraft[]>(
@@ -109,7 +114,7 @@ export function PurchaseOrderForm({ options, order }: Props) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (isPending || !activeSupplierId || !warehouseId || !items.length) return;
+    if (isPending || draftConflict || !activeSupplierId || !warehouseId || !items.length) return;
     setError(null);
     setIssue(undefined);
     const reportIssue = (id: string, message: string) => {
@@ -146,7 +151,11 @@ export function PurchaseOrderForm({ options, order }: Props) {
     };
     try {
       if (order) {
-        await updateOrder.mutateAsync({ id: order.id, data });
+        const saved = await updateOrder.mutateAsync({
+          id: order.id,
+          data: { ...data, expectedUpdatedAt },
+        });
+        setExpectedUpdatedAt(new Date(saved.updatedAt).toISOString());
         router.refresh();
       } else {
         const created = await createOrder.mutateAsync(data);
@@ -154,6 +163,10 @@ export function PurchaseOrderForm({ options, order }: Props) {
       }
       toast.success(order ? "Orden actualizada" : "Orden creada");
     } catch (error) {
+      if (error instanceof PurchaseOrderDraftConflictError) {
+        setDraftConflict(true);
+        return;
+      }
       setError(
         error instanceof Error ? error.message : "No se pudo guardar la orden"
       );
@@ -348,10 +361,11 @@ export function PurchaseOrderForm({ options, order }: Props) {
         />
       </label>
       <FieldError className="text-sm">{error}</FieldError>
+      {draftConflict && order && <PurchaseOrderDraftConflict id={order.id} hasLocalEdits />}
       <Button
         type="submit"
         disabled={
-          isPending || !activeSupplierId || !warehouseId || !items.length
+          isPending || draftConflict || !activeSupplierId || !warehouseId || !items.length
         }
       >
         {isPending

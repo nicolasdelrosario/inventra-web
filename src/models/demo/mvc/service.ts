@@ -557,7 +557,9 @@ async function seedDemoData(
     companyId,
     userId
   );
-  await PurchaseOrdersService.sendInTransaction(tx, partialOrder.id, companyId);
+  await PurchaseOrdersService.sendInTransaction(
+    tx, partialOrder.id, companyId, partialOrder.updatedAt.toISOString()
+  );
   const [partialLine] = await tx
     .select({ id: purchaseOrderItems.id })
     .from(purchaseOrderItems)
@@ -598,7 +600,8 @@ async function seedDemoData(
   await PurchaseOrdersService.sendInTransaction(
     tx,
     completeOrder.id,
-    companyId
+    companyId,
+    completeOrder.updatedAt.toISOString()
   );
   const [completeLine] = await tx
     .select({ id: purchaseOrderItems.id })

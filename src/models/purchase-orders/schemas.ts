@@ -44,7 +44,12 @@ export const createPurchaseOrderSchema = z.object({
   notes: z.string().nullable().optional(),
   items: z.array(purchaseOrderItemSchema).min(1),
 });
-export const updatePurchaseOrderSchema = createPurchaseOrderSchema;
+export const purchaseOrderRevisionSchema = z.object({
+  expectedUpdatedAt: z.iso.datetime({ precision: 3 }),
+});
+export const updatePurchaseOrderSchema = createPurchaseOrderSchema.extend(
+  purchaseOrderRevisionSchema.shape
+);
 export const receivePurchaseOrderSchema = z.object({
   idempotencyKey: z.string().trim().min(1).max(200),
   items: z.array(purchaseOrderReceiptItemSchema).min(1),

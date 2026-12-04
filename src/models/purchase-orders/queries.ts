@@ -3,9 +3,11 @@ import { createQuery } from "react-query-kit";
 
 import { getApiErrorMessage } from "@/lib/api-error";
 import { api } from "@/lib/eden";
+import { PurchaseOrderDraftConflictError } from "@/models/purchase-orders/errors";
 import type {
   CreatePurchaseOrderSchema,
   ReceivePurchaseOrderSchema,
+  UpdatePurchaseOrderSchema,
 } from "@/models/purchase-orders/schemas";
 
 export const usePurchaseOrderVariantOptions = createQuery({
@@ -48,37 +50,42 @@ export function useCreatePurchaseOrder() {
 
 export function useUpdatePurchaseOrder() {
   return usePurchaseOrderMutation(
-    async ({ id, data }: { id: string; data: CreatePurchaseOrderSchema }) => {
+    async ({ id, data }: { id: string; data: UpdatePurchaseOrderSchema }) => {
       const response = await api.v1["purchase-orders"]({ id }).patch(data);
-      if (response.error) {
-        throw new Error(
-          getApiErrorMessage(response.error, "Error al actualizar la orden")
-        );
+      if (!response.data) {
+        throw draftError(response.error, "Error al actualizar la orden");
       }
       return response.data;
     }
   );
 }
 
+type DraftTransition = { id: string; expectedUpdatedAt: string };
+
+function draftError(error: unknown, fallback: string) {
+  const detail = typeof error === "object" && error && "value" in error ? error.value : undefined;
+  if (typeof detail === "object" && detail && "code" in detail &&
+    detail.code === PurchaseOrderDraftConflictError.code) {
+    return new PurchaseOrderDraftConflictError();
+  }
+  return new Error(getApiErrorMessage(error, fallback));
+}
+
 export function useSendPurchaseOrder() {
-  return usePurchaseOrderMutation(async (id: string) => {
-    const response = await api.v1["purchase-orders"]({ id }).send.post();
+  return usePurchaseOrderMutation(async ({ id, expectedUpdatedAt }: DraftTransition) => {
+    const response = await api.v1["purchase-orders"]({ id }).send.post({ expectedUpdatedAt });
     if (response.error) {
-      throw new Error(
-        getApiErrorMessage(response.error, "Error al enviar la orden")
-      );
+      throw draftError(response.error, "Error al enviar la orden");
     }
     return response.data;
   });
 }
 
 export function useCancelPurchaseOrder() {
-  return usePurchaseOrderMutation(async (id: string) => {
-    const response = await api.v1["purchase-orders"]({ id }).delete();
+  return usePurchaseOrderMutation(async ({ id, expectedUpdatedAt }: DraftTransition) => {
+    const response = await api.v1["purchase-orders"]({ id }).delete({}, { query: { expectedUpdatedAt } });
     if (response.error) {
-      throw new Error(
-        getApiErrorMessage(response.error, "Error al cancelar la orden")
-      );
+      throw draftError(response.error, "Error al cancelar la orden");
     }
     return response.data;
   });

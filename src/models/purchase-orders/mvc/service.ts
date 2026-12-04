@@ -17,10 +17,12 @@ import {
   getReceiptQuantitiesByItem,
   sameReceiptItems,
 } from "@/models/purchase-order-items/receipt-utils";
+import { PurchaseOrderDraftConflictError } from "@/models/purchase-orders/errors";
 import type {
   CreatePurchaseOrderSchema,
   PurchaseOrdersSearchParams,
   ReceivePurchaseOrderSchema,
+  UpdatePurchaseOrderSchema,
 } from "@/models/purchase-orders/schemas";
 import { db } from "@/server/db";
 import {
@@ -39,6 +41,8 @@ import {
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 const RECEIPT_HISTORY_PAGE_SIZE = 20;
 const PURCHASE_ORDER_PAGE_SIZE = 20;
+// The revision must advance even when PostgreSQL timestamps round to the same JavaScript millisecond.
+const nextOrderRevision = sql`greatest(clock_timestamp(), ${purchaseOrders.updatedAt} + interval '1 millisecond')`;
 
 export abstract class PurchaseOrdersService {
   static async list(companyId: string) {
@@ -142,79 +146,63 @@ export abstract class PurchaseOrdersService {
   }
 
   static async get(id: string, companyId: string) {
-    const [order] = await db
-      .select()
-      .from(purchaseOrders)
-      .where(
-        and(eq(purchaseOrders.id, id), eq(purchaseOrders.companyId, companyId))
-      );
-    if (!order) throw new ServiceError("Orden de compra no encontrada");
-    const [supplier, warehouse] = await Promise.all([
-      db
-        .select({ name: suppliers.name, isActive: suppliers.isActive })
-        .from(suppliers)
-        .where(
-          and(
-            eq(suppliers.id, order.supplierId),
-            eq(suppliers.companyId, companyId)
-          )
-        ),
-      order.warehouseId
-        ? db
-            .select({ name: warehouses.name })
-            .from(warehouses)
-            .where(
-              and(
-                eq(warehouses.id, order.warehouseId),
-                eq(warehouses.companyId, companyId)
-              )
-            )
-        : Promise.resolve([]),
-    ]);
-    const items = await db
-      .select({
-        id: purchaseOrderItems.id,
-        companyId: purchaseOrderItems.companyId,
-        purchaseOrderId: purchaseOrderItems.purchaseOrderId,
-        productId: purchaseOrderItems.productId,
-        variantId: purchaseOrderItems.variantId,
-        orderedQuantity: purchaseOrderItems.orderedQuantity,
-        receivedQuantity: purchaseOrderItems.receivedQuantity,
-        unitCostCents: purchaseOrderItems.unitCostCents,
-        productName: products.name,
-        productHasLots: products.hasLots,
-        variantName: productVariants.name,
-        variantSku: productVariants.sku,
-      })
-      .from(purchaseOrderItems)
-      .innerJoin(
-        products,
-        and(
+    return db.transaction(async (tx) => {
+      const [summary] = await tx
+        .select({
+          order: purchaseOrders,
+          supplierName: suppliers.name,
+          supplierActive: suppliers.isActive,
+          warehouseName: warehouses.name,
+        })
+        .from(purchaseOrders)
+        .leftJoin(suppliers, and(
+          eq(suppliers.id, purchaseOrders.supplierId),
+          eq(suppliers.companyId, companyId)
+        ))
+        .leftJoin(warehouses, and(
+          eq(warehouses.id, purchaseOrders.warehouseId),
+          eq(warehouses.companyId, companyId)
+        ))
+        .where(and(eq(purchaseOrders.id, id), eq(purchaseOrders.companyId, companyId)));
+      if (!summary) throw new ServiceError("Orden de compra no encontrada");
+
+      const items = await tx
+        .select({
+          id: purchaseOrderItems.id,
+          companyId: purchaseOrderItems.companyId,
+          purchaseOrderId: purchaseOrderItems.purchaseOrderId,
+          productId: purchaseOrderItems.productId,
+          variantId: purchaseOrderItems.variantId,
+          orderedQuantity: purchaseOrderItems.orderedQuantity,
+          receivedQuantity: purchaseOrderItems.receivedQuantity,
+          unitCostCents: purchaseOrderItems.unitCostCents,
+          productName: products.name,
+          productHasLots: products.hasLots,
+          variantName: productVariants.name,
+          variantSku: productVariants.sku,
+        })
+        .from(purchaseOrderItems)
+        .innerJoin(products, and(
           eq(products.id, purchaseOrderItems.productId),
           eq(products.companyId, companyId)
-        )
-      )
-      .leftJoin(
-        productVariants,
-        and(
+        ))
+        .leftJoin(productVariants, and(
           eq(productVariants.id, purchaseOrderItems.variantId),
           eq(productVariants.productId, purchaseOrderItems.productId),
           eq(productVariants.companyId, companyId)
-        )
-      )
-      .where(
-        and(
+        ))
+        .where(and(
           eq(purchaseOrderItems.purchaseOrderId, id),
           eq(purchaseOrderItems.companyId, companyId)
-        )
-      );
-    return {
-      ...order,
-      supplierName: supplier[0]?.name,
-      supplierActive: supplier[0]?.isActive ?? false,
-      warehouseName: warehouse[0]?.name,
-      items,
-    };
+        ));
+      return {
+        ...summary.order,
+        supplierName: summary.supplierName ?? undefined,
+        supplierActive: summary.supplierActive ?? false,
+        warehouseName: summary.warehouseName ?? undefined,
+        items,
+      };
+    }, { isolationLevel: "repeatable read", accessMode: "read only" });
   }
 
   static async getReceiptHistory(
@@ -377,13 +365,11 @@ export abstract class PurchaseOrdersService {
 
   static async update(
     id: string,
-    data: CreatePurchaseOrderSchema,
+    data: UpdatePurchaseOrderSchema,
     companyId: string
   ) {
     return db.transaction(async (tx) => {
-      const order = await this.lockOrder(tx, id, companyId);
-      if (order.status !== PurchaseOrderStatus.DRAFT)
-        throw new ServiceError("Solo se pueden editar órdenes en borrador");
+      await this.lockDraft(tx, id, companyId, data.expectedUpdatedAt);
       await this.validateReferences(tx, data, companyId);
       const [updated] = await tx
         .update(purchaseOrders)
@@ -392,9 +378,11 @@ export abstract class PurchaseOrdersService {
           warehouseId: data.warehouseId,
           expectedDate: data.expectedDate,
           notes: data.notes,
+          updatedAt: nextOrderRevision,
         })
         .where(eq(purchaseOrders.id, id))
         .returning();
+      if (!updated) throw new ServiceError("Orden de compra no encontrada");
       await tx
         .delete(purchaseOrderItems)
         .where(
@@ -414,52 +402,35 @@ export abstract class PurchaseOrdersService {
     });
   }
 
-  static async send(id: string, companyId: string) {
-    return db.transaction((tx) => this.sendInTransaction(tx, id, companyId));
+  static async send(id: string, companyId: string, expectedUpdatedAt: string) {
+    return db.transaction((tx) => this.sendInTransaction(tx, id, companyId, expectedUpdatedAt));
   }
 
-  static async sendInTransaction(tx: Tx, id: string, companyId: string) {
-    const scope = and(
-      eq(purchaseOrders.id, id),
-      eq(purchaseOrders.companyId, companyId),
-      eq(purchaseOrders.status, PurchaseOrderStatus.DRAFT)
-    );
-    const notDraft = "Orden de compra no encontrada o no está en borrador";
-    const [draft] = await tx
-      .select({ supplierId: purchaseOrders.supplierId, warehouseId: purchaseOrders.warehouseId })
-      .from(purchaseOrders)
-      .where(scope)
-      .for("update");
-    if (!draft) throw new ServiceError(notDraft);
+  static async sendInTransaction(tx: Tx, id: string, companyId: string, expectedUpdatedAt: string) {
+    const draft = await this.lockDraft(tx, id, companyId, expectedUpdatedAt);
     await this.requireActiveSupplier(tx, draft.supplierId, companyId);
     await this.requireWarehouse(tx, draft.warehouseId, companyId);
 
     const [order] = await tx
       .update(purchaseOrders)
-      .set({ status: PurchaseOrderStatus.SENT })
-      .where(scope)
+      .set({ status: PurchaseOrderStatus.SENT, updatedAt: nextOrderRevision })
+      .where(eq(purchaseOrders.id, id))
       .returning();
-    if (!order) throw new ServiceError(notDraft);
+    if (!order) throw new ServiceError("Orden de compra no encontrada");
     return order;
   }
 
-  static async cancel(id: string, companyId: string) {
-    const [order] = await db
-      .update(purchaseOrders)
-      .set({ status: PurchaseOrderStatus.CANCELLED })
-      .where(
-        and(
-          eq(purchaseOrders.id, id),
-          eq(purchaseOrders.companyId, companyId),
-          eq(purchaseOrders.status, PurchaseOrderStatus.DRAFT)
-        )
-      )
-      .returning();
-    if (!order)
-      throw new ServiceError(
-        "Orden de compra no encontrada o no está en borrador"
-      );
-    return order;
+  static async cancel(id: string, companyId: string, expectedUpdatedAt: string) {
+    return db.transaction(async (tx) => {
+      await this.lockDraft(tx, id, companyId, expectedUpdatedAt);
+      const [order] = await tx
+        .update(purchaseOrders)
+        .set({ status: PurchaseOrderStatus.CANCELLED, updatedAt: nextOrderRevision })
+        .where(eq(purchaseOrders.id, id))
+        .returning();
+      if (!order) throw new ServiceError("Orden de compra no encontrada");
+      return order;
+    });
   }
 
   static async receive(
@@ -665,6 +636,17 @@ export abstract class PurchaseOrdersService {
       )
       .for("update");
     if (!order) throw new ServiceError("Orden de compra no encontrada");
+    return order;
+  }
+
+  private static async lockDraft(tx: Tx, id: string, companyId: string, expectedUpdatedAt: string) {
+    const order = await this.lockOrder(tx, id, companyId);
+    if (order.updatedAt.toISOString() !== expectedUpdatedAt) {
+      throw new PurchaseOrderDraftConflictError();
+    }
+    if (order.status !== PurchaseOrderStatus.DRAFT) {
+      throw new ServiceError("La orden ya no está en borrador");
+    }
     return order;
   }
 

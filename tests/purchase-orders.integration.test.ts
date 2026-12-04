@@ -68,6 +68,7 @@ test(
         { db },
         schema,
         { PurchaseOrdersService },
+        { PurchaseOrderDraftConflictError },
         { createPurchaseOrderSchema, purchaseOrdersSearchParamsCache },
         { MovementReason, MovementType, PurchaseOrderStatus },
         { ConflictError },
@@ -80,6 +81,7 @@ test(
         import("../src/server/db/index"),
         import("../src/server/db/schema"),
         import("../src/models/purchase-orders/mvc/service"),
+        import("../src/models/purchase-orders/errors"),
         import("../src/models/purchase-orders/schemas"),
         import("../src/core/constants"),
         import("../src/core/errors"),
@@ -199,6 +201,46 @@ test(
         });
       });
 
+      await context.test("a saved draft revision rejects competing edits, sending and cancellation", async () => {
+        const input = createPurchaseOrderSchema.parse({
+          supplierId,
+          warehouseId,
+          items: [{ productId, variantId, orderedQuantity: 5, unitCostCents: 1234 }],
+        });
+        const order = await PurchaseOrdersService.create(input, companyId, userId);
+        const futureRevision = new Date(Date.now() + 120_000);
+        await db.update(schema.purchaseOrders).set({ updatedAt: futureRevision }).where(eq(schema.purchaseOrders.id, order.id));
+        const expectedUpdatedAt = futureRevision.toISOString();
+        const edits = [12, 23].map((quantity) => ({
+          ...input,
+          expectedUpdatedAt,
+          notes: String(quantity),
+          items: [{ productId, variantId, orderedQuantity: quantity, unitCostCents: 1234 }],
+        }));
+        const competing = await Promise.allSettled(edits.map((data) =>
+          PurchaseOrdersService.update(order.id, data, companyId)
+        ));
+        const winners = competing.filter((result) => result.status === "fulfilled");
+        const rejected = competing.filter((result) => result.status === "rejected");
+        assert.equal(winners.length, 1);
+        assert.equal(rejected.length, 1);
+        assert.ok(rejected[0]?.reason instanceof PurchaseOrderDraftConflictError);
+
+        await assert.rejects(PurchaseOrdersService.send(order.id, companyId, expectedUpdatedAt), PurchaseOrderDraftConflictError);
+        await assert.rejects(PurchaseOrdersService.cancel(order.id, companyId, expectedUpdatedAt), PurchaseOrderDraftConflictError);
+        await assert.rejects(PurchaseOrdersService.update(order.id, edits[0]!, otherCompany.id), /no encontrada/);
+        const saved = await PurchaseOrdersService.get(order.id, companyId);
+        assert.equal(saved.status, PurchaseOrderStatus.DRAFT);
+        assert.ok(saved.updatedAt.getTime() > futureRevision.getTime());
+        assert.equal(saved.updatedAt.getTime(), winners[0]?.value.updatedAt.getTime());
+        assert.equal(saved.notes, winners[0]?.value.notes);
+        assert.equal(saved.items[0]?.orderedQuantity, Number(saved.notes));
+
+        const cancelled = await PurchaseOrdersService.cancel(order.id, companyId, saved.updatedAt.toISOString());
+        assert.equal(cancelled.status, PurchaseOrderStatus.CANCELLED);
+        assert.ok(cancelled.updatedAt.getTime() > saved.updatedAt.getTime());
+      });
+
       async function createSentOrder() {
         const input = createPurchaseOrderSchema.parse({
           supplierId,
@@ -219,7 +261,7 @@ test(
           userId
         );
         assert.equal(order.expectedDate?.toISOString(), "2026-12-04T00:00:00.000Z");
-        await PurchaseOrdersService.send(order.id, companyId);
+        await PurchaseOrdersService.send(order.id, companyId, order.updatedAt.toISOString());
         return order.id;
       }
 
@@ -569,7 +611,7 @@ test(
       });
       const pendingDraft = await PurchaseOrdersService.create(input, companyId, userId);
       const sentBeforeDeactivation = await PurchaseOrdersService.create(input, companyId, userId);
-      await PurchaseOrdersService.send(sentBeforeDeactivation.id, companyId);
+      await PurchaseOrdersService.send(sentBeforeDeactivation.id, companyId, sentBeforeDeactivation.updatedAt.toISOString());
       const [sentLine] = (await PurchaseOrdersService.get(sentBeforeDeactivation.id, companyId)).items;
       const [draftLine] = (await PurchaseOrdersService.get(pendingDraft.id, companyId)).items;
       assert.ok(sentLine && draftLine);
@@ -578,8 +620,9 @@ test(
       assert.equal(inactiveSupplier?.name, supplier.name);
       assert.equal(inactiveSupplier?.isActive, false);
       await assert.rejects(PurchaseOrdersService.create(input, companyId, userId), /proveedor está inactivo/);
-      await assert.rejects(PurchaseOrdersService.update(pendingDraft.id, { ...input, notes: "rejected" }, companyId), /proveedor está inactivo/);
-      await assert.rejects(PurchaseOrdersService.send(pendingDraft.id, companyId), /proveedor está inactivo/);
+      const draftRevision = pendingDraft.updatedAt.toISOString();
+      await assert.rejects(PurchaseOrdersService.update(pendingDraft.id, { ...input, notes: "rejected", expectedUpdatedAt: draftRevision }, companyId), /proveedor está inactivo/);
+      await assert.rejects(PurchaseOrdersService.send(pendingDraft.id, companyId, draftRevision), /proveedor está inactivo/);
       const unchangedDraft = await PurchaseOrdersService.get(pendingDraft.id, companyId);
       assert.equal(unchangedDraft.status, PurchaseOrderStatus.DRAFT);
       assert.equal(unchangedDraft.items[0]?.id, draftLine.id);
@@ -593,8 +636,8 @@ test(
       const partialAfterDeactivation = await PurchaseOrdersService.get(sentBeforeDeactivation.id, companyId);
       assert.equal(partialAfterDeactivation.status, PurchaseOrderStatus.PARTIAL);
       assert.equal(partialAfterDeactivation.supplierId, supplierId);
-      await PurchaseOrdersService.update(pendingDraft.id, { ...input, supplierId: replacement.id }, companyId);
-      assert.equal((await PurchaseOrdersService.send(pendingDraft.id, companyId)).supplierId, replacement.id);
+      const revisedDraft = await PurchaseOrdersService.update(pendingDraft.id, { ...input, supplierId: replacement.id, expectedUpdatedAt: draftRevision }, companyId);
+      assert.equal((await PurchaseOrdersService.send(pendingDraft.id, companyId, revisedDraft.updatedAt.toISOString())).supplierId, replacement.id);
 
       const [createRace, deleteRace] = await Promise.allSettled([
         PurchaseOrdersService.create({ ...input, supplierId: racing.id }, companyId, userId),
@@ -610,7 +653,7 @@ test(
         supplierId: replacement.id,
         items: [{ productId, variantId, orderedQuantity: 21, unitCostCents: 1234 }],
       }, companyId, userId);
-      await PurchaseOrdersService.send(pagedOrder.id, companyId);
+      await PurchaseOrdersService.send(pagedOrder.id, companyId, pagedOrder.updatedAt.toISOString());
       const [pagedLine] = (await PurchaseOrdersService.get(pagedOrder.id, companyId)).items;
       assert.ok(pagedLine);
       const receiptIds: string[] = [];
@@ -678,7 +721,7 @@ test(
         supplierId: replacement.id,
         items: [{ ...unvaluedPosition, orderedQuantity: 2, unitCostCents: 1234 }],
       }, companyId, userId);
-      await PurchaseOrdersService.send(unvaluedOrder.id, companyId);
+      await PurchaseOrdersService.send(unvaluedOrder.id, companyId, unvaluedOrder.updatedAt.toISOString());
       const [unvaluedItem] = (await PurchaseOrdersService.get(unvaluedOrder.id, companyId)).items;
       assert.ok(unvaluedItem);
       await MovementsService.create({
@@ -710,7 +753,7 @@ test(
         assert.ok(destination && spare && racingDestination && besideRacingDestination);
         const draftInput = { ...input, supplierId: replacement.id, warehouseId: destination.id };
         const assigned = await PurchaseOrdersService.create(draftInput, companyId, userId);
-        await PurchaseOrdersService.send(assigned.id, companyId);
+        await PurchaseOrdersService.send(assigned.id, companyId, assigned.updatedAt.toISOString());
         await assert.rejects(
           WarehousesService.deleteMany([spare.id, destination.id], companyId),
           (error) => error instanceof ConflictError && /órdenes de compra/.test(error.message)
@@ -732,10 +775,11 @@ test(
 
         const orphan = await PurchaseOrdersService.create(draftInput, companyId, userId);
         await db.update(schema.purchaseOrders).set({ warehouseId: null }).where(eq(schema.purchaseOrders.id, orphan.id));
-        await assert.rejects(PurchaseOrdersService.send(orphan.id, companyId), /almacén de destino/);
+        const orphanRevision = orphan.updatedAt.toISOString();
+        await assert.rejects(PurchaseOrdersService.send(orphan.id, companyId, orphanRevision), /almacén de destino/);
         assert.equal((await PurchaseOrdersService.get(orphan.id, companyId)).status, PurchaseOrderStatus.DRAFT);
-        await PurchaseOrdersService.update(orphan.id, { ...draftInput, warehouseId }, companyId);
-        assert.equal((await PurchaseOrdersService.send(orphan.id, companyId)).warehouseId, warehouseId);
+        const repaired = await PurchaseOrdersService.update(orphan.id, { ...draftInput, warehouseId, expectedUpdatedAt: orphanRevision }, companyId);
+        assert.equal((await PurchaseOrdersService.send(orphan.id, companyId, repaired.updatedAt.toISOString())).warehouseId, warehouseId);
 
         await db.update(schema.purchaseOrders).set({ warehouseId: null }).where(eq(schema.purchaseOrders.id, sentBeforeDeactivation.id));
         const priorReceipt = { items: [{ purchaseOrderItemId: sentLine.id, quantity: 1, lotId: lot.id }] };
