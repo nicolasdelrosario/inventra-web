@@ -194,6 +194,7 @@ export function getStockTableColumns({
     },
 
     {
+      id: "available",
       accessorKey: "available",
       header: ({ column }) => (
         <DataTableColumnHeader
@@ -208,6 +209,7 @@ export function getStockTableColumns({
           <Badge variant={value > 0 ? "default" : "destructive"}>{value}</Badge>
         );
       },
+      meta: { label: "Transferible" },
       enableColumnFilter: false,
     },
 
