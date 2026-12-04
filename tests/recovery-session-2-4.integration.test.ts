@@ -79,6 +79,11 @@ test(
       assert.equal(migrationChecks.rows[0].session_version, "1");
       assert.equal(migrationChecks.rows[0].rate_events, "1");
 
+      // The current session resolver and password reset consult demo spaces.
+      await client.query(
+        await readFile("db/migrations/20261113_demo_spaces.sql", "utf8")
+      );
+
       const [
         { db },
         { users, companies, memberships },
