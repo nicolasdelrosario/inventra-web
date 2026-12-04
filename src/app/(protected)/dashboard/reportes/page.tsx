@@ -73,7 +73,7 @@ export default async function ReportsPage({ searchParams }: Props) {
         <header className="border-b pb-7">
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Reportes de inventario</h1>
         </header>
-        <div className="grid min-w-0 gap-5 border-b pb-6">
+        <div key={JSON.stringify(input)} className="grid min-w-0 gap-5 border-b pb-6">
           <form className="flex min-w-0 flex-wrap items-end gap-3">
             <label className="grid min-w-0 flex-1 gap-1.5 text-sm font-medium sm:max-w-64">
               Tipo de reporte

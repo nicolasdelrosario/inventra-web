@@ -151,6 +151,11 @@ La página de reportes SHALL conservar controles editables al recibir filtros in
 - **WHEN** una consulta válida y autorizada no tiene coincidencias
 - **THEN** la página muestra el estado vacío y la descarga CSV contiene solo los encabezados en su orden habitual
 
+#### Scenario: Limpiar filtros del reporte
+
+- **WHEN** una persona limpia los filtros desde una consulta de reportes
+- **THEN** la página SHALL conservar el tipo de reporte activo y restablecer los controles, los resultados y la descarga a la consulta sin filtros
+
 ### Requirement: Etiquetas y cifras visibles de las comparaciones
 
 El resumen SHALL mostrar cada barra de actividad y de stock por almacén junto a la fecha o almacén correspondiente y su cifra exacta en una tabla HTML. Las barras de entradas y salidas SHALL compartir una escala. Los filtros del reporte de movimientos SHALL identificar UTC antes de ejecutar la consulta.
