@@ -21,17 +21,29 @@ import { Spinner } from "@/components/ui/spinner";
 import { CreateLotFormComponent } from "@/models/lots/components/lot-form";
 import { useCreateLotForm } from "@/models/lots/forms";
 import { useCreateLot } from "@/models/lots/queries";
+import type { StockLocation } from "@/models/stocks/schemas";
 
-export function CreateLotSheet() {
+export type LotPosition = StockLocation & {
+  productName: string;
+  variantName: string | null;
+  warehouseName: string;
+};
+
+type Props = {
+  position?: LotPosition;
+  disabled?: boolean;
+};
+
+export function CreateLotSheet({ position, disabled }: Props) {
   const [open, setOpen] = React.useState(false);
   const { mutateAsync, isPending, error, reset: resetMutation } = useCreateLot();
   const router = useRouter();
 
   const form = useCreateLotForm({
     defaultValues: {
-      productId: "",
-      variantId: "",
-      warehouseId: "",
+      productId: position?.productId ?? "",
+      variantId: position?.variantId ?? "",
+      warehouseId: position?.warehouseId ?? "",
       lotNumber: "",
       manufactureDate: null,
       expirationDate: null,
@@ -62,19 +74,26 @@ export function CreateLotSheet() {
       }}
     >
       <SheetTrigger asChild>
-        <Button variant="outline" size="sm">
+        <Button type="button" variant="outline" size="sm" disabled={disabled}>
           <Plus />
-          Nuevo lote
+          {position ? "Crear lote" : "Nuevo lote"}
         </Button>
       </SheetTrigger>
       <SheetContent className="gap-6 data-[side=right]:w-full data-[side=right]:sm:max-w-md">
         <SheetHeader className="text-left">
           <SheetTitle>Crear lote</SheetTitle>
-          <SheetDescription>
-            Registra sus datos; el saldo se crea mediante un movimiento de entrada.
+          <SheetDescription className="wrap-anywhere">
+            {position && (
+              <span className="mb-1 block">
+                {[position.productName, position.variantName, position.warehouseName]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+            )}
+            El saldo se incorpora al registrar una entrada.
           </SheetDescription>
         </SheetHeader>
-        <CreateLotFormComponent form={form}>
+        <CreateLotFormComponent form={form} fixedPosition={Boolean(position)}>
           <FieldError>{error?.message}</FieldError>
           <SheetFooter className="gap-2 pt-2 sm:space-x-0">
             <SheetClose asChild>

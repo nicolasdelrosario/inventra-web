@@ -57,6 +57,7 @@ type Props = {
   canCancel: boolean;
   canReceive: boolean;
   canReadLots: boolean;
+  warehouse: { id: string; name: string } | null;
   receiptStorageKey: string;
   items: Item[];
   lots: {
@@ -90,6 +91,7 @@ export function PurchaseOrderActions({
   canCancel,
   canReceive: hasReceivePermission,
   canReadLots,
+  warehouse,
   receiptStorageKey,
   items,
   lots,
@@ -395,6 +397,14 @@ export function PurchaseOrderActions({
                 key={line.item.id}
                 {...line}
                 canReadLots={canReadLots}
+                lotPosition={warehouse && line.item.variantId ? {
+                  productId: line.item.productId,
+                  productName: line.item.productName,
+                  variantId: line.item.variantId,
+                  variantName: line.item.variantName,
+                  warehouseId: warehouse.id,
+                  warehouseName: warehouse.name,
+                } : undefined}
                 disabled={storedReceipt === undefined || isPending}
                 onChange={(allocations) => {
                   setReceiptError(null);

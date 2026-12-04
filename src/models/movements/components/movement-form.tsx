@@ -51,6 +51,7 @@ type MovementItemProps = {
   products: { id: string; name: string; hasLots: boolean }[];
   type: MovementType;
   warehouseId: string;
+  warehouseName?: string;
   showRemove: boolean;
   onRemove: () => void;
 };
@@ -61,6 +62,7 @@ function MovementItem({
   products,
   type,
   warehouseId,
+  warehouseName,
   showRemove,
   onRemove,
 }: MovementItemProps) {
@@ -74,8 +76,8 @@ function MovementItem({
     variantId,
     warehouseId: entry ? "" : warehouseId,
   });
-  const productHasLots = stockBalance.data?.hasLots ??
-    products.find((product) => product.id === productId)?.hasLots;
+  const product = products.find((product) => product.id === productId);
+  const productHasLots = stockBalance.data?.hasLots ?? product?.hasLots;
   const hasLots = productHasLots === true;
 
   React.useEffect(() => {
@@ -114,6 +116,17 @@ function MovementItem({
     variables: { id: productId },
     enabled: !!productId,
   });
+  const variant = variants?.find((variant) => variant.id === variantId);
+  const lotPosition = entry && product && variant && warehouseId && warehouseName
+    ? {
+      productId,
+      variantId,
+      warehouseId,
+      productName: product.name,
+      variantName: variant.name,
+      warehouseName,
+    }
+    : undefined;
 
   return (
     <div className="flex flex-col gap-2 rounded-md border p-3">
@@ -241,6 +254,7 @@ function MovementItem({
         hasLocation={hasLocation}
         hasLots={hasLots}
         index={index}
+        lotPosition={lotPosition}
         options={lotOptions}
       />
 
@@ -355,6 +369,7 @@ export function MovementForm({ form, referenceError, children }: Props) {
   );
   const warehouseId =
     (type === MovementType.ENTRY ? destinationId : originId) ?? "";
+  const warehouseName = warehouses?.find((warehouse) => warehouse.id === warehouseId)?.name;
 
   function clearLots() {
     form.setFieldValue("items", (items) => items.map((item) => item.lotId ? { ...item, lotId: null } : item));
@@ -649,6 +664,7 @@ export function MovementForm({ form, referenceError, children }: Props) {
                 products={products ?? []}
                 type={type}
                 warehouseId={warehouseId}
+                warehouseName={warehouseName}
                 showRemove={itemsField.state.value.length > 1}
                 onRemove={() => itemsField.removeValue(index)}
               />

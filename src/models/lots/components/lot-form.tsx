@@ -24,6 +24,7 @@ import { useWarehouses } from "@/models/warehouses/queries";
 
 type CreateProps = {
   form: CreateLotForm;
+  fixedPosition?: boolean;
   children: React.ReactNode;
 };
 
@@ -32,16 +33,16 @@ type UpdateProps = {
   children: React.ReactNode;
 };
 
-export function CreateLotFormComponent({ form, children }: CreateProps) {
+export function CreateLotFormComponent({ form, children, fixedPosition = false }: CreateProps) {
   const formId = React.useId();
-  const { data: products } = useProducts();
-  const { data: warehouses } = useWarehouses();
+  const { data: products } = useProducts({ enabled: !fixedPosition });
+  const { data: warehouses } = useWarehouses({ enabled: !fixedPosition });
 
   const productId = useStore(form.store, (s) => s.values.productId);
 
   const { data: variants } = useProductVariantsOptions({
     variables: { id: productId },
-    enabled: !!productId,
+    enabled: !fixedPosition && Boolean(productId),
   });
 
   return (
@@ -54,108 +55,112 @@ export function CreateLotFormComponent({ form, children }: CreateProps) {
       className="flex flex-col gap-4 overflow-y-auto px-4"
     >
       <FieldGroup>
-        <form.Field name="productId">
-          {(field) => {
-            const id = `${formId}-${field.name}`;
-            const hasError = field.state.meta.errors.length > 0;
-            return (
-              <Field data-invalid={hasError}>
-                <FieldLabel htmlFor={id}>Producto</FieldLabel>
-                <Select
-                  value={field.state.value ?? ""}
-                  onValueChange={(v) => {
-                    field.handleChange(v);
-                    form.setFieldValue("variantId", "");
-                  }}
-                >
-                  <SelectTrigger
-                    id={id}
-                    aria-invalid={hasError}
-                    aria-describedby={hasError ? `${id}-error` : undefined}
-                    onBlur={field.handleBlur}
-                  >
-                    <SelectValue placeholder="Seleccionar producto" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {products?.map((p) => (
-                      <SelectItem key={p.id} value={p.id}>
-                        {p.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <FieldError id={`${id}-error`} errors={field.state.meta.errors} />
-              </Field>
-            );
-          }}
-        </form.Field>
+        {!fixedPosition && (
+          <>
+            <form.Field name="productId">
+              {(field) => {
+                const id = `${formId}-${field.name}`;
+                const hasError = field.state.meta.errors.length > 0;
+                return (
+                  <Field data-invalid={hasError}>
+                    <FieldLabel htmlFor={id}>Producto</FieldLabel>
+                    <Select
+                      value={field.state.value ?? ""}
+                      onValueChange={(v) => {
+                        field.handleChange(v);
+                        form.setFieldValue("variantId", "");
+                      }}
+                    >
+                      <SelectTrigger
+                        id={id}
+                        aria-invalid={hasError}
+                        aria-describedby={hasError ? `${id}-error` : undefined}
+                        onBlur={field.handleBlur}
+                      >
+                        <SelectValue placeholder="Seleccionar producto" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {products?.map((p) => (
+                          <SelectItem key={p.id} value={p.id}>
+                            {p.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FieldError id={`${id}-error`} errors={field.state.meta.errors} />
+                  </Field>
+                );
+              }}
+            </form.Field>
 
-        <form.Field name="variantId">
-          {(field) => {
-            const id = `${formId}-${field.name}`;
-            const hasError = field.state.meta.errors.length > 0;
-            return (
-              <Field data-invalid={hasError}>
-                <FieldLabel htmlFor={id}>Variante</FieldLabel>
-                <Select
-                  value={field.state.value ?? ""}
-                  onValueChange={field.handleChange}
-                  disabled={!productId}
-                >
-                  <SelectTrigger
-                    id={id}
-                    aria-invalid={hasError}
-                    aria-describedby={hasError ? `${id}-error` : undefined}
-                    onBlur={field.handleBlur}
-                  >
-                    <SelectValue placeholder="Seleccionar variante" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {variants?.map((v) => (
-                      <SelectItem key={v.id} value={v.id}>
-                        {v.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <FieldError id={`${id}-error`} errors={field.state.meta.errors} />
-              </Field>
-            );
-          }}
-        </form.Field>
+            <form.Field name="variantId">
+              {(field) => {
+                const id = `${formId}-${field.name}`;
+                const hasError = field.state.meta.errors.length > 0;
+                return (
+                  <Field data-invalid={hasError}>
+                    <FieldLabel htmlFor={id}>Variante</FieldLabel>
+                    <Select
+                      value={field.state.value ?? ""}
+                      onValueChange={field.handleChange}
+                      disabled={!productId}
+                    >
+                      <SelectTrigger
+                        id={id}
+                        aria-invalid={hasError}
+                        aria-describedby={hasError ? `${id}-error` : undefined}
+                        onBlur={field.handleBlur}
+                      >
+                        <SelectValue placeholder="Seleccionar variante" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {variants?.map((v) => (
+                          <SelectItem key={v.id} value={v.id}>
+                            {v.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FieldError id={`${id}-error`} errors={field.state.meta.errors} />
+                  </Field>
+                );
+              }}
+            </form.Field>
 
-        <form.Field name="warehouseId">
-          {(field) => {
-            const id = `${formId}-${field.name}`;
-            const hasError = field.state.meta.errors.length > 0;
-            return (
-              <Field data-invalid={hasError}>
-                <FieldLabel htmlFor={id}>Almacén</FieldLabel>
-                <Select
-                  value={field.state.value ?? ""}
-                  onValueChange={field.handleChange}
-                >
-                  <SelectTrigger
-                    id={id}
-                    aria-invalid={hasError}
-                    aria-describedby={hasError ? `${id}-error` : undefined}
-                    onBlur={field.handleBlur}
-                  >
-                    <SelectValue placeholder="Seleccionar almacén" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {warehouses?.map((w) => (
-                      <SelectItem key={w.id} value={w.id}>
-                        {w.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <FieldError id={`${id}-error`} errors={field.state.meta.errors} />
-              </Field>
-            );
-          }}
-        </form.Field>
+            <form.Field name="warehouseId">
+              {(field) => {
+                const id = `${formId}-${field.name}`;
+                const hasError = field.state.meta.errors.length > 0;
+                return (
+                  <Field data-invalid={hasError}>
+                    <FieldLabel htmlFor={id}>Almacén</FieldLabel>
+                    <Select
+                      value={field.state.value ?? ""}
+                      onValueChange={field.handleChange}
+                    >
+                      <SelectTrigger
+                        id={id}
+                        aria-invalid={hasError}
+                        aria-describedby={hasError ? `${id}-error` : undefined}
+                        onBlur={field.handleBlur}
+                      >
+                        <SelectValue placeholder="Seleccionar almacén" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {warehouses?.map((w) => (
+                          <SelectItem key={w.id} value={w.id}>
+                            {w.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FieldError id={`${id}-error`} errors={field.state.meta.errors} />
+                  </Field>
+                );
+              }}
+            </form.Field>
+          </>
+        )}
 
         <form.Field name="lotNumber">
           {(field) => {

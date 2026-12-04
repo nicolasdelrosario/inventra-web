@@ -166,6 +166,9 @@ export default async function PurchaseOrderDetailPage({
           canCancel={canCancel}
           canReceive={canReceive}
           canReadLots={canReadLots}
+          warehouse={order.warehouseId && order.warehouseName
+            ? { id: order.warehouseId, name: order.warehouseName }
+            : null}
           receiptStorageKey={receiptStorageKey}
           items={order.items}
           lots={lots}

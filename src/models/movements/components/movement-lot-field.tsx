@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { inferData, QueryHookResult } from "react-query-kit";
 
+import IfAllowed from "@/components/common/if-allowed";
 import {
   Field,
   FieldDescription,
@@ -15,6 +16,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Routes } from "@/core/routes";
+import { Permission } from "@/lib/rbac/permissions";
+import {
+  CreateLotSheet,
+  type LotPosition,
+} from "@/models/lots/components/create-lot-sheet";
 import type { MovementForm } from "@/models/movements/forms";
 import type { useMovementLotOptions } from "@/models/movements/queries";
 
@@ -24,6 +30,7 @@ type Props = {
   entry: boolean;
   hasLocation: boolean;
   hasLots: boolean;
+  lotPosition?: LotPosition;
   options: QueryHookResult<inferData<typeof useMovementLotOptions>, Error>;
 };
 const automaticLot = "automatic";
@@ -34,6 +41,7 @@ export function MovementLotField({
   entry,
   hasLocation,
   hasLots,
+  lotPosition,
   options,
 }: Props) {
   const { data: lots, isPending, isError, refetch } = options;
@@ -121,10 +129,7 @@ export function MovementLotField({
               )}
               {lots?.length === 0 &&
                 (entry ? (
-                  <>
-                    Registra un lote para esta variante en el almacén destino.{" "}
-                    <Link href={Routes.batches.path}>Ver lotes</Link>
-                  </>
+                  "Aún no hay lotes para esta variante en el almacén destino."
                 ) : (
                   "No hay lotes con saldo en este almacén."
                 ))}
@@ -133,6 +138,30 @@ export function MovementLotField({
                 Boolean(lots?.length) &&
                 "Se usan primero los lotes vigentes próximos a vencer. Después, los lotes sin vencimiento por antigüedad."}
             </FieldDescription>
+            {lotPosition && (
+              <IfAllowed
+                permission={Permission.CREATE_BATCH}
+                fallback={lots?.length === 0 && (
+                  <IfAllowed permission={Permission.READ_BATCH}>
+                    <Link
+                      href={Routes.batches.path}
+                      target="_blank"
+                      rel="noopener"
+                      className="text-sm underline underline-offset-4"
+                    >
+                      Ver lotes en otra pestaña
+                    </Link>
+                  </IfAllowed>
+                )}
+              >
+                <div className="flex">
+                  <CreateLotSheet
+                    key={`${lotPosition.productId}:${lotPosition.variantId}:${lotPosition.warehouseId}`}
+                    position={lotPosition}
+                  />
+                </div>
+              </IfAllowed>
+            )}
             <FieldError id={errorId} errors={field.state.meta.errors} />
           </Field>
         );

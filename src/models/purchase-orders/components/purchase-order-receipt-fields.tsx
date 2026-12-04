@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { useRef } from "react";
 
+import IfAllowed from "@/components/common/if-allowed";
 import { Button } from "@/components/ui/button";
 import {
   Field,
@@ -17,6 +18,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Routes } from "@/core/routes";
+import { Permission } from "@/lib/rbac/permissions";
+import {
+  CreateLotSheet,
+  type LotPosition,
+} from "@/models/lots/components/create-lot-sheet";
 
 export type ReceiptAllocation = {
   id: string;
@@ -36,6 +42,7 @@ type Props = {
   allocations: ReceiptAllocation[];
   availableLots: { id: string; lotNumber: string }[];
   canReadLots: boolean;
+  lotPosition?: LotPosition;
   disabled: boolean;
   onChange: (allocations: ReceiptAllocation[]) => void;
 };
@@ -47,6 +54,7 @@ export function PurchaseOrderReceiptFields({
   allocations,
   availableLots,
   canReadLots,
+  lotPosition,
   disabled,
   onChange,
 }: Props) {
@@ -56,6 +64,16 @@ export function PurchaseOrderReceiptFields({
   const overLimit = allocated > remaining;
   const chosenLots = new Set(allocations.map(({ lotId }) => lotId));
   const hasSeveralRows = allocations.length > 1;
+  const viewLots = canReadLots && availableLots.length === 0 && (
+    <Link
+      href={Routes.batches.path}
+      target="_blank"
+      rel="noopener"
+      className="mt-2 inline-block underline underline-offset-4"
+    >
+      Ver lotes en otra pestaña
+    </Link>
+  );
 
   function updateAllocation(
     id: string,
@@ -100,16 +118,17 @@ export function PurchaseOrderReceiptFields({
               {allocated === 1 ? "unidad indicada" : "unidades indicadas"}
             </p>
           )}
+          {item.productHasLots && (lotPosition ? (
+            <IfAllowed permission={Permission.CREATE_BATCH} fallback={viewLots}>
+              <div className="mt-2">
+                <CreateLotSheet position={lotPosition} disabled={disabled} />
+              </div>
+            </IfAllowed>
+          ) : viewLots)}
         </div>
         {item.productHasLots && !availableLots.length ? (
           <FieldDescription>
-            Registra un lote para esta variante en el almacén de destino.
-            {canReadLots && (
-              <>
-                {" "}
-                <Link href={Routes.batches.path}>Ver lotes</Link>
-              </>
-            )}
+            Aún no hay lotes para esta variante en el almacén de destino.
           </FieldDescription>
         ) : (
           <div className="@container/receipt-fields grid min-w-0 gap-3">
