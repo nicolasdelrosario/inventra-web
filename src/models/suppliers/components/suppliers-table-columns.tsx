@@ -13,7 +13,6 @@ import {
   Text,
   User,
 } from "lucide-react";
-import Link from "next/link";
 import * as React from "react";
 
 import IfAllowed from "@/components/common/if-allowed";
@@ -28,9 +27,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Routes } from "@/core/routes";
 import { formatDate } from "@/lib/format";
 import { Permission } from "@/lib/rbac/permissions";
+import { SupplierLink } from "@/models/suppliers/components/supplier-link";
 import { SuppliersService } from "@/models/suppliers/mvc/service";
 import type { DataTableRowAction } from "@/types/data-table";
 
@@ -96,13 +95,7 @@ export function getSuppliersTableColumns({
       ),
 
       cell: ({ row }) => (
-        <Link
-          href={`${Routes.suppliers.path}/${row.original.id}`}
-          className="inline-block max-w-60 whitespace-normal font-medium text-primary underline underline-offset-4 wrap-anywhere"
-          prefetch={false}
-        >
-          {row.original.name}
-        </Link>
+        <SupplierLink supplierId={row.original.id} name={row.original.name} />
       ),
 
       meta: {

@@ -19,6 +19,7 @@ import { PurchaseOrderActions } from "@/models/purchase-orders/components/purcha
 import { PurchaseOrderForm } from "@/models/purchase-orders/components/purchase-order-form";
 import { PurchaseOrderReceiptHistory } from "@/models/purchase-orders/components/purchase-order-receipt-history";
 import { PurchaseOrdersService } from "@/models/purchase-orders/mvc/service";
+import { SupplierLink } from "@/models/suppliers/components/supplier-link";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -50,6 +51,7 @@ export default async function PurchaseOrderDetailPage({
     hasPermission(session.role, Permission.DELETE_ORDER);
   const canReceive = hasPermission(session.role, Permission.RECEIVE_ORDER);
   const canReadLots = hasPermission(session.role, Permission.READ_BATCH);
+  const canReadSupplier = hasPermission(session.role, Permission.READ_SUPPLIER);
   const receiptPage = parseAsTablePage.parseServerSide(
     (await searchParams).recepciones
   );
@@ -85,7 +87,10 @@ export default async function PurchaseOrderDetailPage({
         </header>
         <section className="grid min-w-0 gap-3 break-words sm:grid-cols-2">
           <p>
-            <strong>Proveedor:</strong> {order.supplierName ?? "No disponible"}
+            <strong>Proveedor:</strong>{" "}
+            {canReadSupplier && order.supplierName ? (
+              <SupplierLink supplierId={order.supplierId} name={order.supplierName} />
+            ) : order.supplierName ?? "No disponible"}
           </p>
           <p>
             <strong>Almacén:</strong> {order.warehouseName ?? "No disponible"}

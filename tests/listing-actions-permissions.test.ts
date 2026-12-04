@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
+import { renderToStaticMarkup } from "react-dom/server";
+
 import { UserRole } from "@/core/constants";
 import { Permission } from "@/lib/rbac/permissions";
 import { hasAnyPermission, hasPermission } from "@/lib/rbac/roles";
@@ -90,6 +92,23 @@ test("product detail tables keep selection available when row writes are disallo
       assert.equal(columns.some(({ id }) => id === "actions"), role === UserRole.MANAGER);
     }
   }
+});
+
+test("linked suppliers open the associated record for a read-only product viewer", () => {
+  const columns = getProductSuppliersTableColumns({
+    setRowAction: () => {},
+    canUpdate: false,
+    canDelete: false,
+  });
+  const cell = columns.find(({ id }) => id === "supplierName")?.cell;
+  assert.ok(typeof cell === "function");
+
+  const supplierId = "20b80daa-f7ac-4af9-82c1-b6577ac19603";
+  const render = (supplierName: string | null) => renderToStaticMarkup(
+    cell({ row: { original: { supplierId, supplierName } } } as never)
+  );
+  assert.match(render("Proveedor compartido"), new RegExp(`href="/dashboard/proveedores/${supplierId}"`));
+  assert.equal(render(null), "—");
 });
 
 test("a single write permission is sufficient to show a row menu", () => {

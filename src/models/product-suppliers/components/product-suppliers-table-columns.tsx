@@ -10,6 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { formatDate } from "@/lib/format";
 import { formatSolesFromCents } from "@/lib/money";
 import { ProductSuppliersService } from "@/models/product-suppliers/mvc/service";
+import { SupplierLink } from "@/models/suppliers/components/supplier-link";
 import type { DataTableRowAction } from "@/types/data-table";
 
 type ProductSuppliers = Awaited<
@@ -62,9 +63,10 @@ export function getProductSuppliersTableColumns({
       header: ({ column }) => (
         <DataTableColumnHeader column={column} label="Proveedor" />
       ),
-      cell: ({ row }) => (
-        <span className="font-medium">{row.getValue("supplierName")}</span>
-      ),
+      cell: ({ row }) =>
+        row.original.supplierName ? (
+          <SupplierLink supplierId={row.original.supplierId} name={row.original.supplierName} />
+        ) : "—",
       meta: {
         label: "Proveedor",
         placeholder: "Buscar proveedor...",
