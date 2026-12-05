@@ -222,7 +222,7 @@ test("each listing gates toolbar, row and selection writes while retaining expor
     assert.match(
       columns,
       new RegExp(
-        `<IfAllowed\\s+anyOf=\\{\\[Permission\\.${updatePermission.toUpperCase()},\\s*Permission\\.${deletePermission.toUpperCase()}\\]\\}\\s*>\\s*<DropdownMenu>`
+        `<IfAllowed\\s+anyOf=\\{\\[Permission\\.${updatePermission.toUpperCase()},\\s*Permission\\.${deletePermission.toUpperCase()}\\]\\}\\s*>\\s*<DropdownMenu(?=[\\s>])`
       )
     );
   }
