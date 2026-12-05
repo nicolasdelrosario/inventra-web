@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Routes } from "@/core/routes";
 import { Permission } from "@/lib/rbac/permissions";
+import { workspaceFetch } from "@/lib/workspace-session";
 import { useRBACContext } from "@/models/auth/components/rbac-context";
 
 const unreadAlertsKey = ["inventory-alerts", "unread-count"];
@@ -34,7 +35,7 @@ export function NotificationLink() {
     enabled: canView,
     staleTime: 0,
     queryFn: async ({ signal }): Promise<{ count: number }> => {
-      const response = await fetch("/api/v1/inventory-alerts/unread-count", { signal });
+      const response = await workspaceFetch("/api/v1/inventory-alerts/unread-count", { signal });
       if (!response.ok) throw new Error("No se pudo consultar el contador de alertas");
       return response.json();
     },

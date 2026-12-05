@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Routes } from "@/core/routes";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { api } from "@/lib/eden";
+import { announceSessionChange } from "@/lib/workspace-session";
 import {
   CreateCompanySchema,
   UpdateCompanySchema,
@@ -35,6 +36,7 @@ export function useCreateCompany() {
         );
 
       queryClient.clear();
+      announceSessionChange();
       router.push(Routes.dashboard.path);
     },
   });

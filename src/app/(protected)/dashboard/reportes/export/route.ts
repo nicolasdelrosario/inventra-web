@@ -4,6 +4,7 @@ import { getSession } from "@/lib/dal";
 import { buildCSV } from "@/lib/export";
 import { Permission } from "@/lib/rbac/permissions";
 import { hasPermission } from "@/lib/rbac/roles";
+import { WORKSPACE_CHANGED_MESSAGE } from "@/lib/workspace-session";
 import { reportColumns } from "@/models/reports/columns";
 import {
   getReportRows,
@@ -15,6 +16,9 @@ export async function GET(request: NextRequest) {
   const session = await getSession();
   if (!session?.companyId)
     return NextResponse.json({ message: "No autenticado" }, { status: 401 });
+  const expectedCompany = request.nextUrl.searchParams.get("workspaceCompanyId");
+  if (expectedCompany !== null && expectedCompany !== session.companyId)
+    return NextResponse.json({ message: WORKSPACE_CHANGED_MESSAGE }, { status: 409 });
   if (
     !session.role ||
     !hasPermission(session.role, Permission.VIEW_REPORTS) ||

@@ -7,6 +7,7 @@ import { createQuery } from "react-query-kit";
 import { Routes } from "@/core/routes";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { api } from "@/lib/eden";
+import { announceSessionChange } from "@/lib/workspace-session";
 import { LoginSchema } from "@/models/auth/schemas";
 
 export const useAuth = createQuery({
@@ -37,6 +38,7 @@ export function useLogin(returnTo?: string) {
       return res.data;
     },
     onSuccess: async (data) => {
+      announceSessionChange();
       await queryClient.invalidateQueries({
         queryKey: ["auth"],
       });
@@ -65,6 +67,7 @@ export function useLogout() {
     },
     onSuccess: () => {
       queryClient.clear();
+      announceSessionChange();
       window.location.replace(Routes.login.path);
     },
   });
@@ -90,6 +93,7 @@ export function useSwitchCompany() {
     },
     onSuccess: () => {
       queryClient.clear();
+      announceSessionChange();
       window.location.replace(Routes.dashboard.path);
     },
   });

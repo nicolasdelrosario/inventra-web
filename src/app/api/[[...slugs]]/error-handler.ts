@@ -1,6 +1,7 @@
 import type { ErrorHandler } from "elysia";
 
 import { ConflictError, RateLimitError, ServiceError } from "@/core/errors";
+import { WORKSPACE_CHANGED, WORKSPACE_HEADER } from "@/lib/workspace-session";
 
 export const errorHandler = (ctx: Parameters<ErrorHandler>[0]) => {
   if (ctx.error instanceof RateLimitError) {
@@ -10,6 +11,7 @@ export const errorHandler = (ctx: Parameters<ErrorHandler>[0]) => {
 
   if (ctx.error instanceof ConflictError) {
     const { message, code } = ctx.error;
+    if (code === WORKSPACE_CHANGED) ctx.set.headers[WORKSPACE_HEADER] = code;
     return ctx.status(409, code ? { message, code } : { message });
   }
 

@@ -1,8 +1,15 @@
 import { Elysia } from "elysia";
 
+import { ConflictError } from "@/core/errors";
 import { Session } from "@/core/session";
 import { Permission } from "@/lib/rbac/permissions";
 import { hasPermission } from "@/lib/rbac/roles";
+import {
+  WORKSPACE_CHANGED,
+  WORKSPACE_CHANGED_MESSAGE,
+  WORKSPACE_HEADER,
+  workspaceSessionKey,
+} from "@/lib/workspace-session";
 import { resolveSession } from "@/server/auth/session";
 import { jwtPlugin } from "@/server/plugins/jwt";
 
@@ -12,15 +19,18 @@ export const authPlugin = new Elysia({ name: "auth-plugin" })
     { as: "scoped" },
     async ({
       jwt,
+      request,
       cookie: { session: sessionCookie },
     }): Promise<{ session: Session | null }> => {
       const token = sessionCookie?.value;
-      if (typeof token !== "string") return { session: null };
+      const payload = typeof token === "string" ? await jwt.verify(token) : null;
+      const session = payload ? await resolveSession(payload) : null;
+      const expected = request.headers.get(WORKSPACE_HEADER);
+      if (expected !== null && expected !== workspaceSessionKey(session)) {
+        throw new ConflictError(WORKSPACE_CHANGED_MESSAGE, WORKSPACE_CHANGED);
+      }
 
-      const payload = await jwt.verify(token);
-      if (!payload) return { session: null };
-
-      return { session: await resolveSession(payload) };
+      return { session };
     }
   )
   .macro({

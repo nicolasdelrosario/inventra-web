@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { downloadBlob } from "@/lib/download";
+import { workspaceFetch } from "@/lib/workspace-session";
 import { useRBACContext } from "@/models/auth/components/rbac-context";
 
 export type AttachmentEntityType = "product" | "supplier" | "movement" | "purchaseOrder";
@@ -45,7 +46,7 @@ function AttachmentList({ entityType, entityId, companyId, userId }: EntityAttac
     queryKey: ["attachments", companyId, userId, entityType, entityId],
     queryFn: async ({ signal }): Promise<AttachmentMetadata[]> => {
       const query = new URLSearchParams({ entityType, entityId });
-      const response = await fetch(`/api/v1/attachments?${query}`, { signal });
+      const response = await workspaceFetch(`/api/v1/attachments?${query}`, { signal });
       if (!response.ok) throw new Error("No se pudieron cargar los adjuntos.");
       return response.json();
     },
@@ -55,7 +56,7 @@ function AttachmentList({ entityType, entityId, companyId, userId }: EntityAttac
   });
   const download = useMutation({
     mutationFn: async ({ id, fileName }: AttachmentMetadata) => {
-      const response = await fetch(`/api/v1/attachments/${encodeURIComponent(id)}/download`);
+      const response = await workspaceFetch(`/api/v1/attachments/${encodeURIComponent(id)}/download`);
       if (!response.ok) throw new Error("No se pudo descargar el adjunto.");
       downloadBlob(await response.blob(), fileName);
     },

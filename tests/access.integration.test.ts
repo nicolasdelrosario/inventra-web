@@ -690,6 +690,27 @@ test(
         country: "PE",
       }).returning();
       assert.ok(otherCompany);
+      const staleWorkspace = await request("/companies/my-company", {
+        method: "PATCH",
+        headers: {
+          cookie: adminCookie,
+          "content-type": "application/json",
+          "x-inventra-workspace": `${admin.id}:${otherCompany.id}:${UserRole.ADMIN}`,
+        },
+        body: JSON.stringify({ name: "Edición desde otra empresa" }),
+      });
+      assert.equal(staleWorkspace.status, 409);
+      assert.equal(staleWorkspace.headers.get("x-inventra-workspace"), "WORKSPACE_CHANGED");
+      assert.equal((await staleWorkspace.json()).code, "WORKSPACE_CHANGED");
+      const scopedCompany = await request("/companies/my-company", {
+        headers: {
+          cookie: adminCookie,
+          "x-inventra-workspace": `${admin.id}:${company.id}:${UserRole.ADMIN}`,
+        },
+      });
+      assert.equal(scopedCompany.status, 200);
+      assert.equal((await scopedCompany.json()).name, company.name);
+
       await db.insert(memberships).values({
         userId: viewer.id,
         companyId: otherCompany.id,

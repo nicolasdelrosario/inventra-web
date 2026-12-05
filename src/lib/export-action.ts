@@ -10,6 +10,7 @@ import {
   projectExportRow,
 } from "@/lib/export";
 import { Permission } from "@/lib/rbac/permissions";
+import { WORKSPACE_CHANGED_MESSAGE, workspaceSessionKey } from "@/lib/workspace-session";
 import { CategoriesService } from "@/models/categories/mvc/service";
 import { categoriesSearchParamsCache } from "@/models/categories/schemas";
 import { KardexService } from "@/models/kardex/mvc/service";
@@ -185,7 +186,8 @@ const exports = {
 export async function getAllExportRows(
   resource: ExportResource,
   query: string,
-  scopeId?: string
+  scopeId?: string,
+  expectedWorkspace?: string
 ): Promise<{
   rows: Record<string, unknown>[];
   truncated: boolean;
@@ -206,6 +208,9 @@ export async function getAllExportRows(
     throw new Error("Falta el identificador del listado");
   const config = exports[resource];
   const session = await verifySession(config.permission);
+  if (expectedWorkspace !== undefined && expectedWorkspace !== workspaceSessionKey(session)) {
+    throw new Error(WORKSPACE_CHANGED_MESSAGE);
+  }
   if (resource === "options" || resource === "variants") {
     await verifySession(Permission.READ_PRODUCT);
     await verifySession(Permission.READ_VARIANT);

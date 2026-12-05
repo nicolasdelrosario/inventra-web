@@ -40,3 +40,17 @@ El sistema MUST aplicar estas garantías a los callers de servicios de dominio q
 #### Scenario: Caller de servicio omite el tenant
 - **WHEN** una ruta de dominio ejecuta una operación con referencias multiempresa
 - **THEN** el servicio valida tenant y relaciones usando el contexto de empresa autenticado, incluso si el cliente omite o manipula campos de empresa
+
+### Requirement: Comprobar el contexto del espacio abierto
+
+Las operaciones de la interfaz que envían el contexto de una vista protegida MUST compararlo con la sesión resuelta en el servidor. El contexto de la vista SHALL servir para detectar solicitudes desactualizadas y los permisos SHALL derivarse de la sesión.
+
+#### Scenario: Operación de una pestaña desactualizada
+
+- **WHEN** una solicitud operativa o de exportación indica un contexto distinto del de la sesión compartida
+- **THEN** el servidor MUST rechazarla antes de leer o modificar datos para esa operación
+
+#### Scenario: Solicitud en contexto actual
+
+- **WHEN** el contexto de la vista coincide con la sesión
+- **THEN** el servidor SHALL aplicar los permisos y el aislamiento de empresa vigentes

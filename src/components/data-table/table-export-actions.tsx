@@ -19,6 +19,7 @@ import {
   exportTableToCSV,
 } from "@/lib/export";
 import { getAllExportRows } from "@/lib/export-action";
+import { readWorkspaceSessionKey } from "@/lib/workspace-session";
 
 export function TableExportActions<TData>({
   table,
@@ -51,7 +52,12 @@ export function TableExportActions<TData>({
           if (!tableKeys.has(key)) search.delete(key);
         }
       }
-      const result = await getAllExportRows(resource, search.toString(), scopeId);
+      const result = await getAllExportRows(
+        resource,
+        search.toString(),
+        scopeId,
+        readWorkspaceSessionKey()
+      );
       const suffix = result.truncated ? `-truncados-a-${result.limit}` : "";
       downloadCSV(
         `${filename}-resultados${suffix}`,

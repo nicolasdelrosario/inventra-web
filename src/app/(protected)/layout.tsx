@@ -3,6 +3,8 @@ import { SidebarApp } from "@/app/(protected)/dashboard/components/layout/sideba
 import { RBACProvider } from "@/components/providers/rbac-provider";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { verifySession } from "@/lib/dal";
+import { workspaceSessionKey } from "@/lib/workspace-session";
+import { WorkspaceSessionNotice } from "@/models/auth/components/workspace-session-notice";
 import { AuthService } from "@/models/auth/mvc/service";
 import { MembershipsService } from "@/models/memberships/mvc/service";
 
@@ -12,6 +14,7 @@ type Props = {
 
 export default async function DashboardLayout({ children }: Props) {
   const session = await verifySession();
+  const workspace = workspaceSessionKey(session);
 
   const [member, companies] = await Promise.all([
     MembershipsService.getById(session.companyId, session.userId),
@@ -19,12 +22,16 @@ export default async function DashboardLayout({ children }: Props) {
   ]);
 
   return (
-    <RBACProvider session={session}>
+    <RBACProvider key={workspace} session={session}>
       <SidebarProvider>
         <SidebarApp member={member} canSwitchCompany={companies.length > 1} />
         <SidebarInset>
-          <div className="relative flex min-h-0 flex-1 flex-col">
+          <div
+            className="relative flex min-h-0 flex-1 flex-col"
+            data-workspace-session={workspace}
+          >
             <AppHeader />
+            {workspace && <WorkspaceSessionNotice expected={workspace} />}
             {session.isDemo && (
               <div
                 role="status"

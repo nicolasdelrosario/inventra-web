@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Routes } from "@/core/routes";
 import { getApiErrorMessage } from "@/lib/api-error";
+import { announceSessionChange } from "@/lib/workspace-session";
 
 const unavailable = "No se pudo iniciar la demo. Inténtalo de nuevo.";
 
@@ -19,6 +20,7 @@ export function StartDemoButton() {
       method: "POST",
     }).catch(() => null);
     if (response?.ok) {
+      announceSessionChange();
       window.location.replace(Routes.dashboard.path);
       return;
     }

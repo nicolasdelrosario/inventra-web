@@ -115,6 +115,8 @@ export default async function ReportsPage({ searchParams }: Props) {
       Boolean(entry[1])
     )
   ).toString();
+  const downloadQuery = new URLSearchParams(exportQuery);
+  downloadQuery.set("workspaceCompanyId", session.companyId);
   const pageHref = (target: number) => {
     const query = new URLSearchParams(exportQuery);
     if (target > 1) query.set("page", String(target));
@@ -206,7 +208,9 @@ export default async function ReportsPage({ searchParams }: Props) {
               {hasPermission(session.role, Permission.EXPORT_REPORTS) && (
                 <div className="grid min-w-0 justify-items-start gap-1 sm:justify-items-end">
                   <Button asChild size="sm" variant="outline">
-                    <a href={Routes.reports.path + "/export?" + exportQuery} aria-describedby="report-export-scope" download>Exportar CSV</a>
+                    <a href={`${Routes.reports.path}/export?${downloadQuery}`} aria-describedby="report-export-scope" download>
+                      Exportar CSV
+                    </a>
                   </Button>
                   <p id="report-export-scope" className="text-xs text-muted-foreground">
                     Desde la primera fila, hasta {quantities.format(EXPORT_ROW_LIMIT)} resultados filtrados.

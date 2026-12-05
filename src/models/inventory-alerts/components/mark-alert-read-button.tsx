@@ -6,6 +6,11 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Permission } from "@/lib/rbac/permissions";
+import {
+  WORKSPACE_CHANGED,
+  WORKSPACE_HEADER,
+  workspaceFetch,
+} from "@/lib/workspace-session";
 import { useRBACContext } from "@/models/auth/components/rbac-context";
 
 type Props = { alert?: { id: string; lastTriggeredAt: string; contextId: string } };
@@ -23,13 +28,14 @@ export function MarkAlertReadButton({ alert }: Props) {
       setError(null);
       try {
         const action = alert ? `${alert.id}/read` : "read-all";
-        const response = await fetch(`/api/v1/inventory-alerts/${action}`, {
+        const response = await workspaceFetch(`/api/v1/inventory-alerts/${action}`, {
           method: "POST",
           ...(alert && {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ expectedLastTriggeredAt: alert.lastTriggeredAt }),
           }),
         });
+        if (response.headers.get(WORKSPACE_HEADER) === WORKSPACE_CHANGED) return;
         if (alert && response.status === 409) {
           toast("La alerta cambió. Revisa las notificaciones actualizadas.");
           startTransition(() => router.refresh());
