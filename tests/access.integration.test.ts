@@ -605,7 +605,8 @@ test(
       assert.equal(JSON.stringify(loginBody).includes(passwordHash), false);
       {
         const { eq } = await import("drizzle-orm");
-        const { kardex, lots, products, productVariants, warehouses } = await import("../src/server/db/schema");
+        const { kardex, lots, movementRequests, products, productVariants, warehouses } = await import("../src/server/db/schema");
+        const { createMovementRequestSchema } = await import("../src/models/movements/schemas");
         const [product] = await db.insert(products).values({
           companyId: company.id, name: `Transfer test ${marker}`, sku: `transfer-${marker}`,
           hasLots: true,
@@ -635,9 +636,20 @@ test(
           items: sourceLots.map(({ id }) => ({ ...position, lotId: id, quantity: 4 })),
           idempotencyKey: randomUUID(),
         };
+        const alternateCase = {
+          ...entry,
+          warehouseDestinationId: source.id.toUpperCase(),
+          items: entry.items.map((item) => ({
+            ...item,
+            productId: item.productId.toUpperCase(),
+            variantId: item.variantId.toUpperCase(),
+            lotId: item.lotId.toUpperCase(),
+          })),
+          idempotencyKey: entry.idempotencyKey.toUpperCase(),
+        };
         const [initial, repeatedEntry] = await Promise.all([
           post("/movements", entry),
-          post("/movements", entry),
+          post("/movements", alternateCase),
         ]);
         assert.equal(initial.status, 201);
         assert.equal(repeatedEntry.status, 201);
@@ -646,6 +658,14 @@ test(
         const changedEntry = await post("/movements", { ...entry, notes: "Datos distintos" });
         assert.equal(changedEntry.status, 409);
         assert.equal((await changedEntry.json()).code, "MOVEMENT_KEY_REUSED");
+        const { idempotencyKey: legacyKey, ...legacyData } = createMovementRequestSchema.parse(alternateCase);
+        assert.ok(legacyKey);
+        await db.update(movementRequests)
+          .set({ payloadHash: createHash("sha256").update(JSON.stringify(legacyData)).digest("hex") })
+          .where(eq(movementRequests.idempotencyKey, legacyKey));
+        const legacyReplay = await post("/movements", alternateCase);
+        assert.equal(legacyReplay.status, 201);
+        assert.deepEqual(await legacyReplay.json(), initialMovement);
         const viewer = roleCookies.get(UserRole.VIEWER);
         const clerk = roleCookies.get(UserRole.CLERK);
         assert.ok(viewer && clerk);

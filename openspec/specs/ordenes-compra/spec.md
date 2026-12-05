@@ -67,6 +67,16 @@ El sistema SHALL acumular recepciones por partida sin permitir que la cantidad r
 - **WHEN** se presenta una clave de idempotencia ya registrada con otra orden, partidas o cantidades diferentes
 - **THEN** el sistema SHALL devolver `409` con código `PURCHASE_RECEIPT_KEY_REUSED` sin modificar la recepción ni el inventario
 
+#### Scenario: Fracciones de recepción con distintas escrituras de un UUID
+
+- **WHEN** dos fracciones indican la misma partida mediante UUID en mayúsculas y en minúsculas
+- **THEN** el servidor sumará ambas cantidades para verificar el pendiente y registrará el total en esa partida si cabe
+
+#### Scenario: Reintentar una recepción con otra escritura de los UUID
+
+- **WHEN** una recepción confirmada se reenvía con la misma clave y los mismos datos, y solo varía la escritura de los UUID de la orden, las partidas o los lotes
+- **THEN** el servidor devolverá la recepción guardada y el mismo movimiento sin duplicar cantidades
+
 ### Requirement: Autorización de órdenes de compra
 El sistema SHALL autorizar las acciones en servidor con los permisos existentes: `READ_ORDER` para consultar, `CREATE_ORDER` para crear, `UPDATE_ORDER` para editar borradores, `APPROVE_ORDER` para enviar, `RECEIVE_ORDER` para recibir y `DELETE_ORDER` para cancelar borradores.
 

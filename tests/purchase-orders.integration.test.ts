@@ -380,10 +380,14 @@ test(
           { purchaseOrderItemId: sameOrder.id, quantity: 3, lotId: lot.id },
         ],
       };
+      const alternateCase = {
+        ...samePayload,
+        items: [{ purchaseOrderItemId: sameOrder.id.toUpperCase(), quantity: 3, lotId: lot.id.toUpperCase() }],
+      };
       const retries = await Promise.all([
         PurchaseOrdersService.receive(
-          sameOrderId,
-          samePayload,
+          sameOrderId.toUpperCase(),
+          alternateCase,
           company.id,
           user.id
         ),
@@ -442,7 +446,8 @@ test(
           {
             idempotencyKey: `over-receipt-${marker}`,
             items: [
-              { purchaseOrderItemId: sameOrder.id, quantity: 3, lotId: lot.id },
+              { purchaseOrderItemId: sameOrder.id, quantity: 1, lotId: lot.id },
+              { purchaseOrderItemId: sameOrder.id.toUpperCase(), quantity: 2, lotId: lot.id.toUpperCase() },
             ],
           },
           company.id,
@@ -550,8 +555,10 @@ test(
       const lotIds = [lot.id, secondLot.id];
       const completion = {
         idempotencyKey: `complete-${marker}`,
-        items: lotIds.map((lotId) => ({
-          purchaseOrderItemId: sameOrder.id, quantity: 1, lotId,
+        items: lotIds.map((lotId, index) => ({
+          purchaseOrderItemId: index === 0 ? sameOrder.id : sameOrder.id.toUpperCase(),
+          quantity: 1,
+          lotId,
         })),
       };
       const completedReceipt = await PurchaseOrdersService.receive(sameOrderId, completion, companyId, userId);

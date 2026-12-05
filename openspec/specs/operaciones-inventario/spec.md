@@ -454,6 +454,11 @@ Una entrada, una transferencia o una recepción SHALL respetar el saldo máximo 
 - **WHEN** el saldo de la posición admite la cantidad pero el lote seleccionado la rechaza por su límite
 - **THEN** el servidor SHALL devolver `409`, identificar el lote y conservar los datos de la operación
 
+#### Scenario: Partidas de la misma variante con UUID de distinta escritura
+
+- **WHEN** varias partidas de una misma posición escriben sus UUID con distintas combinaciones de mayúsculas y minúsculas
+- **THEN** el servidor sumará todas sus cantidades para verificar la capacidad del destino y devolverá el mismo conflicto de capacidad si se supera
+
 ### Requirement: Consulta de partidas del movimiento
 
 El detalle de un movimiento SHALL ofrecer filtros de producto y lote con opciones de las partidas del movimiento completo. Los nombres y números SHALL incluir el SKU correspondiente cuando esté disponible para facilitar la identificación. El orden por producto y lote SHALL usar los nombres y números que muestra la tabla. La tabla SHALL distinguir un costo unitario cero de un costo ausente.
@@ -545,6 +550,11 @@ El registro general de movimientos SHALL aceptar una clave de reintento opcional
 
 - **WHEN** un cliente autorizado envía un registro válido sin clave
 - **THEN** la API SHALL procesar la solicitud según las validaciones vigentes.
+
+#### Scenario: Repetir un movimiento con otra escritura de los UUID
+
+- **WHEN** se repite con la misma clave un movimiento cuya huella se calculó con UUID normalizados y el único cambio en las referencias es su escritura en mayúsculas o minúsculas
+- **THEN** el servidor devolverá el movimiento original sin repetir efectos. Los registros de huellas anteriores seguirán admitiendo el reenvío de su solicitud original
 
 ### Requirement: Identificación de variantes en Control de stock
 

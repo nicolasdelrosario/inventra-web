@@ -539,7 +539,7 @@ export abstract class PurchaseOrdersService {
         notes: `Recepción de orden ${order.number}`,
         warehouseDestinationId: order.warehouseId,
         items: data.items.map((requested) => {
-          const line = orderItems.get(requested.purchaseOrderItemId)!;
+          const line = orderItems.get(requested.purchaseOrderItemId.toLowerCase())!;
           if (!line.variantId)
             throw new ServiceError("Producto o variante no encontrado");
           return {
@@ -635,7 +635,7 @@ export abstract class PurchaseOrdersService {
       .from(purchaseOrderReceiptItems)
       .where(eq(purchaseOrderReceiptItems.receiptId, receipt.id));
     const same =
-      receipt.purchaseOrderId === id &&
+      receipt.purchaseOrderId === id.toLowerCase() &&
       sameReceiptItems(
         lines,
         data.items.map((item) => ({ ...item, lotId: item.lotId ?? null }))

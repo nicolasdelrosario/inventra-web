@@ -9,9 +9,10 @@ export function getReceiptQuantitiesByItem(
 ) {
   const quantities = new Map<string, number>();
   for (const item of items) {
+    const itemId = item.purchaseOrderItemId.toLowerCase();
     quantities.set(
-      item.purchaseOrderItemId,
-      (quantities.get(item.purchaseOrderItemId) ?? 0) + item.quantity
+      itemId,
+      (quantities.get(itemId) ?? 0) + item.quantity
     );
   }
   return quantities;
@@ -24,9 +25,9 @@ export function sameReceiptItems(
   if (saved.length !== requested.length) return false;
   const key = (item: ReceiptItem) =>
     JSON.stringify([
-      item.purchaseOrderItemId,
+      item.purchaseOrderItemId.toLowerCase(),
       item.quantity,
-      item.lotId ?? null,
+      item.lotId?.toLowerCase() ?? null,
     ]);
   const savedKeys = saved.map(key).sort();
   const requestedKeys = requested.map(key).sort();

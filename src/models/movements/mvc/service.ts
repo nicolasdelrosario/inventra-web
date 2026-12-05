@@ -54,6 +54,25 @@ const warehouseOrigin = alias(warehouses, "warehouse_origin");
 const warehouseDestination = alias(warehouses, "warehouse_destination");
 const responsibleMembership = alias(memberships, "responsible_membership");
 
+function normalizeMovementReferences(data: CreateMovementSchema): CreateMovementSchema {
+  return {
+    ...data,
+    warehouseOriginId: data.warehouseOriginId?.toLowerCase() ?? data.warehouseOriginId,
+    warehouseDestinationId: data.warehouseDestinationId?.toLowerCase() ?? data.warehouseDestinationId,
+    responsibleUserId: data.responsibleUserId?.toLowerCase() ?? data.responsibleUserId,
+    items: data.items.map((item) => ({
+      ...item,
+      productId: item.productId.toLowerCase(),
+      variantId: item.variantId.toLowerCase(),
+      lotId: item.lotId?.toLowerCase() ?? item.lotId,
+    })),
+  };
+}
+
+function hashMovementPayload(data: CreateMovementSchema) {
+  return createHash("sha256").update(JSON.stringify(data)).digest("hex");
+}
+
 export class MovementLotUnavailableError extends ServiceError {
   constructor() {
     super("Lote no encontrado");
@@ -296,12 +315,13 @@ export abstract class MovementsService {
     companyId: string,
     userId: string
   ) {
-    const { idempotencyKey, ...data } = input;
-    if (!idempotencyKey) {
+    const { idempotencyKey: requestKey, ...data } = input;
+    if (!requestKey) {
       return db.transaction((tx) => this.createInTransaction(tx, data, companyId, userId));
     }
 
-    const payloadHash = createHash("sha256").update(JSON.stringify(data)).digest("hex");
+    const idempotencyKey = requestKey.toLowerCase();
+    const payloadHash = hashMovementPayload(normalizeMovementReferences(data));
     const lockKey = `movement-request:${companyId}:${userId}:${idempotencyKey}`;
     return db.transaction(async (tx) => {
       await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`);
@@ -318,7 +338,8 @@ export abstract class MovementsService {
           eq(movementRequests.idempotencyKey, idempotencyKey)
         ));
       if (existing) {
-        if (existing.payloadHash !== payloadHash) {
+        // Older requests hashed the original UUID spelling.
+        if (existing.payloadHash !== payloadHash && existing.payloadHash !== hashMovementPayload(data)) {
           throw new ConflictError(
             "Esta solicitud ya se usó para registrar un movimiento con otros datos.",
             "MOVEMENT_KEY_REUSED"
@@ -356,7 +377,7 @@ export abstract class MovementsService {
         result.error.issues[0]?.message ?? "Movimiento inválido."
       );
     }
-    const data = result.data;
+    const data = normalizeMovementReferences(result.data);
     const requireActiveCatalog = data.type === MovementType.ENTRY &&
       data.reason !== MovementReason.ADJUSTMENT && !allowInactiveInbound;
 

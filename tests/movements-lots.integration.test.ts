@@ -292,7 +292,7 @@ test("movement lot allocation is FEFO/FIFO, atomic on shortage, transferable and
       const preferred = await addLot(`${type}-first`, 2, expirationOnDayOffset(0), new Date(now), mixedVariant.id);
       const fallback = await addLot(`${type}-second`, 3, expirationOnDayOffset(1), new Date(now), mixedVariant.id);
       const automatic = { productId: product.id, variantId: mixedVariant.id, quantity: 3 };
-      const explicit = { ...automatic, lotId: preferred.id, quantity: 2 };
+      const explicit = { ...automatic, lotId: preferred.id.toUpperCase(), quantity: 2 };
       const moving = type === MovementType.TRANSFER;
       const mixed = await MovementsService.create({
         type,
@@ -673,7 +673,11 @@ test("movement lot allocation is FEFO/FIFO, atomic on shortage, transferable and
       }, company.id);
       const entry = (quantities: number[], warehouseId = destination.id, lotId = destinationLot.id) => MovementsService.create({
         type: MovementType.ENTRY, reason: MovementReason.PURCHASE, warehouseDestinationId: warehouseId,
-        items: quantities.map(quantity => ({ ...position, lotId, quantity, unitCostCents: 1 })),
+        items: quantities.map((quantity, index) => ({
+          productId: index === 0 ? position.productId : position.productId.toUpperCase(),
+          variantId: index === 0 ? position.variantId : position.variantId.toUpperCase(),
+          lotId, quantity, unitCostCents: 1,
+        })),
       }, company.id, user.id);
       await entry([maximum - 1]);
       const balances = async () => (await client.query(`select
