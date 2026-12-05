@@ -169,7 +169,7 @@ El servidor SHALL exigir un proveedor activo de la empresa al crear, editar o en
 - **THEN** la orden SHALL conservar el proveedor y admitir recepciones según su estado y cantidades pendientes.
 
 ### Requirement: Historial de recepciones en el detalle de la orden
-El detalle SHALL mostrar las recepciones confirmadas de la orden y empresa activas, de la más reciente a la más antigua, con fecha y cantidades por partida. Si el usuario tiene permiso de lectura de lotes, SHALL mostrar el lote registrado de cada partida. Si tiene permiso de lectura de movimientos, SHALL ofrecer un enlace al movimiento de inventario de la recepción.
+El detalle SHALL mostrar las recepciones confirmadas de la orden y empresa activas, de la más reciente a la más antigua, con fecha y cantidades por partida. SHALL mostrar el lote registrado con permiso de lectura de lotes y enlazar el movimiento de inventario de la recepción con permiso de lectura de movimientos. El estado, el saldo por partida, los lotes elegibles y la página del historial SHALL corresponder a la misma vista de los datos.
 
 #### Scenario: Consultar varias entregas de una orden
 - **WHEN** una persona abre una orden con más de una recepción confirmada
@@ -182,6 +182,10 @@ El detalle SHALL mostrar las recepciones confirmadas de la orden y empresa activ
 #### Scenario: Confirmar el resultado de un reintento
 - **WHEN** se confirma el reintento de una recepción que ya se registró
 - **THEN** el historial SHALL mostrar una sola entrada para esa recepción
+
+#### Scenario: Registrar una entrega mientras otra persona abre el detalle
+- **WHEN** se confirma una recepción entre las consultas que cargan el detalle de esa orden
+- **THEN** el detalle SHALL presentar un saldo, unas opciones de lote y un historial compatibles entre sí. La siguiente carga SHALL incorporar la entrega confirmada y su efecto en las partidas de la orden.
 
 ### Requirement: Consulta y alta separadas en órdenes de compra
 El listado SHALL mostrar las órdenes de la empresa activa con su número, proveedor, fecha de creación y estado. SHALL permitir buscar por número o proveedor, filtrar por estado y navegar por páginas desde las órdenes más recientes. La acción de crear SHALL abrir un formulario autorizado con proveedores y almacenes. El catálogo de variantes SHALL consultarse al abrir o usar el selector de partidas.

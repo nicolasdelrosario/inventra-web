@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import test from "node:test";
 
 import { and, eq, inArray } from "drizzle-orm";
+import type { PoolClient } from "pg";
 
 import { limaCalendarDate } from "../src/lib/lima-calendar";
 import { prepareTestSchema } from "./helpers/postgres-schema";
@@ -1129,6 +1130,61 @@ test(
         assert.equal(corrected.status, PurchaseOrderStatus.PARTIAL);
         assert.equal(corrected.items.find(({ id }) => id === valid.id)?.receivedQuantity, 1);
         assert.equal(corrected.items.find(({ id }) => id === historical.id)?.receivedQuantity, 0);
+      });
+
+      await context.test("order detail keeps balances, lot options and history together during a concurrent receipt", async () => {
+        const draft = await PurchaseOrdersService.create({
+          supplierId: replacement.id, warehouseId,
+          items: [{ productId, variantId, orderedQuantity: 2, unitCostCents: 500 }],
+        }, companyId, userId);
+        await PurchaseOrdersService.send(draft.id, companyId, draft.updatedAt.toISOString());
+        const [line] = (await PurchaseOrdersService.get(draft.id, companyId)).items;
+        assert.ok(line);
+        const receive = () => PurchaseOrdersService.receive(draft.id, {
+          idempotencyKey: randomUUID(),
+          items: [{ purchaseOrderItemId: line.id, quantity: 1, lotId: lot.id }],
+        }, companyId, userId);
+        const first = await receive();
+        const options = { ...historyOptions, canReceive: true, receiptPage: 1 };
+
+        let restoreQuery: (() => void) | undefined;
+        let lastReceiptId: string | undefined;
+        // Finish the order on a second connection after the detail reads its pending balance.
+        const completeBeforeLots = (connection: PoolClient) => {
+          const query = connection.query;
+          restoreQuery = () => { connection.query = query; };
+          connection.query = ((...args: unknown[]) => {
+            const [statement] = args;
+            const execute = () => Reflect.apply(query, connection, args);
+            if (!statement || typeof statement !== "object" || !("text" in statement) ||
+              typeof statement.text !== "string" || !statement.text.includes('from "lots" inner join "purchase_orders"')) {
+              return execute();
+            }
+            return receive().then(({ receipt }) => {
+              lastReceiptId = receipt.id;
+              return execute();
+            });
+          }) as typeof query;
+        };
+        db.$client.once("acquire", completeBeforeLots);
+        try {
+          const detail = await PurchaseOrdersService.getDetail(draft.id, companyId, options);
+          assert.ok(lastReceiptId, "A concurrent receipt must finish before lot options are read");
+          assert.equal(detail.order.status, PurchaseOrderStatus.PARTIAL);
+          assert.equal(detail.order.items[0]?.receivedQuantity, 1);
+          assert.ok(detail.lots.some(({ id }) => id === lot.id));
+          assert.deepEqual(detail.history?.receipts.map(({ id }) => id), [first.receipt.id]);
+        } finally {
+          db.$client.off("acquire", completeBeforeLots);
+          restoreQuery?.();
+        }
+
+        const latest = await PurchaseOrdersService.getDetail(draft.id, companyId, options);
+        assert.equal(latest.order.status, PurchaseOrderStatus.RECEIVED);
+        assert.equal(latest.order.items[0]?.receivedQuantity, 2);
+        assert.deepEqual(latest.lots, []);
+        assert.deepEqual(latest.history?.receipts.map(({ id }) => id), [lastReceiptId, first.receipt.id]);
+        await assert.rejects(PurchaseOrdersService.getDetail(draft.id, otherCompany.id, options), /Orden de compra no encontrada/);
       });
     } finally {
       await integrationDb?.$client.end();

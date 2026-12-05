@@ -35,43 +35,34 @@ export default async function PurchaseOrderDetailPage({
   params,
   searchParams,
 }: Props) {
-  const { id } = await params;
-  const session = await verifySession(Permission.READ_ORDER);
-  let order: Awaited<ReturnType<typeof PurchaseOrdersService.get>>;
-  try {
-    order = await PurchaseOrdersService.get(id, session.companyId);
-  } catch (error) {
+  const [{ id }, search, session] = await Promise.all([
+    params,
+    searchParams,
+    verifySession(Permission.READ_ORDER),
+  ]);
+  const canReceive = hasPermission(session.role, Permission.RECEIVE_ORDER);
+  const canReadLots = hasPermission(session.role, Permission.READ_BATCH);
+  const canReadMovements = hasPermission(session.role, Permission.READ_MOVEMENT);
+  const canReadSupplier = hasPermission(session.role, Permission.READ_SUPPLIER);
+  const receiptPage = parseAsTablePage.parseServerSide(search.recepciones);
+  const { order, lots, history } = await PurchaseOrdersService.getDetail(id, session.companyId, {
+    canReceive,
+    receiptPage,
+    includeLots: canReadLots,
+    includeMovements: canReadMovements,
+  }).catch((error: unknown) => {
     if (error instanceof ServiceError) notFound();
     throw error;
-  }
+  });
 
   const isDraft = order.status === PurchaseOrderStatus.DRAFT;
   const canEdit = isDraft && hasPermission(session.role, Permission.UPDATE_ORDER);
   const canSend = isDraft && hasPermission(session.role, Permission.APPROVE_ORDER);
   const canCancel = isDraft && hasPermission(session.role, Permission.DELETE_ORDER);
-  const canReceive = hasPermission(session.role, Permission.RECEIVE_ORDER);
-  const canReadLots = hasPermission(session.role, Permission.READ_BATCH);
-  const canReadMovements = hasPermission(session.role, Permission.READ_MOVEMENT);
-  const canReadSupplier = hasPermission(session.role, Permission.READ_SUPPLIER);
-  const search = await searchParams;
   const listSearch = purchaseOrdersSearchParamsCache.parse(search);
   const orderHref = purchaseOrdersHref(listSearch, `${Routes.purchaseOrders.path}/${order.id}`);
-  const receiptPage = parseAsTablePage.parseServerSide(search.recepciones);
   const receiptStorageKey = `inventra:receipt:${session.companyId}:${session.userId}:${id}`;
-  const [options, lots, history] = await Promise.all([
-    canEdit
-      ? PurchaseOrdersService.getFormOptions(session.companyId)
-      : Promise.resolve(null),
-    canReceive && [PurchaseOrderStatus.SENT, PurchaseOrderStatus.PARTIAL].includes(order.status)
-      ? PurchaseOrdersService.getLotsForOrder(id, session.companyId)
-      : Promise.resolve([]),
-    order.status === PurchaseOrderStatus.PARTIAL || order.status === PurchaseOrderStatus.RECEIVED
-      ? PurchaseOrdersService.getReceiptHistory(id, session.companyId, receiptPage, {
-          includeLots: canReadLots,
-          includeMovements: canReadMovements,
-        })
-      : Promise.resolve(null),
-  ]);
+  const options = canEdit ? await PurchaseOrdersService.getFormOptions(session.companyId) : null;
   const actionProps = {
     id: order.id,
     orderHref,

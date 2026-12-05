@@ -31,7 +31,7 @@ import {
   type UpdatePurchaseOrderSchema,
 } from "@/models/purchase-orders/schemas";
 import { InactiveWarehouseDestinationError } from "@/models/warehouses/destination-conflict";
-import { db } from "@/server/db";
+import { db, readSnapshot } from "@/server/db";
 import {
   lots,
   movements,
@@ -50,6 +50,7 @@ import { getUniqueViolationConstraint } from "@/server/db/utils";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type OrderCatalogReference = { productId: string; variantId: string | null };
+type ReceiptHistoryAccess = { includeLots: boolean; includeMovements: boolean };
 const RECEIPT_HISTORY_PAGE_SIZE = 20;
 const PURCHASE_ORDER_PAGE_SIZE = 20;
 // The revision must advance even when PostgreSQL timestamps round to the same JavaScript millisecond.
@@ -186,78 +187,99 @@ export abstract class PurchaseOrdersService {
   }
 
   static async get(id: string, companyId: string) {
-    return db.transaction(async (tx) => {
-      const [summary] = await tx
-        .select({
-          order: purchaseOrders,
-          supplierName: suppliers.name,
-          supplierActive: suppliers.isActive,
-          warehouseName: warehouses.name,
-          warehouseActive: warehouses.isActive,
-        })
-        .from(purchaseOrders)
-        .leftJoin(suppliers, and(
-          eq(suppliers.id, purchaseOrders.supplierId),
-          eq(suppliers.companyId, companyId)
-        ))
-        .leftJoin(warehouses, and(
-          eq(warehouses.id, purchaseOrders.warehouseId),
-          eq(warehouses.companyId, companyId)
-        ))
-        .where(and(eq(purchaseOrders.id, id), eq(purchaseOrders.companyId, companyId)));
-      if (!summary) throw new ServiceError("Orden de compra no encontrada");
+    return readSnapshot((tx) => this.getOrder(tx, id, companyId));
+  }
 
-      const items = await tx
-        .select({
-          id: purchaseOrderItems.id,
-          companyId: purchaseOrderItems.companyId,
-          purchaseOrderId: purchaseOrderItems.purchaseOrderId,
-          productId: purchaseOrderItems.productId,
-          variantId: purchaseOrderItems.variantId,
-          orderedQuantity: purchaseOrderItems.orderedQuantity,
-          receivedQuantity: purchaseOrderItems.receivedQuantity,
-          unitCostCents: purchaseOrderItems.unitCostCents,
-          productName: products.name,
-          productHasLots: products.hasLots,
-          variantName: productVariants.name,
-          variantSku: productVariants.sku,
-          catalogActive: sql<boolean>`${products.isActive} and coalesce(${productVariants.isActive}, false)`,
-        })
-        .from(purchaseOrderItems)
-        .innerJoin(products, and(
-          eq(products.id, purchaseOrderItems.productId),
-          eq(products.companyId, companyId)
-        ))
-        .leftJoin(productVariants, and(
-          eq(productVariants.id, purchaseOrderItems.variantId),
-          eq(productVariants.productId, purchaseOrderItems.productId),
-          eq(productVariants.companyId, companyId)
-        ))
-        .where(and(
-          eq(purchaseOrderItems.purchaseOrderId, id),
-          eq(purchaseOrderItems.companyId, companyId)
-        ));
-      return {
-        ...summary.order,
-        supplierName: summary.supplierName ?? undefined,
-        supplierActive: summary.supplierActive ?? false,
-        warehouseName: summary.warehouseName ?? undefined,
-        warehouseActive: summary.warehouseActive ?? false,
-        items,
-      };
-    }, { isolationLevel: "repeatable read", accessMode: "read only" });
+  static async getDetail(
+    id: string,
+    companyId: string,
+    { canReceive, receiptPage, ...historyAccess }: ReceiptHistoryAccess & {
+      canReceive: boolean;
+      receiptPage: number;
+    }
+  ) {
+    return readSnapshot(async (tx) => {
+      const order = await this.getOrder(tx, id, companyId);
+      const isPartial = order.status === PurchaseOrderStatus.PARTIAL;
+      const lots = canReceive && (isPartial || order.status === PurchaseOrderStatus.SENT)
+        ? await this.getLotsForOrder(id, companyId, tx)
+        : [];
+      const history = isPartial || order.status === PurchaseOrderStatus.RECEIVED
+        ? await this.getReceiptHistory(id, companyId, receiptPage, historyAccess, tx)
+        : null;
+      return { order, lots, history };
+    });
+  }
+
+  private static async getOrder(tx: Tx, id: string, companyId: string) {
+    const [summary] = await tx
+      .select({
+        order: purchaseOrders,
+        supplierName: suppliers.name,
+        supplierActive: suppliers.isActive,
+        warehouseName: warehouses.name,
+        warehouseActive: warehouses.isActive,
+      })
+      .from(purchaseOrders)
+      .leftJoin(suppliers, and(
+        eq(suppliers.id, purchaseOrders.supplierId),
+        eq(suppliers.companyId, companyId)
+      ))
+      .leftJoin(warehouses, and(
+        eq(warehouses.id, purchaseOrders.warehouseId),
+        eq(warehouses.companyId, companyId)
+      ))
+      .where(and(eq(purchaseOrders.id, id), eq(purchaseOrders.companyId, companyId)));
+    if (!summary) throw new ServiceError("Orden de compra no encontrada");
+
+    const items = await tx
+      .select({
+        id: purchaseOrderItems.id,
+        companyId: purchaseOrderItems.companyId,
+        purchaseOrderId: purchaseOrderItems.purchaseOrderId,
+        productId: purchaseOrderItems.productId,
+        variantId: purchaseOrderItems.variantId,
+        orderedQuantity: purchaseOrderItems.orderedQuantity,
+        receivedQuantity: purchaseOrderItems.receivedQuantity,
+        unitCostCents: purchaseOrderItems.unitCostCents,
+        productName: products.name,
+        productHasLots: products.hasLots,
+        variantName: productVariants.name,
+        variantSku: productVariants.sku,
+        catalogActive: sql<boolean>`${products.isActive} and coalesce(${productVariants.isActive}, false)`,
+      })
+      .from(purchaseOrderItems)
+      .innerJoin(products, and(
+        eq(products.id, purchaseOrderItems.productId),
+        eq(products.companyId, companyId)
+      ))
+      .leftJoin(productVariants, and(
+        eq(productVariants.id, purchaseOrderItems.variantId),
+        eq(productVariants.productId, purchaseOrderItems.productId),
+        eq(productVariants.companyId, companyId)
+      ))
+      .where(and(
+        eq(purchaseOrderItems.purchaseOrderId, id),
+        eq(purchaseOrderItems.companyId, companyId)
+      ));
+    return {
+      ...summary.order,
+      supplierName: summary.supplierName ?? undefined,
+      supplierActive: summary.supplierActive ?? false,
+      warehouseName: summary.warehouseName ?? undefined,
+      warehouseActive: summary.warehouseActive ?? false,
+      items,
+    };
   }
 
   static async getReceiptHistory(
     orderId: string,
     companyId: string,
     page: number,
-    { includeLots, includeMovements }: {
-      includeLots: boolean;
-      includeMovements: boolean;
-    }
+    { includeLots, includeMovements }: ReceiptHistoryAccess,
+    reader: Tx | typeof db = db
   ) {
-    const headers = await db
+    const headers = await reader
       .select({
         id: purchaseOrderReceipts.id,
         createdAt: purchaseOrderReceipts.createdAt,
@@ -286,7 +308,7 @@ export abstract class PurchaseOrdersService {
 
     const receipts = headers.slice(0, RECEIPT_HISTORY_PAGE_SIZE);
     const lines = receipts.length > 0
-      ? await db
+      ? await reader
           .select({
             id: purchaseOrderReceiptItems.id,
             receiptId: purchaseOrderReceiptItems.receiptId,
@@ -335,8 +357,8 @@ export abstract class PurchaseOrdersService {
     };
   }
 
-  static async getLotsForOrder(id: string, companyId: string) {
-    const pendingItems = db
+  static async getLotsForOrder(id: string, companyId: string, reader: Tx | typeof db = db) {
+    const pendingItems = reader
       .select({ id: purchaseOrderItems.id })
       .from(purchaseOrderItems)
       .where(and(
@@ -346,7 +368,7 @@ export abstract class PurchaseOrdersService {
         eq(purchaseOrderItems.variantId, lots.variantId),
         lt(purchaseOrderItems.receivedQuantity, purchaseOrderItems.orderedQuantity)
       ));
-    return db
+    return reader
       .select({
         id: lots.id,
         productId: lots.productId,
