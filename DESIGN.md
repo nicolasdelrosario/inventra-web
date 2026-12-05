@@ -208,6 +208,8 @@ Los buscadores de campos encuentran las etiquetas visibles en filtros avanzados 
 
 En Control de stock, Lotes y Kardex, el filtro de producto muestra nombre y SKU y permite buscar por ambos. Los filtros de almacén en estos listados y en Movimientos incluyen los almacenes inactivos para consultar el historial.
 
+Los filtros de responsable en Almacenes y Movimientos muestran el nombre completo y el correo de las personas disponibles para distinguir a quienes comparten nombre.
+
 ### Selección de filas
 
 Las acciones se agrupan encima de los resultados y pasan a otra línea si el ancho lo requiere. La barra acompaña el desplazamiento por la tabla. «Limpiar selección» y Escape desmarcan todas las filas, incluidas las de otras páginas. La descarga contiene solo las filas seleccionadas visibles y conserva sus marcas.

@@ -287,7 +287,7 @@ export function getMovementsTableColumns({
         variant: "multiSelect",
         icon: User,
         options: members.map((m) => ({
-          label: `${m.name} ${m.paternalLastName}`,
+          label: `${m.name} ${m.paternalLastName} ${m.maternalLastName} · ${m.email}`,
           value: m.id,
         })),
       },
