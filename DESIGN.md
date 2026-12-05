@@ -176,6 +176,8 @@ Un fallo inesperado usa el mismo margen de la página, un encabezado anunciado y
 
 El aviso se mantiene centrado dentro del ancho visible de la tabla. Los filtros y las acciones disponibles quedan a la vista. El pie se muestra cuando hay páginas y el contador aparece al seleccionar filas visibles.
 
+Los selectores de filtros muestran «No disponible» si una selección guardada ya no figura entre sus opciones. El control sigue activo y expone su acción de limpieza.
+
 ### Selección de filas
 
 Las acciones se agrupan encima de los resultados y pasan a otra línea si el ancho lo requiere. La barra acompaña el desplazamiento por la tabla. «Limpiar selección» y Escape desmarcan todas las filas, incluidas las de otras páginas. La descarga contiene solo las filas seleccionadas visibles y conserva sus marcas.

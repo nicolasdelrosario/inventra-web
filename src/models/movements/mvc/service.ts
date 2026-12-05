@@ -18,6 +18,7 @@ import { ConflictError, ServiceError } from "@/core/errors";
 import { filterColumns } from "@/lib/filter-columns";
 import { filterDateColumn } from "@/lib/filter-date-column";
 import { solesToCents } from "@/lib/money";
+import { filterReferenceIds } from "@/lib/reference-filters";
 import { writeAuditEvent } from "@/models/audit/mvc/service";
 import { enforceDemoQuota } from "@/models/demo/quotas";
 import { KardexService } from "@/models/kardex/mvc/service";
@@ -146,20 +147,9 @@ export abstract class MovementsService {
             ? eq(movements.referenceNumber, input.referenceNumber)
             : undefined,
 
-          input.warehouseOriginId.length > 0
-            ? inArray(movements.warehouseOriginId, input.warehouseOriginId)
-            : undefined,
-
-          input.warehouseDestinationId.length > 0
-            ? inArray(
-                movements.warehouseDestinationId,
-                input.warehouseDestinationId
-              )
-            : undefined,
-
-          input.responsibleUserId.length > 0
-            ? inArray(movements.responsibleUserId, input.responsibleUserId)
-            : undefined,
+          filterReferenceIds(movements.warehouseOriginId, input.warehouseOriginId),
+          filterReferenceIds(movements.warehouseDestinationId, input.warehouseDestinationId),
+          filterReferenceIds(movements.responsibleUserId, input.responsibleUserId),
 
           filterDateColumn(movements.createdAt, "isBetween", input.createdAt)
         );

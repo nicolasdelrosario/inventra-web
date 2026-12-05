@@ -40,6 +40,8 @@ export function DataTableFacetedFilter<TData, TValue>({
   const selectedValues = new Set(
     Array.isArray(columnFilterValue) ? columnFilterValue : []
   );
+  const selectedOptions = options.filter((option) => selectedValues.has(option.value));
+  const hasUnavailable = selectedOptions.length < selectedValues.size;
 
   const onItemSelect = React.useCallback(
     (option: Option, isSelected: boolean) => {
@@ -80,22 +82,18 @@ export function DataTableFacetedFilter<TData, TValue>({
             />
             <Badge
               variant="secondary"
-              className="rounded-sm px-1 font-normal lg:hidden"
+              className={cn("min-w-0 shrink rounded-sm px-1 font-normal", !hasUnavailable && "lg:hidden")}
             >
-              {selectedValues.size}
+              <span className="truncate">{hasUnavailable ? "No disponible" : selectedValues.size}</span>
             </Badge>
-            <div className="hidden min-w-0 items-center gap-1 lg:flex">
-              {selectedValues.size > 2 ? (
-                <Badge
-                  variant="secondary"
-                  className="min-w-0 shrink rounded-sm px-1 font-normal"
-                >
-                  <span className="truncate">{selectedValues.size} seleccionados</span>
-                </Badge>
-              ) : (
-                options
-                  .filter((option) => selectedValues.has(option.value))
-                  .map((option) => (
+            {!hasUnavailable && (
+              <div className="hidden min-w-0 items-center gap-1 lg:flex">
+                {selectedValues.size > 2 ? (
+                  <Badge variant="secondary" className="min-w-0 shrink rounded-sm px-1 font-normal">
+                    <span className="truncate">{selectedValues.size} seleccionados</span>
+                  </Badge>
+                ) : (
+                  selectedOptions.map((option) => (
                     <Badge
                       variant="secondary"
                       key={option.value}
@@ -104,8 +102,9 @@ export function DataTableFacetedFilter<TData, TValue>({
                       <span className="truncate">{option.label}</span>
                     </Badge>
                   ))
-              )}
-            </div>
+                )}
+              </div>
+            )}
           </>
         )}
       </DataTableFilterTrigger>

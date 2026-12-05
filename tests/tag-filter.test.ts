@@ -19,7 +19,9 @@ test("tag filters scope one or multiple tags to the company and entity", async (
       import("../src/server/db"),
     ]);
   try {
-    for (const ids of [["tag-1"], ["tag-1", "tag-2"]]) {
+    const firstId = "e6eedf64-f438-4e0b-894b-f280768affa7";
+    const secondId = "63db994b-d8b7-423e-89b6-d4d7d4d8c04f";
+    for (const ids of [[firstId], [firstId, secondId]]) {
       const condition = filterEntityTags(
         {
           id: "tagIds",
@@ -38,6 +40,20 @@ test("tag filters scope one or multiple tags to the company and entity", async (
       assert.ok(query.params.includes(TagEntityType.PRODUCT));
       for (const id of ids) assert.ok(query.params.includes(id));
     }
+    const malformedExclusion = filterEntityTags(
+      {
+        id: "tagIds",
+        operator: "notInArray",
+        variant: "multiSelect",
+        filterId: "malformed",
+        value: [firstId, "tag-1"],
+      },
+      products.id,
+      TagEntityType.PRODUCT,
+      "company-1"
+    );
+    assert.ok(malformedExclusion);
+    assert.equal(new PgDialect().sqlToQuery(malformedExclusion).sql, "false");
     assert.throws(
       () =>
         filterEntityTags(

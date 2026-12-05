@@ -9,7 +9,6 @@ import {
   getTableColumns,
   gte,
   ilike,
-  inArray,
   lte,
   sql,
   sum,
@@ -18,6 +17,7 @@ import {
 import { MovementReason, MovementType } from "@/core/constants";
 import { ConflictError, ServiceError } from "@/core/errors";
 import { filterColumns, literalContainsPattern, parseNumericFilter } from "@/lib/filter-columns";
+import { filterReferenceIds } from "@/lib/reference-filters";
 import { idParamsSchema } from "@/lib/schemas";
 import { writeAuditEvent } from "@/models/audit/mvc/service";
 import { lockDemoSpace } from "@/models/demo/quotas";
@@ -183,17 +183,9 @@ export abstract class StocksService {
       : and(
           scope,
 
-          input.warehouseId.length > 0
-            ? inArray(stock.warehouseId, input.warehouseId)
-            : undefined,
-
-          input.productId.length > 0
-            ? inArray(stock.productId, input.productId)
-            : undefined,
-
-          input.variantId.length > 0
-            ? inArray(stock.variantId, input.variantId)
-            : undefined,
+          filterReferenceIds(stock.warehouseId, input.warehouseId),
+          filterReferenceIds(stock.productId, input.productId),
+          filterReferenceIds(stock.variantId, input.variantId),
 
           variantSku ? ilike(productVariants.sku, literalContainsPattern(variantSku)) : undefined,
 

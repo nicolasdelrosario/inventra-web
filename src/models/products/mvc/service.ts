@@ -18,6 +18,7 @@ import { TagEntityType } from "@/core/constants";
 import { ConflictError, ServiceError } from "@/core/errors";
 import { filterColumns, parseNumericFilter } from "@/lib/filter-columns";
 import { filterDateColumn } from "@/lib/filter-date-column";
+import { filterReferenceIds } from "@/lib/reference-filters";
 import { idParamsSchema } from "@/lib/schemas";
 import { writeAuditEvent } from "@/models/audit/mvc/service";
 import { changedAuditFields } from "@/models/audit/redaction";
@@ -204,13 +205,8 @@ export abstract class ProductsService {
               )
             : undefined,
 
-          input.categoryId.length > 0
-            ? inArray(products.categoryId, input.categoryId)
-            : undefined,
-
-          input.unitOfMeasureId.length > 0
-            ? inArray(products.unitOfMeasureId, input.unitOfMeasureId)
-            : undefined,
+          filterReferenceIds(products.categoryId, input.categoryId),
+          filterReferenceIds(products.unitOfMeasureId, input.unitOfMeasureId),
 
           input.tagIds.length > 0
             ? inArray(
@@ -222,7 +218,7 @@ export abstract class ProductsService {
                     and(
                       eq(taggings.companyId, companyId),
                       eq(taggings.entityType, TagEntityType.PRODUCT),
-                      inArray(taggings.tagId, input.tagIds)
+                      filterReferenceIds(taggings.tagId, input.tagIds)
                     )
                   )
               )

@@ -15,6 +15,7 @@ import { alias } from "drizzle-orm/pg-core";
 import { ServiceError } from "@/core/errors";
 import { filterColumns, literalContainsPattern } from "@/lib/filter-columns";
 import { filterDateColumn } from "@/lib/filter-date-column";
+import { filterReferenceIds } from "@/lib/reference-filters";
 import { idParamsSchema } from "@/lib/schemas";
 import { GetKardexSchema } from "@/models/kardex/schemas";
 import {
@@ -286,19 +287,13 @@ export abstract class KardexService {
             ? inArray(kardex.reason, input.reason)
             : undefined,
 
-          input.productId.length > 0
-            ? inArray(kardex.productId, input.productId)
-            : undefined,
+          filterReferenceIds(kardex.productId, input.productId),
 
-          input.variantId.length > 0
-            ? inArray(kardex.variantId, input.variantId)
-            : undefined,
+          filterReferenceIds(kardex.variantId, input.variantId),
 
           variantSku ? ilike(productVariants.sku, literalContainsPattern(variantSku)) : undefined,
 
-          input.warehouseId.length > 0
-            ? inArray(kardex.warehouseId, input.warehouseId)
-            : undefined,
+          filterReferenceIds(kardex.warehouseId, input.warehouseId),
 
           reference
             ? ilike(movements.referenceNumber, `%${reference}%`)

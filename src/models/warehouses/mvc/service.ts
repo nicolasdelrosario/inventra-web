@@ -13,6 +13,7 @@ import {
 import { ConflictError, ServiceError } from "@/core/errors";
 import { filterColumns } from "@/lib/filter-columns";
 import { filterDateColumn } from "@/lib/filter-date-column";
+import { filterReferenceIds } from "@/lib/reference-filters";
 import { enforceDemoQuota } from "@/models/demo/quotas";
 import {
   CreateWarehouseSchema,
@@ -83,9 +84,7 @@ export abstract class WarehousesService {
           input.isActive
             ? eq(warehouses.isActive, input.isActive === "true")
             : undefined,
-          input.responsibleUserId.length > 0
-            ? inArray(warehouses.responsibleUserId, input.responsibleUserId)
-            : undefined,
+          filterReferenceIds(warehouses.responsibleUserId, input.responsibleUserId),
           filterDateColumn(warehouses.createdAt, "isBetween", input.createdAt)
         );
 

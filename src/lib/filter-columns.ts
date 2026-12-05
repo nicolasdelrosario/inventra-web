@@ -21,6 +21,7 @@ import {
 
 import { filterDateColumn } from "@/lib/filter-date-column";
 import { solesToCents } from "@/lib/money";
+import { filterReferenceColumn } from "@/lib/reference-filters";
 import { isEmpty } from "@/server/db/utils";
 import type { ExtendedColumnFilter, JoinOperator } from "@/types/data-table";
 
@@ -66,6 +67,8 @@ export function filterColumns<T extends Table>({
       relatedColumns && Object.hasOwn(relatedColumns, filter.id)
         ? relatedColumns[filter.id]!
         : getColumn(table, filter.id);
+
+    if (column.getSQLType() === "uuid") return filterReferenceColumn(column, filter);
 
     if (filter.variant === "date" || filter.variant === "dateRange") {
       return column.dataType === "date"

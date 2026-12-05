@@ -14,6 +14,7 @@ import { TagEntityType } from "@/core/constants";
 import { ServiceError } from "@/core/errors";
 import { filterColumns } from "@/lib/filter-columns";
 import { filterDateColumn } from "@/lib/filter-date-column";
+import { filterReferenceIds } from "@/lib/reference-filters";
 import {
   CreateCategorySchema,
   GetCategoriesSchema,
@@ -70,7 +71,7 @@ export abstract class CategoriesService {
             ? eq(categories.isActive, input.isActive === "true")
             : undefined,
 
-          input.parentId ? eq(categories.parentId, input.parentId) : undefined,
+          filterReferenceIds(categories.parentId, input.parentId),
 
           input.parentName
             ? ilike(parentCategory.name, `%${input.parentName}%`)
@@ -86,7 +87,7 @@ export abstract class CategoriesService {
                     and(
                       eq(taggings.companyId, companyId),
                       eq(taggings.entityType, TagEntityType.CATEGORY),
-                      inArray(taggings.tagId, input.tagIds)
+                      filterReferenceIds(taggings.tagId, input.tagIds)
                     )
                   )
               )

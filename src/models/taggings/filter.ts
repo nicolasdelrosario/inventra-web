@@ -1,7 +1,8 @@
-import { and, type AnyColumn, eq, inArray, notInArray } from "drizzle-orm";
+import { and, type AnyColumn, eq, inArray, notInArray, sql } from "drizzle-orm";
 
 import { TagEntityType } from "@/core/constants";
 import type { FilterItemSchema } from "@/lib/parsers";
+import { isReferenceId } from "@/lib/reference-filters";
 import { db } from "@/server/db";
 import { taggings } from "@/server/db/schema";
 
@@ -21,8 +22,9 @@ export function filterEntityTags(
   }
   const isSelection =
     filter.operator === "inArray" || filter.operator === "notInArray";
-  if (isSelection && (!Array.isArray(filter.value) || !filter.value.length)) {
-    throw new Error("El filtro de etiquetas requiere al menos una etiqueta");
+  const ids = Array.isArray(filter.value) ? filter.value : [];
+  if (isSelection && (!ids.length || !ids.every(isReferenceId))) {
+    return sql`false`;
   }
   const query = db
     .select({ id: taggings.entityId })
@@ -32,7 +34,7 @@ export function filterEntityTags(
         eq(taggings.companyId, companyId),
         eq(taggings.entityType, entityType),
         isSelection
-          ? inArray(taggings.tagId, filter.value as string[])
+          ? inArray(taggings.tagId, ids)
           : undefined
       )
     );

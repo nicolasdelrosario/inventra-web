@@ -55,13 +55,5 @@ export function takeFirstOrThrow<TData>(data: TData[], errorMessage?: string) {
 }
 
 export function isEmpty<TColumn extends AnyColumn>(column: TColumn) {
-  return sql<boolean>`
-    case
-      when ${column} is null then true
-      when ${column} = '' then true
-      when ${column}::text = '[]' then true
-      when ${column}::text = '{}' then true
-      else false
-    end
-  `;
+  return sql<boolean>`coalesce(${column}::text, '') in ('', '[]', '{}')`;
 }

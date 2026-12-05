@@ -5,7 +5,6 @@ import {
   desc,
   eq,
   getTableColumns,
-  inArray,
   sql,
 } from "drizzle-orm";
 import type { PgSelect } from "drizzle-orm/pg-core";
@@ -13,6 +12,7 @@ import type { PgSelect } from "drizzle-orm/pg-core";
 import { MovementType } from "@/core/constants";
 import { filterColumns } from "@/lib/filter-columns";
 import { filterDateColumn } from "@/lib/filter-date-column";
+import { filterReferenceIds } from "@/lib/reference-filters";
 import { GetMovementItemsSchema } from "@/models/movement-items/schemas";
 import { db } from "@/server/db";
 import {
@@ -190,15 +190,9 @@ export abstract class MovementItemsService {
       advancedTable
         ? advancedWhere
         : and(
-            input.productId.length > 0
-              ? inArray(movementItems.productId, input.productId)
-              : undefined,
-            input.variantId.length > 0
-              ? inArray(movementItems.variantId, input.variantId)
-              : undefined,
-            input.lotId.length > 0
-              ? inArray(movementItems.lotId, input.lotId)
-              : undefined,
+            filterReferenceIds(movementItems.productId, input.productId),
+            filterReferenceIds(movementItems.variantId, input.variantId),
+            filterReferenceIds(movementItems.lotId, input.lotId),
             filterDateColumn(
               movementItems.createdAt,
               "isBetween",

@@ -16,6 +16,7 @@ import {
 import { ConflictError, ServiceError } from "@/core/errors";
 import { filterColumns, parseNumericFilter } from "@/lib/filter-columns";
 import { filterDateColumn } from "@/lib/filter-date-column";
+import { filterReferenceIds } from "@/lib/reference-filters";
 import {
   BulkCreateProductVariantsSchema,
   CreateProductVariantSchema,
@@ -173,7 +174,7 @@ export abstract class ProductVariantsService {
                   .select({ variantId: variantValues.variantId })
                   .from(variantValues)
                   .where(
-                    inArray(variantValues.optionValueId, input.optionValueIds)
+                    filterReferenceIds(variantValues.optionValueId, input.optionValueIds)
                   )
               )
             : undefined,

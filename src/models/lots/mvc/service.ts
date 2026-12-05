@@ -16,6 +16,7 @@ import {
 import { ConflictError, ServiceError } from "@/core/errors";
 import { filterColumns, parseNumericFilter } from "@/lib/filter-columns";
 import { filterDateColumn } from "@/lib/filter-date-column";
+import { filterReferenceIds } from "@/lib/reference-filters";
 import { idParamsSchema } from "@/lib/schemas";
 import { lotDateOrderError } from "@/models/lots/calendar";
 import {
@@ -142,17 +143,9 @@ export abstract class LotsService {
               )
             : undefined,
 
-          input.productId.length > 0
-            ? inArray(lots.productId, input.productId)
-            : undefined,
-
-          input.variantId.length > 0
-            ? inArray(lots.variantId, input.variantId)
-            : undefined,
-
-          input.warehouseId.length > 0
-            ? inArray(lots.warehouseId, input.warehouseId)
-            : undefined
+          filterReferenceIds(lots.productId, input.productId),
+          filterReferenceIds(lots.variantId, input.variantId),
+          filterReferenceIds(lots.warehouseId, input.warehouseId)
         );
 
     const variantLabel = sql<string>`${productVariants.name} || ' (' || ${productVariants.sku} || ')'`;

@@ -139,6 +139,13 @@ test(
         [productA.id]
       );
       assert.equal(basicResult.pageCount, 1);
+      for (const search of [
+        { tagIds: `${tagA.id},old-tag` },
+        { categoryId: "old-category" },
+      ]) {
+        const malformed = productsSearchParamsCache.parse(search);
+        assert.deepEqual(await ProductsService.getAll(malformed, a.id), { data: [], pageCount: 0 });
+      }
       const foreign = await productsSearchParamsCache.parse({
         tagIds: tagB.id,
       });
@@ -176,6 +183,7 @@ test(
         ["inArray", [tagB.id], 0],
         ["notInArray", [tagB.id], 1],
         ["notInArray", [tagA.id], 0],
+        ["notInArray", [tagA.id, "old-tag"], 0],
         ["isEmpty", "", 0],
         ["isNotEmpty", "", 1],
       ] as const) {
@@ -214,6 +222,15 @@ test(
         costPriceCents: "oops,",
       });
       await assert.rejects(ProductsService.getAll(invalid, a.id), /inválido/);
+      for (const [operator, expected] of [["isEmpty", []], ["isNotEmpty", [productB.id]]] as const) {
+        const cost = productsSearchParamsCache.parse({
+          filterFlag: "advancedFilters",
+          filters: JSON.stringify([{
+            id: "costPriceCents", variant: "range", operator, value: "", filterId: "cost",
+          }]),
+        });
+        assert.deepEqual((await ProductsService.getAll(cost, b.id)).data.map(({ id }) => id), expected);
+      }
       const [child] = await db
         .insert(schema.categories)
         .values({
@@ -456,6 +473,39 @@ test(
           }
         }
       }
+      const [withoutResponsible] = await db.insert(schema.warehouses).values({
+        name: "Sin responsable",
+        companyId: sortCompanyId,
+      }).returning({ id: schema.warehouses.id });
+      assert.ok(withoutResponsible);
+      const warehouseList = (search: Search) =>
+        WarehousesService.getAll(warehousesSearchParamsCache.parse(search), sortCompanyId);
+      assert.deepEqual(await warehouseList({ responsibleUserId: `${alfaId},old-id` }), { data: [], pageCount: 0 });
+      const upperCase = await warehouseList({ responsibleUserId: alfaId!.toUpperCase() });
+      assert.deepEqual(upperCase.data.map(({ id }) => id), [alfaId]);
+
+      const responsibleFilter = (operator: string, value: string | string[]) => ({
+        id: "responsibleUserId", variant: "multiSelect", operator, value, filterId: "responsible",
+      });
+      for (const [operator, expected] of [
+        ["isEmpty", [withoutResponsible.id]],
+        ["isNotEmpty", [alfaId, zuluId]],
+      ] as const) {
+        const result = await warehouseList({
+          filterFlag: "advancedFilters",
+          filters: JSON.stringify([responsibleFilter(operator, "")]),
+        });
+        assert.deepEqual(new Set(result.data.map(({ id }) => id)), new Set(expected));
+      }
+      const mixed = await warehouseList({
+        filterFlag: "advancedFilters",
+        joinOperator: "or",
+        filters: JSON.stringify([
+          responsibleFilter("notInArray", ["old-id"]),
+          { id: "name", variant: "text", operator: "eq", value: "Alfa", filterId: "name" },
+        ]),
+      });
+      assert.deepEqual(mixed.data.map(({ id }) => id), [alfaId]);
     } finally {
       await integrationDb?.$client.end();
       await client.end();

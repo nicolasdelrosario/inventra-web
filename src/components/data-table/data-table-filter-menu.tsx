@@ -672,13 +672,12 @@ function onFilterInputRender<TData>({
       const inputListboxId = `${inputId}-listbox`;
 
       const options = column.columnDef.meta?.options ?? [];
-      const selectedValues = Array.isArray(filter.value)
-        ? filter.value
-        : [filter.value];
+      const selectedValues = (Array.isArray(filter.value) ? filter.value : [filter.value]).filter(Boolean);
 
       const selectedOptions = options.filter((option) =>
         selectedValues.includes(option.value)
       );
+      const hasUnavailable = selectedOptions.length < new Set(selectedValues).size;
 
       return (
         <Popover open={showValueSelector} onOpenChange={setShowValueSelector}>
@@ -690,7 +689,9 @@ function onFilterInputRender<TData>({
               size="sm"
               className="h-7 min-w-16 rounded-none border px-1.5 font-normal dark:bg-input/30"
             >
-              {selectedOptions.length === 0 ? (
+              {hasUnavailable ? (
+                <span className="truncate">No disponible</span>
+              ) : selectedOptions.length === 0 ? (
                 filter.variant === "multiSelect" ? (
                   "Selecciona opciones..."
                 ) : (

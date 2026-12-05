@@ -661,11 +661,13 @@ function onFilterInputRender<TData>({
               id={inputId}
               aria-controls={inputListboxId}
               aria-label={`${columnMeta?.label} valor de filtro${multiple ? "s" : ""}`}
+              aria-describedby={`${inputId}-selection`}
               variant="outline"
               size="sm"
               className="w-full rounded font-normal"
             >
               <FacetedBadgeList
+                id={`${inputId}-selection`}
                 options={columnMeta?.options}
                 placeholder={
                   columnMeta?.placeholder ??

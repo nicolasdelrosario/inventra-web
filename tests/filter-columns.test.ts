@@ -5,6 +5,7 @@ import { PgDialect } from "drizzle-orm/pg-core";
 
 import { filterColumns } from "../src/lib/filter-columns";
 import { formatDate } from "../src/lib/format";
+import { filterReferenceIds } from "../src/lib/reference-filters";
 import { parseTableFilterDate, serializeTableFilterDate } from "../src/lib/table-filter-date";
 import { lotsSearchParamsCache } from "../src/models/lots/schemas";
 import { productVariantsQueryKeys, productVariantsSearchParamsCache } from "../src/models/product-variants/schemas";
@@ -74,6 +75,40 @@ test("backend continues rejecting scalar values for numeric range operators", ()
       }),
     /Rango numérico de filtro inválido/
   );
+});
+
+test("reference filters reject malformed identifiers even for exclusion", () => {
+  const id = "A0C75044-3DC4-4165-9830-0F071C7F2080";
+  const dialect = new PgDialect();
+  assert.equal(filterReferenceIds(products.categoryId, []), undefined);
+  const validReference = filterReferenceIds(products.categoryId, [id]);
+  assert.ok(validReference);
+  assert.deepEqual(dialect.sqlToQuery(validReference).params, [id]);
+  const invalidReferences = filterReferenceIds(products.categoryId, [id, "old-id"]);
+  assert.ok(invalidReferences);
+  assert.equal(dialect.sqlToQuery(invalidReferences).sql, "false");
+
+  for (const [operator, value] of [
+    ["eq", "old-id"],
+    ["ne", "old-id"],
+    ["inArray", [id, "old-id"]],
+    ["notInArray", ["old-id"]],
+    ["iLike", id],
+  ] as const) {
+    const condition = filterColumns({
+      table: products,
+      filters: [{
+        id: "categoryId",
+        value: typeof value === "string" ? value : [...value],
+        variant: "multiSelect",
+        operator,
+        filterId: "category",
+      }],
+      joinOperator: "and",
+    });
+    assert.ok(condition);
+    assert.deepEqual(dialect.sqlToQuery(condition), { sql: "false", params: [] });
+  }
 });
 
 test("numeric equality and inequality convert monetary inputs to cents", () => {

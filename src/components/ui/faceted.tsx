@@ -150,13 +150,8 @@ function FacetedBadgeList(props: FacetedBadgeListProps) {
     ? context.value
     : ([context.value].filter(Boolean) as string[]);
 
-  const getLabel = React.useCallback(
-    (value: string) => {
-      const option = options.find((opt) => opt.value === value);
-      return option?.label ?? value;
-    },
-    [options]
-  );
+  const selectedOptions = values.map((value) => options.find((option) => option.value === value));
+  const hasUnavailable = selectedOptions.some((option) => !option);
 
   if (!values || values.length === 0) {
     return (
@@ -173,23 +168,25 @@ function FacetedBadgeList(props: FacetedBadgeListProps) {
   return (
     <div
       {...badgeListProps}
-      className={cn("flex flex-wrap items-center gap-1", className)}
+      className={cn("flex min-w-0 flex-wrap items-center gap-1", className)}
     >
-      {values.length > max ? (
+      {hasUnavailable || values.length > max ? (
         <Badge
           variant="secondary"
-          className={cn("rounded-sm px-1 font-normal", badgeClassName)}
+          className={cn("min-w-0 shrink rounded-sm px-1 font-normal", badgeClassName)}
         >
-          {values.length} selected
+          <span className="truncate">
+            {hasUnavailable ? "No disponible" : `${values.length} seleccionados`}
+          </span>
         </Badge>
       ) : (
-        values.map((value) => (
+        selectedOptions.map((option) => option && (
           <Badge
-            key={value}
+            key={option.value}
             variant="secondary"
             className={cn("rounded-sm px-1 font-normal", badgeClassName)}
           >
-            <span className="truncate">{getLabel(value)}</span>
+            <span className="truncate">{option.label}</span>
           </Badge>
         ))
       )}
