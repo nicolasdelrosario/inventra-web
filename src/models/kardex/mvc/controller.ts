@@ -2,6 +2,7 @@ import Elysia from "elysia";
 import { ReasonPhrases, StatusCodes } from "http-status-codes";
 
 import { errorHandler } from "@/app/api/[[...slugs]]/error-handler";
+import { parseAsTablePage } from "@/lib/parsers";
 import { Permission } from "@/lib/rbac/permissions";
 import { idParamsSchema } from "@/lib/schemas";
 import { KardexService } from "@/models/kardex/mvc/service";
@@ -169,12 +170,9 @@ export const kardexDiagnosticsController = new Elysia({
         });
       }
 
-      const page = Number(ctx.query.page ?? 1);
-      const perPage = Number(ctx.query.perPage ?? 20);
-      if (
-        !Number.isSafeInteger(page) || page < 1 ||
-        !Number.isSafeInteger(perPage) || perPage < 1 || perPage > 100
-      ) {
+      const page = parseAsTablePage.parse(ctx.query.page ?? "1");
+      const perPage = parseAsTablePage.parse(ctx.query.perPage ?? "20");
+      if (page === null || perPage === null || perPage > 100) {
         return ctx.status(StatusCodes.BAD_REQUEST, {
           message: "Paginación inválida",
         });

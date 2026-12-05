@@ -149,6 +149,8 @@ Kardex identifica «Secuencia por posición» como el orden inicial. «Fecha» o
 
 El historial abierto desde el diagnóstico identifica el alcance «posición de stock» junto a la acción para volver al Kardex general.
 
+En el diagnóstico de saldos, un enlace obsoleto ofrece la última página disponible. Los enlaces de paginación llevan el foco a la lista de discrepancias.
+
 «Ver en Kardex» abre ese mismo historial desde la fila de Control de stock y desde el encabezado de los lotes de la posición.
 
 «Referencias por revisar» identifica en Control de stock las filas cuyo producto, variante o almacén no se puede comprobar. La fila conserva el saldo visible y omite el menú de operaciones.

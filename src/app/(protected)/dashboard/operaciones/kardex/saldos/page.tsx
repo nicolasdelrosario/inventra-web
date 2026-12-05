@@ -24,9 +24,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
   const { data, pageCount } = await KardexService.getDiagnostics(session.companyId, { page, perPage: 20 });
   const canReadStock = hasPermission(session.role, Permission.READ_STOCK);
   const canReadLots = hasPermission(session.role, Permission.READ_BATCH);
-  const pageHref = (target: number) => target === 1
-    ? Routes.kardexDiagnostics.path
-    : `${Routes.kardexDiagnostics.path}?page=${target}`;
+  const pageUnavailable = pageCount > 0 && page > pageCount;
+  const pageHref = (target: number) =>
+    `${Routes.kardexDiagnostics.path}${target === 1 ? "" : `?page=${target}`}#resultados-saldos`;
 
   return (
     <Shell className="min-w-0 px-4 pt-8 sm:px-6 sm:pt-10">
@@ -44,7 +44,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
         </header>
 
         {data.length ? (
-          <ul role="list" aria-label="Descuadres y asientos por revisar" className="divide-y border-y">
+          <ul
+            id="resultados-saldos"
+            role="list"
+            tabIndex={-1}
+            aria-label="Descuadres y asientos por revisar"
+            className="scroll-mt-20 divide-y rounded-sm border-y focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+          >
             {data.map((diagnostic) => {
               const position = {
                 productId: diagnostic.product_id,
@@ -112,10 +118,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
           </ul>
         ) : (
           <div className="grid justify-items-start gap-3 border-y py-5 text-sm text-muted-foreground">
-            <p>{page > 1 ? "No hay resultados en esta página." : "No se encontraron descuadres ni asientos sin secuencia."}</p>
-            {page > 1 && (
+            <p role="status">
+              {pageUnavailable ? "Esta página ya no está disponible." : "No se encontraron descuadres ni asientos sin secuencia."}
+            </p>
+            {pageUnavailable && (
               <Button asChild size="sm" variant="outline">
-                <Link href={pageHref(1)}>Volver a la primera página</Link>
+                <Link href={pageHref(pageCount)} prefetch={false}>Ir a la página {pageCount}</Link>
               </Button>
             )}
           </div>
