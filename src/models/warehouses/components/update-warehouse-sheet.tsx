@@ -15,7 +15,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
-import { WarehouseForm } from "@/models/warehouses/components/warehouse-form";
+import { WarehouseForm, type WarehouseMembers } from "@/models/warehouses/components/warehouse-form";
 import { useUpdateWarehouseForm } from "@/models/warehouses/forms";
 import type { WarehousesService } from "@/models/warehouses/mvc/service";
 import { useUpdateWarehouse } from "@/models/warehouses/queries";
@@ -26,9 +26,10 @@ type Warehouse = Warehouses["data"][number];
 
 type Props = React.ComponentPropsWithRef<typeof Sheet> & {
   warehouse: Warehouse | null;
+  members: WarehouseMembers;
 };
 
-export function UpdateWarehouseSheet({ warehouse, ...props }: Props) {
+export function UpdateWarehouseSheet({ warehouse, members, ...props }: Props) {
   const { mutateAsync, isPending } = useUpdateWarehouse();
   const router = useRouter();
 
@@ -39,7 +40,7 @@ export function UpdateWarehouseSheet({ warehouse, ...props }: Props) {
       district: warehouse?.district ?? null,
       province: warehouse?.province ?? null,
       department: warehouse?.department ?? null,
-      country: warehouse?.country ?? "PE",
+      country: warehouse?.country ?? null,
       responsibleUserId: warehouse?.responsibleUserId ?? null,
       isActive: warehouse?.isActive ?? true,
     },
@@ -57,21 +58,29 @@ export function UpdateWarehouseSheet({ warehouse, ...props }: Props) {
             toast.error(err.message);
           },
         }
-      );
+      ).catch(() => undefined);
     },
   });
 
   return (
     <Sheet {...props}>
-      <SheetContent className="flex flex-col gap-6 sm:max-w-md">
+      <SheetContent
+        className="gap-2 data-[side=right]:w-full data-[side=right]:sm:max-w-md"
+        onCloseAutoFocus={(event) => {
+          const trigger = document.getElementById(`warehouse-actions-${warehouse?.id}`);
+          if (!trigger) return;
+          event.preventDefault();
+          trigger.focus();
+        }}
+      >
         <SheetHeader className="text-left">
           <SheetTitle>Editar almacén</SheetTitle>
           <SheetDescription>
-            Actualiza el almacén y guarda los cambios
+            {warehouse?.name.trim() || "Almacén sin nombre"}
           </SheetDescription>
         </SheetHeader>
-        <WarehouseForm form={form}>
-          <SheetFooter className="gap-2 pt-2 sm:space-x-0">
+        <WarehouseForm form={form} members={members}>
+          <SheetFooter className="shrink-0 flex-row justify-end border-t">
             <SheetClose asChild>
               <Button type="button" variant="outline" disabled={isPending}>
                 Cancelar

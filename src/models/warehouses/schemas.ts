@@ -36,30 +36,23 @@ export const warehousesSearchParamsCache = createSearchParamsCache({
   joinOperator: parseAsStringEnum(["and", "or"]).withDefault("and"),
 });
 
+const optionalLocationText = z.preprocess(
+  (value: string | null | undefined) => typeof value === "string" ? value.trim() || null : value,
+  z.string().nullable().optional()
+);
+
 export const createWarehouseSchema = z.object({
   name: z
     .string()
-    .min(1, { error: "Nombre es requerido" })
     .trim()
+    .min(1, { error: "Ingresa el nombre del almacén." })
     .meta({ description: "Nombre del almacén" }),
 
-  address: z
-    .string()
-    .nullable()
-    .optional()
-    .meta({ description: "Dirección del almacén" }),
-
-  district: z.string().nullable().optional().meta({ description: "Distrito" }),
-
-  province: z.string().nullable().optional().meta({ description: "Provincia" }),
-
-  department: z
-    .string()
-    .nullable()
-    .optional()
-    .meta({ description: "Departamento" }),
-
-  country: z.string().nullable().optional().meta({ description: "País" }),
+  address: optionalLocationText.meta({ description: "Dirección del almacén" }),
+  district: optionalLocationText.meta({ description: "Distrito" }),
+  province: optionalLocationText.meta({ description: "Provincia" }),
+  department: optionalLocationText.meta({ description: "Departamento" }),
+  country: optionalLocationText.meta({ description: "País" }),
 
   responsibleUserId: z
     .uuid()
@@ -70,39 +63,7 @@ export const createWarehouseSchema = z.object({
   isActive: z.boolean().meta({ description: "Estado del almacén" }),
 });
 
-export const updateWarehouseSchema = z.object({
-  name: z
-    .string()
-    .min(1, { error: "Nombre es requerido" })
-    .trim()
-    .meta({ description: "Nombre del almacén" }),
-
-  address: z
-    .string()
-    .nullable()
-    .optional()
-    .meta({ description: "Dirección del almacén" }),
-
-  district: z.string().nullable().optional().meta({ description: "Distrito" }),
-
-  province: z.string().nullable().optional().meta({ description: "Provincia" }),
-
-  department: z
-    .string()
-    .nullable()
-    .optional()
-    .meta({ description: "Departamento" }),
-
-  country: z.string().nullable().optional().meta({ description: "País" }),
-
-  responsibleUserId: z
-    .uuid()
-    .nullable()
-    .optional()
-    .meta({ description: "ID del usuario responsable" }),
-
-  isActive: z.boolean().meta({ description: "Estado del almacén" }),
-});
+export const updateWarehouseSchema = createWarehouseSchema;
 
 export type GetWarehousesSchema = Awaited<
   ReturnType<typeof warehousesSearchParamsCache.parse>

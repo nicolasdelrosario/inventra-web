@@ -1,6 +1,6 @@
 "use client";
 
-import * as React from "react";
+import { type ReactNode, useId } from "react";
 
 import {
   Field,
@@ -18,143 +18,106 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { useMembers } from "@/models/memberships/queries";
+import type { MembershipsService } from "@/models/memberships/mvc/service";
 import type { WarehouseForm } from "@/models/warehouses/forms";
+
+export type WarehouseMembers = Awaited<ReturnType<typeof MembershipsService.get>>;
 
 type Props = {
   form: WarehouseForm;
-  children: React.ReactNode;
+  members: WarehouseMembers;
+  children: ReactNode;
 };
 
-export function WarehouseForm({ form, children }: Props) {
-  const { data: members } = useMembers();
-  const activeId = React.useId();
+const locationFields = [
+  ["address", "Dirección"],
+  ["district", "Distrito"],
+  ["province", "Provincia"],
+  ["department", "Departamento"],
+] as const;
+
+export function WarehouseForm({ form, members, children }: Props) {
+  const formId = useId();
+  const activeId = `${formId}-active`;
 
   return (
     <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        form.handleSubmit();
+      noValidate
+      onSubmit={async (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        const element = event.currentTarget;
+        await form.handleSubmit();
+        element.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
       }}
-      className="flex flex-col gap-4 overflow-y-auto px-4"
+      className="flex min-h-0 flex-1 flex-col"
     >
-      <FieldGroup>
+      <FieldGroup className="min-h-0 flex-1 gap-4 overflow-y-auto px-4 pt-1 pb-4">
         <form.Field name="name">
           {(field) => {
+            const id = `${formId}-name`;
             const hasError = field.state.meta.errors.length > 0;
             return (
               <Field data-invalid={hasError}>
-                <FieldLabel>Nombre</FieldLabel>
+                <FieldLabel htmlFor={id}>Nombre</FieldLabel>
                 <Input
+                  id={id}
+                  required
+                  aria-invalid={hasError || undefined}
+                  aria-describedby={hasError ? `${id}-error` : undefined}
                   value={field.state.value}
-                  onChange={(e) => field.handleChange(e.target.value)}
+                  onChange={(event) => field.handleChange(event.target.value)}
                   onBlur={field.handleBlur}
-                  placeholder="Nombre"
                 />
-                {hasError && <FieldError errors={field.state.meta.errors} />}
+                {hasError && <FieldError id={`${id}-error`} errors={field.state.meta.errors} />}
               </Field>
             );
           }}
         </form.Field>
 
-        <form.Field name="address">
-          {(field) => {
-            const hasError = field.state.meta.errors.length > 0;
-            return (
-              <Field data-invalid={hasError}>
-                <FieldLabel>Dirección</FieldLabel>
+        {locationFields.map(([name, label]) => (
+          <form.Field key={name} name={name}>
+            {(field) => (
+              <Field>
+                <FieldLabel htmlFor={`${formId}-${name}`}>{label}</FieldLabel>
                 <Input
+                  id={`${formId}-${name}`}
                   value={field.state.value ?? ""}
-                  onChange={(e) => field.handleChange(e.target.value)}
+                  onChange={(event) => field.handleChange(event.target.value)}
                   onBlur={field.handleBlur}
-                  placeholder="Dirección"
                 />
-                {hasError && <FieldError errors={field.state.meta.errors} />}
               </Field>
-            );
-          }}
-        </form.Field>
-
-        <form.Field name="district">
-          {(field) => {
-            const hasError = field.state.meta.errors.length > 0;
-            return (
-              <Field data-invalid={hasError}>
-                <FieldLabel>Distrito</FieldLabel>
-                <Input
-                  value={field.state.value ?? ""}
-                  onChange={(e) => field.handleChange(e.target.value)}
-                  onBlur={field.handleBlur}
-                  placeholder="Distrito"
-                />
-                {hasError && <FieldError errors={field.state.meta.errors} />}
-              </Field>
-            );
-          }}
-        </form.Field>
-
-        <form.Field name="province">
-          {(field) => {
-            const hasError = field.state.meta.errors.length > 0;
-            return (
-              <Field data-invalid={hasError}>
-                <FieldLabel>Provincia</FieldLabel>
-                <Input
-                  value={field.state.value ?? ""}
-                  onChange={(e) => field.handleChange(e.target.value)}
-                  onBlur={field.handleBlur}
-                  placeholder="Provincia"
-                />
-                {hasError && <FieldError errors={field.state.meta.errors} />}
-              </Field>
-            );
-          }}
-        </form.Field>
-
-        <form.Field name="department">
-          {(field) => {
-            const hasError = field.state.meta.errors.length > 0;
-            return (
-              <Field data-invalid={hasError}>
-                <FieldLabel>Departamento</FieldLabel>
-                <Input
-                  value={field.state.value ?? ""}
-                  onChange={(e) => field.handleChange(e.target.value)}
-                  onBlur={field.handleBlur}
-                  placeholder="Departamento"
-                />
-                {hasError && <FieldError errors={field.state.meta.errors} />}
-              </Field>
-            );
-          }}
-        </form.Field>
+            )}
+          </form.Field>
+        ))}
 
         <form.Field name="responsibleUserId">
           {(field) => {
-            const hasError = field.state.meta.errors.length > 0;
+            const id = `${formId}-responsible`;
+            const current = field.state.value;
+            const unavailable = current && !members.some((member) => member.id === current);
             return (
-              <Field data-invalid={hasError}>
-                <FieldLabel>Responsable</FieldLabel>
+              <Field>
+                <FieldLabel htmlFor={id}>Responsable</FieldLabel>
                 <Select
-                  value={field.state.value ?? "none"}
-                  onValueChange={(v) =>
-                    field.handleChange(v === "none" ? null : v)
-                  }
+                  value={current ?? "none"}
+                  onValueChange={(value) => field.handleChange(value === "none" ? null : value)}
                 >
-                  <SelectTrigger onBlur={field.handleBlur}>
-                    <SelectValue placeholder="Sin responsable" />
+                  <SelectTrigger id={id} className="w-full" onBlur={field.handleBlur}>
+                    <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="none">Sin responsable</SelectItem>
-                    {members?.map((m) => (
-                      <SelectItem key={m.id} value={m.id}>
-                        {m.name} {m.paternalLastName}
+                    {unavailable && (
+                      <SelectItem value={current} disabled>Responsable no disponible</SelectItem>
+                    )}
+                    {members.map((member) => (
+                      <SelectItem key={member.id} value={member.id}>
+                        {member.name} {member.paternalLastName}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
-                {hasError && <FieldError errors={field.state.meta.errors} />}
               </Field>
             );
           }}
@@ -162,7 +125,7 @@ export function WarehouseForm({ form, children }: Props) {
 
         <form.Field name="isActive">
           {(field) => (
-            <Field className="flex flex-row items-center justify-between rounded-lg border p-3">
+            <Field className="flex flex-row items-start justify-between gap-3 rounded-lg border p-3">
               <div className="space-y-0.5">
                 <FieldLabel htmlFor={activeId}>Almacén activo</FieldLabel>
                 <FieldDescription id={`${activeId}-help`}>

@@ -70,7 +70,7 @@ test(
         { stockSearchParamsCache },
         { createMovementSchema, movementsSearchParamsCache },
         { createProductSupplierSchema, updateProductSupplierSchema, productSuppliersQueryKeys, productSuppliersSearchParamsCache },
-        { createWarehouseSchema },
+        { createWarehouseSchema, warehousesSearchParamsCache },
         { movementItemsSearchParamsCache },
         { MovementType, MovementReason },
         { kardexSearchParamsCache },
@@ -138,10 +138,65 @@ test(
       const [warehouseA2] = await db.insert(schema.warehouses).values({ name: `Warehouse A2 ${marker}`, companyId: companyA.id }).returning();
       await assert.rejects(WarehousesService.create(createWarehouseSchema.parse({
         name: `Cross warehouse ${marker}`, responsibleUserId: userB.id, isActive: true,
-      }), companyA.id), /Referencia no encontrada/);
+      }), companyA.id), /El responsable no está disponible/);
       const [productA] = await db.insert(schema.products).values({ name: `Product A ${marker}`, sku: `a-${marker}`, companyId: companyA.id }).returning();
       const [productB] = await db.insert(schema.products).values({ name: `Product B ${marker}`, sku: `b-${marker}`, companyId: companyB.id }).returning();
       assert.ok(categoryA && categoryB && unitA && tagB && supplierA && supplierB && warehouseA && warehouseA2 && warehouseB && productA && productB);
+      {
+        const { eq } = await import("drizzle-orm");
+        const [responsible] = await db.insert(schema.users).values({
+          name: `Responsable ${marker}`, paternalLastName: "Tenant", maternalLastName: "A",
+          email: `tenant-responsible-${marker}@example.test`, password: "unused-test-password",
+        }).returning({ id: schema.users.id });
+        assert.ok(responsible);
+        const [membership] = await db.insert(schema.memberships)
+          .values({ userId: responsible.id, companyId: companyA.id })
+          .returning({ id: schema.memberships.id });
+        assert.ok(membership);
+        const warehouse = { name: warehouseA2.name, isActive: true };
+        await WarehousesService.update(
+          warehouseA2.id,
+          { ...warehouse, responsibleUserId: responsible.id },
+          companyA.id
+        );
+        await db.update(schema.memberships).set({ isActive: false })
+          .where(eq(schema.memberships.id, membership.id));
+
+        const edited = await WarehousesService.update(
+          warehouseA2.id,
+          { ...warehouse, address: "Av. Lima 100", responsibleUserId: responsible.id.toUpperCase() },
+          companyA.id
+        );
+        assert.equal(edited.responsibleUserId, responsible.id);
+        assert.equal(edited.address, "Av. Lima 100");
+        await assert.rejects(
+          WarehousesService.create({ ...warehouse, responsibleUserId: responsible.id }, companyA.id),
+          /El responsable no está disponible/
+        );
+
+        await db.update(schema.users).set({ isActive: false }).where(eq(schema.users.id, responsible.id));
+        await db.update(schema.memberships).set({ isActive: true })
+          .where(eq(schema.memberships.id, membership.id));
+        await assert.rejects(
+          WarehousesService.update(
+            warehouseA.id,
+            { name: warehouseA.name, isActive: true, responsibleUserId: responsible.id },
+            companyA.id
+          ),
+          /El responsable no está disponible/
+        );
+        const listing = await WarehousesService.getAll(warehousesSearchParamsCache.parse({}), companyA.id);
+        const assigned = listing.data.find((entry) => entry.id === warehouseA2.id);
+        assert.equal(assigned?.responsibleUserId, responsible.id);
+        assert.equal(assigned?.responsibleUserName, null);
+        assert.equal(assigned?.responsibleUserEmail, null);
+        const cleared = await WarehousesService.update(
+          warehouseA2.id,
+          { ...warehouse, responsibleUserId: null },
+          companyA.id
+        );
+        assert.equal(cleared.responsibleUserId, null);
+      }
       {
         const dateName = `Calendar ${marker}`;
         const seeded = await client.query(

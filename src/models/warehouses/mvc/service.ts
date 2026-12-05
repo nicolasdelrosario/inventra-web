@@ -33,15 +33,17 @@ export abstract class WarehousesService {
     const [membership] = await tx
       .select({ userId: memberships.userId })
       .from(memberships)
+      .innerJoin(users, eq(users.id, memberships.userId))
       .where(
         and(
           eq(memberships.userId, userId),
           eq(memberships.companyId, companyId),
-          eq(memberships.isActive, true)
+          eq(memberships.isActive, true),
+          eq(users.isActive, true)
         )
       )
       .limit(1);
-    if (!membership) throw new ServiceError("Referencia no encontrada");
+    if (!membership) throw new ServiceError("El responsable no está disponible en esta empresa.");
   }
 
   static async get(companyId: string) {
@@ -123,7 +125,7 @@ export abstract class WarehousesService {
             eq(memberships.isActive, true)
           )
         )
-        .leftJoin(users, eq(memberships.userId, users.id))
+        .leftJoin(users, and(eq(memberships.userId, users.id), eq(users.isActive, true)))
         .limit(input.perPage)
         .offset(offset)
         .where(where)
@@ -160,12 +162,22 @@ export abstract class WarehousesService {
     data: UpdateWarehouseSchema,
     companyId: string
   ) {
+    const scope = and(eq(warehouses.id, id), eq(warehouses.companyId, companyId));
     const [updated] = await db.transaction(async (tx) => {
-      await this.validateResponsibleUser(tx, data.responsibleUserId, companyId);
+      if (data.responsibleUserId) {
+        const [current] = await tx
+          .select({ responsibleUserId: warehouses.responsibleUserId })
+          .from(warehouses)
+          .where(scope)
+          .for("update");
+        if (!current) throw new ServiceError("Almacén no encontrado");
+        if (current.responsibleUserId !== data.responsibleUserId.toLowerCase())
+          await this.validateResponsibleUser(tx, data.responsibleUserId, companyId);
+      }
       return tx
         .update(warehouses)
         .set(data)
-        .where(and(eq(warehouses.id, id), eq(warehouses.companyId, companyId)))
+        .where(scope)
         .returning();
     });
 

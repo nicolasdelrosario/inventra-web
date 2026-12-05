@@ -17,12 +17,12 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
-import { WarehouseForm } from "@/models/warehouses/components/warehouse-form";
+import { WarehouseForm, type WarehouseMembers } from "@/models/warehouses/components/warehouse-form";
 import { useCreateWarehouseForm } from "@/models/warehouses/forms";
 import { useCreateWarehouse } from "@/models/warehouses/queries";
 import type { CreateWarehouseSchema } from "@/models/warehouses/schemas";
 
-export function CreateWarehouseSheet() {
+export function CreateWarehouseSheet({ members }: { members: WarehouseMembers }) {
   const [open, setOpen] = React.useState(false);
   const { mutateAsync, isPending } = useCreateWarehouse();
   const router = useRouter();
@@ -49,7 +49,7 @@ export function CreateWarehouseSheet() {
         onError: (err) => {
           toast.error(err.message);
         },
-      });
+      }).catch(() => undefined);
     },
   });
 
@@ -61,15 +61,13 @@ export function CreateWarehouseSheet() {
           Nuevo almacén
         </Button>
       </SheetTrigger>
-      <SheetContent className="flex flex-col gap-6 sm:max-w-md">
+      <SheetContent className="gap-2 data-[side=right]:w-full data-[side=right]:sm:max-w-md">
         <SheetHeader className="text-left">
           <SheetTitle>Crear almacén</SheetTitle>
-          <SheetDescription>
-            Completa los datos para crear un nuevo almacén
-          </SheetDescription>
+          <SheetDescription className="sr-only">Datos del nuevo almacén</SheetDescription>
         </SheetHeader>
-        <WarehouseForm form={form}>
-          <SheetFooter className="gap-2 pt-2 sm:space-x-0">
+        <WarehouseForm form={form} members={members}>
+          <SheetFooter className="shrink-0 flex-row justify-end border-t">
             <SheetClose asChild>
               <Button type="button" variant="outline">
                 Cancelar

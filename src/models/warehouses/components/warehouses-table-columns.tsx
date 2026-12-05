@@ -85,7 +85,7 @@ export function getWarehousesTableColumns({
         <DataTableColumnHeader column={column} label="Nombre" />
       ),
       cell: ({ row }) => (
-        <span className="font-medium">{row.getValue("name")}</span>
+        <span className="font-medium">{row.original.name.trim() || "Almacén sin nombre"}</span>
       ),
       meta: {
         label: "Nombre",
@@ -162,7 +162,11 @@ export function getWarehousesTableColumns({
         } = row.original;
 
         if (!responsibleUserName) {
-          return <span className="text-muted-foreground">—</span>;
+          return (
+            <span className="text-muted-foreground">
+              {row.original.responsibleUserId ? "No disponible" : "Sin responsable"}
+            </span>
+          );
         }
 
         const fullName = `${responsibleUserName} ${responsibleUserLastName ?? ""}`;
@@ -256,7 +260,12 @@ export function getWarehousesTableColumns({
         >
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button size="icon" variant="ghost" aria-label={`Acciones para ${row.original.name}`}>
+              <Button
+                id={`warehouse-actions-${row.original.id}`}
+                size="icon"
+                variant="ghost"
+                aria-label={`Acciones para ${row.original.name.trim() || "almacén sin nombre"}`}
+              >
                 <Ellipsis className="size-4" aria-hidden="true" />
               </Button>
             </DropdownMenuTrigger>

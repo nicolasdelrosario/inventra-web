@@ -192,6 +192,10 @@ El formulario explica el alcance del mínimo y el significado de cero junto a ca
 
 Al editar un producto simple, la ayuda indica cuándo se actualizan los valores compartidos con «Estándar» y dónde editar los valores propios.
 
+### Datos del almacén
+
+Las hojas de alta y edición tienen campos etiquetados y un pie visible al desplazar el formulario. En móvil ocupan todo el ancho. Al editar, el nombre identifica el registro en la cabecera y el selector indica si el responsable guardado dejó de estar disponible.
+
 ### Filtros de alertas
 
 Alertas y Notificaciones comparten el selector de tipo y su botón «Filtrar». En Notificaciones, el conteo de «Sin leer» corresponde al tipo seleccionado y la campana cuenta los avisos de todos los tipos. La acción de lectura colectiva explicita su alcance cuando hay un filtro.
