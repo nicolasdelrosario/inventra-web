@@ -1391,12 +1391,14 @@ test(
       const relatedItems = await MovementItemsService.getByMovement(movementA.id, movementItemsQuery, companyA.id);
       assert.equal(relatedItems.data[0]?.productName, null);
       assert.equal(relatedItems.data[0]?.variantName, null);
+      assert.equal(relatedItems.data[0]?.variantSku, null);
       assert.equal(relatedItems.data[0]?.lotNumber, null);
       const movementDetail = await MovementsService.getById(movementA.id, companyA.id);
       assert.equal(movementDetail.warehouseOriginName, null);
       assert.equal(movementDetail.userName, null);
       assert.equal(movementDetail.items[0]?.productName, null);
       assert.equal(movementDetail.items[0]?.variantName, null);
+      assert.equal(movementDetail.items[0]?.variantSku, null);
       assert.equal(movementDetail.items[0]?.lotNumber, null);
       assert.deepEqual(await MovementItemsService.getFilterOptions(movementA.id, companyA.id), {
         products: [], lots: [],
@@ -1426,6 +1428,10 @@ test(
         ...movementItemsQuery, lotId: [otherVariantLot.id],
       }, companyA.id);
       assert.deepEqual(filteredItems.data.map((item) => item.lotId), [otherVariantLot.id]);
+      assert.equal(filteredItems.data[0]?.variantSku, otherVariant.sku);
+      const sameNameItems = (await MovementsService.getById(filterMovement.id, companyA.id)).items
+        .filter((item) => item.variantName === lotVariant.name);
+      assert.deepEqual(sameNameItems.map((item) => item.variantSku).sort(), [lotVariant.sku, otherVariant.sku].sort());
       assert.deepEqual(await MovementItemsService.getFilterOptions(filterMovement.id, companyB.id), {
         products: [], lots: [],
       });

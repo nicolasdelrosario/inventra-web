@@ -178,6 +178,8 @@ Cuando hay columnas fuera de vista, el marco muestra una indicación breve encim
 
 El tipo de reporte y sus filtros comparten una sola acción «Ver reporte». Los campos se apilan en pantallas estrechas. Las fechas muestran la zona UTC y aparecen al elegir Movimientos. Los resultados y el enlace CSV corresponden a la última consulta aplicada.
 
+En el reporte de movimientos, el número de lote aparece debajo del almacén y enlaza a su Kardex cuando la persona tiene permiso de lectura. El detalle de partidas presenta el SKU junto al nombre de variante.
+
 ### FAQ
 
 - Acordeón de filas separadas por bordes; cada pregunta es un botón de ancho completo con `aria-expanded` y panel asociado.

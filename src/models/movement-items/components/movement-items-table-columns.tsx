@@ -82,6 +82,20 @@ export function getMovementItemsTableColumns({
     },
 
     {
+      accessorKey: "variantSku",
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} label="SKU de variante" />
+      ),
+      cell: ({ row }) => (
+        <span className="block max-w-40 font-mono text-sm whitespace-normal wrap-anywhere">
+          {row.original.variantSku ?? "—"}
+        </span>
+      ),
+      meta: { label: "SKU de variante" },
+      enableColumnFilter: false,
+    },
+
+    {
       id: "lotId",
       accessorKey: "lotNumber",
       header: ({ column }) => (

@@ -41,7 +41,7 @@ const exportColumns = {
   options: ["name", "values", "createdAt"],
   variants: ["name", "sku", "optionValues", "costPriceCents", "salePriceCents", "isActive", "createdAt"],
   productSuppliers: ["supplierName", "supplierSku", "leadTimeDays", "lastPriceCents", "createdAt"],
-  movementItems: ["productId", "variantName", "lotId", "quantity", "unitCostCents", "createdAt"],
+  movementItems: ["productId", "variantName", "variantSku", "lotId", "quantity", "unitCostCents", "createdAt"],
 };
 
 export type ExportResource = keyof typeof exportColumns;

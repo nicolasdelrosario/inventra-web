@@ -14,6 +14,7 @@ export const reportColumnLabels = {
   sku: "SKU de producto",
   variant: "Variante",
   variantSku: "SKU de variante",
+  lotNumber: "Lote",
   quantity: "Cantidad",
   reservedQuantity: "Reservado",
   available: "Transferible",
@@ -38,6 +39,6 @@ export const reportColumns = {
   "low-stock": ["productId", "product", "sku", "minStock", "quantity"],
   movements: [
     "date", "type", "reason", "reference", "product", "sku", "variant", "warehouse",
-    "direction", "quantity", "origin", "destination", "variantSku",
+    "direction", "quantity", "origin", "destination", "variantSku", "lotNumber",
   ],
 } as const satisfies Record<ReportFilters["report"], readonly (keyof typeof reportColumnLabels)[]>;

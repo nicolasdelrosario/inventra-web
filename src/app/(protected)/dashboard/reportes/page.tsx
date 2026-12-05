@@ -28,13 +28,13 @@ type Props = {
 };
 
 const numericColumns = new Set(["quantity", "minStock", "reservedQuantity", "available"]);
-const reportLinkClass = "inline-block max-w-52 whitespace-normal text-primary underline underline-offset-4 wrap-anywhere";
+const reportLinkClass = "inline-block max-w-52 whitespace-normal text-primary underline underline-offset-4 wrap-anywhere dark:text-violet-300";
 const quantities = new Intl.NumberFormat(DEFAULT_LOCALE);
 
 function renderReportCell(
   column: keyof typeof reportColumnLabels,
   row: Record<string, unknown>,
-  canRead: { stock: boolean; movement: boolean }
+  canRead: { stock: boolean; movement: boolean; kardex: boolean }
 ) {
   const value = row[column];
   if (column === "product" && canRead.stock && typeof value === "string") {
@@ -59,7 +59,7 @@ function renderReportCell(
       <Link
         href={`${Routes.movements.path}/${row.movementId}`}
         aria-label={reference ? `Ver movimiento ${reference}` : undefined}
-        className={reportLinkClass}
+        className={`${reportLinkClass} min-w-28`}
         prefetch={false}
       >
         {reference || "Ver movimiento"}
@@ -68,12 +68,32 @@ function renderReportCell(
   }
   if (column === "variant" && typeof row.variantSku === "string") {
     return (
-      <div className="grid max-w-48 gap-0.5 whitespace-normal wrap-anywhere">
+      <div className="grid min-w-28 max-w-48 gap-0.5 whitespace-normal wrap-anywhere">
         <span>{String(value ?? "—")}</span>
         <span className="font-mono text-xs text-muted-foreground">
           <span className="sr-only">SKU de variante </span>
           {row.variantSku}
         </span>
+      </div>
+    );
+  }
+  if (column === "warehouse" && typeof row.lotNumber === "string" && row.lotNumber.trim()) {
+    const label = `Lote ${row.lotNumber}`;
+    return (
+      <div className="grid min-w-40 max-w-52 gap-0.5 whitespace-normal wrap-anywhere">
+        <span>{String(value ?? "—")}</span>
+        {canRead.kardex && typeof row.lotId === "string" && typeof row.movementId === "string" ? (
+          <Link
+            href={{ pathname: Routes.kardex.path, query: { movementId: row.movementId, lotId: row.lotId } }}
+            aria-label={`${label} en ${value}, ver Kardex`}
+            className={`${reportLinkClass} w-fit font-mono text-xs`}
+            prefetch={false}
+          >
+            {label}
+          </Link>
+        ) : (
+          <span className="font-mono text-xs text-muted-foreground">{label}</span>
+        )}
       </div>
     );
   }
@@ -91,6 +111,7 @@ export default async function ReportsPage({ searchParams }: Props) {
   const canRead = {
     stock: hasPermission(session.role, Permission.READ_STOCK),
     movement: hasPermission(session.role, Permission.READ_MOVEMENT),
+    kardex: hasPermission(session.role, Permission.READ_KARDEX),
   };
   const search = await searchParams;
   const page = parseAsTablePage.parseServerSide(search.page);
@@ -116,7 +137,7 @@ export default async function ReportsPage({ searchParams }: Props) {
     : undefined;
   const result = filters && !error ? await getReportPage(session.companyId, filters, page) : null;
   const columns = reportColumns[report].filter(
-    (column) => column !== "productId" && column !== "variantSku"
+    (column) => column !== "productId" && column !== "variantSku" && column !== "lotNumber"
   );
   const exportQuery = new URLSearchParams(
     Object.entries(filters ?? {}).filter((entry): entry is [string, string] =>
@@ -193,7 +214,9 @@ export default async function ReportsPage({ searchParams }: Props) {
                         <TableHead scope="col" key={column}
                           className={numericColumns.has(column) ? "text-right" : undefined}
                         >
-                          {report === "stock" && column === "quantity" ? "Cantidad física" : reportColumnLabels[column]}
+                          {report === "stock" && column === "quantity" ? "Cantidad física"
+                            : report === "movements" && column === "warehouse" ? "Almacén y lote"
+                            : reportColumnLabels[column]}
                         </TableHead>
                       ))}
                     </TableRow>

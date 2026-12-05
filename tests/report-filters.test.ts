@@ -8,6 +8,8 @@ import { join, resolve } from "node:path";
 import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 
+import { and, eq } from "drizzle-orm";
+
 import { reportColumns } from "../src/models/reports/columns";
 import {
   parseReportFilters,
@@ -449,6 +451,14 @@ test(
         })
         .returning();
       assert.ok(transfer);
+      const transferLotNumber = `lote-traslado-${marker}`;
+      const [originLot, destinationLot] = await db.insert(schema.lots).values(
+        [warehouseA.id, warehouseOther.id].map((warehouseId) => ({
+          companyId: a.id, productId: productA!.id, variantId: variantA.id,
+          warehouseId, lotNumber: transferLotNumber, initialQuantity: 0, currentQuantity: 0,
+        }))
+      ).returning();
+      assert.ok(originLot && destinationLot);
       const [transferItem] = await db
         .insert(schema.movementItems)
         .values({
@@ -456,6 +466,7 @@ test(
           movementId: transfer.id,
           productId: productA!.id,
           variantId: variantA.id,
+          lotId: originLot.id,
           quantity: 4,
         })
         .returning();
@@ -468,6 +479,7 @@ test(
           productId: productA!.id,
           variantId: variantA.id,
           warehouseId: warehouseA.id,
+          lotId: originLot.id,
           type: movementConstants.MovementType.TRANSFER,
           reason: movementConstants.MovementReason.MANUAL,
           sequence: 1,
@@ -481,6 +493,7 @@ test(
           productId: productA!.id,
           variantId: variantA.id,
           warehouseId: warehouseOther.id,
+          lotId: destinationLot.id,
           type: movementConstants.MovementType.TRANSFER,
           reason: movementConstants.MovementReason.MANUAL,
           sequence: 1,
@@ -498,6 +511,8 @@ test(
         warehouseId: warehouseA.id,
       });
       assert.equal(transferOrigin.rows.length, 1);
+      assert.equal(transferOrigin.rows[0]!.lotId, originLot.id);
+      assert.equal(transferOrigin.rows[0]!.lotNumber, transferLotNumber);
       assert.deepEqual(
         {
           type: transferOrigin.rows[0]!.type,
@@ -521,6 +536,8 @@ test(
         warehouseId: warehouseOther.id,
       });
       assert.equal(transferDestination.rows.length, 1);
+      assert.equal(transferDestination.rows[0]!.lotId, destinationLot.id);
+      assert.equal(transferDestination.rows[0]!.lotNumber, transferLotNumber);
       assert.equal(transferDestination.rows[0]!.direction, "Entrada");
       assert.equal(transferDestination.rows[0]!.warehouse, warehouseOther.name);
       assert.equal(transferDestination.rows[0]!.origin, warehouseA.name);
@@ -528,6 +545,25 @@ test(
         transferDestination.rows[0]!.destination,
         warehouseOther.name
       );
+      const [foreignLot] = await db.insert(schema.lots).values({
+        companyId: b.id, productId: productA!.id, variantId: variantA.id, warehouseId: warehouseOther.id,
+        lotNumber: `lote-ajeno-${marker}`, initialQuantity: 0, currentQuantity: 0,
+      }).returning();
+      assert.ok(foreignLot);
+      const destinationKardex = and(
+        eq(schema.kardex.movementId, transfer.id),
+        eq(schema.kardex.warehouseId, warehouseOther.id)
+      );
+      for (const lotId of [originLot.id, foreignLot.id, null]) {
+        await db.update(schema.kardex).set({ lotId }).where(destinationKardex);
+        const report: Awaited<ReturnType<typeof getReportRows>> = await getReportRows(a.id, {
+          ...transferDateFilter, warehouseId: warehouseOther.id,
+        });
+        assert.equal(report.rows.length, 1);
+        assert.equal(report.rows[0]?.lotId, null);
+        assert.equal(report.rows[0]?.lotNumber, null);
+      }
+      await db.update(schema.kardex).set({ lotId: destinationLot.id }).where(destinationKardex);
 
       const boundaryMovements = [
         ["before-start", new Date("2026-11-01T23:59:59.999Z")],
@@ -662,6 +698,7 @@ test(
         "origin",
         "destination",
         "variantSku",
+        "lotNumber",
       ]);
       const expectedTransferCsv = buildCSV(movementHeaders, [
         [
@@ -678,6 +715,7 @@ test(
           warehouseA.name,
           warehouseOther.name,
           variantA.sku,
+          transferLotNumber,
         ],
       ]);
       const transferRecord = transferDestination.rows[0] as Record<
@@ -849,7 +887,6 @@ test(
         false
       );
 
-      const { and, eq } = await import("drizzle-orm");
       await db.insert(schema.memberships).values({
         userId: user.id,
         companyId: b.id,
@@ -1163,10 +1200,7 @@ test(
         assert.match(emptyHtml, /No hay resultados con estos filtros\./);
         assert.ok(!emptyHtml.includes(inactiveProduct.name), "empty unfiltered report must not render catalog options");
         assert.equal(emptyExport.status, 200);
-        assert.equal(
-          await emptyExport.text(),
-          '"date","type","reason","reference","product","sku","variant","warehouse","direction","quantity","origin","destination","variantSku"'
-        );
+        assert.equal(await emptyExport.text(), buildCSV(movementHeaders, []));
         const [viewer] = await db
           .insert(schema.users)
           .values({
@@ -1303,12 +1337,20 @@ test(
           productId: productA!.id,
           warehouseId: warehouseOther.id,
         });
-        const [movementPage, movementExport] = await Promise.all([
+        const [movementPage, movementExport, viewerMovementPage] = await Promise.all([
           fetch(`${origin}/dashboard/reportes?${movementQuery}`, { headers: auth }),
           fetch(`${origin}/dashboard/reportes/export?${movementQuery}`, { headers: auth }),
+          fetch(`${origin}/dashboard/reportes?${movementQuery}`, { headers: viewerAuth }),
         ]);
         assert.equal(movementPage.status, 200);
-        assert.ok((await movementPage.text()).includes(`href="/dashboard/operaciones/movimientos/${transfer.id}"`));
+        const movementHtml = await movementPage.text();
+        assert.ok(movementHtml.includes(`href="/dashboard/operaciones/movimientos/${transfer.id}"`));
+        const lotKardex = `href="/dashboard/operaciones/kardex?movementId=${transfer.id}&amp;lotId=${destinationLot.id}"`;
+        assert.ok(movementHtml.includes(lotKardex));
+        assert.equal(viewerMovementPage.status, 200);
+        const viewerMovementHtml = await viewerMovementPage.text();
+        assert.ok(viewerMovementHtml.includes(`Lote ${transferLotNumber}</span>`));
+        assert.ok(!viewerMovementHtml.includes(lotKardex));
         assert.equal(movementExport.status, 200);
         assert.equal(await movementExport.text(), expectedTransferCsv);
 

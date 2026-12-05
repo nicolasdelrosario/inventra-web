@@ -26,12 +26,14 @@ const itemFields = {
   ...itemColumns,
   productName: products.name,
   variantName: productVariants.name,
+  variantSku: productVariants.sku,
   lotNumber: lots.lotNumber,
 };
 const sortableRelations = {
   productId: products.name,
   productName: products.name,
   variantName: productVariants.name,
+  variantSku: productVariants.sku,
   lotId: lots.lotNumber,
   lotNumber: lots.lotNumber,
 };

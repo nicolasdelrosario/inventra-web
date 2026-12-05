@@ -488,6 +488,11 @@ El detalle de un movimiento SHALL ofrecer filtros de producto y lote con opcione
 - **WHEN** se solicita un movimiento de otra empresa, falta permiso de lectura o una partida histórica apunta a datos de otra empresa
 - **THEN** el sistema MUST aplicar los límites de permiso y empresa en el servidor y excluir las relaciones ajenas de las opciones
 
+#### Scenario: Variantes con el mismo nombre
+
+- **WHEN** dos partidas muestran variantes con el mismo nombre
+- **THEN** la tabla y su CSV SHALL distinguirlas por el SKU registrado de cada variante. Una relación fuera del producto o la empresa autorizados MUST dejar vacío su SKU.
+
 ### Requirement: Confirmación de transferencias iniciadas desde stock
 
 Una transferencia confirmada SHALL exponer el movimiento registrado y mostrar una confirmación hasta cerrar la hoja. Los enlaces MUST respetar el permiso de lectura. La API SHALL deduplicar envíos con una clave de reintento por empresa y persona. La hoja MUST reutilizar la clave y los datos ante un resultado incierto.

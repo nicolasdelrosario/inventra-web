@@ -54,7 +54,7 @@ export function MovementItemsTable({ promises, queryKeys, movementId }: Props) {
   return (
     <>
       <div className="flex items-center border-b px-4 py-3">
-        <TypographySmall>Items</TypographySmall>
+        <TypographySmall>Partidas</TypographySmall>
       </div>
 
       <DataTable label="Partidas del movimiento" table={table}>

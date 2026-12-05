@@ -222,6 +222,16 @@ Los reportes de stock actual, por almacén, stock bajo y movimientos SHALL ofrec
 - **WHEN** se sigue un enlace de un movimiento con varias filas en el reporte o con referencia vacía
 - **THEN** el enlace SHALL abrir el movimiento asociado a esa fila por su identificador
 
+#### Scenario: Investigar el lote de una fila de movimientos
+
+- **WHEN** un asiento pertenece a un lote de la empresa, el producto, la variante y el almacén de la fila
+- **THEN** el reporte SHALL mostrar el número junto al almacén y añadirlo al final del CSV. Para quien pueda leer Kardex, el número SHALL enlazar al historial filtrado por ese lote y movimiento.
+
+#### Scenario: Asiento sin relación válida de lote
+
+- **WHEN** un asiento carece de lote o su relación corresponde a otra posición o empresa
+- **THEN** el reporte MUST conservar la fila y omitir el número y el enlace del lote. El campo del CSV MUST quedar vacío.
+
 ### Requirement: Respaldo del total en el último asiento de cada posición
 
 La valoración interna SHALL usar el último asiento con secuencia de cada posición con saldo positivo. El asiento SHALL coincidir con la secuencia y la cantidad del stock y tener un saldo monetario positivo antes de incluirse en un total completo.

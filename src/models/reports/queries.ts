@@ -10,6 +10,7 @@ import type { Movement } from "@/server/db/schema";
 import {
   categories,
   kardex,
+  lots,
   movements,
   products,
   productVariants,
@@ -34,6 +35,8 @@ type MovementReportRow = {
   variant: string;
   variantSku: string;
   warehouse: string;
+  lotId: string | null;
+  lotNumber: string | null;
   direction: string;
   quantity: number;
   origin: string | null;
@@ -141,6 +144,8 @@ async function selectReportRows(
         variant: productVariants.name,
         variantSku: productVariants.sku,
         warehouse: warehouses.name,
+        lotId: lots.id,
+        lotNumber: lots.lotNumber,
         direction,
         quantity: sql<number>`CASE WHEN ${kardex.entryQuantity} > 0 THEN ${kardex.entryQuantity} ELSE ${kardex.exitQuantity} END`,
         origin: origin.name,
@@ -174,6 +179,16 @@ async function selectReportRows(
         and(
           eq(kardex.warehouseId, warehouses.id),
           eq(warehouses.companyId, companyId)
+        )
+      )
+      .leftJoin(
+        lots,
+        and(
+          eq(lots.id, kardex.lotId),
+          eq(lots.companyId, companyId),
+          eq(lots.productId, kardex.productId),
+          eq(lots.variantId, kardex.variantId),
+          eq(lots.warehouseId, kardex.warehouseId)
         )
       )
       .leftJoin(
