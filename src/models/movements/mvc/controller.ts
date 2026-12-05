@@ -4,6 +4,7 @@ import { ReasonPhrases, StatusCodes } from "http-status-codes";
 import { errorHandler } from "@/app/api/[[...slugs]]/error-handler";
 import { Permission } from "@/lib/rbac/permissions";
 import { idParamsSchema } from "@/lib/schemas";
+import { MovementCatalogConflictError } from "@/models/movements/catalog-conflict";
 import { MovementReferenceInUseError, MovementsService } from "@/models/movements/mvc/service";
 import { createMovementRequestSchema, movementLotOptionsSchema, movementRequestKeyHeader } from "@/models/movements/schemas";
 import { authPlugin } from "@/server/plugins/auth";
@@ -98,6 +99,9 @@ export const movementsController = new Elysia({
         );
         return ctx.status(StatusCodes.CREATED, movement);
       } catch (error) {
+        if (error instanceof MovementCatalogConflictError) {
+          return ctx.status(StatusCodes.CONFLICT, { ...error.selection, message: error.message });
+        }
         if (error instanceof MovementReferenceInUseError) {
           return ctx.status(StatusCodes.CONFLICT, {
             message: error.message,

@@ -13,7 +13,7 @@ import {
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
-import { DEFAULT_LOCALE, MAX_INVENTORY_QUANTITY, MovementReason, MovementType } from "@/core/constants";
+import { DEFAULT_LOCALE, MAX_INVENTORY_QUANTITY, MovementType } from "@/core/constants";
 import { ConflictError, ServiceError } from "@/core/errors";
 import { filterColumns } from "@/lib/filter-columns";
 import { filterDateColumn } from "@/lib/filter-date-column";
@@ -25,13 +25,18 @@ import { KardexService } from "@/models/kardex/mvc/service";
 import { eligibleLotBalance, lotExpirationFields } from "@/models/lots/availability";
 import { lotCalendarDay } from "@/models/lots/calendar";
 import { MovementItemsService } from "@/models/movement-items/mvc/service";
+import {
+  inactiveMovementCatalogCode,
+  MovementCatalogConflictError,
+  requiresActiveMovementCatalog,
+  unavailableMovementCatalogCode,
+} from "@/models/movements/catalog-conflict";
 import { allocateLots } from "@/models/movements/lot-allocation";
 import {
   type CreateMovementRequest,
   type CreateMovementSchema,
   createMovementSchema,
   type GetMovementsSchema,
-  inactiveMovementCatalogCode,
   type MovementLotOptions,
 } from "@/models/movements/schemas";
 import { InactiveWarehouseDestinationError } from "@/models/warehouses/destination-conflict";
@@ -369,13 +374,12 @@ export abstract class MovementsService {
       );
     }
     const data = normalizeMovementReferences(result.data);
-    const requireActiveCatalog = data.type === MovementType.ENTRY &&
-      data.reason !== MovementReason.ADJUSTMENT && !allowInactiveInbound;
+    const requireActiveCatalog = !allowInactiveInbound && requiresActiveMovementCatalog(data.type, data.reason);
+    const productIds = [...new Set(data.items.map((item) => item.productId))].sort();
+    const variantIds = [...new Set(data.items.map((item) => item.variantId))];
 
     await enforceDemoQuota(tx, companyId, "movements");
-    for (const productId of [
-      ...new Set(data.items.map((item) => item.productId)),
-    ].sort()) {
+    for (const productId of productIds) {
       const [product] = await tx
         .select({ id: products.id })
         .from(products)
@@ -383,7 +387,9 @@ export abstract class MovementsService {
           and(eq(products.id, productId), eq(products.companyId, companyId))
         )
         .for("update");
-      if (!product) throw new ServiceError("Producto no encontrado");
+      if (!product) {
+        throw new MovementCatalogConflictError({ code: unavailableMovementCatalogCode, field: "productId", productId });
+      }
     }
 
     const warehouseIds = [
@@ -414,35 +420,37 @@ export abstract class MovementsService {
       throw new InactiveWarehouseDestinationError();
     }
 
+    const selectedVariants = await tx
+      .select({
+        id: productVariants.id, productId: productVariants.productId,
+        productName: products.name, variantName: productVariants.name, hasLots: products.hasLots,
+        productActive: products.isActive, variantActive: productVariants.isActive,
+      })
+      .from(productVariants)
+      .innerJoin(products, and(eq(productVariants.productId, products.id), eq(products.companyId, companyId)))
+      .where(and(
+        eq(productVariants.companyId, companyId),
+        inArray(productVariants.id, variantIds),
+        inArray(productVariants.productId, productIds)
+      ))
+      .orderBy(asc(productVariants.id))
+      .for("share", { of: productVariants });
+    const variantsById = new Map(selectedVariants.map((variant) => [variant.id, variant]));
     const trackedProducts = new Set<string>();
     const reservedLotQuantities = new Map<string, number>();
     const inboundByVariant = new Map<string, { quantity: number; label: string }>();
     for (const item of data.items) {
-      const [variant] = await tx
-        .select({
-          productName: products.name, variantName: productVariants.name, hasLots: products.hasLots,
-          productActive: products.isActive, variantActive: productVariants.isActive,
-        })
-        .from(productVariants)
-        .innerJoin(
-          products,
-          and(
-            eq(productVariants.productId, products.id),
-            eq(products.companyId, companyId)
-          )
-        )
-        .where(
-          and(
-            eq(productVariants.id, item.variantId),
-            eq(productVariants.productId, item.productId),
-            eq(productVariants.companyId, companyId)
-          )
-        );
-      if (!variant) throw new ServiceError("Producto o variante no encontrado");
+      const variant = variantsById.get(item.variantId);
+      if (variant?.productId !== item.productId) {
+        throw new MovementCatalogConflictError({
+          code: unavailableMovementCatalogCode, field: "variantId",
+          productId: item.productId, variantId: item.variantId,
+        });
+      }
       if (requireActiveCatalog && (!variant.productActive || !variant.variantActive)) {
-        throw new ConflictError(
-          "Una partida está inactiva. Elige un producto y una variante activos para registrar la entrada.",
-          inactiveMovementCatalogCode
+        throw new MovementCatalogConflictError(!variant.productActive
+          ? { code: inactiveMovementCatalogCode, field: "productId", productId: item.productId }
+          : { code: inactiveMovementCatalogCode, field: "variantId", productId: item.productId, variantId: item.variantId }
         );
       }
       if (destination) {

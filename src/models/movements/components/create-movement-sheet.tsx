@@ -1,6 +1,5 @@
 "use client";
 
-import { useStore } from "@tanstack/react-form-nextjs";
 import { Plus, RotateCw } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -21,10 +20,10 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { DEFAULT_LOCALE, MOVEMENT_TYPE_LABEL, MovementReason, MovementType } from "@/core/constants";
 import { Routes } from "@/core/routes";
+import { MovementCatalogConflictError } from "@/models/movements/catalog-conflict";
 import { MovementForm } from "@/models/movements/components/movement-form";
 import { useCreateMovementForm } from "@/models/movements/forms";
 import {
-  MovementCatalogConflictError,
   MovementReferenceConflictError,
   MovementResultUnavailableError,
   useCreateMovement,
@@ -49,6 +48,7 @@ export function CreateMovementSheet({ storageKey, warehouses }: Props) {
   const title = React.useRef<HTMLHeadingElement>(null);
   const { mutateAsync, isPending, error, reset, variables } = useCreateMovement();
   const referenceError = error instanceof MovementReferenceConflictError ? error : undefined;
+  const catalogError = error instanceof MovementCatalogConflictError ? error : undefined;
   const warehouseRejection = React.useMemo(() => getWarehouseSelectionRejection(
     error, variables?.warehouseOriginId, variables?.warehouseDestinationId,
   ), [error, variables]);
@@ -133,13 +133,6 @@ export function CreateMovementSheet({ storageKey, warehouses }: Props) {
       ],
     },
     onSubmit: (values) => submitMovement({ ...values, idempotencyKey: crypto.randomUUID() }),
-  });
-  const previousCatalogChanged = useStore(form.store, ({ values }) => {
-    if (!(error instanceof MovementCatalogConflictError) || !variables) return false;
-    return values.type !== variables.type || values.reason !== variables.reason ||
-      values.items.length !== variables.items.length || values.items.some((item, index) =>
-        item.productId !== variables.items[index]?.productId || item.variantId !== variables.items[index]?.variantId
-      );
   });
 
   return (
@@ -239,11 +232,16 @@ export function CreateMovementSheet({ storageKey, warehouses }: Props) {
             </SheetFooter>
           </div>
         ) : (
-          <MovementForm form={form} referenceError={referenceError} warehouseRejection={warehouseRejection}>
-            {(warehouseBlocked) => (
+          <MovementForm
+            form={form}
+            referenceError={referenceError}
+            warehouseRejection={warehouseRejection}
+            catalogError={catalogError}
+          >
+            {(blocked) => (
               <>
                 <FieldError className="wrap-anywhere">
-                  {referenceError || warehouseRejection || previousCatalogChanged ? undefined : error?.message}
+                  {referenceError || warehouseRejection || catalogError ? undefined : error?.message}
                 </FieldError>
                 <SheetFooter className="gap-2 pt-2 sm:space-x-0">
                   <SheetClose asChild>
@@ -252,7 +250,7 @@ export function CreateMovementSheet({ storageKey, warehouses }: Props) {
                   <Button
                     type="submit"
                     disabled={isPending}
-                    aria-disabled={warehouseBlocked || undefined}
+                    aria-disabled={blocked || undefined}
                     className="aria-disabled:opacity-50"
                   >
                     {isPending ? <><Spinner /> Registrando…</> : "Registrar"}

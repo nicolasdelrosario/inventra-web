@@ -7,6 +7,7 @@ import { setTimeout as wait } from "node:timers/promises";
 import { eq, sql } from "drizzle-orm";
 
 import { ConflictError } from "../src/core/errors";
+import { MovementCatalogConflictError } from "../src/models/movements/catalog-conflict";
 
 const databaseUrl = process.env.TEST_MOVEMENTS_LOTS_DATABASE_URL;
 
@@ -137,8 +138,10 @@ test("movement lot allocation is FEFO/FIFO, atomic on shortage, transferable and
       select
         (select count(*) from movements where company_id = $1) as movements,
         (select count(*) from movement_items where company_id = $1) as items,
+        (select count(*) from movement_requests where company_id = $1) as requests,
         (select count(*) from kardex where company_id = $1) as kardex,
         (select quantity from stock where variant_id = $2 and warehouse_id = $3) as stock,
+        (select reserved_quantity from stock where variant_id = $2 and warehouse_id = $3) as reserved,
         (select current_quantity from lots where id = $4) as lot
     `, [company.id, variant.id, origin.id, expired.id])).rows[0];
     const beforeInvalidWarehouses = await snapshot();
@@ -634,12 +637,17 @@ test("movement lot allocation is FEFO/FIFO, atomic on shortage, transferable and
       await assert.rejects(StocksService.transfer({
         ...position, fromWarehouseId: origin.id, toWarehouseId: closing.id, quantity: 1,
       }, company.id, user.id), inactive);
-      const inactiveItem = (error: unknown) => error instanceof ConflictError && /partida está inactiva/.test(error.message);
       await db.update(schema.productVariants).set({ isActive: false }).where(eq(schema.productVariants.id, plainVariant.id));
-      await assert.rejects(entry(origin.id), inactiveItem);
+      await assert.rejects(entry(origin.id), {
+        code: "INACTIVE_MOVEMENT_CATALOG",
+        selection: { code: "INACTIVE_MOVEMENT_CATALOG", field: "variantId", productId: plainProduct.id, variantId: plainVariant.id },
+      });
       await db.update(schema.productVariants).set({ isActive: true }).where(eq(schema.productVariants.id, plainVariant.id));
       await db.update(schema.products).set({ isActive: false }).where(eq(schema.products.id, plainProduct.id));
-      await assert.rejects(entry(origin.id), inactiveItem);
+      await assert.rejects(entry(origin.id), {
+        code: "INACTIVE_MOVEMENT_CATALOG",
+        selection: { code: "INACTIVE_MOVEMENT_CATALOG", field: "productId", productId: plainProduct.id },
+      });
       await db.update(schema.productVariants).set({ isActive: false }).where(eq(schema.productVariants.id, plainVariant.id));
       const unchanged = await client.query("select quantity from stock where product_id=$1 order by quantity", [position.productId]);
       assert.deepEqual(unchanged.rows, [{ quantity: 4 }, { quantity: 4 }]);
@@ -657,6 +665,44 @@ test("movement lot allocation is FEFO/FIFO, atomic on shortage, transferable and
         ...position, warehouseId: closing.id, quantity: 3, reservedQuantity: 0,
       }, company.id, user.id);
       assert.equal(adjusted.quantity, 3);
+    });
+
+    await context.test("a variant removed during an entry preserves its other items and lot balances", async () => {
+      const [removed] = await db.insert(schema.productVariants).values({
+        companyId: company.id, productId: product.id, name: "Variante temporal", sku: `${marker}-temporary`,
+      }).returning();
+      assert.ok(removed);
+      const before = await snapshot();
+      let entry: Promise<unknown> | undefined;
+      await db.transaction(async (tx) => {
+        const { rows: [backend] } = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
+        assert.ok(backend);
+        await tx.delete(schema.productVariants).where(eq(schema.productVariants.id, removed.id));
+        entry = MovementsService.create({
+          type: MovementType.ENTRY, reason: MovementReason.PURCHASE, warehouseDestinationId: origin.id,
+          items: [
+            { productId: product.id, variantId: variant.id, lotId: expired.id, quantity: 1, unitCostCents: 1 },
+            { productId: product.id, variantId: removed.id, quantity: 2, unitCostCents: 1 },
+          ],
+          idempotencyKey: randomUUID(),
+        }, company.id, user.id).then(() => null, (error: unknown) => error);
+        const deadline = Date.now() + 5_000;
+        for (;;) {
+          const { rows: [waiting] } = await client.query<{ blocked: boolean }>(
+            "select exists (select 1 from pg_stat_activity where datname = current_database() and $1::integer = any(pg_blocking_pids(pid))) as blocked",
+            [backend.pid]
+          );
+          if (waiting?.blocked) break;
+          assert.ok(Date.now() < deadline, "expected entry to wait for the variant deletion");
+          await wait(20);
+        }
+      });
+      const rejection = await entry;
+      assert.ok(rejection instanceof MovementCatalogConflictError);
+      assert.deepEqual(rejection.selection, {
+        code: "UNAVAILABLE_MOVEMENT_CATALOG", field: "variantId", productId: product.id, variantId: removed.id,
+      });
+      assert.deepEqual(await snapshot(), before);
     });
 
     await context.test("unavailable origin or destination leaves stock, lots and movement history intact", async () => {

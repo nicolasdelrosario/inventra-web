@@ -32,6 +32,12 @@ import {
 } from "@/core/constants";
 import { Routes } from "@/core/routes";
 import { centsToSoles, formatSolesFromCents } from "@/lib/money";
+import {
+  inactiveMovementCatalogCode,
+  matchesMovementCatalogSelection,
+  type MovementCatalogConflictError,
+  requiresActiveMovementCatalog,
+} from "@/models/movements/catalog-conflict";
 import { MovementLotField } from "@/models/movements/components/movement-lot-field";
 import type { MovementForm } from "@/models/movements/forms";
 import { getMovementItemAvailability } from "@/models/movements/item-availability";
@@ -47,7 +53,8 @@ type Props = {
   form: MovementForm;
   referenceError?: MovementReferenceConflictError;
   warehouseRejection?: WarehouseSelectionRejection;
-  children: (warehouseBlocked: boolean) => React.ReactNode;
+  catalogError?: MovementCatalogConflictError;
+  children: (blocked: boolean) => React.ReactNode;
 };
 
 type MovementItemProps = {
@@ -56,6 +63,7 @@ type MovementItemProps = {
   type: MovementType;
   warehouseId: string;
   warehouseName?: string;
+  catalogError?: MovementCatalogConflictError;
   showRemove: boolean;
   onRemove: () => void;
 };
@@ -66,6 +74,7 @@ function MovementItem({
   type,
   warehouseId,
   warehouseName,
+  catalogError,
   showRemove,
   onRemove,
 }: MovementItemProps) {
@@ -91,6 +100,10 @@ function MovementItem({
   const product = selectedProduct.data?.[0];
   const unavailableProduct = selectedProduct.isSuccess &&
     (!product || (entry && !includeInactive && product.isActive === false));
+  const productUnavailableMessage = entry ? "Elige un producto activo." : "Elige un producto disponible.";
+  const productError = catalogError?.selection.field === "productId"
+    ? catalogError.message
+    : unavailableProduct ? productUnavailableMessage : undefined;
   const productHasLots = stockBalance.data?.hasLots ?? product?.hasLots;
   const hasLots = productHasLots === true;
 
@@ -132,13 +145,17 @@ function MovementItem({
     ...(originId ? { staleTime: 0 } : {}),
   });
   const variant = variants?.find((variant) => variant.id === variantId);
-  const variantOptions = variants?.filter(({ selectable }) => selectable !== false);
-  const unavailableVariant = variant?.selectable === false;
+  const rejectedVariantId = catalogError?.selection.field === "variantId" ? catalogError.selection.variantId : undefined;
+  const variantOptions = variants?.filter(({ id, selectable }) => selectable !== false && id !== rejectedVariantId);
+  const unavailableVariant = Boolean(rejectedVariantId) || variant?.selectable === false;
   const variantUnavailableMessage = originId
     ? "La variante elegida no tiene saldo en el almacén origen."
     : entry ? "Elige una variante activa." : "Selecciona el almacén origen para verificar esta variante.";
-  const catalogCostCents = variant?.costPriceCents ?? 0;
-  const lotPosition = entry && product && !unavailableProduct && variant && !unavailableVariant && warehouseId && warehouseName
+  const rejectedVariantMessage = variantOptions?.length === 0
+    ? "Este producto no tiene otra variante disponible. Elige otro producto."
+    : catalogError?.message;
+  const catalogCostCents = productError || unavailableVariant ? 0 : (variant?.costPriceCents ?? 0);
+  const lotPosition = entry && product && !productError && variant && !unavailableVariant && warehouseId && warehouseName
     ? {
       productId,
       variantId,
@@ -163,7 +180,7 @@ function MovementItem({
 
       <form.Field name={`items[${index}].productId`}>
         {(field) => (
-          <Field data-invalid={!field.state.meta.isValid || unavailableProduct}>
+          <Field data-invalid={!field.state.meta.isValid || Boolean(productError)}>
             <FieldLabel htmlFor={field.name}>Producto</FieldLabel>
 
             <CatalogPicker
@@ -175,8 +192,8 @@ function MovementItem({
               matchVariantSku
               selectedVariantId={variantId}
               disabled={needsOrigin}
-              placeholder={needsOrigin ? "Elige el almacén origen" : undefined}
-              errorId={!field.state.meta.isValid || unavailableProduct ? `${field.name}-error` : undefined}
+              placeholder={needsOrigin ? "Elige el almacén origen" : productError ? "Producto no disponible" : undefined}
+              errorId={!field.state.meta.isValid || productError ? `${field.name}-error` : undefined}
               onSelect={(value, option) => {
                 const matched = option.matchedVariant?.id;
                 if (value === field.state.value && (!matched || matched === variantId)) return;
@@ -199,9 +216,9 @@ function MovementItem({
               </p>
             )}
 
-            <FieldError id={`${field.name}-error`} errors={unavailableProduct
-              ? [{ message: entry ? "Elige un producto activo." : "Elige un producto disponible." }]
-              : field.state.meta.errors} />
+            <FieldError id={`${field.name}-error`} errors={field.state.meta.errors}>
+              {productError}
+            </FieldError>
           </Field>
         )}
       </form.Field>
@@ -216,7 +233,8 @@ function MovementItem({
               label="Variante"
               selected={variant}
               variants={variantOptions}
-              disabled={needsOrigin || !productId || unavailableProduct || !variantOptions?.length}
+              placeholder={rejectedVariantId ? "Variante no disponible" : undefined}
+              disabled={needsOrigin || !productId || Boolean(productError) || !variantOptions?.length}
               errorId={field.state.meta.isValid && !unavailableVariant ? undefined : `${field.name}-error`}
               onSelect={(value) => {
                 field.handleChange(value);
@@ -242,7 +260,7 @@ function MovementItem({
                 </button>
               </p>
             )}
-            {productId &&
+            {productId && !productError &&
               !isLoadingVariants &&
               !hasVariantLoadError &&
               variantOptions?.length === 0 && !unavailableVariant && (
@@ -275,7 +293,7 @@ function MovementItem({
               )}
 
             <FieldError id={`${field.name}-error`} errors={field.state.meta.errors}>
-              {unavailableVariant ? variantUnavailableMessage : undefined}
+              {rejectedVariantId ? rejectedVariantMessage : unavailableVariant ? variantUnavailableMessage : undefined}
             </FieldError>
           </Field>
         )}
@@ -399,7 +417,17 @@ function MovementItem({
   );
 }
 
-export function MovementForm({ form, referenceError, warehouseRejection, children }: Props) {
+function focusMovementField(document: Document, name: string) {
+  const field = document.getElementById(name);
+  const control = name.endsWith(".variantId") && field?.matches(":disabled")
+    ? document.getElementById(name.replace(".variantId", ".productId"))
+    : field;
+  control?.focus({ preventScroll: true });
+  control?.scrollIntoView({ block: "center" });
+}
+
+export function MovementForm({ form, referenceError, warehouseRejection, catalogError, children }: Props) {
+  const formElement = React.useRef<HTMLFormElement>(null);
   const referenceInput = React.useRef<HTMLInputElement>(null);
   const originInput = React.useRef<HTMLButtonElement>(null);
   const destinationInput = React.useRef<HTMLButtonElement>(null);
@@ -412,6 +440,20 @@ export function MovementForm({ form, referenceError, warehouseRejection, childre
   const { data: warehouses } = useWarehouses();
 
   const type = useStore(form.store, (s) => s.values.type);
+  const catalogIndex = useStore(form.store, ({ values }) => {
+    const selection = catalogError?.selection;
+    if (!selection || (selection.code === inactiveMovementCatalogCode &&
+      !requiresActiveMovementCatalog(values.type, values.reason))) return -1;
+    return values.items.findIndex((item) => matchesMovementCatalogSelection(item, selection));
+  });
+  const blockedCatalog = catalogError && catalogIndex >= 0
+    ? `items[${catalogIndex}].${catalogError.selection.field}`
+    : undefined;
+  React.useEffect(() => {
+    if (blockedCatalog && formElement.current) {
+      focusMovementField(formElement.current.ownerDocument, blockedCatalog);
+    }
+  }, [blockedCatalog, catalogError]);
   const originId = useStore(form.store, (s) => s.values.warehouseOriginId);
   const destinationId = useStore(
     form.store,
@@ -443,24 +485,21 @@ export function MovementForm({ form, referenceError, warehouseRejection, childre
 
   return (
     <form
+      ref={formElement}
       onSubmit={async (e) => {
         e.preventDefault();
         e.stopPropagation();
         const { ownerDocument } = e.currentTarget;
-        if (!blockedWarehouse) await form.handleSubmit();
+        if (!blockedWarehouse && !blockedCatalog) await form.handleSubmit();
 
         const warehouseFields = [
           "warehouseOriginId",
           "warehouseDestinationId",
         ] as const;
-        const invalidWarehouse = blockedWarehouse ?? warehouseFields.find(
+        const invalidField = blockedWarehouse ?? blockedCatalog ?? warehouseFields.find(
           (name) => form.getFieldMeta(name)?.isValid === false
         );
-        if (invalidWarehouse) {
-          const control = ownerDocument.getElementById(invalidWarehouse);
-          control?.focus({ preventScroll: true });
-          control?.scrollIntoView({ block: "center" });
-        }
+        if (invalidField) focusMovementField(ownerDocument, invalidField);
       }}
       className="flex flex-col gap-4 overflow-y-auto px-4"
     >
@@ -750,6 +789,7 @@ export function MovementForm({ form, referenceError, warehouseRejection, childre
                 type={type}
                 warehouseId={warehouseId}
                 warehouseName={warehouseName}
+                catalogError={index === catalogIndex ? catalogError : undefined}
                 showRemove={itemsField.state.value.length > 1}
                 onRemove={() => itemsField.removeValue(index)}
               />
@@ -758,7 +798,7 @@ export function MovementForm({ form, referenceError, warehouseRejection, childre
         )}
       </form.Field>
 
-      {children(Boolean(blockedWarehouse))}
+      {children(Boolean(blockedWarehouse || blockedCatalog))}
     </form>
   );
 }

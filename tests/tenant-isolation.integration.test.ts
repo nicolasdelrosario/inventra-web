@@ -658,7 +658,10 @@ test(
           { productId: productA.id, variantId: variantA.id, quantity: 1 },
           { productId: productA.id, variantId: variantB.id, quantity: 1 },
         ],
-      }), companyA.id, randomUUID()), /Producto o variante no encontrado/);
+      }), companyA.id, randomUUID()), {
+        code: "UNAVAILABLE_MOVEMENT_CATALOG",
+        selection: { code: "UNAVAILABLE_MOVEMENT_CATALOG", field: "variantId", productId: productA.id, variantId: variantB.id },
+      });
       await assert.rejects(MovementsService.create(createMovementSchema.parse({
         type: MovementType.ENTRY, reason: MovementReason.PURCHASE, warehouseDestinationId: warehouseB.id,
         items: [{ productId: productA.id, variantId: variantA.id, quantity: 1 }],

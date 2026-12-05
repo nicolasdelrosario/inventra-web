@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { MovementReason, MovementType } from "../src/core/constants";
+import { matchesMovementCatalogSelection, movementCatalogConflictSchema } from "../src/models/movements/catalog-conflict";
 import { createMovementSchema } from "../src/models/movements/schemas";
 
 test("movement validation explains that a valid variant must be selected", () => {
@@ -59,4 +60,16 @@ test("movement validation checks the warehouse roles separately for each type", 
     assert.equal(result.success, false);
     if (!result.success) assert.deepEqual(result.error.issues.map(({ path }) => path.join(".")), fields);
   }
+});
+
+test("a rejected variant is tied to its submitted product and variant", () => {
+  const productId = "00000000-0000-4000-8000-00000000000a";
+  const variantId = "00000000-0000-4000-8000-00000000000b";
+  const error = { code: "UNAVAILABLE_MOVEMENT_CATALOG", field: "variantId", productId };
+  assert.equal(movementCatalogConflictSchema.safeParse(error).success, false);
+  const rejected = movementCatalogConflictSchema.parse({ ...error, variantId });
+  assert.equal(matchesMovementCatalogSelection({ productId: productId.toUpperCase(), variantId }, rejected), true);
+  assert.equal(matchesMovementCatalogSelection({
+    productId: "00000000-0000-4000-8000-00000000000c", variantId,
+  }, rejected), false);
 });
