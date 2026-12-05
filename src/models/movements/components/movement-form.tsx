@@ -133,17 +133,12 @@ function MovementItem({
     );
   });
 
-  const {
-    data: variants,
-    isPending: isLoadingVariants,
-    isFetching: isFetchingVariants,
-    isError: hasVariantLoadError,
-    refetch: refetchVariants,
-  } = useProductVariantsOptions({
+  const variantQuery = useProductVariantsOptions({
     variables: { id: productId, warehouseId: originId, selectedId: variantId || undefined, includeInactive },
     enabled: !!productId,
     ...(originId ? { staleTime: 0 } : {}),
   });
+  const { data: variants, isPending: isLoadingVariants, isFetching: isFetchingVariants, isError: hasVariantLoadError } = variantQuery;
   const variant = variants?.find((variant) => variant.id === variantId);
   const rejectedVariantId = catalogError?.selection.field === "variantId" ? catalogError.selection.variantId : undefined;
   const variantOptions = variants?.filter(({ id, selectable }) => selectable !== false && id !== rejectedVariantId);
@@ -203,12 +198,18 @@ function MovementItem({
                 form.setFieldValue(`items[${index}].unitCostCents`, null);
               }}
             />
-            {selectedProduct.isError && (
+            {productId && selectedProduct.isFetching && (
+              <p role="status" className="text-sm text-muted-foreground">Verificando producto…</p>
+            )}
+            {selectedProduct.isError && !selectedProduct.isFetching && (
               <p role="alert" className="text-sm text-destructive">
                 No se pudo verificar el producto elegido.{" "}
                 <button
                   type="button"
-                  onClick={() => void selectedProduct.refetch()}
+                  onClick={() => {
+                    document.getElementById(field.name)?.focus();
+                    void selectedProduct.refetch({ cancelRefetch: false });
+                  }}
                   className="underline underline-offset-4"
                 >
                   Reintentar
@@ -233,8 +234,10 @@ function MovementItem({
               label="Variante"
               selected={variant}
               variants={variantOptions}
+              variantQuery={variantQuery}
               placeholder={rejectedVariantId ? "Variante no disponible" : undefined}
-              disabled={needsOrigin || !productId || Boolean(productError) || !variantOptions?.length}
+              disabled={needsOrigin || !productId || Boolean(productError) ||
+                (!isLoadingVariants && !hasVariantLoadError && variantOptions?.length === 0)}
               errorId={field.state.meta.isValid && !unavailableVariant ? undefined : `${field.name}-error`}
               onSelect={(value) => {
                 field.handleChange(value);
@@ -243,21 +246,14 @@ function MovementItem({
               }}
             />
 
-            {productId && isLoadingVariants && (
+            {productId && (isLoadingVariants || (hasVariantLoadError && isFetchingVariants)) && (
               <p role="status" className="text-sm text-muted-foreground">
                 Cargando variantes…
               </p>
             )}
-            {productId && hasVariantLoadError && (
+            {productId && hasVariantLoadError && !isFetchingVariants && (
               <p role="alert" className="text-sm text-destructive">
-                No se pudieron cargar las variantes.{" "}
-                <button
-                  type="button"
-                  className="underline underline-offset-4"
-                  onClick={() => void refetchVariants()}
-                >
-                  Reintentar
-                </button>
+                No se pudieron cargar las variantes. Abre el selector para reintentar.
               </p>
             )}
             {productId && !productError &&
@@ -284,7 +280,7 @@ function MovementItem({
                       type="button"
                       className="underline underline-offset-4 disabled:no-underline"
                       disabled={isFetchingVariants}
-                      onClick={() => void refetchVariants()}
+                      onClick={() => void variantQuery.refetch({ cancelRefetch: false })}
                     >
                       {isFetchingVariants ? "Actualizando…" : "Actualizar variantes"}
                     </button>

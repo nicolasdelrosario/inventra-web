@@ -30,7 +30,8 @@ export type CatalogOption = CatalogReference & {
 type VariantQueryState = {
   isPending: boolean;
   isError: boolean;
-  refetch: () => Promise<unknown>;
+  isFetching: boolean;
+  refetch: (options?: { cancelRefetch?: boolean }) => Promise<unknown>;
 };
 type PickerProps = {
   id: string;
@@ -176,7 +177,7 @@ function CatalogSearch({
     ? term.trim() !== query ||
       products.isPending ||
       Boolean((warehouseId || requireLots || products.isError) && products.isFetching)
-    : variantQuery?.isPending;
+    : variantQuery?.isPending || (variantQuery?.isError && variantQuery.isFetching);
   const queryFailed =
     !awaitingQuery &&
     (searchProducts ? products.isError : variantQuery?.isError);
@@ -270,7 +271,7 @@ function CatalogSearch({
             type="button"
             onClick={() => {
               input.current?.focus();
-              void retry?.();
+              void retry?.({ cancelRefetch: false });
             }}
             className="underline underline-offset-4"
           >
