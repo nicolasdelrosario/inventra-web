@@ -1140,7 +1140,7 @@ test(
         assert.match(reversedHtml, /Desde \(UTC\)/);
         assert.match(reversedHtml, /Hasta \(UTC\)/);
         assert.match(reversedHtml, /La fecha inicial debe ser igual o anterior a la final/);
-        assert.match(reversedHtml, />Aplicar filtros<\/button>/);
+        assert.match(reversedHtml, />Ver reporte<\/button>/);
         assert.match(reversedHtml, /name="from"[^>]*value="2026-12-02"|value="2026-12-02"[^>]*name="from"/);
         assert.match(reversedHtml, /name="to"[^>]*value="2026-12-01"|value="2026-12-01"[^>]*name="to"/);
         assert.ok(reversedHtml.includes(inactiveProduct.name));
@@ -1247,7 +1247,7 @@ test(
               "El producto o almacén seleccionado no está disponible."
             );
             assert.equal(pageText.includes(productB!.name), false);
-            assert.match(pageText, />Aplicar filtros<\/button>/);
+            assert.match(pageText, />Ver reporte<\/button>/);
             assert.doesNotMatch(pageText, />Exportar CSV<\/a>/);
             assert.equal(exportResponse.status, 400);
             assert.deepEqual(exportBody, {

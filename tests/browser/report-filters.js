@@ -1,0 +1,66 @@
+/* eslint-disable @typescript-eslint/no-unused-expressions -- Playwright CLI evalúa el archivo como una función. */
+// prettier-ignore
+async (page) => {
+  const base = new URL(page.url());
+  if (!["127.0.0.1", "localhost"].includes(base.hostname)) {
+    throw new Error("Abre una instancia local con existencias y permiso para exportar reportes");
+  }
+  const assert = (condition, message) => {
+    if (!condition) throw new Error(message);
+  };
+  await page.setViewportSize({ width: 320, height: 850 });
+  await page.goto(new URL("/dashboard/reportes?report=stock", base).href);
+  const firstRow = page.getByRole("table", { name: "Stock actual", exact: true }).locator("tbody tr").first();
+  const warehouseName = await firstRow.getByRole("cell").nth(0).innerText();
+  const sku = await firstRow.getByRole("cell").nth(2).innerText();
+
+  const form = page.getByRole("form", { name: "Filtros del reporte" });
+  const type = form.getByRole("combobox", { name: "Tipo de reporte", exact: true });
+  const warehouse = form.getByRole("combobox", { name: "Almacén", exact: true });
+  const submit = form.getByRole("button", { name: "Ver reporte", exact: true });
+  const date = form.getByLabel("Desde (UTC)", { exact: true });
+  const download = page.getByRole("link", { name: "Exportar CSV", exact: true });
+  const formData = () => form.evaluate(node => Object.fromEntries(new FormData(node)));
+
+  const [warehouseId] = await warehouse.selectOption({ label: warehouseName });
+  await form.getByRole("button", { name: "Producto", exact: true }).click();
+  await page.getByRole("combobox", { name: "Buscar producto" }).fill(sku);
+  await page.getByRole("option").filter({ hasText: sku }).click();
+  const { productId } = await formData();
+  assert(productId, "La opción buscada no se seleccionó");
+
+  await type.selectOption("movements");
+  await date.fill("2026-12-01");
+  await type.selectOption("low-stock");
+  await date.waitFor({ state: "hidden" });
+  await warehouse.waitFor({ state: "hidden" });
+  const lowStockData = await formData();
+  assert(lowStockData.productId === productId && !("warehouseId" in lowStockData) && !("from" in lowStockData),
+    "Stock bajo incluye filtros incompatibles o pierde el producto");
+  await type.selectOption("movements");
+  assert(await date.inputValue() === "2026-12-01" && await warehouse.inputValue() === warehouseId,
+    "El cambio de tipo descartó filtros editados");
+
+  await type.selectOption("warehouse");
+  const draftExport = new URL(await download.getAttribute("href"), base);
+  assert(draftExport.searchParams.get("report") === "stock" && !draftExport.searchParams.has("warehouseId"),
+    "El enlace CSV se adelantó a la consulta aplicada");
+  await submit.press("Enter");
+  await page.waitForURL(url => url.searchParams.get("report") === "warehouse");
+  const applied = new URL(page.url()).searchParams;
+  assert(applied.get("productId") === productId && applied.get("warehouseId") === warehouseId && !applied.has("from") && !applied.has("page"),
+    "El formulario no aplicó la primera página del tipo y los filtros elegidos");
+  await page.getByRole("heading", { name: "Por almacén", exact: true }).waitFor();
+  const exportUrl = new URL(await download.getAttribute("href"), base);
+  const csv = await page.request.get(exportUrl.href);
+  assert(csv.ok() && exportUrl.searchParams.get("report") === "warehouse" &&
+    exportUrl.searchParams.get("productId") === productId && exportUrl.searchParams.get("warehouseId") === warehouseId &&
+    (await csv.text()).includes(sku), "El CSV no coincide con los filtros aplicados");
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await type.selectOption("low-stock");
+  await form.getByRole("link", { name: "Limpiar filtros", exact: true }).click();
+  await page.waitForURL(url => url.search === "?report=low-stock");
+  await page.getByRole("heading", { name: "Stock bajo", exact: true }).waitFor();
+  return "Tipo, filtros editados y CSV verificados en una sola consulta";
+}

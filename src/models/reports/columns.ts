@@ -1,5 +1,13 @@
 import type { ReportFilters } from "@/models/reports/schemas";
 
+export const reportLabels = {
+  stock: "Stock actual",
+  movements: "Movimientos",
+  warehouse: "Por almacén",
+  category: "Por categoría",
+  "low-stock": "Stock bajo",
+} satisfies Record<ReportFilters["report"], string>;
+
 export const reportColumnLabels = {
   warehouse: "Almacén",
   product: "Producto",

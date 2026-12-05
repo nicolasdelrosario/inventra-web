@@ -2,7 +2,6 @@ import Link from "next/link";
 
 import { Shell } from "@/components/shell";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   DEFAULT_LOCALE,
@@ -19,8 +18,8 @@ import { parseAsTablePage } from "@/lib/parsers";
 import { Permission } from "@/lib/rbac/permissions";
 import { hasPermission } from "@/lib/rbac/roles";
 import { idParamsSchema } from "@/lib/schemas";
-import { reportColumnLabels, reportColumns } from "@/models/reports/columns";
-import { ReportProductFilter } from "@/models/reports/components/report-product-filter";
+import { reportColumnLabels, reportColumns, reportLabels } from "@/models/reports/columns";
+import { ReportFiltersForm } from "@/models/reports/components/report-filters-form";
 import { getReportFilterOptions, getReportPage } from "@/models/reports/queries";
 import { readReportFilterParams, reportFiltersSchema, reportTypeSchema } from "@/models/reports/schemas";
 
@@ -28,15 +27,6 @@ type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-const labels = {
-  stock: "Stock actual",
-  movements: "Movimientos",
-  warehouse: "Por almacén",
-  category: "Por categoría",
-  "low-stock": "Stock bajo",
-};
-
-const selectClass = "h-8 w-full min-w-0 rounded-lg border border-input bg-background px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm";
 const numericColumns = new Set(["quantity", "minStock", "reservedQuantity", "available"]);
 const reportLinkClass = "inline-block max-w-52 whitespace-normal text-primary underline underline-offset-4 wrap-anywhere";
 const quantities = new Intl.NumberFormat(DEFAULT_LOCALE);
@@ -100,14 +90,19 @@ export default async function ReportsPage({ searchParams }: Props) {
   const report = filters?.report ?? reportTypeSchema.safeParse(input.report).data ?? "stock";
   const selectedId = idParamsSchema.safeParse({ id: input.productId }).data?.id;
   const options = await getReportFilterOptions(session.companyId, selectedId);
-  const productId = options.product?.id;
   const warehouseId = options.warehouses.find(({ id }) => id === input.warehouseId?.toLowerCase())?.id;
-  const unavailableReference = (filters?.productId && !productId) || (filters?.warehouseId && !warehouseId);
+  const unavailableProduct = filters?.productId && !options.product;
+  const unavailableWarehouse = filters?.warehouseId && !warehouseId;
 
   const error = issue?.code === "custom" ? issue.message
     : issue ? "Revisa el tipo de reporte, las fechas o las opciones seleccionadas."
-    : unavailableReference ? "El producto o almacén seleccionado no está disponible."
+    : unavailableProduct || unavailableWarehouse ? "El producto o almacén seleccionado no está disponible."
     : null;
+  const issueField = issue?.path[0];
+  const invalidField = typeof issueField === "string" ? issueField
+    : unavailableProduct ? "productId"
+    : unavailableWarehouse ? "warehouseId"
+    : undefined;
   const result = filters && !error ? await getReportPage(session.companyId, filters, page) : null;
   const columns = reportColumns[report].filter((column) => column !== "productId");
   const exportQuery = new URLSearchParams(
@@ -129,74 +124,22 @@ export default async function ReportsPage({ searchParams }: Props) {
         <header className="border-b pb-7">
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Reportes de inventario</h1>
         </header>
-        <div key={JSON.stringify({ input, page })} className="grid min-w-0 gap-5 border-b pb-6">
-          <form className="flex min-w-0 flex-wrap items-end gap-3">
-            <label className="grid min-w-0 flex-1 gap-1.5 text-sm font-medium sm:max-w-64">
-              Tipo de reporte
-              <select className={selectClass} name="report" defaultValue={report}>
-                {Object.entries(labels).map(([value, label]) => (
-                  <option key={value} value={value}>{label}</option>
-                ))}
-              </select>
-            </label>
-            {productId && <input type="hidden" name="productId" value={productId} />}
-            <Button type="submit" size="sm" variant="outline">Ver reporte</Button>
-          </form>
-
-          <form className="grid min-w-0 gap-3" aria-label="Filtros del reporte">
-            <input type="hidden" name="report" value={report} />
-            <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {report === "movements" && (
-                <>
-                  <label className="grid min-w-0 gap-1.5 text-sm font-medium">
-                    Desde (UTC)
-                    <Input type="date" name="from" defaultValue={input.from}
-                      aria-invalid={issue?.path[0] === "from" || undefined}
-                      aria-describedby={issue?.path[0] === "from" ? "report-error" : undefined}
-                    />
-                  </label>
-                  <label className="grid min-w-0 gap-1.5 text-sm font-medium">
-                    Hasta (UTC)
-                    <Input type="date" name="to" defaultValue={input.to}
-                      aria-invalid={issue?.path[0] === "to" || undefined}
-                      aria-describedby={issue?.path[0] === "to" ? "report-error" : undefined}
-                    />
-                  </label>
-                </>
-              )}
-              <ReportProductFilter
-                selected={options.product}
-                errorId={issue?.path[0] === "productId" || (filters?.productId && !productId) ? "report-error" : undefined}
-              />
-              {report !== "low-stock" && (
-                <label className="grid min-w-0 gap-1.5 text-sm font-medium">
-                  Almacén
-                  <select className={selectClass} name="warehouseId" defaultValue={warehouseId ?? ""}>
-                    <option value="">Todos los almacenes</option>
-                    {options.warehouses.map((warehouse) => (
-                      <option key={warehouse.id} value={warehouse.id}>{warehouse.name}</option>
-                    ))}
-                  </select>
-                </label>
-              )}
-            </div>
-            {error && <p id="report-error" role="alert" className="text-sm text-destructive">{error}</p>}
-            <div className="flex flex-wrap gap-2">
-              <Button type="submit" size="sm">Aplicar filtros</Button>
-              {(error || filters?.from || filters?.to || productId || warehouseId) && (
-                <Button asChild size="sm" variant="ghost">
-                  <Link href={Routes.reports.path + "?report=" + report}>Limpiar filtros</Link>
-                </Button>
-              )}
-            </div>
-          </form>
-        </div>
+        <ReportFiltersForm
+          key={JSON.stringify({ input, page })}
+          initialReport={report}
+          from={input.from}
+          to={input.to}
+          product={options.product}
+          warehouseId={warehouseId}
+          warehouses={options.warehouses}
+          error={error ? { message: error, field: invalidField } : undefined}
+        />
 
         {result && (
           <section aria-labelledby="report-result" className="grid min-w-0 gap-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 id="report-result" className="scroll-mt-20 text-xl font-semibold tracking-tight">{labels[report]}</h2>
+                <h2 id="report-result" className="scroll-mt-20 text-xl font-semibold tracking-tight">{reportLabels[report]}</h2>
                 {result.rows.length > 0 && (
                   <p className="mt-1 text-sm text-muted-foreground">
                     {result.rows.length === 1

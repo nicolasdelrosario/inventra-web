@@ -1,0 +1,98 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Routes } from "@/core/routes";
+import type { CatalogOption } from "@/models/products/components/catalog-picker";
+import { reportLabels } from "@/models/reports/columns";
+import { ReportProductFilter } from "@/models/reports/components/report-product-filter";
+import type { ReportFilters } from "@/models/reports/schemas";
+
+type Props = {
+  initialReport: ReportFilters["report"];
+  from?: string;
+  to?: string;
+  product?: CatalogOption;
+  warehouseId?: string;
+  warehouses: { id: string; name: string }[];
+  error?: { message: string; field?: string };
+};
+
+const fieldClass = "grid min-w-0 gap-1.5 text-sm font-medium";
+const selectClass = "h-9 w-full min-w-0 rounded-lg border border-input bg-background px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm";
+
+export function ReportFiltersForm({
+  initialReport,
+  from,
+  to,
+  product,
+  warehouseId,
+  warehouses,
+  error,
+}: Props) {
+  const [report, setReport] = useState(initialReport);
+  const usesDates = report === "movements";
+  const usesWarehouse = report !== "low-stock";
+  const fieldError = (field: string) => error?.field === field ? "report-error" : undefined;
+  const fieldErrorProps = (field: string) => ({
+    "aria-invalid": Boolean(fieldError(field)) || undefined,
+    "aria-describedby": fieldError(field),
+  });
+
+  return (
+    <form action={Routes.reports.path} aria-label="Filtros del reporte" className="grid min-w-0 gap-3 border-b pb-6">
+      <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <label className={fieldClass}>
+          Tipo de reporte
+          <select
+            className={selectClass}
+            name="report"
+            value={report}
+            onChange={(event) => setReport(event.currentTarget.value as ReportFilters["report"])}
+            {...fieldErrorProps("report")}
+          >
+            {Object.entries(reportLabels).map(([value, label]) => (
+              <option key={value} value={value}>{label}</option>
+            ))}
+          </select>
+        </label>
+        <ReportProductFilter selected={product} errorId={fieldError("productId")} />
+        <label className={fieldClass} hidden={!usesWarehouse}>
+          Almacén
+          <select
+            className={selectClass}
+            name="warehouseId"
+            defaultValue={warehouseId ?? ""}
+            disabled={!usesWarehouse}
+            {...fieldErrorProps("warehouseId")}
+          >
+            <option value="">Todos los almacenes</option>
+            {warehouses.map((warehouse) => (
+              <option key={warehouse.id} value={warehouse.id}>{warehouse.name}</option>
+            ))}
+          </select>
+        </label>
+        <label className={fieldClass} hidden={!usesDates}>
+          Desde (UTC)
+          <Input type="date" name="from" className="h-9" defaultValue={from} disabled={!usesDates} {...fieldErrorProps("from")} />
+        </label>
+        <label className={fieldClass} hidden={!usesDates}>
+          Hasta (UTC)
+          <Input type="date" name="to" className="h-9" defaultValue={to} disabled={!usesDates} {...fieldErrorProps("to")} />
+        </label>
+      </div>
+      {error && <p id="report-error" role="alert" className="text-sm text-destructive">{error.message}</p>}
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" size="sm">Ver reporte</Button>
+        {(error || from || to || product || warehouseId) && (
+          <Button asChild size="sm" variant="ghost">
+            <Link href={Routes.reports.path + "?report=" + report}>Limpiar filtros</Link>
+          </Button>
+        )}
+      </div>
+    </form>
+  );
+}
