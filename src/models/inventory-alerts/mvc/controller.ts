@@ -5,7 +5,7 @@ import { errorHandler } from "@/app/api/[[...slugs]]/error-handler";
 import { Permission } from "@/lib/rbac/permissions";
 import { hasPermission } from "@/lib/rbac/roles";
 import { InventoryAlertsService } from "@/models/inventory-alerts/mvc/service";
-import { inventoryAlertIdSchema } from "@/models/inventory-alerts/schemas";
+import { inventoryAlertIdSchema, inventoryAlertReadSchema } from "@/models/inventory-alerts/schemas";
 import { authPlugin } from "@/server/plugins/auth";
 
 export const inventoryAlertsController = new Elysia({
@@ -62,20 +62,25 @@ export const inventoryAlertsController = new Elysia({
   )
   .post(
     "/:id/read",
-    async ({ session, params, status }) => {
-      if (!session?.companyId || !session.userId)
+    async ({ session, params, body, status }) => {
+      if (!session?.companyId || !session.userId || !session.role)
         return status(StatusCodes.UNAUTHORIZED, {
           message: ReasonPhrases.UNAUTHORIZED,
         });
+      if (!hasPermission(session.role, Permission.READ_ALERT))
+        return status(StatusCodes.FORBIDDEN, { message: ReasonPhrases.FORBIDDEN });
+
       await InventoryAlertsService.markRead(
         params.id,
         session.companyId,
-        session.userId
+        session.userId,
+        body.expectedLastTriggeredAt
       );
       return status(StatusCodes.NO_CONTENT);
     },
     {
       requirePermission: Permission.READ_NOTIFICATIONS,
       params: inventoryAlertIdSchema,
+      body: inventoryAlertReadSchema,
     }
   );

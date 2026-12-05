@@ -1,7 +1,7 @@
 import { and, count, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import type { SelectedFields } from "drizzle-orm/pg-core";
 
-import { ServiceError } from "@/core/errors";
+import { ConflictError, ServiceError } from "@/core/errors";
 import { getInventoryAlertConditions } from "@/models/inventory-alerts/queries";
 import { db } from "@/server/db";
 import {
@@ -138,7 +138,10 @@ export abstract class InventoryAlertsService {
               quantity: sql`excluded.quantity`,
               minStock: sql`excluded.min_stock`,
               isActive: true,
-              lastTriggeredAt: sql`CASE WHEN ${inventoryAlerts.isActive} THEN ${inventoryAlerts.lastTriggeredAt} ELSE ${now} END`,
+              lastTriggeredAt: sql`CASE
+                WHEN ${inventoryAlerts.isActive} THEN ${inventoryAlerts.lastTriggeredAt}
+                ELSE greatest(excluded.last_triggered_at, ${inventoryAlerts.lastTriggeredAt} + interval '1 millisecond')
+              END`,
               resolvedAt: null,
               updatedAt: now,
             },
@@ -229,15 +232,18 @@ export abstract class InventoryAlertsService {
       .orderBy(desc(inventoryAlerts.lastTriggeredAt), desc(inventoryAlerts.id));
   }
 
-  static async markRead(id: string, companyId: string, userId: string) {
+  static async markRead(id: string, companyId: string, userId: string, expectedLastTriggeredAt: string) {
     await db.transaction(async (tx) => {
       await tx.execute(companyAlertLock(companyId));
       const [alert] = await tx
-        .select({ id: inventoryAlerts.id })
+        .select({ isActive: inventoryAlerts.isActive, lastTriggeredAt: inventoryAlerts.lastTriggeredAt })
         .from(inventoryAlerts)
         .innerJoin(products, alertProduct(companyId))
-        .where(and(eq(inventoryAlerts.id, id), activeInCompany(companyId)));
+        .where(and(eq(inventoryAlerts.id, id), eq(inventoryAlerts.companyId, companyId)));
       if (!alert) throw new ServiceError("Notificación no encontrada");
+      if (!alert.isActive || alert.lastTriggeredAt.toISOString() !== expectedLastTriggeredAt) {
+        throw new ConflictError("La alerta cambió. Revisa el aviso actualizado antes de marcarlo.");
+      }
 
       await tx
         .insert(inventoryAlertReads)

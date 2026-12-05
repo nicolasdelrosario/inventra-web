@@ -373,7 +373,8 @@ test(
       await InventoryAlertsService.markRead(
         lowStockAlert.id,
         company.id,
-        users[0]!.id
+        users[0]!.id,
+        lowStockAlert.lastTriggeredAt.toISOString()
       );
       const userOneAlerts = await InventoryAlertsService.list(
         company.id,
@@ -417,7 +418,8 @@ test(
         InventoryAlertsService.markRead(
           lowStockAlert.id,
           otherCompany.id,
-          users[0]!.id
+          users[0]!.id,
+          lowStockAlert.lastTriggeredAt.toISOString()
         ),
         /Notificación no encontrada/
       );
@@ -455,6 +457,12 @@ test(
         (await InventoryAlertsService.list(company.id, users[0]!.id)).length,
         0
       );
+      await assert.rejects(
+        InventoryAlertsService.markRead(
+          lowStockAlert.id, company.id, users[1]!.id, lowStockAlert.lastTriggeredAt.toISOString()
+        ),
+        /La alerta cambió/
+      );
       await InventoryAlertsService.markAllRead(company.id, users[1]!.id);
       assert.equal(await unreadCount(company.id, users[1]!.id), 0);
       assert.deepEqual(
@@ -486,16 +494,23 @@ test(
         .update(schema.lots)
         .set({ currentQuantity: 3 })
         .where(eq(schema.lots.id, expiringLot.id));
+      await InventoryAlertsService.reconcile(company.id, lowStockAlert.lastTriggeredAt);
       const recurringAlerts = await InventoryAlertsService.list(
         company.id,
         users[0]!.id
       );
       assert.equal(recurringAlerts.length, 2);
-      assert.equal(await unreadCount(company.id), 2);
-      assert.equal(
-        recurringAlerts.find((alert) => alert.id === lowStockAlert.id)?.isRead,
-        false
+      await assert.rejects(
+        InventoryAlertsService.markRead(
+          lowStockAlert.id, company.id, users[0]!.id, lowStockAlert.lastTriggeredAt.toISOString()
+        ),
+        /La alerta cambió/
       );
+      assert.equal(await unreadCount(company.id), 2);
+      const recurringLowStock = recurringAlerts.find(({ id }) => id === lowStockAlert.id);
+      assert.ok(recurringLowStock);
+      assert.equal(recurringLowStock.isRead, false);
+      assert.ok(recurringLowStock.lastTriggeredAt > lowStockAlert.lastTriggeredAt);
 
       await db.insert(schema.products).values(
         Array.from({ length: 6 }, (_, index) => ({
@@ -547,12 +562,14 @@ test(
           .map(({ id }) => id);
         assert.deepEqual([...first.alerts, ...last.alerts].map(({ id }) => id), allIds);
 
-        await InventoryAlertsService.markRead(allIds[0]!, company.id, users[0]!.id);
+        const [firstAlert] = first.alerts;
+        assert.ok(firstAlert);
+        await InventoryAlertsService.markRead(firstAlert.id, company.id, users[0]!.id, firstAlert.lastTriggeredAt.toISOString());
         const unreadLast = await pageFor(2, true);
         assert.equal(unreadLast.unreadCount, 24);
         assert.deepEqual(unreadLast.alerts.map(({ id }) => id), allIds.slice(21));
-        for (const { id } of unreadLast.alerts) {
-          await InventoryAlertsService.markRead(id, company.id, users[0]!.id);
+        for (const { id, lastTriggeredAt } of unreadLast.alerts) {
+          await InventoryAlertsService.markRead(id, company.id, users[0]!.id, lastTriggeredAt.toISOString());
         }
         const onlyPage = await pageFor(2, true);
         assert.deepEqual([onlyPage.page, onlyPage.pageCount, onlyPage.unreadCount], [1, 1, 20]);
@@ -565,6 +582,13 @@ test(
         const lastReadPage = await pageFor(Number.MAX_SAFE_INTEGER);
         assert.deepEqual([lastReadPage.page, lastReadPage.unreadCount], [2, 0]);
         assert.ok(lastReadPage.alerts.every(({ isRead }) => isRead));
+
+        for (let attempt = 0; attempt < 2; attempt++) {
+          await InventoryAlertsService.markRead(
+            recurringLowStock.id, company.id, users[1]!.id, recurringLowStock.lastTriggeredAt.toISOString()
+          );
+        }
+        assert.equal(await unreadCount(company.id, users[1]!.id), 24);
       });
     } finally {
       await integrationDb?.$client.end();

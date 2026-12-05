@@ -2,27 +2,39 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Permission } from "@/lib/rbac/permissions";
 import { useRBACContext } from "@/models/auth/components/rbac-context";
 
-export function MarkAlertReadButton({ alertId }: { alertId?: string }) {
+type Props = { alert?: { id: string; lastTriggeredAt: string; contextId: string } };
+
+export function MarkAlertReadButton({ alert }: Props) {
   const router = useRouter();
-  const { can } = useRBACContext();
+  const { canAll } = useRBACContext();
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
-  if (!can(Permission.READ_NOTIFICATIONS)) return null;
+  if (!canAll([Permission.READ_ALERT, Permission.READ_NOTIFICATIONS])) return null;
 
   function markRead() {
     startTransition(async () => {
       setError(null);
       try {
-        const action = alertId ? `${alertId}/read` : "read-all";
+        const action = alert ? `${alert.id}/read` : "read-all";
         const response = await fetch(`/api/v1/inventory-alerts/${action}`, {
           method: "POST",
+          ...(alert && {
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ expectedLastTriggeredAt: alert.lastTriggeredAt }),
+          }),
         });
+        if (alert && response.status === 409) {
+          toast("La alerta cambió. Revisa las notificaciones actualizadas.");
+          startTransition(() => router.refresh());
+          return;
+        }
         if (!response.ok) throw new Error("No se pudo guardar la lectura");
         startTransition(() => router.refresh());
       } catch {
@@ -42,10 +54,11 @@ export function MarkAlertReadButton({ alertId }: { alertId?: string }) {
         type="button"
         size="sm"
         variant="outline"
+        aria-describedby={alert?.contextId}
         onClick={markRead}
         disabled={isPending}
       >
-        {isPending ? "Guardando…" : alertId ? "Marcar como leída" : "Marcar todas como leídas"}
+        {isPending ? "Guardando…" : alert ? "Marcar como leída" : "Marcar todas como leídas"}
       </Button>
     </div>
   );
