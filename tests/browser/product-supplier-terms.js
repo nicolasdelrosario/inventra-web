@@ -29,7 +29,7 @@ async (page) => {
   const createPrice = create.getByLabel("Último precio (S/)", { exact: true });
   const createDays = create.getByLabel("Tiempo de entrega (días)", { exact: true });
   const add = create.getByRole("button", { name: "Agregar", exact: true });
-  await create.getByRole("combobox", { name: "Proveedor", exact: true }).press("Enter");
+  await create.getByRole("combobox", { name: "Proveedor", exact: true }).click();
   await page.getByRole("option", { name, exact: true }).click();
   await createPrice.fill("12,345");
   await add.press("Enter");

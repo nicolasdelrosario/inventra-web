@@ -4,12 +4,14 @@ import {
   count,
   desc,
   eq,
+  exists,
   getTableColumns,
   ilike,
   inArray,
+  notExists,
 } from "drizzle-orm";
 
-import { ServiceError } from "@/core/errors";
+import { ConflictError, ServiceError } from "@/core/errors";
 import { filterColumns } from "@/lib/filter-columns";
 import { filterDateColumn } from "@/lib/filter-date-column";
 import {
@@ -19,8 +21,35 @@ import {
 } from "@/models/product-suppliers/schemas";
 import { db } from "@/server/db";
 import { products, productSuppliers, suppliers } from "@/server/db/schema";
+import { getUniqueViolationConstraint } from "@/server/db/utils";
+
+function handleLinkWriteError(error: unknown): never {
+  if (getUniqueViolationConstraint(error) === "product_suppliers_unique_idx") {
+    throw new ConflictError("Este proveedor ya está vinculado al producto.");
+  }
+  throw error;
+}
 
 export abstract class ProductSuppliersService {
+  static getAvailableSuppliers(productId: string, companyId: string) {
+    const product = db.select({ id: products.id }).from(products).where(and(
+      eq(products.id, productId),
+      eq(products.companyId, companyId)
+    ));
+    const linked = db.select({ id: productSuppliers.id }).from(productSuppliers).where(and(
+      eq(productSuppliers.productId, productId),
+      eq(productSuppliers.supplierId, suppliers.id),
+      eq(productSuppliers.companyId, companyId)
+    ));
+
+    return db.select({ id: suppliers.id, name: suppliers.name }).from(suppliers).where(and(
+      eq(suppliers.companyId, companyId),
+      eq(suppliers.isActive, true),
+      exists(product),
+      notExists(linked)
+    )).orderBy(asc(suppliers.name), asc(suppliers.id));
+  }
+
   static async getByProduct(
     productId: string,
     input: GetProductSuppliersSchema,
@@ -156,7 +185,7 @@ export abstract class ProductSuppliersService {
         .insert(productSuppliers)
         .values({ ...data, productId, companyId })
         .returning();
-    });
+    }).catch(handleLinkWriteError);
 
     if (!created) throw new ServiceError("Error al agregar proveedor");
 
@@ -209,7 +238,7 @@ export abstract class ProductSuppliersService {
           )
         )
         .returning();
-    });
+    }).catch(handleLinkWriteError);
 
     if (!updated)
       throw new ServiceError("Proveedor del producto no encontrado");

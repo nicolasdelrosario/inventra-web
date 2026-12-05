@@ -3,6 +3,7 @@ import { ReasonPhrases, StatusCodes } from "http-status-codes";
 
 import { errorHandler } from "@/app/api/[[...slugs]]/error-handler";
 import { Permission } from "@/lib/rbac/permissions";
+import { hasPermission } from "@/lib/rbac/roles";
 import { bulkDeleteIdsSchema, idParamsSchema } from "@/lib/schemas";
 import { ProductSuppliersService } from "@/models/product-suppliers/mvc/service";
 import {
@@ -17,6 +18,23 @@ export const productSuppliersController = new Elysia({
 })
   .onError(errorHandler)
   .use(authPlugin)
+
+  .get(
+    "/:id/options",
+    async (ctx) => {
+      if (!ctx.session?.companyId || !ctx.session.role)
+        return ctx.status(StatusCodes.UNAUTHORIZED, { message: ReasonPhrases.UNAUTHORIZED });
+      if (!hasPermission(ctx.session.role, Permission.READ_SUPPLIER))
+        return ctx.status(StatusCodes.FORBIDDEN, { message: "No tienes permiso para consultar proveedores" });
+
+      return ProductSuppliersService.getAvailableSuppliers(ctx.params.id, ctx.session.companyId);
+    },
+    {
+      requirePermission: Permission.UPDATE_PRODUCT,
+      params: idParamsSchema,
+      detail: { summary: "Consultar proveedores disponibles para vincular al producto" },
+    }
+  )
 
   .post(
     "/:id",

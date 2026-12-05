@@ -18,21 +18,23 @@ import {
 } from "@/components/ui/select";
 import type { ProductSupplierForm } from "@/models/product-suppliers/forms";
 import { CatalogPriceField } from "@/models/products/components/catalog-price-field";
-import { useSuppliers } from "@/models/suppliers/queries";
 
 type Props = {
   form: ProductSupplierForm;
   children: React.ReactNode;
-  showSupplierSelect?: boolean;
+  supplierOptions?: { id: string; name: string }[];
+  supplierStatus?: React.ReactNode;
+  onSupplierChange?: () => void;
 };
 
 export function ProductSupplierForm({
   form,
   children,
-  showSupplierSelect = true,
+  supplierOptions,
+  supplierStatus,
+  onSupplierChange,
 }: Props) {
   const formId = useId();
-  const { data: suppliers } = useSuppliers({ enabled: showSupplierSelect });
 
   return (
     <form
@@ -47,7 +49,7 @@ export function ProductSupplierForm({
       className="flex min-h-0 flex-1 flex-col"
     >
       <FieldGroup className="min-h-0 flex-1 overflow-y-auto px-4 pt-1 pb-4">
-        {showSupplierSelect && (
+        {supplierOptions && (
           <form.Field name="supplierId">
             {(field) => {
               const hasError = field.state.meta.errors.length > 0;
@@ -57,8 +59,12 @@ export function ProductSupplierForm({
                   <FieldLabel htmlFor={id}>Proveedor</FieldLabel>
                   <Select
                     required
-                    value={field.state.value ?? ""}
-                    onValueChange={field.handleChange}
+                    value={supplierOptions.some(({ id }) => id === field.state.value) ? field.state.value : ""}
+                    disabled={supplierOptions.length === 0}
+                    onValueChange={(value) => {
+                      field.handleChange(value);
+                      onSupplierChange?.();
+                    }}
                   >
                     <SelectTrigger
                       id={id}
@@ -69,13 +75,14 @@ export function ProductSupplierForm({
                       <SelectValue placeholder="Selecciona un proveedor" />
                     </SelectTrigger>
                     <SelectContent>
-                      {suppliers?.map((s) => (
+                      {supplierOptions.map((s) => (
                         <SelectItem key={s.id} value={s.id}>
                           {s.name}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
+                  {supplierStatus}
                   {hasError && <FieldError id={`${id}-error`} errors={field.state.meta.errors} />}
                 </Field>
               );

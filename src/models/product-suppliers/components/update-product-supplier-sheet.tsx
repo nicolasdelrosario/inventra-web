@@ -72,7 +72,7 @@ export function UpdateProductSupplierSheet({
             {productSupplier?.supplierName || "Datos del proveedor asociados al producto."}
           </SheetDescription>
         </SheetHeader>
-        <ProductSupplierForm form={form} showSupplierSelect={false}>
+        <ProductSupplierForm form={form}>
           <SheetFooter className="shrink-0 flex-row justify-end border-t">
             <SheetClose asChild>
               <Button type="button" variant="outline" disabled={isPending}>

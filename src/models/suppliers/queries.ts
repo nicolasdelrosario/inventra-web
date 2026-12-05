@@ -1,5 +1,4 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { createQuery } from "react-query-kit";
 
 import { getApiErrorMessage } from "@/lib/api-error";
 import { api } from "@/lib/eden";
@@ -7,21 +6,6 @@ import {
   CreateSupplierSchema,
   UpdateSupplierSchema,
 } from "@/models/suppliers/schemas";
-
-export const useSuppliers = createQuery({
-  queryKey: ["suppliers"],
-  fetcher: async () => {
-    const res = await api.v1.suppliers.get();
-
-    if (res.error) {
-      throw new Error(
-        getApiErrorMessage(res.error, "Error al obtener proveedores")
-      );
-    }
-
-    return res.data;
-  },
-});
 
 export function useCreateSupplier() {
   const queryClient = useQueryClient();
