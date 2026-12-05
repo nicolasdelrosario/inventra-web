@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
-import { Suspense } from "react";
 
 import { AppHeader } from "@/app/(protected)/dashboard/components/layout/app-header";
+import { DashboardContent } from "@/app/(protected)/dashboard/components/layout/dashboard-content";
 import { SidebarApp } from "@/app/(protected)/dashboard/components/layout/sidebar/sidebar-app";
 import { RBACProvider } from "@/components/providers/rbac-provider";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
@@ -53,9 +53,7 @@ export default async function DashboardLayout({ children }: Props) {
                 (hora de Lima). Los datos ficticios se eliminarán al vencer.
               </div>
             )}
-            <div className="flex-1">
-              <Suspense>{children}</Suspense>
-            </div>
+            <div className="flex-1"><DashboardContent>{children}</DashboardContent></div>
           </div>
         </SidebarInset>
       </SidebarProvider>

@@ -358,7 +358,7 @@ El alta y la edición SHALL recortar los extremos de los datos de texto antes de
 
 ### Requirement: Recuperación de un enlace de detalle no disponible
 
-Los detalles de productos, proveedores, movimientos y órdenes de compra SHALL validar su identificador antes de consultar el registro y resolver su disponibilidad dentro de la empresa activa. Cuando el registro no esté disponible, el panel SHALL conservar la navegación y ofrecer un regreso directo a su listado. Se mantienen las comprobaciones de sesión y permiso de lectura.
+Los detalles de productos, proveedores, movimientos y órdenes de compra SHALL validar su identificador antes de consultar el registro y resolver su disponibilidad dentro de la empresa activa. Las comprobaciones de sesión, permiso y disponibilidad SHALL completarse antes de empezar a enviar el contenido de la ficha. Cuando el registro no esté disponible, el panel SHALL conservar la navegación y ofrecer un regreso directo a su listado.
 
 #### Scenario: Identificador inválido, desconocido o de otra empresa
 

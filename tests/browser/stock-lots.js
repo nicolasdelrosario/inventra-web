@@ -17,6 +17,11 @@ async (page) => {
   assert((await read("auth/me")).isDemo, "La prueba requiere una demo local.");
   const stockPath = "/dashboard/almacenes/stock";
   const lotsPath = "/dashboard/almacenes/lotes";
+  const hydrationErrors = [];
+  const recordHydrationError = (error) => {
+    if (/Minified React error #418|hydration failed/i.test(error.message)) hydrationErrors.push(error.message);
+  };
+  page.on("pageerror", recordHydrationError);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(new URL(stockPath, base).href);
 
@@ -158,5 +163,11 @@ async (page) => {
     generalLot.warehouseId === warehouseId && generalLot.currentQuantity === 0,
     "El alta general perdió la posición o asignó un saldo");
   await create.waitFor({ state: "hidden" });
+
+  await page.goto(new URL(lotsPath, base).href);
+  await page.getByRole("button", { name: "Nuevo lote", exact: true }).press("Enter");
+  await create.waitFor();
+  page.off("pageerror", recordHydrationError);
+  assert(hydrationErrors.length === 0, hydrationErrors.join("\n"));
   return "Alta general y en posición fija, saldos, Kardex y exportación verificados";
 }

@@ -22,6 +22,22 @@ async (page) => {
   const missing = crypto.randomUUID();
   await page.setViewportSize({ width: 320, height: 760 });
 
+  const anonymous = await page.context().browser().newContext();
+  try {
+    for (const [index, [route]] of cases.entries()) {
+      const detail = origin + "/dashboard/" + route;
+      for (const id of [fixtures[index].id, missing]) {
+        const result = await anonymous.request.get(detail + "/" + id, { maxRedirects: 0 });
+        const location = result.headers().location;
+        if (result.status() !== 307 || !location || new URL(location, origin).pathname !== "/iniciar-sesion") {
+          throw new Error("El enlace de ficha permitió distinguir registros sin sesión: " + route);
+        }
+      }
+    }
+  } finally {
+    await anonymous.close();
+  }
+
   for (const [index, [route, endpoint, message, label, title]] of cases.entries()) {
     const list = origin + "/dashboard/" + route;
     const fixture = fixtures[index];
