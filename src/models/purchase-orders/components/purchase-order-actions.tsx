@@ -121,6 +121,8 @@ export function PurchaseOrderActions({
     useState<PendingReceipt | null>();
   const [receiptError, setReceiptError] = useState<string | null>(null);
   const receiptErrorRef = useRef<HTMLDivElement>(null);
+  const [hasRetriedReceiptOptions, setHasRetriedReceiptOptions] = useState(false);
+  const receiptOptionsStatusRef = useRef<HTMLParagraphElement>(null);
   const [confirmedMovementId, setConfirmedMovementId] = useState<string | null>(null);
   const receiptStatusRef = useRef<HTMLParagraphElement>(null);
   const [isPending, setIsPending] = useState(false);
@@ -162,6 +164,8 @@ export function PurchaseOrderActions({
   const canBeginReceipt = currentStatus === PurchaseOrderStatus.SENT || currentStatus === PurchaseOrderStatus.PARTIAL;
   const showReceiptForm =
     hasReceivePermission && Boolean(pendingReceipt || (canBeginReceipt && warehouse));
+  const showReceiptOptionsStatus = hasRetriedReceiptOptions ||
+    (showReceiptForm && (isRefreshingReceipt || receiptOptionsFailed));
   useEffect(() => {
     if (receiptError) receiptErrorRef.current?.focus();
   }, [receiptError, showReceiptForm]);
@@ -308,6 +312,7 @@ export function PurchaseOrderActions({
     setIsPending(true);
     setReceiptError(null);
     setConfirmedMovementId(null);
+    setHasRetriedReceiptOptions(false);
     storePendingReceipt(data);
     try {
       const { idempotencyKey, items } = data;
@@ -460,6 +465,31 @@ export function PurchaseOrderActions({
           )}
         </div>
       )}
+      {showReceiptOptionsStatus && (
+        <div className="flex flex-wrap items-center gap-2">
+          <p
+            ref={receiptOptionsStatusRef}
+            role="status"
+            tabIndex={-1}
+            className="scroll-my-20 rounded-sm text-sm text-muted-foreground focus:outline-2 focus:outline-offset-4 focus:outline-ring"
+          >
+            {isRefreshingReceipt
+              ? "Actualizando partidas y lotes…"
+              : receiptOptionsFailed
+                ? receiptOptions.error?.message
+                : "Partidas y lotes actualizados."}
+          </p>
+          {receiptOptionsFailed && (
+            <Button type="button" variant="outline" size="sm" onClick={() => {
+              receiptOptionsStatusRef.current?.focus();
+              setHasRetriedReceiptOptions(true);
+              void receiptOptions.refetch();
+            }}>
+              Reintentar actualización
+            </Button>
+          )}
+        </div>
+      )}
       {showReceiptForm && (
         <form
           method="post"
@@ -530,14 +560,6 @@ export function PurchaseOrderActions({
             ))
           )}
           <FieldError ref={receiptErrorRef} tabIndex={-1} className="scroll-my-20 text-sm wrap-anywhere">{receiptError}</FieldError>
-          {receiptOptionsFailed && (
-            <div className="flex flex-wrap items-center gap-2">
-              <FieldError>{receiptOptions.error?.message}</FieldError>
-              <Button type="button" variant="outline" size="sm" onClick={() => void receiptOptions.refetch()}>
-                Reintentar actualización
-              </Button>
-            </div>
-          )}
           <Button
             type="submit"
             className="aria-disabled:opacity-50 sm:justify-self-start"

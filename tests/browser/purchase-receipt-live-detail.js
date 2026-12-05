@@ -44,6 +44,56 @@ async (page) => {
   const item = page.getByRole("table", { name: "Partidas de la orden", exact: true })
     .getByRole("row").filter({ hasText: productName });
   const received = item.getByRole("cell").nth(1);
+  const optionsEndpoint = api + order + "/receipt-options?*";
+  const receiptEndpoint = api + order + "/receive";
+  let recoverOptions = false;
+  let releaseOptions;
+  const heldOptions = new Promise((resolve) => { releaseOptions = resolve; });
+  const interceptOptions = async (route) => {
+    if (!recoverOptions) return route.fulfill({ status: 503, json: { message: "Servicio no disponible" } });
+    await heldOptions;
+    await route.continue();
+  };
+  const rejectReceipt = (route) => route.fulfill({
+    status: 409,
+    headers: { "x-inventra-purchase-receipt-request": draft.id + ":" + route.request().postDataJSON().idempotencyKey },
+    json: { message: "Revisa la cantidad pendiente." },
+  });
+  await quantity.fill("1");
+  await page.route(optionsEndpoint, interceptOptions);
+  await page.route(receiptEndpoint, rejectReceipt);
+  try {
+    await submit.press("Enter");
+    const retry = page.getByRole("button", { name: "Reintentar actualización", exact: true });
+    await retry.waitFor({ timeout: 20000 });
+    if (await submit.isEnabled() || await quantity.inputValue() !== "1") {
+      throw new Error("El fallo no bloqueó el envío o eliminó la cantidad editada.");
+    }
+    recoverOptions = true;
+    await retry.press("Enter");
+    await page.getByRole("button", { name: "Actualizando orden…", exact: true }).waitFor();
+    const focusText = await page.evaluate(() => document.activeElement?.getAttribute("role"));
+    if (focusText !== "status") throw new Error("El reintento perdió el foco del teclado.");
+    const progress = page.getByRole("status").filter({ hasText: "Actualizando partidas y lotes…" });
+    if (!await progress.evaluate((element) => element === document.activeElement)) {
+      throw new Error("El foco no identifica qué se está actualizando.");
+    }
+    releaseOptions();
+    const updated = page.getByRole("status").filter({ hasText: "Partidas y lotes actualizados." });
+    await updated.waitFor();
+    if (!await updated.evaluate((element) => element === document.activeElement) ||
+      !await submit.isEnabled() || await quantity.inputValue() !== "1") {
+      throw new Error("El reintento no devolvió el formulario al estado editable.");
+    }
+    await page.keyboard.press("Tab");
+    if (!await quantity.evaluate((element) => element === document.activeElement)) {
+      throw new Error("El orden de tabulación no devuelve al campo de cantidad.");
+    }
+  } finally {
+    releaseOptions();
+    await page.unroute(optionsEndpoint, interceptOptions);
+    await page.unroute(receiptEndpoint, rejectReceipt);
+  }
   const movementHrefs = new Set();
   for (const [index, state] of ["Parcial", "Recibido"].entries()) {
     await quantity.fill("1");

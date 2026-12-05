@@ -256,6 +256,8 @@ Si queda pendiente confirmar la recepción, el detalle mantiene visibles las par
 
 Al confirmar una recepción, el estado de la orden, las cantidades y el historial se actualizan juntos. La confirmación conserva el foco.
 
+«Reintentar actualización» lleva el foco al aviso de partidas y lotes. El aviso comunica el resultado y permite continuar con el teclado hacia el reintento o los campos, según corresponda.
+
 ### Traslados de stock
 
 La hoja muestra el saldo consultado junto a la cantidad. Tras un rechazo confirmado conserva el borrador y señala el máximo actualizado. Si queda pendiente confirmar el resultado, presenta el mismo traslado para reintentar. Al cerrar, el foco vuelve a la acción de origen.
