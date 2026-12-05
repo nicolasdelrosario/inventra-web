@@ -312,17 +312,22 @@ Productos SHALL ordenar Categoría y Unidad por sus nombres. Movimientos SHALL o
 
 ### Requirement: Preparación y entrega del CSV de una tabla
 
-La exportación de todos los resultados SHALL indicar en su botón que prepara el archivo y aceptar una sola solicitud pendiente por tabla. Antes de entregar el CSV, la aplicación MUST comprobar que sigue vigente la misma sesión, empresa y rol.
+El menú de exportación y la barra de selección SHALL indicar la preparación en el control que inició la descarga y aceptar una sola solicitud pendiente por tabla. Antes de entregar un CSV, la aplicación MUST comprobar que siguen vigentes el usuario, la empresa y el rol con los que se abrió la tabla.
 
 #### Scenario: Preparar y reintentar una exportación completa
 
-- **WHEN** una persona pide todos los resultados y la descarga está pendiente o falla
-- **THEN** el control SHALL indicar la espera, evitar solicitudes repetidas mientras dure y permitir reintentar después del fallo
+- **WHEN** una persona exporta todos los resultados
+- **THEN** el control SHALL indicar la espera, conservar el foco y evitar solicitudes repetidas desde la misma tabla. Si falla, SHALL permitir reintentar.
+
+#### Scenario: Preparar el CSV de la página o la selección
+
+- **WHEN** se solicita la página o la selección visible
+- **THEN** el control SHALL indicar la espera, conservar el foco y permitir reintentar si falla. Si la sesión sigue vigente, el CSV SHALL contener las filas del alcance elegido al iniciar, incluso si cambió la página o la selección.
 
 #### Scenario: La sesión cambia mientras se prepara el archivo
 
-- **WHEN** otra pestaña cambia la sesión, la empresa o el rol antes de una descarga interactiva pendiente
-- **THEN** la interfaz MUST omitir la descarga e informar que la sesión cambió. La persona podrá continuar mediante el aviso de sesión.
+- **WHEN** el usuario, la empresa o el rol cambian tras abrir la tabla y antes de entregar un CSV
+- **THEN** la interfaz MUST omitir la descarga e informar del cambio. La persona podrá continuar mediante el aviso de sesión.
 
 ### Requirement: Acciones de selección de tabla
 

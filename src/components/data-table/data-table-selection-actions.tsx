@@ -4,6 +4,7 @@ import type { Table } from "@tanstack/react-table";
 import { Download, X } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { useDataTableExport } from "@/components/data-table/data-table-export-provider";
 import {
   ActionBar,
   ActionBarClose,
@@ -11,7 +12,8 @@ import {
   ActionBarItem,
   ActionBarSelection,
 } from "@/components/ui/action-bar";
-import { exportTableToCSV } from "@/lib/export";
+import { Spinner } from "@/components/ui/spinner";
+import { prepareTableCSV } from "@/lib/export";
 
 type Props<TData> = {
   table: Table<TData>;
@@ -25,6 +27,8 @@ export function DataTableSelectionActions<TData>({
   children,
 }: Props<TData>) {
   const count = table.getFilteredSelectedRowModel().rows.length;
+  const { exporting, exportCSV } = useDataTableExport();
+  const preparing = exporting === "selection";
 
   return (
     <ActionBar
@@ -42,17 +46,20 @@ export function DataTableSelectionActions<TData>({
       </ActionBarSelection>
       <ActionBarGroup className="min-w-0 flex-wrap">
         <ActionBarItem
-          onClick={() => {
-            exportTableToCSV(table, {
+          aria-disabled={Boolean(exporting) || undefined}
+          aria-busy={preparing || undefined}
+          className="aria-disabled:opacity-50"
+          onClick={() => void exportCSV("selection", () =>
+            prepareTableCSV(table, {
               filename,
               excludeColumns: ["select", "actions"],
               onlySelected: true,
-            });
-          }}
+            })
+          )}
           onSelect={(event) => event.preventDefault()}
         >
-          <Download />
-          Exportar selección
+          {preparing ? <Spinner aria-hidden="true" /> : <Download aria-hidden="true" />}
+          {preparing ? "Preparando CSV…" : "Exportar selección"}
         </ActionBarItem>
         {children}
       </ActionBarGroup>

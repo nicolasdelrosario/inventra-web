@@ -33,14 +33,14 @@ test("table controls keep compact sizes without responsive minimum heights", () 
   }
 
   assert.match(toolbar, /<Button variant="outline" size="sm">[\s\S]*?Filtros/);
-  assert.match(exportActions, /<Button variant="outline" size="sm"[^>]*>[\s\S]*?Exportar/);
+  assert.match(exportActions, /<Button\s+variant="outline"\s+size="sm"[^>]*>[\s\S]*?Exportar/);
   assert.match(pagination, /className="h-8 w-18 data-size:h-8"/);
   assert.equal((pagination.match(/className="(?:hidden )?size-8(?: lg:flex)?"/g) ?? []).length, 4);
 });
 
 test("export menu retains page, selected rows when present, and all filtered results", () => {
-  assert.match(exportActions, /Página actual[\s\S]*?exportTableToCSV\(table/);
-  assert.match(exportActions, /selectedCount > 0[\s\S]*?onlySelected:\s*true/);
+  assert.match(exportActions, /exportVisible\(false\)[\s\S]*?Página actual/);
+  assert.match(exportActions, /selectedCount > 0[\s\S]*?exportVisible\(true\)/);
   assert.match(exportActions, /onSelect=\{exportAll\}[\s\S]*?Todos los resultados/);
 
   const page = [{ id: "page" }];

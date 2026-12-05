@@ -5,6 +5,7 @@ import { Download } from "lucide-react";
 import * as React from "react";
 import { toast } from "sonner";
 
+import { useDataTableExport } from "@/components/data-table/data-table-export-provider";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -13,19 +14,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Spinner } from "@/components/ui/spinner";
-import {
-  downloadCSV,
-  EXPORT_ROW_LIMIT,
-  type ExportResource,
-  exportTableToCSV,
-} from "@/lib/export";
+import { EXPORT_ROW_LIMIT, type ExportResource, prepareTableCSV } from "@/lib/export";
 import { getAllExportRows } from "@/lib/export-action";
-import {
-  confirmWorkspaceSession,
-  readWorkspaceSessionKey,
-  SESSION_CHANGE_EVENT,
-  WORKSPACE_CHANGED_MESSAGE,
-} from "@/lib/workspace-session";
 
 export function TableExportActions<TData>({
   table,
@@ -40,21 +30,20 @@ export function TableExportActions<TData>({
   scopeId?: string;
   excludeColumns?: string[];
 }) {
-  const [loading, setLoading] = React.useState(false);
   const [open, setOpen] = React.useState(false);
-  const pending = React.useRef(false);
+  const { exporting, exportCSV } = useDataTableExport();
+  const preparing = exporting === "menu";
   const selectedCount = table.getFilteredSelectedRowModel().rows.length;
   const fields = table
     .getAllLeafColumns()
     .map((column) => column.id)
     .filter((id) => !excludeColumns.includes(id));
 
-  const exportAll = async () => {
-    if (pending.current) return;
-    pending.current = true;
-    const workspace = readWorkspaceSessionKey();
-    setLoading(true);
-    try {
+  const exportVisible = (onlySelected: boolean) =>
+    void exportCSV("menu", () => prepareTableCSV(table, { filename, excludeColumns, onlySelected }));
+
+  const exportAll = () =>
+    void exportCSV("menu", async (workspace) => {
       const search = new URLSearchParams(window.location.search);
       const queryKeys = table.options.meta?.queryKeys;
       if (queryKeys?.filterFlag) {
@@ -63,89 +52,58 @@ export function TableExportActions<TData>({
           if (!tableKeys.has(key)) search.delete(key);
         }
       }
-      const result = workspace
-        ? await getAllExportRows(resource, search.toString(), scopeId, workspace)
-        : null;
-      if (!result || "workspaceChanged" in result || !(await confirmWorkspaceSession(workspace))) {
-        window.dispatchEvent(new Event(SESSION_CHANGE_EVENT));
-        toast.warning(WORKSPACE_CHANGED_MESSAGE);
-        return;
-      }
+      const result = await getAllExportRows(resource, search.toString(), scopeId, workspace);
+      if ("workspaceChanged" in result) return;
+
       const suffix = result.truncated ? `-truncados-a-${result.limit}` : "";
-      downloadCSV(
-        `${filename}-resultados${suffix}`,
-        fields,
-        result.rows.map((row) => fields.map((field) => row[field]))
-      );
-      if (result.truncated)
-        toast.warning(
-          `Exportación limitada a ${result.limit} filas; el resultado fue truncado.`
-        );
-      else
-        toast.success(
-          result.rows.length === 1
-            ? "Se exportó 1 fila filtrada."
-            : `Se exportaron ${result.rows.length} filas filtradas.`
-        );
-    } catch {
-      toast.error("No se pudo exportar el resultado filtrado.");
-    } finally {
-      pending.current = false;
-      setLoading(false);
-    }
-  };
+      return {
+        filename: `${filename}-resultados${suffix}`,
+        headers: fields,
+        rows: result.rows.map((row) => fields.map((field) => row[field])),
+        onDownloaded() {
+          if (result.truncated) {
+            toast.warning(`Exportación limitada a ${result.limit} filas; el resultado fue truncado.`);
+          } else {
+            toast.success(
+              result.rows.length === 1
+                ? "Se exportó 1 fila filtrada."
+                : `Se exportaron ${result.rows.length} filas filtradas.`
+            );
+          }
+        },
+      };
+    }, "No se pudo exportar el resultado filtrado.");
 
   return (
     <DropdownMenu
       open={open}
       onOpenChange={(next) => {
-        if (!next || !pending.current) setOpen(next);
+        if (!next || !exporting) setOpen(next);
       }}
     >
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm" aria-disabled={loading || undefined} aria-busy={loading || undefined}>
-          {loading ? <Spinner aria-hidden="true" /> : <Download className="size-4" aria-hidden="true" />}
-          {loading ? "Preparando CSV…" : "Exportar"}
+        <Button
+          variant="outline"
+          size="sm"
+          className="aria-disabled:opacity-50"
+          aria-disabled={Boolean(exporting) || undefined}
+          aria-busy={preparing || undefined}
+        >
+          {preparing ? <Spinner aria-hidden="true" /> : <Download className="size-4" aria-hidden="true" />}
+          {preparing ? "Preparando CSV…" : "Exportar"}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" aria-label="Alcance de exportación">
-        <DropdownMenuItem
-          onSelect={() =>
-            exportTableToCSV(table, {
-              filename,
-              excludeColumns: excludeColumns as (
-                | keyof TData
-                | "select"
-                | "actions"
-              )[],
-            })
-          }
-        >
+        <DropdownMenuItem onSelect={() => exportVisible(false)}>
           <Download className="size-4" /> Página actual
         </DropdownMenuItem>
         {selectedCount > 0 && (
-          <DropdownMenuItem
-            onSelect={() =>
-              exportTableToCSV(table, {
-                filename,
-                excludeColumns: excludeColumns as (
-                  | keyof TData
-                  | "select"
-                  | "actions"
-                )[],
-                onlySelected: true,
-              })
-            }
-          >
+          <DropdownMenuItem onSelect={() => exportVisible(true)}>
             <Download className="size-4" /> Selección visible ({selectedCount})
           </DropdownMenuItem>
         )}
-        <DropdownMenuItem
-          disabled={loading}
-          onSelect={exportAll}
-        >
-          <Download className="size-4" />{" "}
-          {loading ? "Exportando…" : `Todos los resultados (máx. ${EXPORT_ROW_LIMIT})`}
+        <DropdownMenuItem onSelect={exportAll}>
+          <Download className="size-4" /> Todos los resultados (máx. {EXPORT_ROW_LIMIT})
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

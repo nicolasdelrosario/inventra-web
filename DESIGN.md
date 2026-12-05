@@ -276,7 +276,7 @@ Stock actual y Por almacén muestran el selector «Saldo». Al filtrar por exist
 
 En el reporte de movimientos, el número de lote aparece debajo del almacén y enlaza a su Kardex cuando la persona tiene permiso de lectura. El detalle de partidas presenta el SKU junto al nombre de variante.
 
-En las tablas, el botón «Exportar» muestra «Preparando CSV…» mientras se prepara la descarga completa. El control conserva el foco y vuelve a estar disponible al terminar.
+En las tablas, la acción que inicia una descarga muestra «Preparando CSV…» y conserva el foco. Mientras se comprueba la sesión, la tabla deshabilita las demás acciones de exportación. Al terminar, vuelven a estar disponibles.
 
 ### Filtros de auditoría
 

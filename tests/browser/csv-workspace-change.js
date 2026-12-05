@@ -10,6 +10,7 @@ async (page) => {
     const tab = await page.context().newPage();
     try {
       await tab.goto(origin);
+      await tab.context().clearCookies();
       const created = await tab.request.post(origin + "/api/v1/demo/start", {
         headers: { "x-inventra-review-ip": ip },
       });

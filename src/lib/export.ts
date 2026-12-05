@@ -178,21 +178,21 @@ export function buildCSV(headers: string[], rows: unknown[][]): string {
     .join("\n");
 }
 
-export function exportTableToCSV<TData>(
+export function prepareTableCSV<TData>(
   table: Table<TData>,
   opts: {
     filename?: string;
-    excludeColumns?: (keyof TData | "select" | "actions")[];
+    excludeColumns?: string[];
     onlySelected?: boolean;
   } = {}
-): void {
+) {
   const {
     filename = "table",
     excludeColumns = [],
     onlySelected = false,
   } = opts;
 
-  const excludeSet = new Set<string>(excludeColumns as string[]);
+  const excludeSet = new Set(excludeColumns);
 
   const headers = table
     .getAllLeafColumns()
@@ -207,7 +207,7 @@ export function exportTableToCSV<TData>(
   const scope = onlySelected
     ? "seleccion"
     : `pagina-${table.getState().pagination.pageIndex + 1}`;
-  downloadCSV(`${filename}-${scope}`, headers, rows);
+  return { filename: `${filename}-${scope}`, headers, rows };
 }
 
 export function downloadCSV(filename: string, headers: string[], rows: unknown[][]) {

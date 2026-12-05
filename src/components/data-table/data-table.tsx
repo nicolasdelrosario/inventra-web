@@ -1,6 +1,7 @@
 import { flexRender, type Table as TanstackTable } from "@tanstack/react-table";
 import type * as React from "react";
 
+import { DataTableExportProvider } from "@/components/data-table/data-table-export-provider";
 import { DataTablePagination } from "@/components/data-table/data-table-pagination";
 import { Button } from "@/components/ui/button";
 import {
@@ -37,11 +38,13 @@ export function DataTable<TData>({
       className={cn("flex w-full min-w-0 flex-col gap-2.5", className)}
       {...props}
     >
-      {children}
-      {!pageUnavailable &&
-        actionBar &&
-        table.getFilteredSelectedRowModel().rows.length > 0 &&
-        actionBar}
+      <DataTableExportProvider>
+        {children}
+        {!pageUnavailable &&
+          actionBar &&
+          table.getFilteredSelectedRowModel().rows.length > 0 &&
+          actionBar}
+      </DataTableExportProvider>
       <div className="relative min-w-0 overflow-hidden rounded-md border outline-offset-2 outline-ring has-[>[data-slot=table-container]:focus-visible]:outline-2">
         <Table aria-label={label} scrollLabel={rows.length ? label : undefined}>
           <TableHeader>
