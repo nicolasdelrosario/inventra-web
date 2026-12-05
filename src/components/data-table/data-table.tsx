@@ -21,6 +21,33 @@ interface DataTableProps<TData> extends React.ComponentProps<"div"> {
   actionBar?: React.ReactNode;
 }
 
+function revealFocusedControl({ target }: React.FocusEvent<HTMLDivElement>) {
+  if (!target.matches(":focus-visible")) return;
+
+  const viewport = target.closest<HTMLDivElement>('[data-slot="table-container"]');
+  const cell = target.closest<HTMLTableCellElement>("th, td");
+  const row = cell?.parentElement;
+  if (!row || !viewport || cell?.dataset.pinned || viewport.scrollWidth <= viewport.clientWidth) return;
+
+  const leftPinned = row.querySelectorAll('[data-pinned="left"]');
+  const rightPinned = row.querySelector('[data-pinned="right"]');
+  if (!leftPinned.length && !rightPinned) return;
+
+  const viewportBounds = viewport.getBoundingClientRect();
+  const leftEdge = leftPinned[leftPinned.length - 1]?.getBoundingClientRect().right ?? viewportBounds.left;
+  const rightEdge = rightPinned?.getBoundingClientRect().left ?? viewportBounds.right;
+  const left = Math.max(viewportBounds.left, leftEdge) + 4;
+  const right = Math.min(viewportBounds.right, rightEdge) - 4;
+  if (left >= right) return;
+
+  const bounds = target.getBoundingClientRect();
+  if (bounds.left < left || bounds.width > right - left) {
+    viewport.scrollLeft += bounds.left - left;
+  } else if (bounds.right > right) {
+    viewport.scrollLeft += bounds.right - right;
+  }
+}
+
 export function DataTable<TData>({
   label,
   table,
@@ -45,7 +72,10 @@ export function DataTable<TData>({
           table.getFilteredSelectedRowModel().rows.length > 0 &&
           actionBar}
       </DataTableExportProvider>
-      <div className="relative min-w-0 overflow-hidden rounded-md border outline-offset-2 outline-ring has-[>[data-slot=table-container]:focus-visible]:outline-2">
+      <div
+        className="relative min-w-0 overflow-hidden rounded-md border outline-offset-2 outline-ring has-[>[data-slot=table-container]:focus-visible]:outline-2"
+        onFocus={revealFocusedControl}
+      >
         <Table aria-label={label} scrollLabel={rows.length ? label : undefined}>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
@@ -54,6 +84,7 @@ export function DataTable<TData>({
                   <TableHead
                     key={header.id}
                     colSpan={header.colSpan}
+                    data-pinned={header.column.getIsPinned() || undefined}
                     style={{
                       ...getColumnPinningStyle({ column: header.column }),
                     }}
@@ -79,6 +110,7 @@ export function DataTable<TData>({
                   {row.getVisibleCells().map((cell) => (
                     <TableCell
                       key={cell.id}
+                      data-pinned={cell.column.getIsPinned() || undefined}
                       style={{
                       ...getColumnPinningStyle({ column: cell.column, selected: row.getIsSelected() }),
                       }}

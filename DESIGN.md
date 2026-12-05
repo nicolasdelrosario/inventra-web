@@ -212,6 +212,8 @@ Las acciones se agrupan encima de los resultados y pasan a otra línea si el anc
 
 La fila seleccionada usa un fondo atenuado continuo, incluso en las celdas fijadas. La cabecera de orden refleja la dirección recuperada desde la URL.
 
+Las columnas fijas conservan un fondo opaco. Al recorrer una tabla con teclado, el desplazamiento horizontal mantiene visible el control enfocado junto a esas columnas.
+
 ### Tablas anchas
 
 Cuando hay columnas fuera de vista, el marco muestra una indicación breve encima de la tabla. El contenedor tiene un nombre accesible y el indicador de foco rodea el marco para que el contenido desplazable no lo tape. Las flechas recorren las columnas y Tab continúa hacia los controles de la tabla. Si todas las columnas caben, se omiten la indicación y la parada de foco.

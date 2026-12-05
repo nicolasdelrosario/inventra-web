@@ -6,8 +6,8 @@ async (page) => {
     throw new Error("Abre una instancia local con registros en Kardex y stock");
   }
 
-  const container = '[data-slot="table-container"]';
-  const help = page.getByText("Desplázate hacia los lados o usa las flechas.", { exact: true });
+  const container = 'main [data-slot="table-container"]';
+  const help = page.getByRole("main").getByText("Desplázate hacia los lados o usa las flechas.", { exact: true });
   await page.setViewportSize({ width: 320, height: 850 });
   await page.goto(new URL("/dashboard/operaciones/kardex", base).href);
   const kardex = page.getByRole("region", { name: "Kardex", exact: true });
@@ -47,6 +47,29 @@ async (page) => {
     throw new Error("Kardex conserva una parada de foco después de ocultar columnas");
   }
 
+  await page.goto(new URL("/dashboard/almacenes/stock", base).href);
+  const stock = page.getByRole("region", { name: "Control de stock", exact: true });
+  await stock.waitFor();
+  const headers = stock.locator("thead th button:not([role=checkbox])");
+  const headerCount = await headers.count();
+  if (headerCount === 0) throw new Error("Faltan los encabezados ordenables de stock");
+  await stock.getByRole("checkbox", { name: /^Seleccionar todas las filas/ }).focus();
+  for (let index = 0; index < headerCount; index++) {
+    await page.keyboard.press("Tab");
+    const visible = await headers.nth(index).evaluate((button) => {
+      const row = button.closest("tr");
+      const viewport = button.closest('[data-slot="table-container"]');
+      const fixedCell = row.lastElementChild.getBoundingClientRect();
+      const control = button.getBoundingClientRect();
+      return document.activeElement === button && control.left >= viewport.getBoundingClientRect().left &&
+        control.right <= fixedCell.left;
+    });
+    if (!visible) throw new Error("La columna fija de stock tapa el encabezado enfocado");
+  }
+  if (await stock.locator("thead th").last().evaluate(cell => getComputedStyle(cell).opacity) !== "1") {
+    throw new Error("La columna fija deja ver el contenido desplazado");
+  }
+
   await page.goto(new URL("/dashboard/reportes?report=stock", base).href);
   const report = page.getByRole("region", { name: "Tabla del reporte", exact: true });
   await report.waitFor();
@@ -60,5 +83,5 @@ async (page) => {
   if (await page.locator(container).getAttribute("tabindex") !== null) {
     throw new Error("El reporte conserva una parada de foco cuando cabe");
   }
-  return "Desplazamiento por teclado, visibilidad de columnas y ajuste de reportes verificados";
+  return "Desplazamiento por teclado, foco junto a columnas fijas y ajuste de reportes verificados";
 }
