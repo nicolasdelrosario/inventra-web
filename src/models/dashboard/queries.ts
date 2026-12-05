@@ -1,15 +1,10 @@
-import { and, asc, count, eq, gt, sql } from "drizzle-orm";
+import { count, eq, sql } from "drizzle-orm";
 
 import { selectLowStockProducts } from "@/models/inventory-alerts/queries";
 import { selectValuationPositions } from "@/models/kardex/valuation-positions";
-import { getMovementReportActivity } from "@/models/reports/queries";
+import { getMovementReportActivity, getStockReportWarehouseCounts } from "@/models/reports/queries";
 import { db } from "@/server/db";
-import {
-  products,
-  productVariants,
-  stock,
-  warehouses,
-} from "@/server/db/schema";
+import { products, warehouses } from "@/server/db/schema";
 
 export async function getDashboardMetrics(
   companyId: string,
@@ -59,29 +54,7 @@ export async function getDashboardMetrics(
       ? getMovementReportActivity(companyId, start, end)
       : undefined,
     visible.stockByWarehouse
-      ? db
-          .select({
-            warehouse: warehouses.name,
-            variants: count(sql`distinct ${stock.variantId}`),
-          })
-          .from(stock)
-          .innerJoin(
-            warehouses,
-            and(
-              eq(stock.warehouseId, warehouses.id),
-              eq(warehouses.companyId, companyId)
-            )
-          )
-          .innerJoin(
-            productVariants,
-            and(
-              eq(stock.variantId, productVariants.id),
-              eq(productVariants.companyId, companyId)
-            )
-          )
-          .where(and(eq(stock.companyId, companyId), gt(stock.quantity, 0)))
-          .groupBy(warehouses.id, warehouses.name)
-          .orderBy(asc(warehouses.name))
+      ? getStockReportWarehouseCounts(companyId)
       : undefined,
     valuationPositions
       ? db

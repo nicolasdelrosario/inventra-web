@@ -4,7 +4,7 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { MovementActivity } from "../src/models/dashboard/components/inventory-comparisons";
+import { MovementActivity, WarehouseStock } from "../src/models/dashboard/components/inventory-comparisons";
 import { decodeIntegerTotal } from "../src/server/db/utils";
 
 test("decodes inventory totals without rounding beyond JavaScript's safe integer range", () => {
@@ -33,4 +33,15 @@ test("dashboard activity links positive quantities with an exact accessible amou
   assert.match(html, /aria-label="Ver 9,007,199,254,740,993 unidades de entrada del /);
   assert.match(html, /report=movements&amp;from=2026-11-02&amp;to=2026-11-02&amp;movementType=entry#report-result/);
   assert.doesNotMatch(html, /movementType=exit/);
+});
+
+test("warehouse counts link to positive balances only with permission to view reports", () => {
+  const warehouses = [{ warehouseId: "warehouse-a", warehouse: "Almacén principal", variants: 1 }];
+  const visible = renderToStaticMarkup(createElement(WarehouseStock, { warehouses, canViewReports: true }));
+  const readOnly = renderToStaticMarkup(createElement(WarehouseStock, { warehouses }));
+
+  assert.match(visible, /aria-label="Ver 1 variante con existencias en Almacén principal"/);
+  assert.match(visible, /report=warehouse&amp;warehouseId=warehouse-a&amp;positiveStock=true#report-result/);
+  assert.match(readOnly, />1</);
+  assert.doesNotMatch(readOnly, /report=warehouse/);
 });

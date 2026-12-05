@@ -103,7 +103,7 @@ export default async function Page() {
         </section>
       )}
       {metrics.activity && <MovementActivity activity={metrics.activity} canViewReports={canViewReports} />}
-      {metrics.stockByWarehouse && <WarehouseStock warehouses={metrics.stockByWarehouse} />}
+      {metrics.stockByWarehouse && <WarehouseStock warehouses={metrics.stockByWarehouse} canViewReports={canViewReports} />}
       {alertSummary && (
         <section
           data-alert-feed=""

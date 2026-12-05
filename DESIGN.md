@@ -131,6 +131,8 @@ Las métricas alinean sus cifras por fila y usan el formato numérico de la apli
 
 Las cifras de entradas y salidas enlazan a los movimientos de su tipo y día UTC cuando son positivas y la persona puede ver Reportes. El enlace incluye la cifra y la barra, y su nombre accesible identifica el día y el tipo.
 
+Las cifras de variantes por almacén enlazan a las posiciones con saldo físico positivo del almacén cuando la persona puede ver Reportes. El nombre accesible del enlace identifica la cantidad y el almacén.
+
 La valoración interna presenta el importe con sus decimales exactos. Cuando faltan datos para calcularlo, muestra «Valoración incompleta» y explica qué información de costo o Kardex falta.
 
 El detalle de partidas distingue el costo unitario guardado del costo unitario y total aplicados. Los importes de Kardex se muestran con su permiso de lectura y los costos ausentes se representan con un guion.
@@ -243,6 +245,8 @@ Alertas y Notificaciones comparten el selector de tipo y su botón «Filtrar». 
 El tipo de reporte y sus filtros comparten una sola acción «Ver reporte». Los campos se apilan en pantallas estrechas. Las fechas muestran la zona UTC y aparecen al elegir Movimientos. Los resultados y el enlace CSV corresponden a la última consulta aplicada.
 
 Movimientos muestra su selector de tipo junto a las fechas UTC. Una consulta abierta desde el resumen muestra ambos filtros y conserva el resultado aplicado al paginar o exportar.
+
+Stock actual y Por almacén muestran el selector «Saldo». Al filtrar por existencias físicas, el resultado identifica esa condición junto al almacén seleccionado.
 
 En el reporte de movimientos, el número de lote aparece debajo del almacén y enlaza a su Kardex cuando la persona tiene permiso de lectura. El detalle de partidas presenta el SKU junto al nombre de variante.
 

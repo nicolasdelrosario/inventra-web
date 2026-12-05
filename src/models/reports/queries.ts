@@ -1,5 +1,5 @@
-import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
-import { alias } from "drizzle-orm/pg-core";
+import { and, asc, countDistinct, desc, eq, gt, gte, inArray, lt, sql } from "drizzle-orm";
+import { alias, type PgSelect } from "drizzle-orm/pg-core";
 
 import { MovementType } from "@/core/constants";
 import { EXPORT_ROW_LIMIT, limitExportRows } from "@/lib/export";
@@ -215,6 +215,50 @@ export function getMovementReportActivity(companyId: string, from: Date, toExclu
     .groupBy(sql`1`, lines.type);
 }
 
+function scopeStockReportPositions<T extends PgSelect>(
+  query: T,
+  companyId: string,
+  filters: Pick<ReportFilters, "productId" | "warehouseId" | "positiveStock">
+) {
+  return query
+    .innerJoin(
+      products,
+      and(eq(stock.productId, products.id), eq(products.companyId, companyId))
+    )
+    .innerJoin(
+      productVariants,
+      and(
+        eq(stock.variantId, productVariants.id),
+        eq(productVariants.companyId, companyId),
+        eq(productVariants.productId, stock.productId)
+      )
+    )
+    .innerJoin(
+      warehouses,
+      and(eq(stock.warehouseId, warehouses.id), eq(warehouses.companyId, companyId))
+    )
+    .where(and(
+      eq(stock.companyId, companyId),
+      filters.productId ? eq(products.id, filters.productId) : undefined,
+      filters.warehouseId ? eq(stock.warehouseId, filters.warehouseId) : undefined,
+      filters.positiveStock ? gt(stock.quantity, 0) : undefined
+    ));
+}
+
+export function getStockReportWarehouseCounts(companyId: string) {
+  return scopeStockReportPositions(
+    db.select({
+      warehouseId: warehouses.id,
+      warehouse: warehouses.name,
+      variants: countDistinct(stock.variantId),
+    }).from(stock).$dynamic(),
+    companyId,
+    { positiveStock: "true" }
+  )
+    .groupBy(warehouses.id, warehouses.name)
+    .orderBy(asc(warehouses.name), asc(warehouses.id));
+}
+
 async function selectReportRows(
   companyId: string,
   filters: ReportFilters,
@@ -238,11 +282,6 @@ async function selectReportRows(
   }
 
   const quantity = sql`coalesce(sum(${stock.quantity}), 0)::text`.mapWith(decodeIntegerTotal);
-  const conditions = and(
-    eq(stock.companyId, companyId),
-    filters.productId ? eq(products.id, filters.productId) : undefined,
-    filters.warehouseId ? eq(stock.warehouseId, filters.warehouseId) : undefined
-  );
   const variantColumns = {
     variant: productVariants.name,
     variantSku: productVariants.sku,
@@ -250,8 +289,8 @@ async function selectReportRows(
 
   const isStockReport = filters.report === "stock";
   if (isStockReport || filters.report === "warehouse")
-    return db
-      .select({
+    return scopeStockReportPositions(
+      db.select({
         stockId: stock.id,
         warehouse: warehouses.name,
         product: products.name,
@@ -262,31 +301,10 @@ async function selectReportRows(
           reservedQuantity: stock.reservedQuantity,
           available: selectTransferableQuantity(),
         }),
-      })
-      .from(stock)
-      .innerJoin(
-        products,
-        and(
-          eq(stock.productId, products.id),
-          eq(products.companyId, companyId)
-        )
-      )
-      .innerJoin(
-        productVariants,
-        and(
-          eq(stock.variantId, productVariants.id),
-          eq(productVariants.companyId, companyId),
-          eq(productVariants.productId, stock.productId)
-        )
-      )
-      .innerJoin(
-        warehouses,
-        and(
-          eq(stock.warehouseId, warehouses.id),
-          eq(warehouses.companyId, companyId)
-        )
-      )
-      .where(conditions)
+      }).from(stock).$dynamic(),
+      companyId,
+      filters
+    )
       .orderBy(
         asc(warehouses.name),
         asc(warehouses.id),
@@ -298,30 +316,17 @@ async function selectReportRows(
       .limit(limit)
       .offset(offset);
   if (filters.report === "category")
-    return db
-      .select({
+    return scopeStockReportPositions(
+      db.select({
         category: categories.name,
         product: products.name,
         sku: products.sku,
         ...variantColumns,
         quantity,
-      })
-      .from(stock)
-      .innerJoin(
-        products,
-        and(
-          eq(stock.productId, products.id),
-          eq(products.companyId, companyId)
-        )
-      )
-      .innerJoin(
-        productVariants,
-        and(
-          eq(stock.variantId, productVariants.id),
-          eq(productVariants.companyId, companyId),
-          eq(productVariants.productId, stock.productId)
-        )
-      )
+      }).from(stock).$dynamic(),
+      companyId,
+      filters
+    )
       .leftJoin(
         categories,
         and(
@@ -329,14 +334,6 @@ async function selectReportRows(
           eq(categories.companyId, companyId)
         )
       )
-      .innerJoin(
-        warehouses,
-        and(
-          eq(stock.warehouseId, warehouses.id),
-          eq(warehouses.companyId, companyId)
-        )
-      )
-      .where(conditions)
       .groupBy(
         categories.id,
         categories.name,

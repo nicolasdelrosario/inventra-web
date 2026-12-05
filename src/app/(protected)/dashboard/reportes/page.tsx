@@ -122,7 +122,8 @@ export default async function ReportsPage({ searchParams }: Props) {
   const report = filters?.report ?? reportTypeSchema.safeParse(input.report).data ?? "stock";
   const selectedId = idParamsSchema.safeParse({ id: input.productId }).data?.id;
   const options = await getReportFilterOptions(session.companyId, selectedId);
-  const warehouseId = options.warehouses.find(({ id }) => id === input.warehouseId?.toLowerCase())?.id;
+  const warehouse = options.warehouses.find(({ id }) => id === input.warehouseId?.toLowerCase());
+  const warehouseId = warehouse?.id;
   const unavailableProduct = filters?.productId && !options.product;
   const unavailableWarehouse = filters?.warehouseId && !warehouseId;
 
@@ -136,6 +137,7 @@ export default async function ReportsPage({ searchParams }: Props) {
     : unavailableWarehouse ? "warehouseId"
     : undefined;
   const movementType = reportFiltersSchema.shape.movementType.safeParse(input.movementType).data;
+  const positiveStock = reportFiltersSchema.shape.positiveStock.safeParse(input.positiveStock).data;
   const result = filters && !error ? await getReportPage(session.companyId, filters, page) : null;
   const columns = reportColumns[report].filter(
     (column) => column !== "productId" && column !== "variantSku" && column !== "lotNumber"
@@ -168,6 +170,7 @@ export default async function ReportsPage({ searchParams }: Props) {
           warehouseId={warehouseId}
           warehouses={options.warehouses}
           movementType={movementType}
+          positiveStock={positiveStock}
           error={error ? { message: error, field: invalidField } : undefined}
         />
 
@@ -176,6 +179,11 @@ export default async function ReportsPage({ searchParams }: Props) {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 id="report-result" className="scroll-mt-20 text-xl font-semibold tracking-tight">{reportLabels[report]}</h2>
+                {filters?.positiveStock && (
+                  <p className="mt-1 text-sm text-muted-foreground wrap-anywhere">
+                    {warehouse ? `Existencias físicas en ${warehouse.name}` : "Posiciones con existencias físicas"}
+                  </p>
+                )}
                 {result.rows.length > 0 && (
                   <p className="mt-1 text-sm text-muted-foreground">
                     {result.rows.length === 1

@@ -21,8 +21,9 @@ export const reportFiltersSchema = z
     productId: optionalFilter(z.uuid()),
     warehouseId: optionalFilter(z.uuid()),
     movementType: optionalFilter(z.enum(MovementType)),
+    positiveStock: optionalFilter(z.literal("true")),
   })
-  .superRefine(({ report, from, to, warehouseId, movementType }, ctx) => {
+  .superRefine(({ report, from, to, warehouseId, movementType, positiveStock }, ctx) => {
     if (from && to && from > to)
       ctx.addIssue({
         code: "custom",
@@ -47,6 +48,12 @@ export const reportFiltersSchema = z
         message: "El stock bajo se calcula por producto en todos los almacenes",
         path: ["warehouseId"],
       });
+    if (positiveStock && report !== "stock" && report !== "warehouse")
+      ctx.addIssue({
+        code: "custom",
+        message: "El filtro de saldo se aplica a Stock actual y Por almacén",
+        path: ["positiveStock"],
+      });
   });
 
 type ReportSearchParams = Record<string, string | string[] | undefined>;
@@ -67,6 +74,7 @@ export function readReportFilterParams(
     productId: first("productId"),
     warehouseId: first("warehouseId"),
     movementType: first("movementType"),
+    positiveStock: first("positiveStock"),
   };
 }
 

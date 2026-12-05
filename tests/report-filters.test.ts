@@ -8,7 +8,7 @@ import { join, resolve } from "node:path";
 import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 
 import { MovementType } from "../src/core/constants";
 import { reportColumns } from "../src/models/reports/columns";
@@ -78,6 +78,15 @@ test("the optional movement type applies only to movement reports", () => {
   assert.equal(reportFiltersSchema.safeParse({ report: "stock", movementType: "exit" }).success, false);
   assert.equal(reportFiltersSchema.safeParse({ report: "movements", movementType: "other" }).success, false);
   assert.equal(reportFiltersSchema.safeParse({ report: "stock", movementType: "" }).success, true);
+});
+
+test("the physical balance filter applies only to reports of stock positions", () => {
+  const fromUrl = parseReportFilters(new URLSearchParams("report=warehouse&positiveStock=true"));
+  assert.equal(fromUrl.success && fromUrl.data.positiveStock, "true");
+  assert.equal(reportFiltersSchema.safeParse({ report: "stock", positiveStock: "true" }).success, true);
+  assert.equal(reportFiltersSchema.safeParse({ report: "movements", positiveStock: "true" }).success, false);
+  assert.equal(reportFiltersSchema.safeParse({ report: "warehouse", positiveStock: "typo" }).success, false);
+  assert.equal(reportFiltersSchema.parse({ report: "warehouse", positiveStock: "" }).positiveStock, undefined);
 });
 
 test("low-stock threshold is global, not warehouse-filtered", () => {
@@ -223,13 +232,13 @@ test(
           { companyId: b.id, name: `warehouse-b ${marker}` },
         ])
         .returning();
-      await db.insert(schema.warehouses).values({
+      const [inactiveWarehouse] = await db.insert(schema.warehouses).values({
         companyId: a.id,
         name: `inactive warehouse ${marker}`,
         isActive: false,
-      });
+      }).returning();
       assert.ok(
-        variantA && variantB && warehouseA && warehouseOther && warehouseB
+        variantA && variantB && warehouseA && warehouseOther && warehouseB && inactiveWarehouse
       );
       const filterOptions = await getReportFilterOptions(a.id);
       assert.equal(filterOptions.product, undefined);
@@ -331,8 +340,8 @@ test(
           lowStock: 1,
           activity: undefined,
           stockByWarehouse: [
-            { warehouse: warehouseA.name, variants: 1 },
-            { warehouse: warehouseOther.name, variants: 1 },
+            { warehouseId: warehouseA.id, warehouse: warehouseA.name, variants: 1 },
+            { warehouseId: warehouseOther.id, warehouse: warehouseOther.name, variants: 1 },
           ],
           valuationCents: undefined,
           valuationComplete: false,
@@ -380,6 +389,36 @@ test(
       assert.deepEqual(categoryRows.map(({ quantity, variantSku }) => ({ quantity, variantSku })), [
         { quantity: 3, variantSku: variantA.sku },
       ]);
+      const [zeroVariant] = await db.insert(schema.productVariants).values({
+        companyId: a.id, productId: productA!.id, name: "Zero", sku: `zero-${marker}`,
+      }).returning();
+      assert.ok(zeroVariant);
+      const stockFixtures = await db.insert(schema.stock).values([
+        { companyId: a.id, productId: productA!.id, variantId: zeroVariant.id, warehouseId: warehouseA.id, quantity: 0 },
+        { companyId: a.id, productId: inactiveProduct.id, variantId: variantA.id, warehouseId: inactiveWarehouse.id, quantity: 5 },
+      ]).returning({ id: schema.stock.id });
+      const counts = (await getDashboardMetrics(a.id, {
+        products: false, warehouses: false, lowStock: false, stockByWarehouse: true,
+      })).stockByWarehouse;
+      assert.deepEqual(counts, [
+        { warehouseId: warehouseA.id, warehouse: warehouseA.name, variants: 1 },
+        { warehouseId: warehouseOther.id, warehouse: warehouseOther.name, variants: 1 },
+      ]);
+      for (const { warehouseId, variants } of counts) {
+        const report: Awaited<ReturnType<typeof getReportRows>> = await getReportRows(a.id, {
+          report: "warehouse", warehouseId, positiveStock: "true",
+        });
+        const { rows } = report;
+        assert.equal(rows.length, variants);
+        assert.deepEqual(rows.map(({ variantSku }) => variantSku), [variantA.sku]);
+      }
+      const allBalances = await getReportRows(a.id, { report: "warehouse", warehouseId: warehouseA.id });
+      assert.deepEqual(allBalances.rows.map(({ quantity }) => quantity).sort(), [0, 2]);
+      const physicalBalances = await getReportRows(a.id, { report: "stock", warehouseId: warehouseOther.id, positiveStock: "true" });
+      assert.deepEqual(physicalBalances.rows.map(({ quantity, available }) => [quantity, available]), [[1, 0]]);
+      await db.delete(schema.stock).where(inArray(schema.stock.id, stockFixtures.map(({ id }) => id)));
+      await db.delete(schema.productVariants).where(eq(schema.productVariants.id, zeroVariant.id));
+
       const lowStockRows = (await getReportRows(a.id, { report: "low-stock" })).rows;
       assert.deepEqual(
         lowStockRows,
@@ -1126,6 +1165,7 @@ test(
         assert.match(dashboardHtml, /href="\/dashboard\/inventario\/productos"[^>]*>Productos \(total\)<\/a>/);
         assert.match(dashboardHtml, /href="\/dashboard\/almacenes\/mis-almacenes"[^>]*>Almacenes \(total\)<\/a>/);
         assert.match(dashboardHtml, /href="\/dashboard\/alertas"[^>]*>Alertas activas<\/a>/);
+        assert.ok(dashboardHtml.includes(`report=warehouse&amp;warehouseId=${warehouseA.id}&amp;positiveStock=true#report-result`));
         const lowStockReportPath = "/dashboard/reportes?report=low-stock#report-result";
         assert.match(dashboardHtml, /href="\/dashboard\/reportes\?report=low-stock#report-result"[^>]*>Productos con stock bajo<\/a>/);
         const reportUrl = `${origin}/dashboard/reportes?report=stock`;
@@ -1259,6 +1299,7 @@ test(
         assert.equal(clerkDashboard.status, 200);
         const clerkHtml = await clerkDashboard.text();
         assert.doesNotMatch(clerkHtml, /report=movements/);
+        assert.doesNotMatch(clerkHtml, /report=warehouse/);
         assert.doesNotMatch(clerkHtml, /Valoración interna|138,350,580,423,972,618\.27/);
         assert.ok(!clerkHtml.includes(`href="${lowStockReportPath}"`));
         assert.match(clerkHtml, /href="\/dashboard\/alertas\?tipo=stock_low"[^>]*>Productos con stock bajo<\/a>/);

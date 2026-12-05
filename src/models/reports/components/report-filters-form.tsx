@@ -20,6 +20,7 @@ type Props = {
   warehouseId?: string;
   warehouses: { id: string; name: string }[];
   movementType?: ReportFilters["movementType"];
+  positiveStock?: ReportFilters["positiveStock"];
   error?: { message: string; field?: string };
 };
 
@@ -34,11 +35,13 @@ export function ReportFiltersForm({
   warehouseId,
   warehouses,
   movementType,
+  positiveStock,
   error,
 }: Props) {
   const [report, setReport] = useState(initialReport);
   const usesMovementFilters = report === "movements";
   const usesWarehouse = report !== "low-stock";
+  const usesBalance = report === "stock" || report === "warehouse";
   const fieldError = (field: string) => error?.field === field ? "report-error" : undefined;
   const fieldErrorProps = (field: string) => ({
     "aria-invalid": Boolean(fieldError(field)) || undefined,
@@ -78,6 +81,19 @@ export function ReportFiltersForm({
             ))}
           </select>
         </label>
+        <label className={fieldClass} hidden={!usesBalance}>
+          Saldo
+          <select
+            className={selectClass}
+            name="positiveStock"
+            defaultValue={positiveStock ?? ""}
+            disabled={!usesBalance}
+            {...fieldErrorProps("positiveStock")}
+          >
+            <option value="">Todos los saldos</option>
+            <option value="true">Con existencias físicas</option>
+          </select>
+        </label>
         <label className={fieldClass} hidden={!usesMovementFilters}>
           Tipo de movimiento
           <select
@@ -105,7 +121,7 @@ export function ReportFiltersForm({
       {error && <p id="report-error" role="alert" className="text-sm text-destructive">{error.message}</p>}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" size="sm">Ver reporte</Button>
-        {(error || from || to || product || warehouseId || movementType) && (
+        {(error || from || to || product || warehouseId || movementType || positiveStock) && (
           <Button asChild size="sm" variant="ghost">
             <Link href={Routes.reports.path + "?report=" + report}>Limpiar filtros</Link>
           </Button>

@@ -8,6 +8,7 @@ import type { getDashboardMetrics } from "@/models/dashboard/queries";
 type DashboardMetrics = Awaited<ReturnType<typeof getDashboardMetrics>>;
 
 const quantityFormat = new Intl.NumberFormat(DEFAULT_LOCALE);
+const quantityLinkClass = "block rounded-sm text-action-text underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 function formatQuantity(value: number | string) {
   return quantityFormat.format(typeof value === "string" ? BigInt(value) : value);
@@ -80,7 +81,7 @@ export function MovementActivity({
                           hash: "report-result",
                         }}
                         aria-label={`Ver ${formatQuantity(quantity)} unidades de ${label} del ${dateLabel}`}
-                        className="block rounded-sm text-action-text underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        className={quantityLinkClass}
                         prefetch={false}
                       >
                         <QuantityBar value={quantity} max={max} />
@@ -99,8 +100,10 @@ export function MovementActivity({
 
 export function WarehouseStock({
   warehouses,
+  canViewReports = false,
 }: {
   warehouses: NonNullable<DashboardMetrics["stockByWarehouse"]>;
+  canViewReports?: boolean;
 }) {
   const max = warehouses.reduce((highest, row) => Math.max(highest, row.variants), 1);
 
@@ -119,10 +122,25 @@ export function WarehouseStock({
             </tr>
           </thead>
           <tbody>
-            {warehouses.map(({ warehouse, variants }) => (
-              <tr key={warehouse} className="border-b last:border-0">
+            {warehouses.map(({ warehouseId, warehouse, variants }) => (
+              <tr key={warehouseId} className="border-b last:border-0">
                 <th scope="row" className="py-2 text-left font-normal wrap-anywhere">{warehouse}</th>
-                <td className="py-2 pl-2"><QuantityBar value={variants} max={max} /></td>
+                <td className="py-2 pl-2">
+                  {canViewReports ? (
+                    <Link
+                      href={{
+                        pathname: Routes.reports.path,
+                        query: { report: "warehouse", warehouseId, positiveStock: "true" },
+                        hash: "report-result",
+                      }}
+                      aria-label={`Ver ${formatQuantity(variants)} ${variants === 1 ? "variante" : "variantes"} con existencias en ${warehouse}`}
+                      className={quantityLinkClass}
+                      prefetch={false}
+                    >
+                      <QuantityBar value={variants} max={max} />
+                    </Link>
+                  ) : <QuantityBar value={variants} max={max} />}
+                </td>
               </tr>
             ))}
           </tbody>
