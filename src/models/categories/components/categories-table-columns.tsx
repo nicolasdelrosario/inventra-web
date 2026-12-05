@@ -93,7 +93,7 @@ export function getCategoriesTableColumns({
         <DataTableColumnHeader column={column} label="Nombre" />
       ),
       cell: ({ row }) => (
-        <span className="font-medium">{row.getValue("name")}</span>
+        <span className="font-medium">{row.original.name.trim() || "Categoría sin nombre"}</span>
       ),
       meta: {
         label: "Nombre",
@@ -254,7 +254,12 @@ export function getCategoriesTableColumns({
           >
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button size="icon" variant="ghost" aria-label={`Acciones para ${row.original.name}`}>
+                <Button
+                  id={`category-actions-${row.original.id}`}
+                  size="icon"
+                  variant="ghost"
+                  aria-label={`Acciones para ${row.original.name.trim() || "categoría sin nombre"}`}
+                >
                   <Ellipsis className="size-4" aria-hidden="true" />
                 </Button>
               </DropdownMenuTrigger>

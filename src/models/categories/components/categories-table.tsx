@@ -37,6 +37,7 @@ export function CategoriesTable({ promises, queryKeys }: Props) {
 
   const [rowAction, setRowAction] =
     useState<DataTableRowAction<Category> | null>(null);
+  const categoryToEdit = rowAction?.variant === "update" ? rowAction.row.original : null;
 
   const columns = useMemo(
     () =>
@@ -100,9 +101,12 @@ export function CategoriesTable({ promises, queryKeys }: Props) {
       </DataTable>
       <IfAllowed permission={Permission.UPDATE_CATEGORY}>
         <UpdateCategorySheet
-          open={rowAction?.variant === "update"}
-          onOpenChange={() => setRowAction(null)}
-          category={rowAction?.row.original ?? null}
+          key={categoryToEdit?.id}
+          open={Boolean(categoryToEdit)}
+          onOpenChange={(open) => {
+            if (!open) setRowAction(null);
+          }}
+          category={categoryToEdit}
         />
       </IfAllowed>
       <IfAllowed permission={Permission.DELETE_CATEGORY}>

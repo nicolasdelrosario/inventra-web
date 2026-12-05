@@ -39,6 +39,21 @@ export const categoriesController = new Elysia({
     }
   )
 
+  .get(
+    "/parents",
+    async (ctx) => {
+      if (!ctx.session?.companyId)
+        return ctx.status(StatusCodes.UNAUTHORIZED, { message: ReasonPhrases.UNAUTHORIZED });
+
+      return CategoriesService.getParentOptions(ctx.session.companyId, ctx.query.id);
+    },
+    {
+      requirePermission: Permission.READ_CATEGORY,
+      query: idParamsSchema.partial(),
+      detail: { summary: "Obtener categorías elegibles como padre" },
+    }
+  )
+
   .post(
     "/",
     async (ctx) => {

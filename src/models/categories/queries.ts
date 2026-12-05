@@ -23,6 +23,17 @@ export const useCategories = createQuery({
   },
 });
 
+export const useCategoryParents = createQuery({
+  queryKey: ["categories", "parents"],
+  fetcher: async (query: { id?: string }) => {
+    const res = await api.v1.categories.parents.get({ query });
+    if (res.error) {
+      throw new Error(getApiErrorMessage(res.error, "No se pudieron cargar las categorías padre."));
+    }
+    return res.data;
+  },
+});
+
 export function useCreateCategory() {
   const queryClient = useQueryClient();
 

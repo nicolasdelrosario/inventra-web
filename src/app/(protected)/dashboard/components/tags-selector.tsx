@@ -21,11 +21,12 @@ import { colorOptions } from "@/lib/colors";
 import { useTags } from "@/models/tags/queries";
 
 type Props = {
+  id?: string;
   value: string[];
   onChange: (value: string[]) => void;
 };
 
-export function TagsSelector({ value, onChange }: Props) {
+export function TagsSelector({ id, value, onChange }: Props) {
   const { data, isLoading } = useTags();
   const tags = data ?? [];
 
@@ -69,6 +70,7 @@ export function TagsSelector({ value, onChange }: Props) {
 
               <button
                 type="button"
+                aria-label={`Quitar etiqueta ${tag.name}`}
                 onClick={() => remove(tag.id)}
                 className="p-1 opacity-70 hover:opacity-100"
               >
@@ -81,9 +83,11 @@ export function TagsSelector({ value, onChange }: Props) {
         <Popover>
           <PopoverTrigger asChild>
             <Button
+              id={id}
               type="button"
               size="sm"
               variant="ghost"
+              aria-label="Agregar etiquetas"
               className="h-7 px-2"
             >
               <Plus className="size-4" />

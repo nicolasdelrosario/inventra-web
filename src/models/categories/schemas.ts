@@ -39,15 +39,14 @@ export const categoriesSearchParamsCache = createSearchParamsCache({
 export const createCategorySchema = z.object({
   name: z
     .string()
-    .min(1, { error: "Nombre es requerido" })
     .trim()
+    .min(1, { error: "Ingresa el nombre de la categoría." })
     .meta({ description: "Nombre de la categoría" }),
 
-  description: z
-    .string()
-    .nullable()
-    .optional()
-    .meta({ description: "Descripción de la categoría" }),
+  description: z.preprocess(
+    (value: string | null | undefined) => typeof value === "string" ? value.trim() || null : value,
+    z.string().nullable().optional()
+  ).meta({ description: "Descripción de la categoría" }),
 
   parentId: z
     .uuid()
@@ -64,33 +63,7 @@ export const createCategorySchema = z.object({
   isActive: z.boolean().meta({ description: "Estado de la categoría" }),
 });
 
-export const updateCategorySchema = z.object({
-  name: z
-    .string()
-    .min(1, { error: "Nombre es requerido" })
-    .trim()
-    .meta({ description: "Nombre de la categoría" }),
-
-  description: z
-    .string()
-    .nullable()
-    .optional()
-    .meta({ description: "Descripción de la categoría" }),
-
-  parentId: z
-    .uuid()
-    .nullable()
-    .optional()
-    .meta({ description: "Categoría padre" }),
-
-  tagIds: z
-    .array(z.uuid())
-    .nullable()
-    .optional()
-    .meta({ description: "IDs de las etiquetas asociadas" }),
-
-  isActive: z.boolean().meta({ description: "Estado de la categoría" }),
-});
+export const updateCategorySchema = createCategorySchema;
 
 export type GetCategoriesSchema = Awaited<
   ReturnType<typeof categoriesSearchParamsCache.parse>

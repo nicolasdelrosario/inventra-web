@@ -198,6 +198,10 @@ Al editar un producto simple, la ayuda indica cuándo se actualizan los valores 
 
 Las hojas de alta y edición tienen campos etiquetados y un pie visible al desplazar el formulario. En móvil ocupan todo el ancho. Al editar, el nombre identifica el registro en la cabecera y el selector indica si el responsable guardado dejó de estar disponible.
 
+### Jerarquía de categorías
+
+El selector de padre presenta las opciones válidas y permite dejar una categoría en el nivel raíz. Si el padre guardado dejó de ser elegible, el selector muestra su nombre con «no disponible». La edición identifica la categoría por su nombre y devuelve el foco a la acción de la fila al cerrarse.
+
 ### Filtros de alertas
 
 Alertas y Notificaciones comparten el selector de tipo y su botón «Filtrar». En Notificaciones, el conteo de «Sin leer» corresponde al tipo seleccionado y la campana cuenta los avisos de todos los tipos. La acción de lectura colectiva explicita su alcance cuando hay un filtro.
