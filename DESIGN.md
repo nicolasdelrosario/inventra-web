@@ -214,6 +214,8 @@ Las acciones se agrupan encima de los resultados y pasan a otra línea si el anc
 
 La fila seleccionada usa un fondo atenuado continuo, incluso en las celdas fijadas.
 
+Al confirmar una eliminación, «Eliminando…» conserva el foco durante el envío. Si falla, el foco pasa al aviso o a «Actualizar lista» cuando hay que revisar la selección. Escape dentro del diálogo conserva las marcas.
+
 La cabecera refleja la dirección de orden recuperada desde la URL. El menú usa «Ascendente» y «Descendente». La descripción accesible de la tabla anuncia todos los criterios en el orden en que se aplican.
 
 Las columnas fijas conservan un fondo opaco. Al recorrer una tabla con teclado, el desplazamiento horizontal mantiene visible el control enfocado junto a esas columnas.

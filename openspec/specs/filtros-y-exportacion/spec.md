@@ -382,6 +382,16 @@ La tabla SHALL mostrar una barra adaptable para las filas seleccionadas visibles
 - **WHEN** una persona exporta la selección o recibe un error al intentar eliminarla
 - **THEN** las casillas seleccionadas SHALL conservar su estado y la operación SHALL usar únicamente las filas seleccionadas visibles
 
+#### Scenario: Esperar el resultado de la eliminación
+
+- **WHEN** una persona confirma una eliminación con teclado
+- **THEN** la acción SHALL conservar el foco e indicar la espera. Las pulsaciones repetidas SHALL dejar una sola solicitud en curso. Escape SHALL conservar la selección y el diálogo durante la espera
+
+#### Scenario: Revisar un rechazo de eliminación
+
+- **WHEN** el servidor rechaza una eliminación confirmada
+- **THEN** el diálogo SHALL enfocar el aviso o la acción para actualizar la lista cuando corresponda. Si la persona cierra el diálogo con Escape, el listado SHALL conservar las marcas
+
 ### Requirement: Recuperación de filtros por identificador guardados en enlaces
 
 Un criterio de listado por referencia SHALL validar el formato de sus identificadores antes de ejecutar la comparación en PostgreSQL. Un criterio con uno o más identificadores malformados SHALL producir cero coincidencias para ese criterio, con la misma semántica en el listado y la exportación completa. Los demás criterios SHALL conservar el operador lógico elegido y el alcance de empresa.

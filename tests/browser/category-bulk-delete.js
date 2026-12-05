@@ -33,12 +33,46 @@ async (page) => {
     await page.goto(url.href);
     await checkbox(parent.name).check();
     await checkbox(retired.name).check();
-    const deletedElsewhere = await page.request.delete(categories + "/" + retired.id);
-    assert(deletedElsewhere.status() === 204, "No se pudo preparar la selección desactualizada.");
 
     const role = width === 320 ? "dialog" : "alertdialog";
-    await page.getByRole("button", { name: "Eliminar (2)", exact: true }).press("Enter");
+    const openBulk = page.getByRole("button", { name: "Eliminar (2)", exact: true });
     const bulk = page.getByRole(role, { name: "Eliminar categorías", exact: true });
+    const remove = bulk.getByRole("button", { name: "Eliminar", exact: true });
+    const release = Promise.withResolvers();
+    let attempts = 0;
+    const delayRejection = async (route) => {
+      attempts += 1;
+      await release.promise;
+      await route.fulfill({ status: 503, json: { message: "No se pudo completar la baja." } });
+    };
+    await page.route(endpoint, delayRejection);
+    try {
+      await openBulk.press("Enter");
+      await remove.press("Enter");
+      const busy = bulk.getByRole("button", { name: "Eliminando…", exact: true });
+      await busy.waitFor();
+      assert(await busy.evaluate(button => document.activeElement === button && button.getAttribute("aria-disabled") === "true"),
+        "El botón perdió el foco o quedó disponible durante el envío.");
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Escape");
+      assert(await busy.isVisible(), "Escape cerró el diálogo durante la eliminación.");
+      release.resolve();
+      const error = bulk.getByRole("alert").filter({ hasText: "No se pudo completar la baja." });
+      await error.waitFor();
+      await page.waitForFunction(() => document.activeElement?.textContent.trim() === "No se pudo completar la baja.");
+      assert(attempts === 1, "La confirmación envió más de una solicitud.");
+      await page.keyboard.press("Escape");
+      await bulk.waitFor({ state: "hidden" });
+      assert(await checkbox(parent.name).isChecked() && await checkbox(retired.name).isChecked(),
+        "Escape limpió las marcas al cerrar el diálogo.");
+    } finally {
+      release.resolve();
+      await page.unroute(endpoint, delayRejection);
+    }
+
+    const deletedElsewhere = await page.request.delete(categories + "/" + retired.id);
+    assert(deletedElsewhere.status() === 204, "No se pudo preparar la selección desactualizada.");
+    await openBulk.press("Enter");
     const impact = bulk.getByText("Los productos vinculados quedarán sin categoría.", { exact: false });
     await impact.waitFor();
     assert(await bulk.evaluate(dialog => document.getElementById(dialog.getAttribute("aria-describedby"))

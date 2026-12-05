@@ -147,6 +147,7 @@ function ActionBar(props: ActionBarProps) {
 
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
+        if (event.target instanceof Element && event.target.closest('[role="dialog"], [role="alertdialog"]')) return;
         propsRef.current.onEscapeKeyDown?.(event);
         if (!event.defaultPrevented) {
           propsRef.current.onOpenChange?.(false);
