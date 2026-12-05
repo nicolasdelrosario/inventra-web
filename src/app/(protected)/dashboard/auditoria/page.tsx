@@ -52,11 +52,11 @@ export default async function AuditPage({ searchParams }: Props) {
     entity: AUDIT_ENTITIES.find((value) => value === params.entity) ?? "",
     action: AUDIT_ACTIONS.find((value) => value === params.action) ?? "",
     record: filters.record ?? (typeof params.record === "string" ? params.record.slice(0, 64) : ""),
+    from: typeof params.from === "string" && params.from.length === 10 ? params.from : "",
+    to: typeof params.to === "string" && params.to.length === 10 ? params.to : "",
   };
   const invalidFields = new Set(parsedFilters.error?.issues.map(({ path }) => path[0]));
-  const hasFilters = Boolean(
-    filters.entity || filters.action || filters.record
-  );
+  const hasFilters = Object.values(filters).some(Boolean);
   const cursor = typeof params.cursor === "string" ? params.cursor : undefined;
   const direction =
     cursor && params.direction === "previous" ? "previous" : "next";
@@ -64,9 +64,11 @@ export default async function AuditPage({ searchParams }: Props) {
     params.cursor !== undefined && !parseAuditCursor(params.cursor);
   let error: string | null = null;
   if (invalidFields.size > 1) {
-    error = "Revisa la entidad, la acción y el identificador del registro.";
+    error = "Revisa los campos marcados antes de filtrar.";
   } else if (invalidFields.has("record")) {
     error = "El identificador del registro debe ser un UUID válido.";
+  } else if (invalidFields.has("from") || invalidFields.has("to")) {
+    error = "Introduce fechas válidas. La fecha final debe ser igual o posterior a la inicial.";
   } else if (!parsedFilters.success) {
     error = "La entidad o la acción del filtro no es válida.";
   } else if (invalidCursor) {
@@ -104,7 +106,7 @@ export default async function AuditPage({ searchParams }: Props) {
           action={Routes.audit.path}
           method="get"
           aria-label="Filtrar eventos"
-          className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(8rem,1fr)_minmax(8rem,1fr)_minmax(14rem,2fr)_auto] lg:items-end"
+          className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-3"
         >
           <Field>
             <FieldLabel htmlFor="audit-entity">Entidad</FieldLabel>
@@ -154,6 +156,22 @@ export default async function AuditPage({ searchParams }: Props) {
               autoComplete="off"
             />
           </Field>
+          {(["from", "to"] as const).map((field) => (
+            <Field key={field}>
+              <FieldLabel htmlFor={`audit-${field}`}>
+                {field === "from" ? "Desde (Lima)" : "Hasta (Lima)"}
+              </FieldLabel>
+              <Input
+                id={`audit-${field}`}
+                name={field}
+                type="date"
+                max="9999-12-31"
+                defaultValue={input[field]}
+                aria-invalid={invalidFields.has(field) || undefined}
+                aria-describedby={invalidFields.has(field) ? "audit-filter-error" : undefined}
+              />
+            </Field>
+          ))}
           <div className="flex flex-wrap gap-2">
             <Button type="submit">Filtrar</Button>
             {(hasFilters || error) && (
@@ -182,7 +200,11 @@ export default async function AuditPage({ searchParams }: Props) {
                 key={event.id}
                 event={event}
                 role={session.role}
-                showRecordHistory={Boolean(filters.action) || filters.entity !== event.entityType || filters.record?.toLowerCase() !== event.entityId}
+                showRecordHistory={
+                  Boolean(filters.action || filters.from || filters.to) ||
+                  filters.entity !== event.entityType ||
+                  filters.record?.toLowerCase() !== event.entityId
+                }
               />
             ))}
           </ul>

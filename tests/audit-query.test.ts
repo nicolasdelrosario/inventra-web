@@ -62,11 +62,26 @@ test("only migration action values pass through unchanged", () => {
 
 test("audit filters validate exact record IDs and reject repeated or unknown values", () => {
   const record = "123e4567-e89b-42d3-a456-426614174000";
-  assert.deepEqual(parseAuditFilters({ entity: "products", action: "update", record: ` ${record} ` }).data, {
-    entity: "products", action: "update", record,
+  assert.deepEqual(parseAuditFilters({ entity: "products", action: "update", record: ` ${record} `, from: "2026-11-03", to: "2026-11-04" }).data, {
+    entity: "products", action: "update", record, from: "2026-11-03", to: "2026-11-04",
   });
   assert.ok(parseAuditFilters({ entity: "", action: "", record: " " }).success);
   for (const params of [{ record: "123" }, { record: [record, record] }, { entity: "warehouses" }, { action: "change" }]) {
+    assert.equal(parseAuditFilters(params).success, false);
+  }
+});
+
+test("audit filters accept one calendar bound and reject invalid or reversed dates", () => {
+  assert.equal(parseAuditFilters({ from: "2024-02-29", to: "" }).data?.from, "2024-02-29");
+  assert.equal(parseAuditFilters({ to: "2026-11-03" }).data?.to, "2026-11-03");
+  assert.ok(parseAuditFilters({ from: "2026-11-03", to: "2026-11-03" }).success);
+  for (const params of [
+    { from: "0000-01-01" },
+    { from: "2026-02-29" },
+    { from: ["2026-11-03", "2026-11-03"] },
+    { to: "2026-11-03T12:00:00Z" },
+    { from: "2026-11-04", to: "2026-11-03" },
+  ]) {
     assert.equal(parseAuditFilters(params).success, false);
   }
 });

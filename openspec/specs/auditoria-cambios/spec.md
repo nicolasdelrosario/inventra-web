@@ -77,7 +77,7 @@ El sistema SHALL conservar registros de auditoría sin aplicar una política tem
 - **THEN** el sistema SHALL mantenerlo disponible conforme a permisos y aislamiento, sin purga arbitraria
 
 ### Requirement: Consulta operativa de la bitácora
-La bitácora SHALL permitir combinar filtros de entidad, acción e identificador exacto del registro. La consulta SHALL aplicar esos filtros dentro de la empresa activa antes de paginar.
+La bitácora SHALL combinar filtros de entidad, acción, identificador exacto del registro y fechas opcionales. La consulta SHALL aplicar esos filtros dentro de la empresa activa antes de paginar.
 
 #### Scenario: Avanzar y retroceder con filtros activos
 - **WHEN** un administrador navega por páginas con filtros activos
@@ -86,6 +86,14 @@ La bitácora SHALL permitir combinar filtros de entidad, acción e identificador
 #### Scenario: Cursor o filtro inválido
 - **WHEN** el enlace contiene un cursor o filtro que no se puede validar
 - **THEN** la pantalla SHALL indicar el problema y ofrecer una forma de retomar la consulta.
+
+#### Scenario: Filtrar por días del calendario de Lima
+- **WHEN** un administrador indica una fecha inicial, una final o ambas
+- **THEN** la consulta SHALL incluir todos los eventos de las fechas indicadas en Lima y combinar el intervalo con los demás filtros de la empresa activa.
+
+#### Scenario: Intervalo inválido
+- **WHEN** una fecha no es válida o la fecha final precede a la inicial
+- **THEN** el formulario SHALL señalar el error, conservar los controles válidos y esperar una consulta válida para mostrar eventos.
 
 ### Requirement: Detalle legible y navegación desde auditoría
 La pantalla SHALL mostrar los eventos y sus valores redactados con etiquetas legibles en español. El listado SHALL adaptarse a pantallas estrechas y los detalles SHALL poder abrirse con teclado.
@@ -119,9 +127,9 @@ Desde un evento, el usuario SHALL poder abrir la consulta filtrada por entidad e
 #### Scenario: Cambios del mismo registro
 
 - **WHEN** se activa el enlace de historial desde un evento
-- **THEN** el listado SHALL consultar todas las acciones del registro seleccionado. Cuando ese historial ya está abierto, el enlace se omite
+- **THEN** el listado SHALL consultar todas las acciones de todas las fechas del registro seleccionado. Cuando ese historial ya está abierto, el enlace se omite.
 
 #### Scenario: Identificador inválido junto a filtros válidos
 
 - **WHEN** la consulta tiene un identificador inválido y opciones válidas de entidad o acción
-- **THEN** los filtros SHALL seguir editables con sus valores y señalar el error de identificador. La bitácora SHALL esperar una consulta válida antes de mostrar eventos
+- **THEN** los filtros SHALL seguir editables con sus valores y señalar el error de identificador. La bitácora SHALL esperar una consulta válida antes de mostrar eventos.

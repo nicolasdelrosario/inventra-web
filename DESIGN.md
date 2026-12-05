@@ -252,6 +252,10 @@ En el reporte de movimientos, el número de lote aparece debajo del almacén y e
 
 En las tablas, el botón «Exportar» muestra «Preparando CSV…» mientras se prepara la descarga completa. El control conserva el foco y vuelve a estar disponible al terminar.
 
+### Filtros de auditoría
+
+«Desde (Lima)» y «Hasta (Lima)» acotan el listado por día. Comparten la acción «Filtrar» con la entidad, la acción y el identificador del registro. Los campos se apilan en pantallas estrechas. «Historial del registro» abre la consulta de todas sus fechas y acciones.
+
 ### Adjuntos históricos
 
 La ficha coloca el nombre y el tamaño a la izquierda y la acción de descarga a la derecha. El foco se conserva durante la descarga y el aviso de error aparece en la fila del archivo. Al recuperar el listado con el teclado, el foco pasa a «Adjuntos» y desde ahí se puede continuar hacia los archivos.

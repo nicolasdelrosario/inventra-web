@@ -87,7 +87,20 @@ test("audit keyset pagination preserves microsecond ties and isolates tenant and
       [company.id, product.id, foreignProduct.id, foreignCompany.id]
     );
 
-    const filters = { entity: "products", action: "update", record: product.id } as const;
+    const dayBoundaries = await client.query<{ id: string }>(
+      `insert into audit_events(company_id, actor_type, action, entity_type, entity_id, after_data, created_at)
+       select $1, 'system', 'update', 'products', $2, '{}', stamp
+       from unnest($3::timestamptz[]) as dates(stamp) returning id`,
+      [company.id, product.id, [
+        "2026-11-03T04:59:59.999999Z",
+        "2026-11-03T05:00:00.000000Z",
+        "2026-11-04T04:59:59.999999Z",
+        "2026-11-04T05:00:00.000000Z",
+      ]]
+    );
+    const [beforeDay, firstOfDay, lastOfDay, afterDay] = dayBoundaries.rows;
+    assert.ok(beforeDay && firstOfDay && lastOfDay && afterDay);
+    const filters = { entity: "products", action: "update", record: product.id, from: "2026-11-03", to: "2026-11-03" } as const;
     const filtered = await getAuditEvents(UserRole.ADMIN, company.id, undefined, "next", filters);
     assert.equal(filtered.rows.length, 50);
     assert.equal(filtered.hasNext, true);
@@ -96,12 +109,19 @@ test("audit keyset pagination preserves microsecond ties and isolates tenant and
     const filteredNext = await getAuditEvents(UserRole.ADMIN, company.id, filtered.lastCursor!, "next", filters);
     assert.equal(filteredNext.hasNext, false);
     assert.equal(filteredNext.hasPrevious, true);
-    assert.deepEqual([...filtered.rows, ...filteredNext.rows].map(({ id }) => id), matching.rows.map(({ id }) => id).sort().reverse());
+    assert.deepEqual([...filtered.rows, ...filteredNext.rows].map(({ id }) => id), [
+      lastOfDay.id, ...matching.rows.map(({ id }) => id).sort().reverse(), firstOfDay.id,
+    ]);
     const filteredPrevious = await getAuditEvents(UserRole.ADMIN, company.id, filteredNext.firstCursor!, "previous", filters);
     assert.deepEqual(filteredPrevious.rows.map(({ id }) => id), filtered.rows.map(({ id }) => id));
     const foreignLink = await getAuditEvents(UserRole.ADMIN, company.id, undefined, "next", { ...filters, record: foreignProduct.id });
     assert.equal(foreignLink.rows.length, 1);
     assert.equal(foreignLink.rows[0]!.recordAvailable, false);
+
+    const fromOnly = await getAuditEvents(UserRole.ADMIN, company.id, undefined, "next", { ...filters, to: undefined });
+    assert.equal(fromOnly.rows[0]!.id, afterDay.id);
+    const untilOnly = await getAuditEvents(UserRole.ADMIN, company.id, undefined, "next", { ...filters, from: undefined, to: "2026-11-02" });
+    assert.deepEqual(untilOnly.rows.map(({ id }) => id), [beforeDay.id]);
 
     await client.query("delete from products where id=$1 and company_id=$2", [product.id, company.id]);
     assert.ok((await getAuditEvents(UserRole.ADMIN, company.id, undefined, "next", filters)).rows.every((event) => !event.recordAvailable));

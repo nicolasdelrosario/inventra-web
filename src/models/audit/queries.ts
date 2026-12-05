@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import * as z from "zod";
 
 import { UserRole } from "@/core/constants";
+import { LIMA_TIME_ZONE } from "@/lib/lima-calendar";
 import {
   AUDIT_ENTITIES,
   type AuditedEntity,
@@ -12,11 +13,17 @@ export const AUDIT_PAGE_SIZE = 50;
 export { AUDIT_ENTITIES };
 export const AUDIT_ACTIONS = ["create", "update", "delete"] as const;
 
-const auditFiltersSchema = z.object({
-  entity: z.enum(AUDIT_ENTITIES).optional(),
-  action: z.enum(AUDIT_ACTIONS).optional(),
-  record: z.uuid().optional(),
-});
+const auditDate = z.iso.date().refine((value) => !value.startsWith("0000-"));
+
+const auditFiltersSchema = z
+  .object({
+    entity: z.enum(AUDIT_ENTITIES).optional(),
+    action: z.enum(AUDIT_ACTIONS).optional(),
+    record: z.uuid().optional(),
+    from: auditDate.optional(),
+    to: auditDate.optional(),
+  })
+  .refine(({ from, to }) => !from || !to || from <= to, { path: ["to"] });
 
 export type AuditFilters = z.infer<typeof auditFiltersSchema>;
 
@@ -29,6 +36,8 @@ export function parseAuditFilters(
     entity: params.entity || undefined,
     action: params.action || undefined,
     record: record || undefined,
+    from: params.from || undefined,
+    to: params.to || undefined,
   });
 }
 
@@ -123,6 +132,8 @@ export async function getAuditEvents(
         ${filters.entity ? sql`AND entity_type = ${filters.entity}` : sql``}
         ${filters.action ? sql`AND action = ${filters.action}` : sql``}
         ${filters.record ? sql`AND entity_id = ${filters.record}::uuid` : sql``}
+        ${filters.from ? sql`AND created_at >= (${filters.from}::date::timestamp AT TIME ZONE ${LIMA_TIME_ZONE})` : sql``}
+        ${filters.to ? sql`AND created_at < ((${filters.to}::date + 1)::timestamp AT TIME ZONE ${LIMA_TIME_ZONE})` : sql``}
         ${boundary ? sql`AND (created_at, id) ${comparison} (${boundary.createdAt}::timestamptz, ${boundary.id}::uuid)` : sql``}
       ORDER BY created_at ${order}, id ${order}
       LIMIT ${AUDIT_PAGE_SIZE + 1}
