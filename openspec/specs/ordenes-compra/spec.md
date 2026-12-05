@@ -237,6 +237,16 @@ Tras la comprobación de idempotencia, una recepción que apunta a un lote que y
 - **WHEN** una recepción queda pendiente de confirmación y se reintenta con un lote retirado antes de su registro
 - **THEN** el servidor SHALL responder `409` y, si aún hay saldo pendiente, el formulario SHALL permitir conservar la cantidad y elegir un lote disponible con una clave nueva
 
+#### Scenario: Corregir un lote recuperado que ya no está disponible
+
+- **WHEN** el formulario conserva una cantidad con un lote que ya no figura entre las opciones
+- **THEN** la interfaz SHALL identificarlo como no disponible y mostrar el nombre anterior si lo conoce. MUST impedir volver a enviar esa cantidad hasta elegir un lote válido o dejarla en cero.
+
+#### Scenario: Recibir los datos actualizados tras un rechazo confirmado
+
+- **WHEN** la hoja recibe una vista nueva de la orden tras un rechazo confirmado
+- **THEN** la hoja SHALL terminar el estado «Actualizando orden» y habilitar la edición del borrador con los datos actualizados.
+
 ### Requirement: Confirmación de cambios de estado del borrador
 
 El detalle de un borrador SHALL pedir confirmación antes de registrar su envío o cancelarlo. SHALL presentar el registro del envío como constancia de un envío ya realizado y explicar que ambas acciones cierran la edición del borrador.

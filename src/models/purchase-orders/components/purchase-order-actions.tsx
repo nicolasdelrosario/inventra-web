@@ -40,6 +40,7 @@ import {
 import { PurchaseOrderDraftConflictError, PurchaseOrderTransitionUnconfirmedError } from "@/models/purchase-orders/errors";
 import {
   PurchaseReceiptValidationError,
+  usePurchaseOrderReceiptOptions,
   usePurchaseOrderTransition,
   useReceivePurchaseOrder,
 } from "@/models/purchase-orders/queries";
@@ -152,9 +153,18 @@ export function PurchaseOrderActions({
   const pendingReceipt =
     receiptOverride === undefined ? restoredReceipt : receiptOverride;
   const isDraft = status === PurchaseOrderStatus.DRAFT;
-  const canBeginReceipt =
-    status === PurchaseOrderStatus.SENT ||
-    status === PurchaseOrderStatus.PARTIAL;
+  const eligibleForReceipt = status === PurchaseOrderStatus.SENT || status === PurchaseOrderStatus.PARTIAL;
+  const receiptOptions = usePurchaseOrderReceiptOptions({
+    variables: { id },
+    enabled: hasReceivePermission && Boolean(pendingReceipt || (eligibleForReceipt && warehouse)),
+    staleTime: 0,
+  });
+  const currentStatus = receiptOptions.data?.status ?? status;
+  const currentItems = receiptOptions.data?.items ?? items;
+  const currentLots = receiptOptions.data?.lots ?? lots;
+  const isRefreshingReceipt = !pendingReceipt && receiptOptions.isFetching;
+  const receiptOptionsFailed = !pendingReceipt && receiptOptions.isError && !isRefreshingReceipt;
+  const canBeginReceipt = currentStatus === PurchaseOrderStatus.SENT || currentStatus === PurchaseOrderStatus.PARTIAL;
   const showReceiptForm =
     hasReceivePermission && Boolean(pendingReceipt || (canBeginReceipt && warehouse));
   useEffect(() => {
@@ -170,12 +180,12 @@ export function PurchaseOrderActions({
     onDraftTransitionPending?.(isPending || isRefreshing);
   }, [onDraftTransitionPending, isPending, isRefreshing]);
 
-  const pendingItems = items
+  const pendingItems = currentItems
     .filter((item) => item.receivedQuantity < item.orderedQuantity || receiptDraft[item.id])
     .map((item) => {
       const remaining = Math.max(0, item.orderedQuantity - item.receivedQuantity);
       const availableLots = item.productHasLots
-        ? lots.filter(
+        ? currentLots.filter(
             (lot) =>
               lot.productId === item.productId &&
               lot.variantId === item.variantId
@@ -186,22 +196,20 @@ export function PurchaseOrderActions({
       else if (!item.variantId) unavailableReason = "Esta partida no tiene una variante asignada.";
       else if (item.productHasLots && !availableLots.length)
         unavailableReason = "Aún no hay lotes para esta variante en el almacén de destino.";
-      const allocations = (
-        receiptDraft[item.id] ?? (unavailableReason ? [] : [{ id: item.id, quantity: "", lotId: "" }])
-      ).map((row) =>
-        row.lotId && !availableLots.some(({ id }) => id === row.lotId)
-          ? { ...row, lotId: "" }
-          : row
+      const allocations = receiptDraft[item.id] ??
+        (unavailableReason ? [] : [{ id: item.id, quantity: "", lotId: "" }]);
+      const hasUnavailableAllocation = item.productHasLots && allocations.some((row) =>
+        Number(row.quantity) > 0 && row.lotId && !availableLots.some(({ id }) => id === row.lotId)
       );
       const allocated = allocations.reduce(
         (total, row) => total + Math.max(0, Number(row.quantity)),
         0
       );
-      return { item, remaining, availableLots, allocations, allocated, unavailableReason };
+      return { item, remaining, availableLots, allocations, allocated, unavailableReason, hasUnavailableAllocation };
     });
   const canSubmitNewReceipt = pendingItems.some(({ unavailableReason }) => !unavailableReason) &&
-    pendingItems.every(({ allocated, remaining, unavailableReason }) =>
-      allocated <= remaining && (!unavailableReason || allocated === 0)
+    pendingItems.every(({ allocated, remaining, unavailableReason, hasUnavailableAllocation }) =>
+      allocated <= remaining && (!unavailableReason || allocated === 0) && !hasUnavailableAllocation
     );
 
   function storePendingReceipt(receipt: PendingReceipt | null) {
@@ -260,7 +268,7 @@ export function PurchaseOrderActions({
 
   async function submitReceipt(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (storedReceipt === undefined || isRefreshing || submittingReceipt.current) return;
+    if (storedReceipt === undefined || isRefreshingReceipt || receiptOptionsFailed || submittingReceipt.current) return;
 
     let data = pendingReceipt;
     if (!data) {
@@ -281,7 +289,7 @@ export function PurchaseOrderActions({
           .map((row) => ({
             purchaseOrderItemId: item.id,
             quantity: Number(row.quantity),
-            lotId: row.lotId || null,
+            lotId: item.productHasLots ? row.lotId || null : null,
           }))
       );
       if (!receivedItems.length) {
@@ -290,7 +298,7 @@ export function PurchaseOrderActions({
       }
       const receivedLotIds = new Set(receivedItems.map(({ lotId }) => lotId));
       const lotNames = Object.fromEntries(
-        lots
+        currentLots
           .filter((lot) => receivedLotIds.has(lot.id))
           .map((lot) => [lot.id, lot.lotNumber])
       );
@@ -312,7 +320,7 @@ export function PurchaseOrderActions({
       storePendingReceipt(null);
       setReceiptDraft({});
       setConfirmedMovementId(movementId);
-      startRefresh(() => router.refresh());
+      router.refresh();
     } catch (error) {
       if (!(error instanceof PurchaseReceiptValidationError)) {
         setReceiptError(error instanceof Error ? error.message : "No se pudo confirmar la recepción");
@@ -327,11 +335,13 @@ export function PurchaseOrderActions({
             id: `${item.purchaseOrderItemId}-${index}`,
             quantity: String(item.quantity),
             lotId: item.lotId ?? "",
+            lotName: item.lotId ? pendingReceipt.lotNames?.[item.lotId] : undefined,
           });
         }
         setReceiptDraft(restoredDraft);
       }
-      startRefresh(() => router.refresh());
+      void receiptOptions.refetch();
+      router.refresh();
     } finally {
       submittingReceipt.current = false;
       setIsPending(false);
@@ -475,12 +485,12 @@ export function PurchaseOrderActions({
               )}
               <ul className="divide-y border-y">
                 {pendingReceipt.items.map((requested, index) => {
-                  const item = items.find(
+                  const item = currentItems.find(
                     (line) => line.id === requested.purchaseOrderItemId
                   );
                   const lotNumber = requested.lotId
                     ? (pendingReceipt.lotNames?.[requested.lotId] ??
-                      lots.find((lot) => lot.id === requested.lotId)?.lotNumber)
+                      currentLots.find((lot) => lot.id === requested.lotId)?.lotNumber)
                     : undefined;
                   return (
                     <li
@@ -515,7 +525,7 @@ export function PurchaseOrderActions({
                   warehouseId: warehouse.id,
                   warehouseName: warehouse.name,
                 } : undefined}
-                disabled={storedReceipt === undefined || isPending || isRefreshing}
+                disabled={storedReceipt === undefined || isPending || isRefreshingReceipt || receiptOptionsFailed}
                 onChange={(allocations) => {
                   setReceiptError(null);
                   setReceiptDraft((current) => ({
@@ -527,19 +537,28 @@ export function PurchaseOrderActions({
             ))
           )}
           <FieldError ref={receiptErrorRef} tabIndex={-1} className="scroll-my-20 text-sm wrap-anywhere">{receiptError}</FieldError>
+          {receiptOptionsFailed && (
+            <div className="flex flex-wrap items-center gap-2">
+              <FieldError>{receiptOptions.error?.message}</FieldError>
+              <Button type="button" variant="outline" size="sm" onClick={() => void receiptOptions.refetch()}>
+                Reintentar actualización
+              </Button>
+            </div>
+          )}
           <Button
             type="submit"
             className="aria-disabled:opacity-50 sm:justify-self-start"
             aria-disabled={isPending || undefined}
             disabled={
               storedReceipt === undefined ||
-              isRefreshing ||
+              isRefreshingReceipt ||
+              receiptOptionsFailed ||
               (!pendingReceipt && !canSubmitNewReceipt)
             }
           >
             {isPending
               ? "Confirmando…"
-              : isRefreshing
+              : isRefreshingReceipt
                 ? "Actualizando orden…"
                 : pendingReceipt
                   ? "Reintentar recepción"

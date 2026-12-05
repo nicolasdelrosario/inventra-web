@@ -31,6 +31,7 @@ export type ReceiptAllocation = {
   id: string;
   quantity: string;
   lotId: string;
+  lotName?: string;
 };
 
 export type ReceiptLotOption = Awaited<ReturnType<typeof PurchaseOrdersService.getLotsForOrder>>[number];
@@ -147,8 +148,12 @@ export function PurchaseOrderReceiptFields({
             )}
             {allocations.map((row, index) => {
               const selectedLot = availableLots.find(({ id }) => id === row.lotId);
+              const unavailableLot = Boolean(item.productHasLots && row.lotId && !selectedLot);
+              const unavailableLabel = row.lotName ? `${row.lotName} · No disponible` : "Lote no disponible";
               const expiration = selectedLot ? formatLotExpiration(selectedLot) : "";
               const expirationId = `receipt-expiration-${row.id}`;
+              const lotErrorId = `receipt-lot-error-${row.id}`;
+              const lotDescriptionId = unavailableLot ? lotErrorId : expiration ? expirationId : null;
               return (
                 <div
                   key={row.id}
@@ -188,7 +193,7 @@ export function PurchaseOrderReceiptFields({
                     />
                   </Field>
                   {showLotPicker && (
-                    <Field className="min-w-0">
+                    <Field className="min-w-0" data-invalid={unavailableLot}>
                       <FieldLabel htmlFor={`receipt-lot-${row.id}`}>
                         Lote
                         {hasSeveralRows && (
@@ -198,17 +203,21 @@ export function PurchaseOrderReceiptFields({
                       <Select
                         value={row.lotId}
                         disabled={disabled}
-                        onValueChange={(lotId) =>
-                          updateAllocation(row.id, { lotId })
-                        }
+                        onValueChange={(lotId) => updateAllocation(row.id, {
+                          lotId,
+                          lotName: availableLots.find(({ id }) => id === lotId)?.lotNumber,
+                        })}
                       >
                         <SelectTrigger
                           id={`receipt-lot-${row.id}`}
-                          aria-describedby={expiration ? `${labelId} ${expirationId}` : labelId}
-                          className="w-full min-w-0"
+                          aria-describedby={lotDescriptionId ? `${labelId} ${lotDescriptionId}` : labelId}
+                          aria-invalid={unavailableLot || undefined}
+                          className={cn("w-full min-w-0", unavailableLot &&
+                            "whitespace-normal data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none")}
                         >
                           <SelectValue placeholder="Seleccionar lote">
-                            {selectedLot && <span className="truncate">{selectedLot.lotNumber}</span>}
+                            {selectedLot ? <span className="truncate">{selectedLot.lotNumber}</span> :
+                              unavailableLot ? <span className="text-left wrap-anywhere">{unavailableLabel}</span> : undefined}
                           </SelectValue>
                         </SelectTrigger>
                         <SelectContent position="popper" align="start" className="max-w-[calc(100vw-2rem)]">
@@ -224,7 +233,13 @@ export function PurchaseOrderReceiptFields({
                             ))}
                         </SelectContent>
                       </Select>
+                      {unavailableLot && (
+                        <FieldError id={lotErrorId}>Elige otro lote o deja la cantidad en cero.</FieldError>
+                      )}
                     </Field>
+                  )}
+                  {!showLotPicker && unavailableLot && (
+                    <FieldDescription className="wrap-anywhere">{unavailableLabel}</FieldDescription>
                   )}
                   {expiration && (
                     <FieldDescription

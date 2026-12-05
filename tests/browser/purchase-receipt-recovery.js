@@ -44,12 +44,16 @@ async (page) => {
   const receipt = order + "/receive";
 
   await page.setViewportSize({ width: 320, height: 720 });
-  await page.goto(origin + "/dashboard/operaciones/ordenes/" + draft.id);
+  const detailUrl = origin + "/dashboard/operaciones/ordenes/" + draft.id;
+  await page.goto(detailUrl);
   const line = (index) => page.getByRole("group", { name: new RegExp("^" + names[index]) });
   const quantity = (index) => line(index).getByRole("spinbutton", { name: "Cantidad recibida", exact: true });
   const submit = page.getByRole("button", { name: "Registrar recepción", exact: true });
   const retry = page.getByRole("button", { name: "Reintentar recepción", exact: true });
   const requests = [];
+  const resumeRefresh = Promise.withResolvers();
+  let refreshing;
+  const refreshRoute = api + order + "/receipt-options";
   await page.route(api + receipt, (route) => {
     requests.push(route.request().postDataJSON());
     return requests.length === 1 ? route.abort("failed") : route.continue();
@@ -65,13 +69,26 @@ async (page) => {
       idempotencyKey: crypto.randomUUID(),
       items: [{ purchaseOrderItemId: completed.id, quantity: 3, lotId: null }],
     });
-    await page.reload();
+    await page.reload({ waitUntil: "networkidle" });
+    await retry.waitFor();
+    await page.route(refreshRoute, (route) => {
+      refreshing = resumeRefresh.promise.then(() => route.continue());
+      return refreshing;
+    });
     const conflict = page.waitForResponse((response) =>
       response.url() === api + receipt && response.request().method() === "POST");
     await retry.press("Enter");
-    if ((await conflict).status() !== 409) throw new Error("La recepción obsoleta no devolvió un conflicto.");
+    const rejected = await conflict;
+    if (rejected.status() !== 409 ||
+      rejected.headers()["x-inventra-purchase-receipt-request"] !== `${draft.id}:${requests[1].idempotencyKey}`) {
+      throw new Error("El servidor no confirmó el rechazo de la recepción pendiente.");
+    }
+    await page.getByRole("button", { name: "Actualizando orden…", exact: true }).waitFor();
+    resumeRefresh.resolve();
     await submit.waitFor();
     await line(0).getByText(/Aún no hay lotes/).waitFor();
+    const unavailableLot = lot.lotNumber + " · No disponible";
+    await line(0).getByText(unavailableLot, { exact: true }).waitFor({ timeout: 5000 });
     if (await quantity(0).count() !== 1 || await quantity(1).count() !== 1) {
       throw new Error("La recuperación ocultó cantidades de partidas que ya no se pueden recibir.");
     }
@@ -97,10 +114,12 @@ async (page) => {
     if (!replacement.ok()) throw new Error("No se pudo crear el lote de reemplazo.");
     const { id: replacementId } = await replacement.json();
     const lotPicker = line(0).getByRole("combobox", { name: "Lote", exact: true });
-    await lotPicker.waitFor();
+    await lotPicker.getByText(unavailableLot, { exact: true }).waitFor();
     if (await quantity(0).inputValue() !== "2") throw new Error("Se perdió la cantidad al crear el lote.");
-    await submit.press("Enter");
-    await page.getByRole("alert").filter({ hasText: "Selecciona un lote para cada cantidad recibida." }).waitFor();
+    await line(0).getByRole("alert").filter({ hasText: "Elige otro lote o deja la cantidad en cero." }).waitFor();
+    if (await lotPicker.getAttribute("aria-invalid") !== "true" || !await submit.isDisabled() || requests.length !== 2) {
+      throw new Error("La recepción permite reenviar el lote retirado.");
+    }
     await lotPicker.click();
     await page.getByRole("option", { name: new RegExp("^" + replacementNumber) }).click();
     await submit.press("Enter");
@@ -115,6 +134,9 @@ async (page) => {
       throw new Error("La corrección no registró las partidas elegidas y el lote nuevo con una clave nueva.");
     }
   } finally {
+    resumeRefresh.resolve();
+    await refreshing;
+    await page.unroute(refreshRoute);
     await page.unroute(api + receipt);
   }
   return "Cantidades recuperadas, resolución explícita y recepción parcial verificada.";

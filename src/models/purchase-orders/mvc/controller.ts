@@ -3,7 +3,7 @@ import { ReasonPhrases, StatusCodes } from "http-status-codes";
 
 import { errorHandler } from "@/app/api/[[...slugs]]/error-handler";
 import { Permission } from "@/lib/rbac/permissions";
-import { hasAnyPermission } from "@/lib/rbac/roles";
+import { hasAnyPermission, hasPermission } from "@/lib/rbac/roles";
 import { idParamsSchema } from "@/lib/schemas";
 import { PurchaseOrderDraftConflictError } from "@/models/purchase-orders/errors";
 import { PurchaseOrdersService } from "@/models/purchase-orders/mvc/service";
@@ -80,6 +80,24 @@ export const purchaseOrdersController = new Elysia({
       );
     },
     { requirePermission: Permission.READ_ORDER, params: idParamsSchema }
+  )
+  .get(
+    "/:id/receipt-options",
+    async ({ session, params, status, set }) => {
+      if (!session?.companyId || !session.role)
+        return status(StatusCodes.UNAUTHORIZED, { message: ReasonPhrases.UNAUTHORIZED });
+      if (!hasPermission(session.role, Permission.READ_ORDER))
+        return status(StatusCodes.FORBIDDEN, { message: ReasonPhrases.FORBIDDEN });
+
+      set.headers["cache-control"] = "private, no-store";
+      const { order, lots } = await PurchaseOrdersService.getDetail(params.id, session.companyId, {
+        canReceive: true,
+        includeLots: false,
+        includeMovements: false,
+      });
+      return { status: order.status, items: order.items, lots };
+    },
+    { requirePermission: Permission.RECEIVE_ORDER, params: idParamsSchema }
   )
   .post(
     "/",

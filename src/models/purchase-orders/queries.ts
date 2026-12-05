@@ -36,6 +36,16 @@ export const usePurchaseOrderVariantOptions = createQuery({
   },
 });
 
+export const usePurchaseOrderReceiptOptions = createQuery({
+  // Creating a lot can change the eligible options of an open receipt.
+  queryKey: ["lots", "purchase-order-receipt-options"],
+  fetcher: async ({ id }: { id: string }) => {
+    const response = await api.v1["purchase-orders"]({ id })["receipt-options"].get();
+    if (response.error) throw new Error("No se pudieron actualizar las partidas y los lotes.");
+    return response.data;
+  },
+});
+
 function usePurchaseOrderMutation<TVariables, TResult>(
   mutationFn: (variables: TVariables) => Promise<TResult>
 ) {
