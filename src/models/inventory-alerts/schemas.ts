@@ -5,6 +5,8 @@ import { parseAsTablePage } from "@/lib/parsers";
 
 export const inventoryAlertIdSchema = z.object({ id: z.uuid() });
 
+export const unreadAlertCountSchema = z.object({ count: z.int().nonnegative() });
+
 export const inventoryAlertReadSchema = z.object({
   expectedLastTriggeredAt: z.iso.datetime({ precision: 3 }),
 });

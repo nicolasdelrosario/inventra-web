@@ -36,6 +36,7 @@ async (page) => {
   });
   try {
     const response = readResponse();
+    const confirmation = page.getByText("Alerta marcada como leída.", { exact: true });
     await read.first().press("Enter");
     await saving.waitFor();
     assert(await focused(saving) && await saving.getAttribute("aria-disabled") === "true",
@@ -43,6 +44,7 @@ async (page) => {
     await page.keyboard.press("Enter");
     releaseRead();
     assert((await response).ok(), "No se guardó la lectura");
+    await confirmation.waitFor();
     await page.locator('[id="' + firstContext + '"]').waitFor({ state: "detached" });
     await activeFilter();
     assert(await unread.getAttribute("aria-current") === "true" && requests === 1,
@@ -51,8 +53,6 @@ async (page) => {
     releaseRead();
     await page.unroute(isReadRoute);
   }
-  await page.getByText("Alerta marcada como leída.", { exact: true }).waitFor();
-
   await page.route(isReadRoute, route => route.fulfill({ status: 409 }), { times: 1 });
   await read.first().press("Enter");
   await page.getByText("La alerta cambió. Revisa las notificaciones actualizadas.", { exact: true }).waitFor();

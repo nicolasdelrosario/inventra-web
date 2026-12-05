@@ -11,6 +11,7 @@ import { Routes } from "@/core/routes";
 import { Permission } from "@/lib/rbac/permissions";
 import { workspaceFetch } from "@/lib/workspace-session";
 import { useRBACContext } from "@/models/auth/components/rbac-context";
+import { unreadAlertCountSchema } from "@/models/inventory-alerts/schemas";
 import { refreshUnreadAlertCount, unreadAlertsKey } from "@/models/inventory-alerts/unread-count";
 
 type AlertReadFocus = {
@@ -55,34 +56,35 @@ export function RefreshUnreadAlerts({ children }: { children: ReactNode }) {
 export function NotificationLink() {
   const { session, canAll } = useRBACContext();
   const canView = canAll([Permission.READ_NOTIFICATIONS, Permission.READ_ALERT]);
-  const { data } = useQuery({
+  const { data, isError } = useQuery({
     queryKey: [...unreadAlertsKey, session?.companyId, session?.userId],
     enabled: canView,
     staleTime: 0,
-    queryFn: async ({ signal }): Promise<{ count: number }> => {
+    queryFn: async ({ signal }) => {
       const response = await workspaceFetch("/api/v1/inventory-alerts/unread-count", { signal });
       if (!response.ok) throw new Error("No se pudo consultar el contador de alertas");
-      return response.json();
+      return unreadAlertCountSchema.parse(await response.json());
     },
   });
 
   if (!canView) return null;
   const unread = data?.count ?? 0;
-  const label =
-    unread === 0
+  const label = isError
+    ? "Notificaciones, contador no disponible"
+    : unread === 0
       ? "Notificaciones"
       : `Notificaciones, ${unread} ${unread === 1 ? "alerta" : "alertas"} sin leer`;
 
   return (
     <Button asChild size="icon" variant="ghost" className="relative size-10">
-      <Link href={Routes.notifications.path} aria-label={label}>
+      <Link href={Routes.notifications.path} aria-label={label} title={isError ? "Contador no disponible" : undefined}>
         <Bell aria-hidden="true" />
-        {unread > 0 && (
+        {(isError || unread > 0) && (
           <Badge
             aria-hidden="true"
             className="absolute -right-1 top-0 h-4 min-w-4 px-1 text-[10px] tabular-nums"
           >
-            {unread > 99 ? "99+" : unread}
+            {isError ? "—" : unread > 99 ? "99+" : unread}
           </Badge>
         )}
       </Link>

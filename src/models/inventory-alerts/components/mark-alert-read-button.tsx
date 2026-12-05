@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition } from "react";
+import { useId, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -26,6 +26,7 @@ export function MarkAlertReadButton({ alert, filteredByType = false }: Props) {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const errorId = useId();
   const actionLabel = alert
     ? "Marcar como leída"
     : filteredByType ? "Marcar todos los tipos como leídos" : "Marcar todas como leídas";
@@ -65,7 +66,7 @@ export function MarkAlertReadButton({ alert, filteredByType = false }: Props) {
           refreshAlerts();
           return;
         }
-        if (!response.ok) throw new Error("No se pudo guardar la lectura");
+        if (response.status !== 204) throw new Error("No se pudo guardar la lectura");
         toast.success(alert ? "Alerta marcada como leída." : "Alertas activas marcadas como leídas.");
         refreshAlerts(alert?.contextId);
       } catch {
@@ -77,7 +78,7 @@ export function MarkAlertReadButton({ alert, filteredByType = false }: Props) {
   return (
     <div className="grid justify-items-end gap-1">
       {error && (
-        <p role="alert" className="text-sm text-destructive">
+        <p id={errorId} role="alert" className="text-sm text-destructive">
           {error}
         </p>
       )}
@@ -86,7 +87,7 @@ export function MarkAlertReadButton({ alert, filteredByType = false }: Props) {
         type="button"
         size="sm"
         variant="outline"
-        aria-describedby={alert?.contextId}
+        aria-describedby={[alert?.contextId, error ? errorId : null].filter(Boolean).join(" ") || undefined}
         onClick={markRead}
         aria-disabled={isPending || undefined}
       >

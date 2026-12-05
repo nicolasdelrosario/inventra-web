@@ -346,6 +346,8 @@ La confirmación colectiva se refiere a las alertas activas al guardar. Si un av
 
 La campana actualiza el conteo tras confirmar cambios de inventario o vencimiento que afectan las alertas. La confirmación de la operación aparece de forma independiente.
 
+Si el contador falla, la campana muestra un guion y conserva el enlace a Notificaciones. Cuando falta la confirmación de una lectura, el aviso se asocia al botón desde el que se puede reintentar.
+
 ### Filtros de reportes
 
 El tipo de reporte y sus filtros comparten una sola acción «Ver reporte». Los campos se apilan en pantallas estrechas. Las fechas muestran la zona UTC y aparecen al elegir Movimientos. Los resultados y el enlace CSV corresponden a la última consulta aplicada.
