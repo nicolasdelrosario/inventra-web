@@ -43,3 +43,12 @@ test("lot forms and API compare manufacture and expiry by UTC calendar day", () 
     }
   }
 });
+
+test("lot patches distinguish an omitted date from a date to clear", () => {
+  assert.deepEqual(updateLotSchema.parse({ lotNumber: "Renombrado" }), { lotNumber: "Renombrado" });
+  assert.deepEqual(updateLotSchema.parse({ expirationDate: null }), { expirationDate: null });
+  assert.deepEqual(updateLotSchema.parse({ manufactureDate: "2026-12-04T00:00:00Z" }), {
+    manufactureDate: new Date("2026-12-04T00:00:00Z"),
+  });
+  assert.equal(updateLotSchema.safeParse({}).success, false);
+});

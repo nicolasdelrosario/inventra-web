@@ -240,6 +240,8 @@ La edición conserva los campos personalizados que la persona dejó intactos. Si
 
 «Crear lote» reutiliza el producto, la variante y el almacén de la posición visible. La hoja identifica la variante con su SKU y solicita los datos del lote. La vista ofrece «Ver todos los lotes» para elegir otra posición.
 
+La edición conserva las fechas que la persona dejó intactas. Si una fecha editada entra en conflicto con otra recién guardada, la hoja conserva el borrador y muestra la fecha registrada junto a la acción de guardar.
+
 ### Configuración de empresa
 
 El editor permite dejar vacíos los datos de contacto opcionales. Un rechazo del servidor se muestra junto a «Guardar cambios» y conserva lo escrito. El formulario vuelve a mostrar los valores confirmados al guardar.

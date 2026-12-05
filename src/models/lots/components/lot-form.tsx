@@ -31,6 +31,7 @@ type CreateProps = {
 
 type UpdateProps = {
   form: UpdateLotForm;
+  readOnly: boolean;
   children: React.ReactNode;
 };
 
@@ -254,14 +255,14 @@ export function CreateLotFormComponent({ form, children, fixedPosition = false }
   );
 }
 
-export function UpdateLotFormComponent({ form, children }: UpdateProps) {
+export function UpdateLotFormComponent({ form, readOnly, children }: UpdateProps) {
   const formId = React.useId();
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
         e.stopPropagation();
-        form.handleSubmit();
+        if (!readOnly) void form.handleSubmit();
       }}
       className="flex flex-col gap-4 overflow-y-auto px-4"
     >
@@ -278,6 +279,7 @@ export function UpdateLotFormComponent({ form, children }: UpdateProps) {
                   aria-invalid={hasError}
                   aria-describedby={hasError ? `${id}-error` : undefined}
                   value={field.state.value}
+                  readOnly={readOnly}
                   onChange={(e) => field.handleChange(e.target.value)}
                   onBlur={field.handleBlur}
                 />
@@ -299,6 +301,7 @@ export function UpdateLotFormComponent({ form, children }: UpdateProps) {
                   aria-invalid={hasError}
                   aria-describedby={hasError ? `${id}-error` : undefined}
                   type="date"
+                  readOnly={readOnly}
                   value={
                     field.state.value
                       ? new Date(field.state.value).toISOString().split("T")[0]
@@ -329,6 +332,7 @@ export function UpdateLotFormComponent({ form, children }: UpdateProps) {
                   aria-invalid={hasError}
                   aria-describedby={hasError ? `${id}-help ${id}-error` : `${id}-help`}
                   type="date"
+                  readOnly={readOnly}
                   value={
                     field.state.value
                       ? new Date(field.state.value).toISOString().split("T")[0]

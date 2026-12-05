@@ -732,6 +732,35 @@ test("movement lot allocation is FEFO/FIFO, atomic on shortage, transferable and
       assert.equal(updated.expirationDate, null);
     });
 
+    await context.test("partial lot edits preserve omitted dates and serialize conflicting changes", async () => {
+      const lot = await LotsService.create({
+        ...location,
+        lotNumber: "partial-lot-dates",
+        manufactureDate: new Date("2030-01-01T00:00:00Z"),
+        expirationDate: new Date("2030-01-31T00:00:00Z"),
+      }, company.id);
+      const attempts = await Promise.allSettled([
+        LotsService.update(lot.id, { manufactureDate: new Date("2030-01-20T00:00:00Z") }, company.id),
+        LotsService.update(lot.id, { expirationDate: new Date("2030-01-10T00:00:00Z") }, company.id),
+      ]);
+      const saved = attempts.find((result) => result.status === "fulfilled");
+      const rejected = attempts.find((result) => result.status === "rejected");
+      assert.ok(saved && rejected);
+      assert.match(rejected.reason.message, /mismo día de fabricación/);
+      assert.match(rejected.reason.message, /fabricación registrada|vencimiento registrado/);
+      assert.deepEqual((await db.select().from(schema.lots).where(eq(schema.lots.id, lot.id)))[0], saved.value);
+
+      const renamed = await LotsService.update(lot.id, { lotNumber: "partial-lot-renamed" }, company.id);
+      assert.equal(renamed.lotNumber, "partial-lot-renamed");
+      assert.deepEqual(renamed.manufactureDate, saved.value.manufactureDate);
+      assert.deepEqual(renamed.expirationDate, saved.value.expirationDate);
+      const cleared = await LotsService.update(lot.id, { expirationDate: null }, company.id);
+      assert.equal(cleared.expirationDate, null);
+      assert.deepEqual(cleared.manufactureDate, renamed.manufactureDate);
+      assert.equal(cleared.initialQuantity, lot.initialQuantity);
+      assert.equal(cleared.currentQuantity, lot.currentQuantity);
+    });
+
     await context.test("diagnoses large lot totals and positions missing stock without writing", async () => {
       const { KardexService } = await import("../src/models/kardex/mvc/service");
       const [overflow, missing] = await db.insert(schema.warehouses).values([

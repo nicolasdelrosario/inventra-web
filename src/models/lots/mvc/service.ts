@@ -18,7 +18,7 @@ import { filterColumns, parseNumericFilter } from "@/lib/filter-columns";
 import { filterDateColumn } from "@/lib/filter-date-column";
 import { filterReferenceIds } from "@/lib/reference-filters";
 import { idParamsSchema } from "@/lib/schemas";
-import { lotDateOrderError } from "@/models/lots/calendar";
+import { formatLotDate, lotDateOrderError } from "@/models/lots/calendar";
 import {
   CreateLotSchema,
   GetLotsSchema,
@@ -330,20 +330,34 @@ export abstract class LotsService {
   }
 
   static async update(id: string, data: UpdateLotSchema, companyId: string) {
-    const dateError = lotDateOrderError(data);
-    if (dateError) throw new ServiceError(dateError);
+    const scope = and(eq(lots.id, id), eq(lots.companyId, companyId));
+    return db.transaction(async (tx) => {
+      const [current] = await tx
+        .select({ manufactureDate: lots.manufactureDate, expirationDate: lots.expirationDate })
+        .from(lots)
+        .where(scope)
+        .for("update");
+      if (!current) throw new ServiceError("Lote no encontrado o error al actualizar");
 
-    const [lot] = await db
-      .update(lots)
-      .set(data)
-      .where(and(eq(lots.id, id), eq(lots.companyId, companyId)))
-      .returning()
-      .catch(rethrowLotWriteError);
+      if (data.manufactureDate !== undefined || data.expirationDate !== undefined) {
+        const manufactureDate = data.manufactureDate === undefined ? current.manufactureDate : data.manufactureDate;
+        const expirationDate = data.expirationDate === undefined ? current.expirationDate : data.expirationDate;
+        const dateError = lotDateOrderError({ manufactureDate, expirationDate });
+        if (dateError) {
+          let reference = "";
+          if (data.manufactureDate === undefined) {
+            reference = ` La fabricación registrada es del ${formatLotDate(manufactureDate)}.`;
+          } else if (data.expirationDate === undefined) {
+            reference = ` El vencimiento registrado es el ${formatLotDate(expirationDate)}.`;
+          }
+          throw new ServiceError(dateError + reference);
+        }
+      }
 
-    if (!lot)
-      throw new ServiceError("Lote no encontrado o error al actualizar");
-
-    return lot;
+      const [lot] = await tx.update(lots).set(data).where(scope).returning().catch(rethrowLotWriteError);
+      if (!lot) throw new ServiceError("Lote no encontrado o error al actualizar");
+      return lot;
+    });
   }
 
   static async delete(id: string, companyId: string) {

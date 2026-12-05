@@ -64,8 +64,11 @@ const formDates = {
   expirationDate: z.date().nullable().meta({ description: "Fecha de expiración" }),
 };
 
-function validateLotDateOrder(data: Parameters<typeof lotDateOrderError>[0], ctx: z.RefinementCtx) {
-  const message = lotDateOrderError(data);
+function validateLotDateOrder(data: Partial<Parameters<typeof lotDateOrderError>[0]>, ctx: z.RefinementCtx) {
+  const message = lotDateOrderError({
+    manufactureDate: data.manufactureDate ?? null,
+    expirationDate: data.expirationDate ?? null,
+  });
   if (message) ctx.addIssue({ code: "custom", path: ["expirationDate"], message });
 }
 
@@ -73,6 +76,10 @@ export const createLotSchema = z.object({ ...lotPositionFields, lotNumber, ...ap
   .superRefine(validateLotDateOrder);
 
 export const updateLotSchema = z.object({ lotNumber, ...apiDates })
+  .partial()
+  .refine((data) => Object.values(data).some((value) => value !== undefined), {
+    message: "Indica el número o una fecha para actualizar el lote.",
+  })
   .superRefine(validateLotDateOrder);
 
 export const createLotFormSchema = z.object({ ...lotPositionFields, lotNumber, ...formDates })
