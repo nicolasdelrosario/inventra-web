@@ -1,6 +1,7 @@
 "use client";
 
-import { toast } from "sonner";
+import Link from "next/link";
+import { useEffect, useRef } from "react";
 
 import { TypographyH1, TypographyMuted } from "@/components/typography";
 import { Button } from "@/components/ui/button";
@@ -13,7 +14,9 @@ import {
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
+import { Routes } from "@/core/routes";
 import { cn } from "@/lib/utils";
+import { useSwitchCompany } from "@/models/auth/queries";
 import { useCreateCompanyForm } from "@/models/companies/forms";
 import { useCreateCompany } from "@/models/companies/queries";
 import { CreateCompanySchema } from "@/models/companies/schemas";
@@ -22,7 +25,13 @@ export function CreateCompanyForm({
   className,
   ...props
 }: React.ComponentProps<"form">) {
-  const { mutateAsync, isPending } = useCreateCompany();
+  const { mutateAsync, isPending, error, data: company } = useCreateCompany();
+  const { mutate: activateCompany, error: activationError } = useSwitchCompany();
+  const confirmation = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    if (company) confirmation.current?.focus();
+  }, [company]);
 
   const form = useCreateCompanyForm({
     defaultValues: {
@@ -35,17 +44,57 @@ export function CreateCompanyForm({
       email: null,
     },
     onSubmit: async (values: CreateCompanySchema) => {
-      await mutateAsync(values, {
-        onSuccess: () => {
-          form.reset();
-          toast.success("Empresa creada exitosamente.");
-        },
-        onError: (err) => {
-          toast.error(err.message);
-        },
-      });
+      try {
+        const created = await mutateAsync(values);
+        activateCompany(created.id);
+      } catch {
+        // La mutación expone el error junto al botón de creación.
+      }
     },
   });
+
+  if (company) {
+    return (
+      <div className="flex flex-col gap-6">
+        <div className="space-y-2">
+          <TypographyH1
+            ref={confirmation}
+            tabIndex={-1}
+            className="text-left text-3xl font-semibold tracking-tight sm:text-4xl"
+          >
+            Empresa creada
+          </TypographyH1>
+          <TypographyMuted className="leading-7 wrap-anywhere">
+            {company.name}
+          </TypographyMuted>
+        </div>
+        {activationError && (
+          <p id="company-activation-error" role="alert" className="text-sm text-destructive">
+            {activationError.message}
+          </p>
+        )}
+        <div className="grid gap-2">
+          <Button
+            type="button"
+            size="lg"
+            aria-disabled={!activationError}
+            aria-describedby={activationError ? "company-activation-error" : undefined}
+            className="aria-disabled:opacity-50"
+            onClick={() => {
+              if (activationError) activateCompany(company.id);
+            }}
+          >
+            {activationError ? "Reintentar activación" : <><Spinner aria-hidden="true" /> Activando…</>}
+          </Button>
+          {activationError && (
+            <Button asChild variant="outline" size="lg">
+              <Link href={Routes.selectWorkspace.path}>Ir a mis empresas</Link>
+            </Button>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <form
@@ -53,7 +102,7 @@ export function CreateCompanyForm({
       onSubmit={(e) => {
         e.preventDefault();
         e.stopPropagation();
-        form.handleSubmit();
+        if (!isPending) void form.handleSubmit();
       }}
       className={cn("flex flex-col gap-6", className)}
       {...props}
@@ -222,17 +271,23 @@ export function CreateCompanyForm({
         </form.Field>
 
         <Field className="col-span-2">
+          {error && (
+            <p id="company-creation-error" role="alert" className="text-sm text-destructive">
+              {error.message}
+            </p>
+          )}
           <Button
             type="submit"
             form="create-company-form"
-            disabled={isPending}
-            className="w-full"
+            aria-disabled={isPending}
+            aria-describedby={error ? "company-creation-error" : undefined}
+            className="w-full aria-disabled:opacity-50"
             size="lg"
           >
             {isPending ? (
               <span className="flex items-center gap-2">
-                <Spinner />
-                Creando...
+                <Spinner aria-hidden="true" />
+                Creando…
               </span>
             ) : (
               <span>Crear</span>

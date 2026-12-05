@@ -3,7 +3,7 @@ import type { MetadataRoute } from "next";
 import { siteConfig } from "@/config/site";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const routes = ["", "/iniciar-sesion", "/crear-empresa", "/demo"].map(
+  const routes = ["", "/iniciar-sesion", "/demo"].map(
     (route) => ({
       url: `${siteConfig.url}${route}`,
       lastModified: new Date(),
