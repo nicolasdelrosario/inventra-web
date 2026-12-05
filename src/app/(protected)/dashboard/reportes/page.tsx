@@ -28,7 +28,7 @@ type Props = {
 };
 
 const numericColumns = new Set(["quantity", "minStock", "reservedQuantity", "available"]);
-const reportLinkClass = "inline-block max-w-52 whitespace-normal text-primary underline underline-offset-4 wrap-anywhere dark:text-violet-300";
+const reportLinkClass = "inline-block max-w-52 whitespace-normal text-action-text underline underline-offset-4 wrap-anywhere";
 const quantities = new Intl.NumberFormat(DEFAULT_LOCALE);
 
 function renderReportCell(

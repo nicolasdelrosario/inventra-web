@@ -9,7 +9,7 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
       <div className="mx-auto flex min-h-svh w-full max-w-7xl flex-col px-6 py-6 sm:px-10 sm:py-8">
         <Link
           href={Routes.home.path}
-          className="flex w-fit items-center gap-3 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+          className="flex w-fit items-center gap-3 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-action-text"
         >
           <Image
             src="/logo.png"
@@ -27,7 +27,7 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
           <section className="hidden max-w-xl lg:block">
             <p className="text-4xl leading-[1.06] font-semibold tracking-[-0.04em] text-balance sm:text-5xl">
               Tu inventario,{" "}
-              <span className="text-primary dark:text-violet-300">
+              <span className="text-action-text">
                 en orden.
               </span>
             </p>

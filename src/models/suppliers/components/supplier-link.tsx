@@ -6,7 +6,7 @@ export function SupplierLink({ supplierId, name }: { supplierId: string; name: s
   return (
     <Link
       href={`${Routes.suppliers.path}/${supplierId}`}
-      className="inline-block max-w-60 whitespace-normal font-medium text-primary underline underline-offset-4 wrap-anywhere"
+      className="inline-block max-w-60 whitespace-normal font-medium text-action-text underline underline-offset-4 wrap-anywhere"
       prefetch={false}
     >
       {name}

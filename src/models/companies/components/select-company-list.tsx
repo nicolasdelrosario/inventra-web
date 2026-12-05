@@ -80,7 +80,7 @@ export function SelectCompanyList({ companies, activeCompanyId }: Props) {
       {activeCompanyId && !switching && (
         <Link
           href={Routes.dashboard.path}
-          className="mt-3 w-fit rounded-sm text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+          className="mt-3 w-fit rounded-sm text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-action-text"
         >
           Volver al Resumen
         </Link>

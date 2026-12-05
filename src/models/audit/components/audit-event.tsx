@@ -343,7 +343,7 @@ export function AuditEventItem({
           </p>
         )}
       <details className="min-w-0">
-        <summary className="w-fit cursor-pointer rounded-sm text-sm font-medium text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+        <summary className="w-fit cursor-pointer rounded-sm text-sm font-medium text-action-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
           Ver detalles
           <span className="sr-only">
             {" "}
@@ -357,7 +357,7 @@ export function AuditEventItem({
               <AuditComparison before={beforeData} after={afterData} />
               {snapshots && (
                 <details className="min-w-0">
-                  <summary className="w-fit cursor-pointer rounded-sm text-sm font-medium text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                  <summary className="w-fit cursor-pointer rounded-sm text-sm font-medium text-action-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                     Ver valores registrados
                   </summary>
                   <div className="mt-3">{snapshots}</div>

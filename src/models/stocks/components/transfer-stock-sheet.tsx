@@ -248,7 +248,7 @@ export function TransferStockSheet({ stock, storageKey, ...props }: Props) {
                     target="_blank"
                     rel="noopener"
                     prefetch={false}
-                    className="w-fit rounded-sm text-sm text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+                    className="w-fit rounded-sm text-sm text-action-text underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-action-text"
                     aria-label="Consultar transferencias en otra pestaña"
                   >
                     Consultar transferencias

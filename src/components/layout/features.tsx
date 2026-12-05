@@ -29,7 +29,7 @@ export function Features() {
               className="border-t border-border py-7 md:py-9"
             >
               <div className="mb-5 flex items-center gap-3">
-                <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary dark:text-violet-300">
+                <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-action-text">
                   <Icon aria-hidden className="h-5 w-5" />
                 </span>
                 <span className="text-xs font-medium text-muted-foreground tabular-nums">

@@ -121,7 +121,7 @@ export function LoginForm({
                     </FieldLabel>
                     <Link
                       href={Routes.forgotPassword.path}
-                      className="rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary dark:text-violet-300"
+                      className="rounded-sm text-sm font-medium text-action-text underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-text"
                     >
                       ¿Olvidaste tu contraseña?
                     </Link>

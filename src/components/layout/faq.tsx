@@ -34,7 +34,7 @@ export function Faq() {
                     onClick={() => setOpenIndex(open ? null : index)}
                     aria-expanded={open}
                     aria-controls={`faq-panel-${index}`}
-                    className="flex w-full items-center justify-between gap-5 py-5 text-left font-medium hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:hover:text-violet-300"
+                    className="flex w-full items-center justify-between gap-5 py-5 text-left font-medium hover:text-action-text focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                   >
                     <span>{question}</span>
                     <ChevronDown

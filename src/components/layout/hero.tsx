@@ -34,7 +34,7 @@ export function Hero() {
       <div className="max-w-xl min-w-0">
         <h1 className="text-5xl leading-[1.04] font-semibold tracking-[-0.045em] text-balance text-foreground sm:text-6xl lg:text-7xl">
           Tu inventario,{" "}
-          <span className="text-primary dark:text-violet-300">en orden.</span>
+          <span className="text-action-text">en orden.</span>
         </h1>
         <p className="mt-7 max-w-lg text-lg leading-8 text-muted-foreground">
           Productos, existencias y movimientos por almacén, en un solo espacio
@@ -67,7 +67,7 @@ export function Hero() {
         <p className="mt-5 text-sm text-muted-foreground">
           ¿Quieres saber más?{" "}
           <a
-            className="font-medium text-primary underline underline-offset-4 dark:text-violet-300"
+            className="font-medium text-action-text underline underline-offset-4"
             href={getWhatsAppUrl(WA_MSG_COMENZAR)}
             target="_blank"
             rel="noopener noreferrer"
@@ -82,7 +82,7 @@ export function Hero() {
         <div className="overflow-hidden rounded-xl border border-border bg-card shadow-xl shadow-primary/10">
           <div className="flex items-center justify-between border-b border-border px-5 py-4 sm:px-7">
             <div className="flex items-center gap-3">
-              <div className="rounded-lg bg-primary/10 p-2 text-primary dark:text-violet-300">
+              <div className="rounded-lg bg-primary/10 p-2 text-action-text">
                 <Warehouse className="h-5 w-5" />
               </div>
               <div>
@@ -92,7 +92,7 @@ export function Hero() {
                 </p>
               </div>
             </div>
-            <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary dark:text-violet-300">
+            <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-action-text">
               Ejemplo ilustrativo
             </span>
           </div>

@@ -107,7 +107,7 @@ export function getKardexTableColumns({
           <Link
             href={`${Routes.movements.path}/${movementDetailId}`}
             aria-label={reference ? `Ver movimiento ${reference}` : undefined}
-            className="inline-block max-w-44 whitespace-normal text-primary underline underline-offset-4 wrap-anywhere"
+            className="inline-block max-w-44 whitespace-normal text-action-text underline underline-offset-4 wrap-anywhere"
           >
             {reference || "Ver movimiento"}
           </Link>

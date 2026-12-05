@@ -82,8 +82,8 @@ El tema combina el acento morado existente con neutrales de alto contraste; el m
 
 ### Primary
 
-- **Morado de acción**: color primario para botones, enlaces destacados y acentos de la portada.
-- **Violeta claro de portada en modo oscuro** (`#c4b5fd`): variante real `violet-300`, aplicada a énfasis de texto e iconos de la portada cuando el tema está oscuro.
+- `primary` y `primary-foreground` definen el fondo morado y su texto en botones y acentos rellenos.
+- `action-text` da color a enlaces, otras acciones de texto, indicadores de foco morados y énfasis. Usa el morado primario en claro y el violeta de la portada (`#c4b5fd`) en oscuro.
 
 ### Neutral
 
