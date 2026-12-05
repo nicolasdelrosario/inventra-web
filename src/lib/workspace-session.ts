@@ -24,10 +24,10 @@ export async function readAuthenticatedSession(signal?: AbortSignal): Promise<Se
   return sessionSchema.parse(await response.json());
 }
 
-export async function confirmWorkspaceSession(expected: string | undefined) {
+export async function confirmWorkspaceSession(expected: string | undefined, signal?: AbortSignal) {
   if (!expected || readWorkspaceSessionKey() !== expected) return false;
 
-  const session = await readAuthenticatedSession();
+  const session = await readAuthenticatedSession(signal);
   return workspaceSessionKey(session) === expected && readWorkspaceSessionKey() === expected;
 }
 

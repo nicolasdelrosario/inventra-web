@@ -338,6 +338,8 @@ La campana actualiza el conteo tras confirmar cambios de inventario o vencimient
 
 El tipo de reporte y sus filtros comparten una sola acción «Ver reporte». Los campos se apilan en pantallas estrechas. Las fechas muestran la zona UTC y aparecen al elegir Movimientos. Los resultados y el enlace CSV corresponden a la última consulta aplicada.
 
+Una exportación en curso continúa al paginar. Si se aplica otra consulta o se sale del reporte, se cancela la preparación del CSV anterior.
+
 Movimientos muestra su selector de tipo junto a las fechas UTC. Una consulta abierta desde el resumen muestra ambos filtros y conserva el resultado aplicado al paginar o exportar.
 
 Stock actual y Por almacén muestran el selector «Saldo». Al filtrar por existencias físicas, el resultado identifica esa condición junto al almacén seleccionado.

@@ -12,7 +12,8 @@ async (page) => {
   await page.setViewportSize({ width: 320, height: 850 });
   await page.goto(origin + "/dashboard/reportes?report=stock&page=2");
   await page.getByRole("heading", { name: "Stock actual", exact: true }).waitFor();
-  await page.getByText("Filas 26–50", { exact: true }).waitFor();
+  const visibleRows = page.getByRole("main").getByText("Filas 26–50", { exact: true });
+  await visibleRows.waitFor();
   const reportUrl = page.url();
   const link = page.getByRole("link", { name: "Exportar CSV", exact: true });
   await page.getByRole("combobox", { name: "Tipo de reporte", exact: true }).selectOption("movements");
@@ -62,5 +63,88 @@ async (page) => {
   await link.press("Enter");
   assert((await complete).suggestedFilename() === "movements.csv", "El reporte completo perdió su nombre");
   await page.getByRole("status").filter({ hasText: "El CSV está listo." }).waitFor();
-  return "Progreso, reintento, truncamiento y descarga completa verificados";
+
+  await page.goto(origin + "/dashboard/reportes?report=stock&positiveStock=true");
+  await page.getByRole("heading", { name: "Stock actual", exact: true }).waitFor();
+  const previousExport = new URL(await link.getAttribute("href"), origin).href;
+  const releasePrevious = Promise.withResolvers();
+  const holdPrevious = async (route) => {
+    await releasePrevious.promise;
+    await route.fulfill({
+      status: 200,
+      headers: { "content-type": "text/csv", "content-disposition": 'attachment; filename="anterior.csv"' },
+      body: "sku\nPRUEBA\n",
+    }).catch(() => undefined);
+  };
+  await page.route(previousExport, holdPrevious);
+  const files = [];
+  const recordDownload = (file) => files.push(file.suggestedFilename());
+  page.on("download", recordDownload);
+  try {
+    const cancelled = page.waitForEvent("requestfailed", (request) => request.url() === previousExport);
+    await link.press("Enter");
+    await page.getByRole("status").filter({ hasText: "Preparando el CSV…" }).waitFor();
+    await page.getByRole("link", { name: "Limpiar filtros", exact: true }).click();
+    await page.waitForURL(url => !url.searchParams.has("positiveStock"));
+    const failed = await cancelled;
+    assert(failed.failure()?.errorText.includes("ABORTED"), "El cambio de consulta no canceló el CSV anterior");
+    releasePrevious.resolve();
+    assert(files.length === 0 && await link.getAttribute("aria-disabled") === null,
+      "La consulta nueva recibió la descarga o el estado anterior");
+  } finally {
+    releasePrevious.resolve();
+    await page.unroute(previousExport, holdPrevious);
+    page.off("download", recordDownload);
+  }
+
+  const currentExport = new URL(await link.getAttribute("href"), origin).href;
+  const releaseCurrent = Promise.withResolvers();
+  const holdCurrent = async (route) => {
+    const csv = await route.fetch();
+    await releaseCurrent.promise;
+    await route.fulfill({ response: csv });
+  };
+  await page.route(currentExport, holdCurrent);
+  try {
+    await link.press("Enter");
+    await page.getByRole("navigation", { name: "Paginación del reporte" })
+      .getByRole("link", { name: "Siguiente", exact: true }).click();
+    await visibleRows.waitFor();
+    assert(await link.getAttribute("aria-disabled") === "true", "Paginar interrumpió la preparación del mismo reporte");
+    const continued = page.waitForEvent("download");
+    releaseCurrent.resolve();
+    assert((await continued).suggestedFilename() === "stock-truncado-a-1000.csv",
+      "La descarga en curso cambió de alcance al paginar");
+  } finally {
+    releaseCurrent.resolve();
+    await page.unroute(currentExport, holdCurrent);
+  }
+
+  await page.goto(origin + "/dashboard/reportes?report=stock&positiveStock=true");
+  const sessionUrl = origin + "/api/v1/auth/me";
+  const releaseSession = Promise.withResolvers();
+  const holdSession = async (route) => {
+    const session = await route.fetch();
+    await releaseSession.promise;
+    await route.fulfill({ response: session }).catch(() => undefined);
+  };
+  await page.route(sessionUrl, holdSession);
+  try {
+    const checking = page.waitForRequest(sessionUrl);
+    const cancelledCheck = page.waitForEvent("requestfailed", (request) => request.url() === sessionUrl);
+    await link.press("Enter");
+    await checking;
+    await page.getByRole("navigation", { name: "Ruta de navegación" })
+      .getByRole("link", { name: "Dashboard", exact: true }).click();
+    await page.waitForURL(origin + "/dashboard");
+    assert((await cancelledCheck).failure()?.errorText.includes("ABORTED"),
+      "El reporte anterior siguió comprobando la sesión después de salir de la página");
+  } finally {
+    releaseSession.resolve();
+    await page.unroute(sessionUrl, holdSession);
+  }
+  await page.goBack();
+  await page.getByRole("heading", { name: "Stock actual", exact: true }).waitFor();
+  assert(await link.getAttribute("aria-disabled") === null, "Volver al reporte dejó inactiva la exportación");
+  return "Progreso, reintento, truncamiento, cancelación al filtrar y continuidad al paginar verificados";
 }

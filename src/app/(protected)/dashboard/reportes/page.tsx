@@ -226,7 +226,7 @@ export default async function ReportsPage({ searchParams }: Props) {
                 )}
               </div>
               {hasPermission(session.role, Permission.EXPORT_REPORTS) && (
-                <ReportExportLink key={exportQuery} href={`${Routes.reports.path}/export?${downloadQuery}`} />
+                <ReportExportLink key={downloadQuery.toString()} href={`${Routes.reports.path}/export?${downloadQuery}`} />
               )}
             </div>
             {report === "stock" && (

@@ -1,6 +1,6 @@
 "use client";
 
-import { type MouseEvent, useId, useState } from "react";
+import { type MouseEvent, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { DEFAULT_LOCALE } from "@/core/constants";
@@ -27,25 +27,35 @@ const messages = {
 export function ReportExportLink({ href }: { href: string }) {
   const hintId = useId();
   const [status, setStatus] = useState<keyof typeof messages>();
+  const request = useRef<AbortController | null>(null);
   const pending = status === "pending";
   const failed = status === "failed" || status === "invalidFilters" || status === "workspaceChanged";
   const showScope = status !== "truncated";
 
+  useLayoutEffect(() => () => {
+    request.current?.abort();
+  }, []);
+
   async function exportReport(event: MouseEvent<HTMLAnchorElement>) {
-    if (pending) {
+    if (request.current) {
       event.preventDefault();
       return;
     }
     if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
 
     event.preventDefault();
+    const controller = new AbortController();
+    const { signal } = controller;
+    request.current = controller;
     setStatus("pending");
     const workspace = readWorkspaceSessionKey();
     try {
-      const response = await fetch(href, { cache: "no-store", redirect: "error" });
+      const response = await fetch(href, { cache: "no-store", redirect: "error", signal });
       const isCSV = response.ok && response.headers.get("Content-Type")?.startsWith("text/csv");
       const blob = isCSV ? await response.blob() : null;
-      if (response.status === 409 || (blob && !(await confirmWorkspaceSession(workspace)))) {
+      const workspaceChanged = response.status === 409 || (blob && !(await confirmWorkspaceSession(workspace, signal)));
+      if (signal.aborted) return;
+      if (workspaceChanged) {
         window.dispatchEvent(new Event(SESSION_CHANGE_EVENT));
         setStatus("workspaceChanged");
         return;
@@ -60,7 +70,9 @@ export function ReportExportLink({ href }: { href: string }) {
       downloadBlob(blob, filename ?? "reporte.csv");
       setStatus(response.headers.get("X-Export-Truncated") === "true" ? "truncated" : "complete");
     } catch {
-      setStatus("failed");
+      if (!signal.aborted) setStatus("failed");
+    } finally {
+      request.current = null;
     }
   }
 

@@ -353,6 +353,16 @@ Al activar la exportación, la página SHALL indicar el progreso y el resultado 
 - **WHEN** se activa la descarga interactiva de un reporte y otra pestaña cambia la sesión antes de recibir el archivo
 - **THEN** la interfaz MUST comprobar el contexto vigente antes de entregar el CSV, omitir la descarga e informar del cambio si la sesión, la empresa o el rol difieren
 
+#### Scenario: Se aplica otra consulta durante la preparación
+
+- **WHEN** una persona aplica otra consulta o abandona los resultados antes de que comience la descarga
+- **THEN** la interfaz SHALL cancelar la preparación, omitir la descarga anterior y permitir la exportación de la consulta nueva cuando sus resultados estén visibles.
+
+#### Scenario: Se cambia de página con la misma consulta aplicada
+
+- **WHEN** una persona navega a otra página de las mismas coincidencias mientras se prepara el CSV
+- **THEN** la descarga SHALL continuar y conservar el rango de la consulta aplicada.
+
 ### Requirement: Navegación desde las métricas del resumen
 
 Las métricas de productos, almacenes y alertas activas SHALL enlazar a sus listados de la empresa activa. El enlace de stock bajo SHALL abrir el reporte de stock bajo con permiso para Reportes o las alertas filtradas por stock bajo con permiso de lectura de alertas. Si no existe un destino autorizado, la métrica SHALL seguir siendo legible sin enlace. El conteo, las alertas por stock bajo y el reporte SHALL utilizar la misma condición de stock bajo por producto.
