@@ -55,6 +55,11 @@ async (page) => {
     return route.fulfill({ status: 204, headers });
   });
 
+  const hydrationErrors = [];
+  const recordHydrationError = (error) => {
+    if (/Minified React error #418|hydration failed/i.test(error.message)) hydrationErrors.push(error.message);
+  };
+  page.on("pageerror", recordHydrationError);
   try {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(pageUrl);
@@ -176,10 +181,12 @@ async (page) => {
     await result.getByRole("button", { name: "Cerrar", exact: true }).click();
     await page.waitForFunction(id => document.activeElement?.id === id, actionId);
   } finally {
+    page.off("pageerror", recordHydrationError);
     releaseBalance?.();
     await page.unroute(balanceRoute);
     await page.unroute(adjustRoute);
     await page.unroute(transferRoute);
   }
+  if (hydrationErrors.length) throw new Error(hydrationErrors.join("\n"));
   return "Ajuste, foco, confirmación de traslados y corrección del saldo verificados";
 }

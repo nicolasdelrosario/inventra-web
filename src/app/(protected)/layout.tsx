@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+
 import { AppHeader } from "@/app/(protected)/dashboard/components/layout/app-header";
 import { SidebarApp } from "@/app/(protected)/dashboard/components/layout/sidebar/sidebar-app";
 import { RBACProvider } from "@/components/providers/rbac-provider";
@@ -48,7 +50,9 @@ export default async function DashboardLayout({ children }: Props) {
                 (hora de Lima). Los datos ficticios se eliminarán al vencer.
               </div>
             )}
-            <div className="flex-1">{children}</div>
+            <div className="flex-1">
+              <Suspense>{children}</Suspense>
+            </div>
           </div>
         </SidebarInset>
       </SidebarProvider>

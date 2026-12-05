@@ -374,3 +374,12 @@ Los detalles de productos, proveedores, movimientos y órdenes de compra SHALL v
 
 - **WHEN** una persona sin sesión o sin el permiso de lectura abre una ficha con cualquier identificador
 - **THEN** el panel SHALL aplicar los flujos existentes de acceso antes de consultar el registro
+
+### Requirement: Hidratación de las rutas protegidas
+
+El panel SHALL conservar el HTML inicial del contenido de la ruta mientras el navegador activa sus controles.
+
+#### Scenario: Carga directa de Stock o Lotes
+
+- **WHEN** una persona autenticada abre directamente o recarga Stock o Lotes
+- **THEN** los controles de la página SHALL quedar operativos sin un error de hidratación que descarte el HTML inicial.
