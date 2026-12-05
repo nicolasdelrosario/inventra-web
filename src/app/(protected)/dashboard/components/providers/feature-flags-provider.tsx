@@ -3,6 +3,10 @@
 import { parseAsStringEnum, useQueryStates } from "nuqs";
 import * as React from "react";
 
+import {
+  DataTableQueryProvider,
+  useDataTableQuery,
+} from "@/components/data-table/data-table-query-provider";
 import { TypographyMuted } from "@/components/typography";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
@@ -39,20 +43,29 @@ interface FeatureFlagsProviderProps {
   queryKeys?: Pick<QueryKeys, "page" | "filterFlag">;
 }
 
-export function FeatureFlagsProvider({ children, queryKeys }: FeatureFlagsProviderProps) {
+export function FeatureFlagsProvider(props: FeatureFlagsProviderProps) {
+  return (
+    <DataTableQueryProvider>
+      <TableFeatureFlags {...props} />
+    </DataTableQueryProvider>
+  );
+}
+
+function TableFeatureFlags({ children, queryKeys }: FeatureFlagsProviderProps) {
+  const { startTransition, trackUpdate } = useDataTableQuery();
   const [{ filterFlag }, setQuery] = useQueryStates(
     {
       filterFlag: parseAsStringEnum(flagConfig.featureFlags.map((flag) => flag.value)),
       page: parseAsTablePage,
     },
-    { shallow: false, urlKeys: queryKeys }
+    { shallow: false, startTransition, urlKeys: queryKeys }
   );
 
   const onFilterFlagChange = React.useCallback(
     (value: FilterFlag | "") => {
-      void setQuery({ filterFlag: value || null, page: 1 });
+      trackUpdate(setQuery({ filterFlag: value || null, page: 1 }));
     },
-    [setQuery]
+    [setQuery, trackUpdate]
   );
 
   const contextValue = React.useMemo<FeatureFlagsContextValue>(

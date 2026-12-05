@@ -27,7 +27,7 @@ export function DataTableSelectionActions<TData>({
   children,
 }: Props<TData>) {
   const count = table.getFilteredSelectedRowModel().rows.length;
-  const { exporting, exportCSV } = useDataTableExport();
+  const { exporting, updating, exportCSV } = useDataTableExport();
   const preparing = exporting === "selection";
 
   return (
@@ -46,8 +46,8 @@ export function DataTableSelectionActions<TData>({
       </ActionBarSelection>
       <ActionBarGroup className="min-w-0 flex-wrap">
         <ActionBarItem
-          aria-disabled={Boolean(exporting) || undefined}
-          aria-busy={preparing || undefined}
+          aria-disabled={updating || Boolean(exporting) || undefined}
+          aria-busy={preparing || updating || undefined}
           className="aria-disabled:opacity-50"
           onClick={() => void exportCSV("selection", () =>
             prepareTableCSV(table, {
@@ -58,8 +58,8 @@ export function DataTableSelectionActions<TData>({
           )}
           onSelect={(event) => event.preventDefault()}
         >
-          {preparing ? <Spinner aria-hidden="true" /> : <Download aria-hidden="true" />}
-          {preparing ? "Preparando CSV…" : "Exportar selección"}
+          {preparing || updating ? <Spinner aria-hidden="true" /> : <Download aria-hidden="true" />}
+          {preparing ? "Preparando CSV…" : updating ? "Actualizando…" : "Exportar selección"}
         </ActionBarItem>
         {children}
       </ActionBarGroup>

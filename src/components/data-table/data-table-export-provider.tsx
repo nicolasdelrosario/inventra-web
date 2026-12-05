@@ -3,6 +3,7 @@
 import { createContext, type ReactNode, useContext, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { useDataTableQuery } from "@/components/data-table/data-table-query-provider";
 import { downloadCSV, type prepareTableCSV } from "@/lib/export";
 import {
   confirmWorkspaceSession,
@@ -17,10 +18,12 @@ type PrepareCSV = (workspace: string) => PreparedCSV | undefined | Promise<Prepa
 
 const TableExportContext = createContext<{
   exporting?: ExportSource;
+  updating: boolean;
   exportCSV: (source: ExportSource, prepare: PrepareCSV, errorMessage?: string) => Promise<void>;
 } | null>(null);
 
 export function DataTableExportProvider({ children }: { children: ReactNode }) {
+  const { updating } = useDataTableQuery();
   const [exporting, setExporting] = useState<ExportSource>();
   const pending = useRef(false);
 
@@ -29,7 +32,7 @@ export function DataTableExportProvider({ children }: { children: ReactNode }) {
     prepare: PrepareCSV,
     errorMessage = "No se pudo exportar el CSV. Vuelve a intentarlo."
   ) {
-    if (pending.current) return;
+    if (updating || pending.current) return;
     pending.current = true;
     setExporting(source);
 
@@ -51,7 +54,7 @@ export function DataTableExportProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  return <TableExportContext.Provider value={{ exporting, exportCSV }}>{children}</TableExportContext.Provider>;
+  return <TableExportContext.Provider value={{ exporting, updating, exportCSV }}>{children}</TableExportContext.Provider>;
 }
 
 export function useDataTableExport() {

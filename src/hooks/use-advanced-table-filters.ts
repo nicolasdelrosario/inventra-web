@@ -2,6 +2,7 @@ import type { Table } from "@tanstack/react-table";
 import { debounce, parseAsStringEnum, useQueryStates } from "nuqs";
 import { useCallback } from "react";
 
+import { useDataTableQuery } from "@/components/data-table/data-table-query-provider";
 import { getFiltersStateParser, parseAsTablePage } from "@/lib/parsers";
 import type { ExtendedColumnFilter, JoinOperator } from "@/types/data-table";
 
@@ -15,6 +16,7 @@ export function useAdvancedTableFilters<TData>(
   }: { shallow: boolean; debounceMs: number; throttleMs: number }
 ) {
   const keys = table.options.meta?.queryKeys;
+  const { startTransition, trackUpdate } = useDataTableQuery();
   const [query, setQuery] = useQueryStates(
     {
       filters: getFiltersStateParser<TData>(columnIds).withDefault([]),
@@ -25,6 +27,7 @@ export function useAdvancedTableFilters<TData>(
     },
     {
       shallow,
+      startTransition,
       throttleMs,
       urlKeys: {
         page: keys?.page,
@@ -37,27 +40,29 @@ export function useAdvancedTableFilters<TData>(
   type Filters = ExtendedColumnFilter<TData>[];
   const setFilters = useCallback(
     (next: Filters | ((previous: Filters) => Filters), delay = false) => {
-      void setQuery(
-        ({ filters }) => ({
-          filters: typeof next === "function" ? next(filters) : next,
-          page: 1,
-        }),
-        delay && !shallow
-          ? { limitUrlUpdates: debounce(debounceMs) }
-          : undefined
+      trackUpdate(
+        setQuery(
+          ({ filters }) => ({
+            filters: typeof next === "function" ? next(filters) : next,
+            page: 1,
+          }),
+          delay && !shallow
+            ? { limitUrlUpdates: debounce(debounceMs) }
+            : undefined
+        )
       );
     },
-    [debounceMs, setQuery, shallow]
+    [debounceMs, setQuery, shallow, trackUpdate]
   );
   const setJoinOperator = useCallback(
     (joinOperator: JoinOperator) => {
-      void setQuery({ joinOperator, page: 1 });
+      trackUpdate(setQuery({ joinOperator, page: 1 }));
     },
-    [setQuery]
+    [setQuery, trackUpdate]
   );
   const resetFilters = useCallback(() => {
-    void setQuery({ filters: null, joinOperator: null, page: 1 });
-  }, [setQuery]);
+    trackUpdate(setQuery({ filters: null, joinOperator: null, page: 1 }));
+  }, [setQuery, trackUpdate]);
 
   return {
     filters: query.filters,

@@ -286,6 +286,8 @@ En el reporte de movimientos, el número de lote aparece debajo del almacén y e
 
 En las tablas, la acción que inicia una descarga muestra «Preparando CSV…» y conserva el foco. Mientras se comprueba la sesión, la tabla deshabilita las demás acciones de exportación. Al terminar, vuelven a estar disponibles.
 
+Mientras se aplican filtros, paginación u orden, «Exportar» muestra «Actualizando resultados…». El menú y la exportación de la selección vuelven a estar disponibles al actualizarse la tabla.
+
 ### Filtros de auditoría
 
 «Desde (Lima)» y «Hasta (Lima)» acotan el listado por día. Comparten la acción «Filtrar» con la entidad, la acción y el identificador del registro. Los campos se apilan en pantallas estrechas. «Historial del registro» abre la consulta de todas sus fechas y acciones.

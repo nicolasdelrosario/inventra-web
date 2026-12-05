@@ -25,6 +25,7 @@ import {
 } from "nuqs";
 import * as React from "react";
 
+import { useDataTableQuery } from "@/components/data-table/data-table-query-provider";
 import { getLeafColumnDefinitions } from "@/lib/data-table";
 import {
   getSortingStateParser,
@@ -81,9 +82,11 @@ export function useDataTable<TData>(props: UseDataTableProps<TData>) {
     enableAdvancedFilter = false,
     scroll = false,
     shallow = true,
-    startTransition,
+    startTransition: customTransition,
     ...tableProps
   } = props;
+  const { startTransition: tableTransition, trackUpdate } = useDataTableQuery();
+  const startTransition = customTransition ?? tableTransition;
   const pageKey = queryKeys?.page ?? PAGE_KEY;
   const perPageKey = queryKeys?.perPage ?? PER_PAGE_KEY;
   const sortKey = queryKeys?.sort ?? SORT_KEY;
@@ -172,9 +175,9 @@ export function useDataTable<TData>(props: UseDataTableProps<TData>) {
       const next = typeof updaterOrValue === "function"
         ? updaterOrValue(pagination)
         : updaterOrValue;
-      void setQuery({ page: next.pageIndex + 1, perPage: next.pageSize });
+      trackUpdate(setQuery({ page: next.pageIndex + 1, perPage: next.pageSize }));
     },
-    [pagination, setQuery]
+    [pagination, setQuery, trackUpdate]
   );
 
   const onSortingChange = React.useCallback(
@@ -182,9 +185,9 @@ export function useDataTable<TData>(props: UseDataTableProps<TData>) {
       const next = typeof updaterOrValue === "function"
         ? updaterOrValue(sorting)
         : updaterOrValue;
-      void setQuery({ sort: next as ExtendedColumnSort<TData>[], page: 1 });
+      trackUpdate(setQuery({ sort: next as ExtendedColumnSort<TData>[], page: 1 }));
     },
-    [setQuery, sorting]
+    [setQuery, sorting, trackUpdate]
   );
 
   const columnFilters = React.useMemo<ColumnFiltersState>(
@@ -206,12 +209,14 @@ export function useDataTable<TData>(props: UseDataTableProps<TData>) {
         const value = next.find((filter) => filter.id === id)?.value as string | string[] | undefined;
         return [id, value ?? null];
       }));
-      void setQuery(
-        { ...filterUpdates, page: 1 },
-        shallow ? undefined : { limitUrlUpdates: debounce(debounceMs) }
+      trackUpdate(
+        setQuery(
+          { ...filterUpdates, page: 1 },
+          shallow ? undefined : { limitUrlUpdates: debounce(debounceMs) }
+        )
       );
     },
-    [columnFilters, debounceMs, enableAdvancedFilter, filterParsers, setQuery, shallow]
+    [columnFilters, debounceMs, enableAdvancedFilter, filterParsers, setQuery, shallow, trackUpdate]
   );
 
   // eslint-disable-next-line react-hooks/incompatible-library

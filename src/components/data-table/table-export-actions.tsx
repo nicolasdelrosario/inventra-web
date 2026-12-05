@@ -31,8 +31,9 @@ export function TableExportActions<TData>({
   excludeColumns?: string[];
 }) {
   const [open, setOpen] = React.useState(false);
-  const { exporting, exportCSV } = useDataTableExport();
+  const { exporting, updating, exportCSV } = useDataTableExport();
   const preparing = exporting === "menu";
+  const blocked = updating || Boolean(exporting);
   const selectedCount = table.getFilteredSelectedRowModel().rows.length;
   const fields = table
     .getAllLeafColumns()
@@ -78,7 +79,7 @@ export function TableExportActions<TData>({
     <DropdownMenu
       open={open}
       onOpenChange={(next) => {
-        if (!next || !exporting) setOpen(next);
+        if (!next || !blocked) setOpen(next);
       }}
     >
       <DropdownMenuTrigger asChild>
@@ -86,23 +87,23 @@ export function TableExportActions<TData>({
           variant="outline"
           size="sm"
           className="aria-disabled:opacity-50"
-          aria-disabled={Boolean(exporting) || undefined}
-          aria-busy={preparing || undefined}
+          aria-disabled={blocked || undefined}
+          aria-busy={preparing || updating || undefined}
         >
-          {preparing ? <Spinner aria-hidden="true" /> : <Download className="size-4" aria-hidden="true" />}
-          {preparing ? "Preparando CSV…" : "Exportar"}
+          {preparing || updating ? <Spinner aria-hidden="true" /> : <Download className="size-4" aria-hidden="true" />}
+          {preparing ? "Preparando CSV…" : updating ? "Actualizando resultados…" : "Exportar"}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" aria-label="Alcance de exportación">
-        <DropdownMenuItem onSelect={() => exportVisible(false)}>
+        <DropdownMenuItem disabled={blocked} onSelect={() => exportVisible(false)}>
           <Download className="size-4" /> Página actual
         </DropdownMenuItem>
         {selectedCount > 0 && (
-          <DropdownMenuItem onSelect={() => exportVisible(true)}>
+          <DropdownMenuItem disabled={blocked} onSelect={() => exportVisible(true)}>
             <Download className="size-4" /> Selección visible ({selectedCount})
           </DropdownMenuItem>
         )}
-        <DropdownMenuItem onSelect={exportAll}>
+        <DropdownMenuItem disabled={blocked} onSelect={exportAll}>
           <Download className="size-4" /> Todos los resultados (máx. {EXPORT_ROW_LIMIT})
         </DropdownMenuItem>
       </DropdownMenuContent>
