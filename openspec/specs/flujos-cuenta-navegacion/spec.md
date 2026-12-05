@@ -47,6 +47,18 @@ La aplicación SHALL permitir a una persona autenticada actualizar únicamente s
 - **WHEN** una solicitud de perfil incluye un usuario objetivo, email, contraseña, avatar o rol manipulados
 - **THEN** el servidor SHALL rechazar los campos no permitidos y SHALL actualizar únicamente la cuenta de la sesión autenticada
 
+#### Scenario: Corregir un campo del perfil
+- **WHEN** el formulario detecta un campo inválido
+- **THEN** SHALL asociar el mensaje de validación al campo correspondiente
+
+#### Scenario: Reintentar el guardado del perfil
+- **WHEN** el guardado se rechaza o se interrumpe
+- **THEN** el formulario SHALL conservar lo escrito, presentar junto al botón un error que reciba el foco y permitir reintentar
+
+#### Scenario: Consultar el perfil de la demo
+- **WHEN** una persona consulta su perfil desde la demo
+- **THEN** la página SHALL explicar que los datos de cuenta son de solo lectura y SHALL mostrarlos sin una acción de guardado
+
 ### Requirement: Administradores invitan trabajadores dentro de su empresa
 El sistema SHALL permitir a una persona con permiso `INVITE_USER` crear invitaciones ligadas a su empresa activa y a un rol predefinido concedible, sin otorgar `super_admin`.
 

@@ -308,6 +308,10 @@ La edición conserva las fechas que la persona dejó intactas. Si una fecha edit
 
 El editor permite dejar vacíos los datos de contacto opcionales. Un rechazo del servidor se muestra junto a «Guardar cambios» y conserva lo escrito. El formulario vuelve a mostrar los valores confirmados al guardar.
 
+### Mi cuenta
+
+Los errores de validación se asocian a su campo. Si falla el guardado, el mensaje recibe el foco junto a «Guardar cambios» y el formulario conserva lo escrito. En la demo, los datos de cuenta son de solo lectura.
+
 ### Guardado de órdenes de compra
 
 Cuando el alta de un borrador queda pendiente de confirmación, el formulario conserva proveedor, almacén y partidas a la vista. «Reintentar guardado» confirma la misma solicitud y mantiene el foco durante el envío.
