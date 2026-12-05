@@ -6,15 +6,13 @@ import {
   eq,
   exists,
   getTableColumns,
-  gte,
   ilike,
   inArray,
-  lte,
   sql,
 } from "drizzle-orm";
 
 import { ConflictError, ServiceError } from "@/core/errors";
-import { filterColumns, parseNumericFilter } from "@/lib/filter-columns";
+import { filterColumns, filterNumericRange } from "@/lib/filter-columns";
 import { filterDateColumn } from "@/lib/filter-date-column";
 import { filterReferenceIds } from "@/lib/reference-filters";
 import { idParamsSchema } from "@/lib/schemas";
@@ -109,39 +107,9 @@ export abstract class LotsService {
           filterDateColumn(lots.expirationDate, "isBetween", input.expirationDate, "calendarDate"),
           filterDateColumn(lots.createdAt, "isBetween", input.createdAt),
 
-          input.initialQuantity.length > 0
-            ? and(
-                input.initialQuantity[0]
-                  ? gte(
-                      lots.initialQuantity,
-                      parseNumericFilter(input.initialQuantity[0], false)
-                    )
-                  : undefined,
-                input.initialQuantity[1]
-                  ? lte(
-                      lots.initialQuantity,
-                      parseNumericFilter(input.initialQuantity[1], false)
-                    )
-                  : undefined
-              )
-            : undefined,
+          filterNumericRange(lots.initialQuantity, input.initialQuantity),
 
-          input.currentQuantity.length > 0
-            ? and(
-                input.currentQuantity[0]
-                  ? gte(
-                      lots.currentQuantity,
-                      parseNumericFilter(input.currentQuantity[0], false)
-                    )
-                  : undefined,
-                input.currentQuantity[1]
-                  ? lte(
-                      lots.currentQuantity,
-                      parseNumericFilter(input.currentQuantity[1], false)
-                    )
-                  : undefined
-              )
-            : undefined,
+          filterNumericRange(lots.currentQuantity, input.currentQuantity),
 
           filterReferenceIds(lots.productId, input.productId),
           filterReferenceIds(lots.variantId, input.variantId),

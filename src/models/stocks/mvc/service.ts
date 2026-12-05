@@ -7,16 +7,14 @@ import {
   desc,
   eq,
   getTableColumns,
-  gte,
   ilike,
-  lte,
   sql,
   sum,
 } from "drizzle-orm";
 
 import { MovementReason, MovementType } from "@/core/constants";
 import { ConflictError, ServiceError } from "@/core/errors";
-import { filterColumns, literalContainsPattern, parseNumericFilter } from "@/lib/filter-columns";
+import { filterColumns, filterNumericRange, literalContainsPattern } from "@/lib/filter-columns";
 import { filterReferenceIds } from "@/lib/reference-filters";
 import { idParamsSchema } from "@/lib/schemas";
 import { writeAuditEvent } from "@/models/audit/mvc/service";
@@ -194,39 +192,9 @@ export abstract class StocksService {
 
           variantSku ? ilike(productVariants.sku, literalContainsPattern(variantSku)) : undefined,
 
-          input.quantity.length > 0
-            ? and(
-                input.quantity[0]
-                  ? gte(
-                      stock.quantity,
-                      parseNumericFilter(input.quantity[0], false)
-                    )
-                  : undefined,
-                input.quantity[1]
-                  ? lte(
-                      stock.quantity,
-                      parseNumericFilter(input.quantity[1], false)
-                    )
-                  : undefined
-              )
-            : undefined,
+          filterNumericRange(stock.quantity, input.quantity),
 
-          input.reservedQuantity.length > 0
-            ? and(
-                input.reservedQuantity[0]
-                  ? gte(
-                      stock.reservedQuantity,
-                      parseNumericFilter(input.reservedQuantity[0], false)
-                    )
-                  : undefined,
-                input.reservedQuantity[1]
-                  ? lte(
-                      stock.reservedQuantity,
-                      parseNumericFilter(input.reservedQuantity[1], false)
-                    )
-                  : undefined
-              )
-            : undefined
+          filterNumericRange(stock.reservedQuantity, input.reservedQuantity)
         );
 
     const sortColumns = {

@@ -20,23 +20,37 @@ import {
 } from "drizzle-orm";
 
 import { filterDateColumn } from "@/lib/filter-date-column";
+import { normalizeNumericFilterValue } from "@/lib/filter-values";
 import { solesToCents } from "@/lib/money";
 import { filterReferenceColumn } from "@/lib/reference-filters";
 import { isEmpty } from "@/server/db/utils";
 import type { ExtendedColumnFilter, JoinOperator } from "@/types/data-table";
 
-export function parseNumericFilter(
-  value: string,
-  isPriceColumn: boolean
-): number {
-  const normalized = value.trim().replace(",", ".");
-  if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(normalized)) {
+function numericFilterOperand(value: string, isPriceColumn: boolean) {
+  const decimal = normalizeNumericFilterValue(value);
+  if (decimal === null) throw new Error("Valor numérico de filtro inválido");
+
+  const number = isPriceColumn ? solesToCents(decimal) : Number(decimal);
+  if (!Number.isFinite(number)) {
     throw new Error("Valor numérico de filtro inválido");
   }
-  const number = Number(normalized);
-  if (!Number.isFinite(number))
-    throw new Error("Valor numérico de filtro inválido");
-  return isPriceColumn ? solesToCents(number) : number;
+  const fractionalPart = decimal.split(".")[1] ?? "";
+  // Keep ordinary comparisons on the integer column's native type.
+  if (number >= -2147483648 && number <= 2147483647 && (isPriceColumn || !/[1-9]/.test(fractionalPart))) {
+    return number;
+  }
+  return sql<number>`${isPriceColumn ? String(number) : decimal}::numeric`;
+}
+
+export function filterNumericRange(
+  column: AnyColumn,
+  [from, to]: string[],
+  isPriceColumn = false
+) {
+  return and(
+    from?.trim() ? gte(column, numericFilterOperand(from, isPriceColumn)) : undefined,
+    to?.trim() ? lte(column, numericFilterOperand(to, isPriceColumn)) : undefined
+  );
 }
 
 export function literalContainsPattern(value: string): string {
@@ -93,7 +107,7 @@ export function filterColumns<T extends Table>({
         ) {
           return eq(
             column,
-            parseNumericFilter(
+            numericFilterOperand(
               filter.value,
               filter.id.toLowerCase().includes("price")
             )
@@ -111,7 +125,7 @@ export function filterColumns<T extends Table>({
         ) {
           return ne(
             column,
-            parseNumericFilter(
+            numericFilterOperand(
               filter.value,
               filter.id.toLowerCase().includes("price")
             )
@@ -140,7 +154,7 @@ export function filterColumns<T extends Table>({
           typeof filter.value === "string"
         ) {
           const isPriceColumn = filter.id.toLowerCase().includes("price");
-          return lt(column, parseNumericFilter(filter.value, isPriceColumn));
+          return lt(column, numericFilterOperand(filter.value, isPriceColumn));
         }
         return undefined;
 
@@ -150,7 +164,7 @@ export function filterColumns<T extends Table>({
           typeof filter.value === "string"
         ) {
           const isPriceColumn = filter.id.toLowerCase().includes("price");
-          return lte(column, parseNumericFilter(filter.value, isPriceColumn));
+          return lte(column, numericFilterOperand(filter.value, isPriceColumn));
         }
         return undefined;
 
@@ -160,7 +174,7 @@ export function filterColumns<T extends Table>({
           typeof filter.value === "string"
         ) {
           const isPriceColumn = filter.id.toLowerCase().includes("price");
-          return gt(column, parseNumericFilter(filter.value, isPriceColumn));
+          return gt(column, numericFilterOperand(filter.value, isPriceColumn));
         }
         return undefined;
 
@@ -170,49 +184,19 @@ export function filterColumns<T extends Table>({
           typeof filter.value === "string"
         ) {
           const isPriceColumn = filter.id.toLowerCase().includes("price");
-          return gte(column, parseNumericFilter(filter.value, isPriceColumn));
+          return gte(column, numericFilterOperand(filter.value, isPriceColumn));
         }
         return undefined;
 
       case "isBetween":
-        if (
-          (filter.variant === "number" || filter.variant === "range") &&
-          (!Array.isArray(filter.value) || filter.value.length !== 2)
-        ) {
-          throw new Error("Rango numérico de filtro inválido");
-        }
-
-        if (
-          (filter.variant === "number" || filter.variant === "range") &&
-          Array.isArray(filter.value) &&
-          filter.value.length === 2
-        ) {
-          const isPriceColumn = filter.id.toLowerCase().includes("price");
-
-          const firstValue =
-            filter.value[0] && filter.value[0].trim() !== ""
-              ? parseNumericFilter(filter.value[0], isPriceColumn)
-              : null;
-          const secondValue =
-            filter.value[1] && filter.value[1].trim() !== ""
-              ? parseNumericFilter(filter.value[1], isPriceColumn)
-              : null;
-
-          if (firstValue === null && secondValue === null) {
-            return undefined;
+        if (filter.variant === "number" || filter.variant === "range") {
+          if (!Array.isArray(filter.value) || filter.value.length !== 2) {
+            throw new Error("Rango numérico de filtro inválido");
           }
-
-          if (firstValue !== null && secondValue === null) {
-            return gte(column, firstValue);
-          }
-
-          if (firstValue === null && secondValue !== null) {
-            return lte(column, secondValue);
-          }
-
-          return and(
-            firstValue !== null ? gte(column, firstValue) : undefined,
-            secondValue !== null ? lte(column, secondValue) : undefined
+          return filterNumericRange(
+            column,
+            filter.value,
+            filter.id.toLowerCase().includes("price")
           );
         }
         return undefined;

@@ -57,6 +57,15 @@ test("monetary range parses decimals into cents and rejects invalid input", () =
   assert.throws(() => range("minStock", ["1", "2", "3"]), /inválido/);
 });
 
+test("fractional and large bounds keep their precision against integer columns", () => {
+  const fractional = range("minStock", ["3.0000000000000001", ""]);
+  assert.match(fractional.sql, /\$1::numeric/);
+  assert.deepEqual(fractional.params, ["3.0000000000000001"]);
+  const large = range("costPriceCents", ["", "21474836.48"]);
+  assert.match(large.sql, /\$1::numeric/);
+  assert.deepEqual(large.params, ["2147483648"]);
+});
+
 test("backend continues rejecting scalar values for numeric range operators", () => {
   assert.throws(
     () =>

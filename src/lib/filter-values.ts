@@ -1,9 +1,14 @@
 import type { FilterOperator, FilterVariant } from "@/types/data-table";
 
+export function normalizeNumericFilterValue(value: string) {
+  const normalized = value.trim().replace(",", ".");
+  return /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(normalized) && Number.isFinite(Number(normalized))
+    ? normalized
+    : null;
+}
+
 export function formatRangeFilterValue(value: string | number | undefined) {
-  if (value === undefined || value === "") return "";
-  const number = Number(value);
-  return Number.isFinite(number) ? number.toString() : "";
+  return normalizeNumericFilterValue(String(value ?? ""))?.replace(/^\+|\.$/g, "") ?? "";
 }
 
 export function valueForOperator(

@@ -9,7 +9,7 @@ import { DataTable } from "../src/components/data-table/data-table";
 import { DataTableDateFilter } from "../src/components/data-table/data-table-date-filter";
 import { DataTableFacetedFilter } from "../src/components/data-table/data-table-faceted-filter";
 import { DataTablePagination } from "../src/components/data-table/data-table-pagination";
-import { DataTableSliderFilter } from "../src/components/data-table/data-table-slider-filter";
+import { DataTableRangePopover } from "../src/components/data-table/data-table-range-popover";
 import { parseAsTablePage, parseAsTablePageSize } from "../src/lib/parsers";
 import { categoriesSearchParamsCache } from "../src/models/categories/schemas";
 import { membersSearchParamsCache } from "../src/models/memberships/schemas";
@@ -119,7 +119,7 @@ test("administrative lists apply activity only when explicitly selected", () => 
 test("active basic filters render an independent, named clear button", () => {
   const column = (value: unknown) => ({
     getFilterValue: () => value,
-    columnDef: { meta: { range: [0, 100] } },
+    columnDef: { meta: {} },
   }) as unknown as Column<unknown, unknown>;
   const filters = [
     ["Estado", createElement(DataTableFacetedFilter, {
@@ -127,7 +127,7 @@ test("active basic filters render an independent, named clear button", () => {
       title: "Estado",
       options: [{ label: "Inactivo", value: "false" }],
     })],
-    ["Costo", createElement(DataTableSliderFilter, {
+    ["Costo", createElement(DataTableRangePopover, {
       column: column(["1", ""]),
       title: "Costo",
     })],

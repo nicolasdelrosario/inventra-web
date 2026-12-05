@@ -6,17 +6,15 @@ import {
   eq,
   exists,
   getTableColumns,
-  gte,
   ilike,
   inArray,
-  lte,
   or,
   sql,
 } from "drizzle-orm";
 
 import { TagEntityType } from "@/core/constants";
 import { ConflictError, ServiceError } from "@/core/errors";
-import { filterColumns, parseNumericFilter } from "@/lib/filter-columns";
+import { filterColumns, filterNumericRange } from "@/lib/filter-columns";
 import { filterDateColumn } from "@/lib/filter-date-column";
 import { filterReferenceIds } from "@/lib/reference-filters";
 import { idParamsSchema } from "@/lib/schemas";
@@ -181,39 +179,9 @@ export abstract class ProductsService {
             ? eq(products.isActive, input.isActive === "true")
             : undefined,
 
-          input.costPriceCents.length > 0
-            ? and(
-                input.costPriceCents[0]
-                  ? gte(
-                      products.costPriceCents,
-                      parseNumericFilter(input.costPriceCents[0], true)
-                    )
-                  : undefined,
-                input.costPriceCents[1]
-                  ? lte(
-                      products.costPriceCents,
-                      parseNumericFilter(input.costPriceCents[1], true)
-                    )
-                  : undefined
-              )
-            : undefined,
+          filterNumericRange(products.costPriceCents, input.costPriceCents, true),
 
-          input.salePriceCents.length > 0
-            ? and(
-                input.salePriceCents[0]
-                  ? gte(
-                      products.salePriceCents,
-                      parseNumericFilter(input.salePriceCents[0], true)
-                    )
-                  : undefined,
-                input.salePriceCents[1]
-                  ? lte(
-                      products.salePriceCents,
-                      parseNumericFilter(input.salePriceCents[1], true)
-                    )
-                  : undefined
-              )
-            : undefined,
+          filterNumericRange(products.salePriceCents, input.salePriceCents, true),
 
           filterReferenceIds(products.categoryId, input.categoryId),
           filterReferenceIds(products.unitOfMeasureId, input.unitOfMeasureId),

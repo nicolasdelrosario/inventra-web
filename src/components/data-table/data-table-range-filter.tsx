@@ -1,114 +1,63 @@
 "use client";
 
-import type { Column } from "@tanstack/react-table";
-import * as React from "react";
+import type { ComponentProps } from "react";
 
 import { Input } from "@/components/ui/input";
-import { formatRangeFilterValue } from "@/lib/filter-values";
+import { formatRangeFilterValue, normalizeNumericFilterValue } from "@/lib/filter-values";
 import { cn } from "@/lib/utils";
-import type { ExtendedColumnFilter } from "@/types/data-table";
 
-interface DataTableRangeFilterProps<TData> extends React.ComponentProps<"div"> {
-  filter: ExtendedColumnFilter<TData>;
-  column: Column<TData>;
+interface DataTableRangeFilterProps extends Omit<ComponentProps<"div">, "onChange"> {
+  label: string;
+  unit?: string;
   inputId: string;
-  onFilterUpdate: (
-    filterId: string,
-    updates: Partial<Omit<ExtendedColumnFilter<TData>, "filterId">>
-  ) => void;
+  value: string | (string | number)[] | undefined;
+  onValueChange: (value: [string, string]) => void;
 }
 
-export function DataTableRangeFilter<TData>({
-  filter,
-  column,
+export function DataTableRangeFilter({
+  label,
+  unit,
   inputId,
-  onFilterUpdate,
+  value,
+  onValueChange,
   className,
   ...props
-}: DataTableRangeFilterProps<TData>) {
-  const meta = column.columnDef.meta;
-  const step = meta?.unit === "S/" ? "0.01" : "1";
+}: DataTableRangeFilterProps) {
+  const [lower, upper] = Array.isArray(value) ? value : [value];
+  const from = formatRangeFilterValue(lower);
+  const to = formatRangeFilterValue(upper);
+  const unitLabel = unit ? ` (${unit})` : "";
 
-  const [min, max] = React.useMemo(() => {
-    const range = column.columnDef.meta?.range;
-    if (range) return range;
-
-    const values = column.getFacetedMinMaxValues();
-    if (!values) return [0, 100];
-
-    return [values[0], values[1]];
-  }, [column]);
-
-  const value = React.useMemo(() => {
-    if (Array.isArray(filter.value)) {
-      return filter.value.map(formatRangeFilterValue);
-    }
-    return [formatRangeFilterValue(filter.value), ""];
-  }, [filter.value]);
-
-  const onRangeValueChange = React.useCallback(
-    (value: string, isMin?: boolean) => {
-      const numValue = Number(value);
-      const currentValues = Array.isArray(filter.value)
-        ? filter.value
-        : ["", ""];
-      const otherValue = isMin
-        ? (currentValues[1] ?? "")
-        : (currentValues[0] ?? "");
-
-      if (
-        value === "" ||
-        (!Number.isNaN(numValue) &&
-          (isMin
-            ? numValue >= min && numValue <= (Number(otherValue) || max)
-            : numValue <= max && numValue >= (Number(otherValue) || min)))
-      ) {
-        onFilterUpdate(filter.filterId, {
-          value: isMin ? [value, otherValue] : [otherValue, value],
-        });
-      }
-    },
-    [filter.filterId, filter.value, min, max, onFilterUpdate]
-  );
+  function updateBound(input: HTMLInputElement, isLower: boolean) {
+    if (input.validity.badInput || (input.value !== "" && normalizeNumericFilterValue(input.value) === null)) return;
+    onValueChange(isLower ? [input.value, to] : [from, input.value]);
+  }
 
   return (
-    <div
-      data-slot="range"
-      className={cn("flex w-full items-center gap-2", className)}
-      {...props}
-    >
+    <div data-slot="range" className={cn("flex w-full items-center gap-2", className)} {...props}>
       <Input
         id={`${inputId}-min`}
         type="number"
-        aria-label={`${meta?.label} valor mínimo del filtro`}
-        aria-valuemin={min}
-        aria-valuemax={max}
+        aria-label={`${label} valor mínimo del filtro${unitLabel}`}
         data-slot="range-min"
-        inputMode={step === "1" ? "numeric" : "decimal"}
-        step={step}
-        placeholder={min.toString()}
-        min={min}
-        max={max}
+        inputMode="decimal"
+        step={unit === "S/" ? "0.01" : "any"}
+        placeholder="Desde"
         className="h-8 w-full rounded"
-        defaultValue={value[0]}
-        onChange={(event) => onRangeValueChange(event.target.value, true)}
+        value={from}
+        onChange={(event) => updateBound(event.currentTarget, true)}
       />
-      <span className="sr-only shrink-0 text-muted-foreground">a</span>
       <Input
         id={`${inputId}-max`}
         type="number"
-        aria-label={`${meta?.label} valor máximo del filtro`}
-        aria-valuemin={min}
-        aria-valuemax={max}
+        aria-label={`${label} valor máximo del filtro${unitLabel}`}
         data-slot="range-max"
-        inputMode={step === "1" ? "numeric" : "decimal"}
-        step={step}
-        placeholder={max.toString()}
-        min={min}
-        max={max}
+        inputMode="decimal"
+        step={unit === "S/" ? "0.01" : "any"}
+        placeholder="Hasta"
         className="h-8 w-full rounded"
-        defaultValue={value[1]}
-        onChange={(event) => onRangeValueChange(event.target.value)}
+        value={to}
+        onChange={(event) => updateBound(event.currentTarget, false)}
       />
     </div>
   );

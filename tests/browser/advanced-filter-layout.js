@@ -74,7 +74,7 @@ async (page) => {
   }
 
   const minimum = panel.getByRole("spinbutton", { name: "Cantidad inicial valor mínimo del filtro", exact: true });
-  const nextMinimum = await minimum.evaluate((input) => String(Math.min(Number(input.min) + 1, Number(input.max))));
+  const nextMinimum = "2";
   await minimum.fill(nextMinimum);
   await page.waitForURL((url) => filtersFrom(url).some(
     (filter) => filter.id === "initialQuantity" && filter.value[0] === nextMinimum

@@ -11,7 +11,10 @@ import type { ExtendedColumnFilter } from "../src/types/data-table";
 
 test("range filter values retain decimals without locale separators", () => {
   assert.equal(formatRangeFilterValue(0), "0");
-  assert.equal(formatRangeFilterValue("12.50"), "12.5");
+  assert.equal(formatRangeFilterValue("12.50"), "12.50");
+  assert.equal(formatRangeFilterValue(" +12,50 "), "12.50");
+  assert.equal(formatRangeFilterValue("3."), "3");
+  assert.equal(formatRangeFilterValue("1e3"), "");
   assert.equal(formatRangeFilterValue("1234"), "1234");
   assert.equal(formatRangeFilterValue(""), "");
   assert.equal(formatRangeFilterValue(undefined), "");

@@ -604,16 +604,14 @@ function onFilterInputRender<TData>({
     case "text":
     case "number":
     case "range": {
-      if (
-        (filter.variant === "range" && filter.operator === "isBetween") ||
-        filter.operator === "isBetween"
-      ) {
+      if (filter.operator === "isBetween") {
         return (
           <DataTableRangeFilter
-            filter={filter}
-            column={column}
+            label={column.columnDef.meta?.label ?? column.id}
+            unit={column.columnDef.meta?.unit}
+            value={filter.value}
             inputId={inputId}
-            onFilterUpdate={onFilterUpdate}
+            onValueChange={(value) => onFilterUpdate(filter.filterId, { value })}
             className="size-full max-w-28 gap-0 **:data-[slot='range-min']:border-r-0 [&_[data-slot='range-min']]:h-7 [&_[data-slot='range-max']]:h-7 [&_input]:rounded-none [&_input]:px-1.5"
           />
         );

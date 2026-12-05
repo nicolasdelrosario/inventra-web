@@ -42,6 +42,18 @@ El sistema MUST aplicar los filtros de forma coherente entre interfaz, URL, cons
 - **WHEN** se carga o edita un límite monetario decimal en un filtro numérico
 - **THEN** el control MUST mostrar y conservar el mismo valor numérico sin redondearlo ni convertirlo a un formato inválido para un campo numérico
 
+#### Scenario: Buscar con límites fuera de la página visible
+- **WHEN** una persona escribe un límite fuera del mínimo o máximo de la página visible en el modo básico, avanzado o por comandos
+- **THEN** el control SHALL guardar el límite en la URL. El listado, su conteo y el CSV de resultados SHALL aplicar esa condición a todos los registros autorizados en el alcance actual.
+
+#### Scenario: Editar límites de forma independiente
+- **WHEN** se modifica o vacía un límite numérico, incluso si el otro límite es cero
+- **THEN** el control SHALL mostrar y aplicar ambos valores tal como están definidos. Un extremo vacío SHALL dejar la condición abierta y un intervalo invertido SHALL devolver cero coincidencias.
+
+#### Scenario: Comparar límites numéricos con una columna entera
+- **WHEN** se aplica un límite numérico decimal a una cantidad entera o un límite supera el máximo que almacena la columna
+- **THEN** la consulta SHALL aplicar la comparación inclusiva sin convertir el parámetro a un entero incompatible con el límite.
+
 ### Requirement: Exportaciones CSV con alcance explícito
 El sistema MUST distinguir la exportación de la página actual, todos los resultados que cumplen los filtros y filas seleccionadas. Las modalidades completas MUST usar exactamente el mismo tenant, permisos y conjunto de filtros que el listado, sin limitarse inadvertidamente a filas de la página cargada.
 

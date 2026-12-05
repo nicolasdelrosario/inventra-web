@@ -5,16 +5,14 @@ import {
   desc,
   eq,
   getTableColumns,
-  gte,
   ilike,
   inArray,
-  lte,
   or,
   sql,
 } from "drizzle-orm";
 
 import { ConflictError, ServiceError } from "@/core/errors";
-import { filterColumns, parseNumericFilter } from "@/lib/filter-columns";
+import { filterColumns, filterNumericRange } from "@/lib/filter-columns";
 import { filterDateColumn } from "@/lib/filter-date-column";
 import { filterReferenceIds } from "@/lib/reference-filters";
 import {
@@ -133,39 +131,9 @@ export abstract class ProductVariantsService {
             ? eq(productVariants.isActive, input.isActive === "true")
             : undefined,
 
-          input.costPriceCents.length > 0
-            ? and(
-                input.costPriceCents[0]
-                  ? gte(
-                      productVariants.costPriceCents,
-                      parseNumericFilter(input.costPriceCents[0], true)
-                    )
-                  : undefined,
-                input.costPriceCents[1]
-                  ? lte(
-                      productVariants.costPriceCents,
-                      parseNumericFilter(input.costPriceCents[1], true)
-                    )
-                  : undefined
-              )
-            : undefined,
+          filterNumericRange(productVariants.costPriceCents, input.costPriceCents, true),
 
-          input.salePriceCents.length > 0
-            ? and(
-                input.salePriceCents[0]
-                  ? gte(
-                      productVariants.salePriceCents,
-                      parseNumericFilter(input.salePriceCents[0], true)
-                    )
-                  : undefined,
-                input.salePriceCents[1]
-                  ? lte(
-                      productVariants.salePriceCents,
-                      parseNumericFilter(input.salePriceCents[1], true)
-                    )
-                  : undefined
-              )
-            : undefined,
+          filterNumericRange(productVariants.salePriceCents, input.salePriceCents, true),
 
           input.optionValueIds.length > 0
             ? inArray(

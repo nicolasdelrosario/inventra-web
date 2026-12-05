@@ -6,7 +6,7 @@ import * as React from "react";
 
 import { DataTableDateFilter } from "@/components/data-table/data-table-date-filter";
 import { DataTableFacetedFilter } from "@/components/data-table/data-table-faceted-filter";
-import { DataTableSliderFilter } from "@/components/data-table/data-table-slider-filter";
+import { DataTableRangePopover } from "@/components/data-table/data-table-range-popover";
 import { DataTableViewOptions } from "@/components/data-table/data-table-view-options";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -162,7 +162,7 @@ function DataTableToolbarFilter<TData>({
 
         case "range":
           return (
-            <DataTableSliderFilter
+            <DataTableRangePopover
               column={column}
               title={columnMeta.label ?? column.id}
             />

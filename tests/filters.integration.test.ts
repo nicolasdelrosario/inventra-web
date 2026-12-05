@@ -337,6 +337,28 @@ test(
         assert.deepEqual(result.data.map(({ id }) => id), [expected]);
         assert.equal(result.pageCount, 1);
       }
+      for (const [value, expectedId] of [
+        [["", "0"], basicPosition.id],
+        [["0.5", ""], advancedPosition.id],
+        [["", "0.5"], basicPosition.id],
+        [["2147483648", ""], undefined],
+        [["1", "0"], undefined],
+      ] as const) {
+        for (const input of [
+          { quantity: value.join(",") },
+          {
+            filterFlag: "advancedFilters",
+            filters: JSON.stringify([{
+              id: "quantity", value, variant: "range", operator: "isBetween", filterId: "quantity",
+            }]),
+          },
+        ]) {
+          const search = stockSearchParamsCache.parse({ ...input, perPage: "1" });
+          const result = await StocksService.getAll(search, a.id);
+          assert.deepEqual(result.data.map(({ id }) => id), expectedId ? [expectedId] : []);
+          assert.equal(result.pageCount, expectedId ? 1 : 0);
+        }
+      }
       const scopedInput = { ...stockInput, stockId: advancedPosition.id };
       const scopedResult = await StocksService.getAll(scopedInput, a.id);
       assert.deepEqual(scopedResult.data.map(({ id }) => id), [advancedPosition.id]);
