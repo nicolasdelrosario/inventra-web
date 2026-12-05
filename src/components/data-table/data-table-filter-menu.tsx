@@ -243,7 +243,11 @@ export function DataTableFilterMenu<TData>({
           className="w-full max-w-(--radix-popover-content-available-width) p-0"
           {...props}
         >
-          <Command loop className="[&_[cmdk-input-wrapper]_svg]:hidden">
+          <Command
+            loop
+            label={selectedColumn ? (selectedColumn.columnDef.meta?.label ?? selectedColumn.id) : "Buscar campos"}
+            className="[&_[cmdk-input-wrapper]_svg]:hidden"
+          >
             <CommandInput
               ref={inputRef}
               placeholder={
@@ -275,6 +279,7 @@ export function DataTableFilterMenu<TData>({
                       <CommandItem
                         key={column.id}
                         value={column.id}
+                        keywords={[column.columnDef.meta?.label ?? column.id]}
                         onSelect={() => {
                           setSelectedColumn(column);
                           setInputValue("");
@@ -385,7 +390,7 @@ function DataTableFilterItem<TData>({
             </Button>
           </PopoverTrigger>
           <PopoverContent align="start" className="w-48 p-0">
-            <Command loop>
+            <Command label="Buscar campos" loop>
               <CommandInput placeholder="Buscar campos..." />
               <CommandList>
                 <CommandEmpty>Campos no encontrados.</CommandEmpty>
@@ -394,6 +399,7 @@ function DataTableFilterItem<TData>({
                     <CommandItem
                       key={column.id}
                       value={column.id}
+                      keywords={[column.columnDef.meta?.label ?? column.id]}
                       onSelect={() => {
                         onFilterUpdate(filter.filterId, {
                           id: column.id as Extract<keyof TData, string>,

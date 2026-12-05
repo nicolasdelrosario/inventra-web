@@ -416,7 +416,7 @@ function DataTableFilterItem<TData>({
             align="start"
             className="w-40 p-0"
           >
-            <Command>
+            <Command label="Buscar campos">
               <CommandInput placeholder="Buscar campos..." />
               <CommandList>
                 <CommandEmpty>No se encontraron campos.</CommandEmpty>
@@ -425,6 +425,7 @@ function DataTableFilterItem<TData>({
                     <CommandItem
                       key={column.id}
                       value={column.id}
+                      keywords={[column.columnDef.meta?.label ?? column.id]}
                       onSelect={(value) => {
                         onFilterUpdate(filter.filterId, {
                           id: value as Extract<keyof TData, string>,
@@ -439,7 +440,7 @@ function DataTableFilterItem<TData>({
                       }}
                     >
                       <span className="truncate">
-                        {column.columnDef.meta?.label}
+                        {column.columnDef.meta?.label ?? column.id}
                       </span>
                       <Check
                         className={cn(

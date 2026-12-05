@@ -338,7 +338,7 @@ function DataTableSortItem({
             id={fieldListboxId}
             className="w-(--radix-popover-trigger-width) p-0"
           >
-            <Command>
+            <Command label="Buscar campos">
               <CommandInput placeholder="Buscar campos..." />
               <CommandList>
                 <CommandEmpty>Campos no encontrados.</CommandEmpty>
@@ -347,6 +347,7 @@ function DataTableSortItem({
                     <CommandItem
                       key={column.id}
                       value={column.id}
+                      keywords={[column.label]}
                       onSelect={(value) => onSortUpdate(sort.id, { id: value })}
                     >
                       <span className="truncate">{column.label}</span>

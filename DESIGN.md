@@ -204,6 +204,8 @@ En filtros avanzados, una condición ocupa una fila cuando hay espacio. En un pa
 
 Los rangos numéricos muestran «Desde» y «Hasta» e incluyen ambos extremos en la búsqueda. Un campo vacío deja abierto ese extremo. El filtro básico de importes muestra la unidad en el panel y en la vista previa.
 
+Los buscadores de campos encuentran las etiquetas visibles en filtros avanzados y en el panel de orden.
+
 En Control de stock, Lotes y Kardex, el filtro de producto muestra nombre y SKU y permite buscar por ambos. Los filtros de almacén en estos listados y en Movimientos incluyen los almacenes inactivos para consultar el historial.
 
 ### Selección de filas
