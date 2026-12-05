@@ -809,6 +809,34 @@ test("movement lot allocation is FEFO/FIFO, atomic on shortage, transferable and
       assert.deepEqual(await balances(), beforeHistorical);
     });
 
+    await context.test("lot creation reads current tracking and preserves existing metadata", async () => {
+      const [trackingProduct] = await db.insert(schema.products).values({
+        companyId: company.id, name: "Tracking revision", sku: `${marker}-tracking-revision`, hasLots: true,
+      }).returning();
+      assert.ok(trackingProduct);
+      const [trackingVariant] = await db.insert(schema.productVariants).values({
+        companyId: company.id, productId: trackingProduct.id, name: "Tracking variant", sku: `${marker}-tracking-variant`,
+      }).returning();
+      assert.ok(trackingVariant);
+      const draft = {
+        productId: trackingProduct.id, variantId: trackingVariant.id, warehouseId: origin.id,
+        lotNumber: "tracking-existing", manufactureDate: null, expirationDate: null,
+      };
+      const existing = await LotsService.create(draft, company.id);
+      await ProductsService.update(trackingProduct.id, {
+        ...trackingProduct, hasLots: false, tagIds: [],
+      }, company.id, user.id);
+      const before = await snapshot();
+      await assert.rejects(
+        LotsService.create({ ...draft, lotNumber: "tracking-rejected" }, company.id),
+        (error: unknown) => error instanceof ConflictError && /no tiene seguimiento por lotes/.test(error.message)
+      );
+      const lotRows = await db.select().from(schema.lots).where(eq(schema.lots.productId, trackingProduct.id));
+      assert.deepEqual(lotRows, [existing]);
+      assert.equal((await db.select().from(schema.stock).where(eq(schema.stock.productId, trackingProduct.id))).length, 0);
+      assert.deepEqual(await snapshot(), before);
+    });
+
     await context.test("lot writes accept the same calendar day and reject earlier dates", async () => {
       const dates = {
         lotNumber: "same-day",

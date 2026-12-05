@@ -55,6 +55,18 @@ async (page) => {
   const position = positions.find(({ id }) => id === stockId);
   const untrackedPosition = positions.find(({ productName }) => productName === "Botella reutilizable");
   assert(position && untrackedPosition, "Faltan las posiciones de la demo.");
+  const untrackedResponse = await page.request.post(api + "lots", {
+    data: {
+      productId: untrackedPosition.productId,
+      variantId: untrackedPosition.variantId,
+      warehouseId: untrackedPosition.warehouseId,
+      lotNumber: `DEMO-SIN-SEGUIMIENTO-${Date.now()}`,
+      manufactureDate: null,
+      expirationDate: null,
+    },
+  });
+  assert(untrackedResponse.status() === 409 && /no tiene seguimiento por lotes/.test((await untrackedResponse.json()).message),
+    "El alta aceptó un producto sin seguimiento o perdió el motivo del rechazo.");
   const { productId, variantId, warehouseId } = position;
   const balance = `stocks/balance?${new URLSearchParams({ productId, variantId, warehouseId })}`;
   const previous = await read(balance);
@@ -72,7 +84,9 @@ async (page) => {
   await page.getByRole("button", { name: "Crear lote", exact: true }).press("Enter");
   const create = page.getByRole("dialog", { name: "Crear lote", exact: true });
   await create.getByText("Café Andino 500 g · Bolsa 500 g (DEMO-CAF-500-A) · Almacén Central", { exact: true }).waitFor();
-  assert(await create.getByRole("combobox").count() === 0, "El alta vuelve a pedir la posición.");
+  assert(await create.getByRole("combobox").count() === 0 &&
+    await create.getByRole("button", { name: /^(Producto|Variante)$/ }).count() === 0,
+    "El alta vuelve a pedir la posición.");
   assert(await create.evaluate((element) => element.scrollWidth <= element.clientWidth), "La hoja desborda en móvil.");
   const lotNumber = `DEMO-LOTE-POS-${Date.now()}`;
   await create.getByRole("textbox", { name: "Número de lote", exact: true }).fill(lotNumber);
@@ -117,7 +131,32 @@ async (page) => {
   await page.waitForURL(url => url.pathname === lotsPath && !url.search);
   await other.first().waitFor();
   await page.getByRole("button", { name: "Nuevo lote", exact: true }).press("Enter");
-  await create.getByRole("combobox", { name: "Producto", exact: true }).waitFor();
-  await page.keyboard.press("Escape");
-  return "Alta en la posición, saldos, Kardex, exportación y regreso al listado general verificados";
+  await create.getByRole("button", { name: "Producto", exact: true }).press("Enter");
+  const productSearch = page.getByRole("combobox", { name: "Buscar producto", exact: true });
+  await productSearch.fill("Botella reutilizable");
+  await page.getByText("No se encontraron coincidencias.", { exact: true }).waitFor();
+  const productOptions = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === "/api/v1/products/options" &&
+      url.searchParams.get("hasLots") === "true" && url.searchParams.get("q") === "Café Andino";
+  });
+  await productSearch.fill("Café Andino");
+  assert((await productOptions).ok(), "La búsqueda filtrada no respondió");
+  await page.getByRole("option", { name: /Café Andino 500 g/ }).press("Enter");
+  await create.getByRole("button", { name: "Variante", exact: true }).press("Enter");
+  await page.getByRole("option", { name: /Bolsa 500 g/ }).press("Enter");
+  await create.getByRole("combobox", { name: "Almacén", exact: true }).press("Enter");
+  await page.getByRole("option", { name: "Almacén Central", exact: true }).press("Enter");
+  await create.getByRole("textbox", { name: "Número de lote", exact: true }).fill(lotNumber + "-GENERAL");
+  const generalCreation = page.waitForResponse(response => response.url() === api + "lots" &&
+    response.request().method() === "POST");
+  await create.getByRole("button", { name: "Crear", exact: true }).press("Enter");
+  const generalResponse = await generalCreation;
+  assert(generalResponse.status() === 201, "No se creó el lote desde la búsqueda general");
+  const generalLot = await generalResponse.json();
+  assert(generalLot.productId === productId && generalLot.variantId === variantId &&
+    generalLot.warehouseId === warehouseId && generalLot.currentQuantity === 0,
+    "El alta general perdió la posición o asignó un saldo");
+  await create.waitFor({ state: "hidden" });
+  return "Alta general y en posición fija, saldos, Kardex y exportación verificados";
 }

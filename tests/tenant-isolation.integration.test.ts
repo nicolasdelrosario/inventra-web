@@ -1260,6 +1260,11 @@ test(
         name: `Lot product ${marker}`, sku: `lot-${marker}`, companyId: companyA.id, hasLots: true,
       }).returning();
       assert.ok(lotProduct);
+      const lotOptions = await ProductsService.getOptions(companyA.id, { hasLots: "true" });
+      assert.ok(lotOptions.some(({ id }) => id === lotProduct.id));
+      assert.ok(lotOptions.every(({ hasLots }) => hasLots));
+      assert.deepEqual(await ProductsService.getOptions(companyA.id, { hasLots: "true", q: productA.sku }), []);
+      assert.deepEqual(await ProductsService.getOptions(companyB.id, { hasLots: "true", q: lotProduct.sku }), []);
       const [lotVariant] = await db.insert(schema.productVariants).values({
         name: `Lot variant ${marker}`, sku: `lot-variant-${marker}`, companyId: companyA.id, productId: lotProduct.id,
       }).returning();
@@ -1545,7 +1550,7 @@ test(
 
       await assert.rejects(LotsService.delete(metadataLot.id, companyA.id), /saldo o historial/);
       const spareLot = await LotsService.create(createLotSchema.parse({
-        productId: productA.id, variantId: variantA.id, warehouseId: warehouseA.id,
+        productId: lotProduct.id, variantId: lotVariant.id, warehouseId: warehouseA.id,
         lotNumber: `libre-${marker}`, manufactureDate: null, expirationDate: null,
       }), companyA.id);
       await assert.rejects(LotsService.deleteMany([spareLot.id, metadataLot.id], companyA.id), /saldo o historial/);

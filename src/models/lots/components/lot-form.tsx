@@ -20,13 +20,15 @@ import {
 } from "@/components/ui/select";
 import type { CreateLotForm, UpdateLotForm } from "@/models/lots/forms";
 import { useProductVariantsOptions } from "@/models/product-variants/queries";
-import { useProducts } from "@/models/products/queries";
+import { CatalogPicker } from "@/models/products/components/catalog-picker";
+import { useProductOptions } from "@/models/products/queries";
 import { WarehouseOptionsFeedback } from "@/models/warehouses/components/warehouse-options-feedback";
 import { useWarehouses } from "@/models/warehouses/queries";
 
 type CreateProps = {
   form: CreateLotForm;
   fixedPosition?: boolean;
+  onProductChange: () => void;
   children: React.ReactNode;
 };
 
@@ -36,15 +38,18 @@ type UpdateProps = {
   children: React.ReactNode;
 };
 
-export function CreateLotFormComponent({ form, children, fixedPosition = false }: CreateProps) {
+export function CreateLotFormComponent({ form, children, fixedPosition = false, onProductChange }: CreateProps) {
   const formId = React.useId();
-  const { data: products } = useProducts({ enabled: !fixedPosition });
   const warehouseQuery = useWarehouses({ enabled: !fixedPosition });
   const { data: warehouses } = warehouseQuery;
 
-  const productId = useStore(form.store, (s) => s.values.productId);
+  const { productId, variantId } = useStore(form.store, (s) => s.values);
+  const { data: selectedProduct } = useProductOptions({
+    variables: { id: productId },
+    enabled: !fixedPosition && Boolean(productId),
+  });
 
-  const { data: variants } = useProductVariantsOptions({
+  const variantQuery = useProductVariantsOptions({
     variables: { id: productId },
     enabled: !fixedPosition && Boolean(productId),
   });
@@ -68,29 +73,18 @@ export function CreateLotFormComponent({ form, children, fixedPosition = false }
                 return (
                   <Field data-invalid={hasError}>
                     <FieldLabel htmlFor={id}>Producto</FieldLabel>
-                    <Select
-                      value={field.state.value ?? ""}
-                      onValueChange={(v) => {
-                        field.handleChange(v);
+                    <CatalogPicker
+                      id={id}
+                      label="Producto"
+                      selected={selectedProduct?.[0]}
+                      requireLots
+                      errorId={hasError ? `${id}-error` : undefined}
+                      onSelect={(value) => {
+                        field.handleChange(value);
                         form.setFieldValue("variantId", "");
+                        onProductChange();
                       }}
-                    >
-                      <SelectTrigger
-                        id={id}
-                        aria-invalid={hasError}
-                        aria-describedby={hasError ? `${id}-error` : undefined}
-                        onBlur={field.handleBlur}
-                      >
-                        <SelectValue placeholder="Seleccionar producto" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {products?.map((p) => (
-                          <SelectItem key={p.id} value={p.id}>
-                            {p.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    />
                     <FieldError id={`${id}-error`} errors={field.state.meta.errors} />
                   </Field>
                 );
@@ -104,27 +98,16 @@ export function CreateLotFormComponent({ form, children, fixedPosition = false }
                 return (
                   <Field data-invalid={hasError}>
                     <FieldLabel htmlFor={id}>Variante</FieldLabel>
-                    <Select
-                      value={field.state.value ?? ""}
-                      onValueChange={field.handleChange}
+                    <CatalogPicker
+                      id={id}
+                      label="Variante"
+                      selected={variantQuery.data?.find(({ id }) => id === variantId)}
+                      variants={variantQuery.data ?? undefined}
+                      variantQuery={variantQuery}
                       disabled={!productId}
-                    >
-                      <SelectTrigger
-                        id={id}
-                        aria-invalid={hasError}
-                        aria-describedby={hasError ? `${id}-error` : undefined}
-                        onBlur={field.handleBlur}
-                      >
-                        <SelectValue placeholder="Seleccionar variante" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {variants?.map((v) => (
-                          <SelectItem key={v.id} value={v.id}>
-                            {v.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                      errorId={hasError ? `${id}-error` : undefined}
+                      onSelect={(value) => field.handleChange(value)}
+                    />
                     <FieldError id={`${id}-error`} errors={field.state.meta.errors} />
                   </Field>
                 );

@@ -248,7 +248,7 @@ export abstract class LotsService {
     const [lot] = await db.transaction(async (tx) => {
       // Bloquear el producto antes de insertar evita un interbloqueo con una transferencia.
       const [product] = await tx
-        .select({ id: products.id })
+        .select({ id: products.id, hasLots: products.hasLots })
         .from(products)
         .where(
           and(
@@ -281,6 +281,8 @@ export abstract class LotsService {
         .limit(1);
       if (!product || !variant || !warehouse)
         throw new ServiceError("Referencia no encontrada");
+      if (!product.hasLots)
+        throw new ConflictError("El producto no tiene seguimiento por lotes. Selecciona un producto con seguimiento por lotes.");
 
       return tx
         .insert(lots)

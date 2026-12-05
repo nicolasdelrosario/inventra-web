@@ -16,19 +16,6 @@ import {
   UpdateProductSchema,
 } from "@/models/products/schemas";
 
-export const useProducts = createQuery({
-  queryKey: ["products"],
-  fetcher: async () => {
-    const res = await api.v1.products.get();
-
-    if (res.error) {
-      throw new Error(getApiErrorMessage(res.error, "Error al obtener productos"));
-    }
-
-    return res.data;
-  },
-});
-
 export const useProductOptions = createQuery({
   queryKey: ["products", "options"],
   fetcher: async (query: ProductOptionsQuery, { signal }) => {

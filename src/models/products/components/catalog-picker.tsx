@@ -38,6 +38,7 @@ type PickerProps = {
   selected?: CatalogOption;
   placeholder?: string;
   warehouseId?: string;
+  requireLots?: boolean;
   includeInactive?: "true";
   matchVariantSku?: boolean;
   selectedVariantId?: string;
@@ -54,6 +55,7 @@ export function CatalogPicker({
   selected,
   placeholder,
   warehouseId,
+  requireLots,
   includeInactive,
   matchVariantSku,
   selectedVariantId,
@@ -106,6 +108,7 @@ export function CatalogPicker({
           label={label}
           selected={selected}
           warehouseId={warehouseId}
+          requireLots={requireLots}
           includeInactive={includeInactive}
           matchVariantSku={matchVariantSku}
           selectedVariantId={selectedVariantId}
@@ -131,6 +134,7 @@ function CatalogSearch({
   label,
   selected,
   warehouseId,
+  requireLots,
   includeInactive,
   matchVariantSku,
   selectedVariantId,
@@ -142,6 +146,7 @@ function CatalogSearch({
   | "label"
   | "selected"
   | "warehouseId"
+  | "requireLots"
   | "includeInactive"
   | "matchVariantSku"
   | "selectedVariantId"
@@ -159,17 +164,18 @@ function CatalogSearch({
     variables: {
       q: query,
       warehouseId,
+      hasLots: requireLots ? "true" : undefined,
       includeInactive,
       matchVariantSku: matchVariantSku ? "true" : undefined,
     },
     enabled: searchProducts,
-    ...(warehouseId ? { staleTime: 0 } : {}),
+    ...(warehouseId || requireLots ? { staleTime: 0 } : {}),
     ...(matchVariantSku ? { retry: false } : {}),
   });
   const awaitingQuery = searchProducts
     ? term.trim() !== query ||
       products.isPending ||
-      Boolean((warehouseId || products.isError) && products.isFetching)
+      Boolean((warehouseId || requireLots || products.isError) && products.isFetching)
     : variantQuery?.isPending;
   const queryFailed =
     !awaitingQuery &&

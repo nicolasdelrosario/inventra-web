@@ -36,6 +36,7 @@ const stockRangeError = {
 
 export const productOptionsQuerySchema = z.object({
   id: z.uuid().optional(),
+  hasLots: z.literal("true").optional(),
   warehouseId: z.uuid().optional(),
   includeInactive: z.literal("true").optional(),
   matchVariantSku: z.literal("true").optional(),

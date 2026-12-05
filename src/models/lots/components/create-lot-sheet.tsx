@@ -93,7 +93,7 @@ export function CreateLotSheet({ position, disabled }: Props) {
             El saldo se incorpora al registrar una entrada.
           </SheetDescription>
         </SheetHeader>
-        <CreateLotFormComponent form={form} fixedPosition={Boolean(position)}>
+        <CreateLotFormComponent form={form} fixedPosition={Boolean(position)} onProductChange={resetMutation}>
           <FieldError>{error?.message}</FieldError>
           <SheetFooter className="gap-2 pt-2 sm:space-x-0">
             <SheetClose asChild>

@@ -77,7 +77,7 @@ export abstract class ProductsService {
 
   static async getOptions(
     companyId: string,
-    { id, q, warehouseId, includeInactive, matchVariantSku }: ProductOptionsQuery,
+    { id, q, warehouseId, includeInactive, matchVariantSku, hasLots }: ProductOptionsQuery,
     queryDb: Pick<typeof db, "select"> = db
   ) {
     const search = id ? "" : (q ?? "").trim().replace(/[\\%_]/g, "\\$&");
@@ -124,6 +124,7 @@ export abstract class ProductsService {
       .from(products)
       .where(and(
         eq(products.companyId, companyId),
+        hasLots ? eq(products.hasLots, true) : undefined,
         id ? eq(products.id, id) : warehouseId ? variantMatches() : includeInactive ? undefined : eq(products.isActive, true),
         search ? or(
           ilike(products.name, pattern), ilike(products.sku, pattern), variantMatches(pattern)
