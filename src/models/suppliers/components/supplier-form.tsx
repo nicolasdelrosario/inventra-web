@@ -17,35 +17,45 @@ import type { SupplierForm } from "@/models/suppliers/forms";
 type Props = {
   form: SupplierForm;
   children: React.ReactNode;
+  attachments?: React.ReactNode;
 };
 
-export function SupplierForm({ form, children }: Props) {
+export function SupplierForm({ form, children, attachments }: Props) {
+  const formId = React.useId();
+
   return (
     <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        form.handleSubmit();
+      noValidate
+      onSubmit={async (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        const element = event.currentTarget;
+        await form.handleSubmit();
+        element.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
       }}
-      className="flex flex-col gap-4 overflow-y-auto px-4"
+      className="flex min-h-0 flex-1 flex-col"
     >
-      <FieldGroup>
+      <FieldGroup className="min-h-0 flex-1 overflow-y-auto px-4 pt-1 pb-4">
         <form.Field name="name">
           {(field) => {
             const hasError = field.state.meta.errors.length > 0;
+            const id = `${formId}-${field.name}`;
 
             return (
               <Field data-invalid={hasError}>
-                <FieldLabel htmlFor={field.name}>Nombre</FieldLabel>
+                <FieldLabel htmlFor={id}>Nombre</FieldLabel>
 
                 <Input
-                  id={field.name}
+                  id={id}
+                  required
+                  aria-invalid={hasError || undefined}
+                  aria-describedby={hasError ? `${id}-error` : undefined}
                   value={field.state.value}
                   onChange={(e) => field.handleChange(e.target.value)}
                   onBlur={field.handleBlur}
                 />
 
-                {hasError && <FieldError errors={field.state.meta.errors} />}
+                {hasError && <FieldError id={`${id}-error`} errors={field.state.meta.errors} />}
               </Field>
             );
           }}
@@ -53,16 +63,14 @@ export function SupplierForm({ form, children }: Props) {
 
         <form.Field name="contact">
           {(field) => (
-            <Field data-invalid={!field.state.meta.isValid}>
-              <FieldLabel htmlFor={field.name}>Contacto</FieldLabel>
+            <Field>
+              <FieldLabel htmlFor={`${formId}-${field.name}`}>Contacto</FieldLabel>
 
               <Input
-                id={field.name}
-                aria-invalid={!field.state.meta.isValid}
+                id={`${formId}-${field.name}`}
                 value={field.state.value ?? ""}
                 onChange={(e) => field.handleChange(e.target.value || null)}
               />
-              <FieldError errors={field.state.meta.errors} />
             </Field>
           )}
         </form.Field>
@@ -70,67 +78,81 @@ export function SupplierForm({ form, children }: Props) {
         <form.Field name="ruc">
           {(field) => {
             const hasError = field.state.meta.errors.length > 0;
+            const id = `${formId}-${field.name}`;
 
             return (
               <Field data-invalid={hasError}>
-                <FieldLabel htmlFor={field.name}>RUC</FieldLabel>
+                <FieldLabel htmlFor={id}>RUC</FieldLabel>
 
                 <Input
-                  id={field.name}
+                  id={id}
                   inputMode="numeric"
-                  aria-invalid={hasError}
+                  aria-invalid={hasError || undefined}
+                  aria-describedby={hasError ? `${id}-error` : undefined}
                   value={field.state.value ?? ""}
                   onChange={(e) => field.handleChange(e.target.value || null)}
                   onBlur={field.handleBlur}
                 />
 
-                {hasError && <FieldError errors={field.state.meta.errors} />}
+                {hasError && <FieldError id={`${id}-error`} errors={field.state.meta.errors} />}
               </Field>
             );
           }}
         </form.Field>
 
         <form.Field name="email">
-          {(field) => (
-            <Field data-invalid={!field.state.meta.isValid}>
-              <FieldLabel htmlFor={field.name}>Correo electrónico</FieldLabel>
+          {(field) => {
+            const hasError = field.state.meta.errors.length > 0;
+            const id = `${formId}-${field.name}`;
 
-              <Input
-                id={field.name}
-                inputMode="email"
-                aria-invalid={!field.state.meta.isValid}
-                value={field.state.value ?? ""}
-                onChange={(e) => field.handleChange(e.target.value || null)}
-              />
-              <FieldError errors={field.state.meta.errors} />
-            </Field>
-          )}
+            return (
+              <Field data-invalid={hasError}>
+                <FieldLabel htmlFor={id}>Correo electrónico</FieldLabel>
+                <Input
+                  id={id}
+                  type="email"
+                  aria-invalid={hasError || undefined}
+                  aria-describedby={hasError ? `${id}-error` : undefined}
+                  value={field.state.value ?? ""}
+                  onChange={(e) => field.handleChange(e.target.value || null)}
+                  onBlur={field.handleBlur}
+                />
+                {hasError && <FieldError id={`${id}-error`} errors={field.state.meta.errors} />}
+              </Field>
+            );
+          }}
         </form.Field>
 
         <form.Field name="phone">
-          {(field) => (
-            <Field data-invalid={!field.state.meta.isValid}>
-              <FieldLabel htmlFor={field.name}>Teléfono</FieldLabel>
+          {(field) => {
+            const hasError = field.state.meta.errors.length > 0;
+            const id = `${formId}-${field.name}`;
 
-              <Input
-                id={field.name}
-                type="tel"
-                aria-invalid={!field.state.meta.isValid}
-                value={field.state.value ?? ""}
-                onChange={(e) => field.handleChange(e.target.value || null)}
-              />
-              <FieldError errors={field.state.meta.errors} />
-            </Field>
-          )}
+            return (
+              <Field data-invalid={hasError}>
+                <FieldLabel htmlFor={id}>Teléfono</FieldLabel>
+                <Input
+                  id={id}
+                  type="tel"
+                  aria-invalid={hasError || undefined}
+                  aria-describedby={hasError ? `${id}-error` : undefined}
+                  value={field.state.value ?? ""}
+                  onChange={(e) => field.handleChange(e.target.value || null)}
+                  onBlur={field.handleBlur}
+                />
+                {hasError && <FieldError id={`${id}-error`} errors={field.state.meta.errors} />}
+              </Field>
+            );
+          }}
         </form.Field>
 
         <form.Field name="address">
           {(field) => (
             <Field>
-              <FieldLabel htmlFor={field.name}>Dirección</FieldLabel>
+              <FieldLabel htmlFor={`${formId}-${field.name}`}>Dirección</FieldLabel>
 
               <Input
-                id={field.name}
+                id={`${formId}-${field.name}`}
                 value={field.state.value ?? ""}
                 onChange={(e) => field.handleChange(e.target.value)}
               />
@@ -141,10 +163,10 @@ export function SupplierForm({ form, children }: Props) {
         <form.Field name="notes">
           {(field) => (
             <Field>
-              <FieldLabel htmlFor={field.name}>Notas</FieldLabel>
+              <FieldLabel htmlFor={`${formId}-${field.name}`}>Notas</FieldLabel>
 
               <Textarea
-                id={field.name}
+                id={`${formId}-${field.name}`}
                 value={field.state.value ?? ""}
                 onChange={(e) => field.handleChange(e.target.value)}
                 placeholder="Observaciones del proveedor..."
@@ -158,21 +180,22 @@ export function SupplierForm({ form, children }: Props) {
           {(field) => (
             <Field className="flex flex-row items-center justify-between rounded-lg border p-3">
               <div>
-                <FieldLabel htmlFor={field.name}>Proveedor activo</FieldLabel>
-                <FieldDescription id="supplier-status-help">
+                <FieldLabel htmlFor={`${formId}-${field.name}`}>Proveedor activo</FieldLabel>
+                <FieldDescription id={`${formId}-status-help`}>
                   Solo los proveedores activos pueden usarse en borradores y envíos de órdenes.
                 </FieldDescription>
               </div>
 
               <Switch
-                id={field.name}
-                aria-describedby="supplier-status-help"
+                id={`${formId}-${field.name}`}
+                aria-describedby={`${formId}-status-help`}
                 checked={field.state.value}
                 onCheckedChange={field.handleChange}
               />
             </Field>
           )}
         </form.Field>
+        {attachments}
       </FieldGroup>
 
       {children}

@@ -37,103 +37,43 @@ export const suppliersSearchParamsCache = createSearchParamsCache({
   joinOperator: parseAsStringEnum(["and", "or"]).withDefault("and"),
 });
 
+function normalizeOptionalText(value: string | null | undefined) {
+  return typeof value === "string" ? value.trim() || null : value;
+}
+
+const optionalText = z.preprocess(normalizeOptionalText, z.string().nullable().optional());
+
 export const createSupplierSchema = z.object({
-  name: z.string().min(1, { error: "Nombre es requerido" }).trim().meta({
+  name: z.string().trim().min(1, { error: "Ingresa el nombre del proveedor." }).meta({
     description: "Nombre del proveedor",
   }),
 
-  contact: z
-    .string()
-    .min(1, { error: "Contacto es requerido" })
-    .trim()
-    .nullable()
-    .optional()
-    .meta({
-      description: "Persona de contacto",
-    }),
+  contact: optionalText.meta({ description: "Persona de contacto" }),
 
-  email: z.email({ error: "Email inválido" }).nullable().optional().meta({
-    description: "Correo electrónico",
-  }),
+  email: z.preprocess(
+    normalizeOptionalText,
+    z.email({ error: "Ingresa un correo electrónico válido." }).nullable().optional()
+  ).meta({ description: "Correo electrónico" }),
 
-  phone: z
-    .string()
-    .regex(/^\d+$/, { error: "Teléfono inválido" })
-    .nullable()
-    .optional()
-    .meta({
-      description: "Teléfono",
-    }),
+  phone: z.preprocess(
+    normalizeOptionalText,
+    z.string().regex(/^\d+$/, { error: "Ingresa solo dígitos en el teléfono." }).nullable().optional()
+  ).meta({ description: "Teléfono" }),
 
-  ruc: z
-    .string()
-    .length(11, { error: "RUC inválido" })
-    .regex(/^\d+$/, { error: "RUC inválido" })
-    .nullable()
-    .optional()
-    .meta({ description: "RUC de la empresa" }),
+  ruc: z.preprocess(
+    normalizeOptionalText,
+    z.string().regex(/^\d{11}$/, { error: "El RUC debe tener 11 dígitos." }).nullable().optional()
+  ).meta({ description: "RUC de la empresa" }),
 
-  address: z.string().nullable().optional().meta({
-    description: "Dirección",
-  }),
-
-  notes: z.string().nullable().optional().meta({
-    description: "Notas",
-  }),
+  address: optionalText.meta({ description: "Dirección" }),
+  notes: optionalText.meta({ description: "Notas" }),
 
   isActive: z.boolean().meta({
     description: "Estado del proveedor",
   }),
 });
 
-export const updateSupplierSchema = z.object({
-  name: z.string().min(1, { error: "Nombre es requerido" }).trim().meta({
-    description: "Nombre del proveedor",
-  }),
-
-  contact: z
-    .string()
-    .min(1, { error: "Contacto es requerido" })
-    .trim()
-    .nullable()
-    .optional()
-    .meta({
-      description: "Persona de contacto",
-    }),
-
-  email: z.email({ error: "Email inválido" }).nullable().optional().meta({
-    description: "Correo electrónico",
-  }),
-
-  phone: z
-    .string()
-    .regex(/^\d+$/, { error: "Teléfono inválido" })
-    .nullable()
-    .optional()
-    .meta({
-      description: "Teléfono",
-    }),
-
-  ruc: z
-    .string()
-    .length(11, { error: "RUC inválido" })
-    .regex(/^\d+$/, { error: "RUC inválido" })
-    .nullable()
-    .optional()
-    .meta({ description: "RUC de la empresa" }),
-
-  address: z.string().nullable().optional().meta({
-    description: "Dirección",
-  }),
-
-  notes: z.string().nullable().optional().meta({
-    description: "Notas",
-  }),
-
-  isActive: z.boolean().meta({
-    description: "Estado del proveedor",
-  }),
-});
+export const updateSupplierSchema = createSupplierSchema;
 
 export type GetSuppliersSchema = Awaited<
   ReturnType<typeof suppliersSearchParamsCache.parse>

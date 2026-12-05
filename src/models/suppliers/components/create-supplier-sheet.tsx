@@ -50,7 +50,7 @@ export function CreateSupplierSheet() {
         },
 
         onError: (err) => toast.error(err.message),
-      });
+      }).catch(() => undefined);
     },
   });
 
@@ -63,7 +63,7 @@ export function CreateSupplierSheet() {
         </Button>
       </SheetTrigger>
 
-      <SheetContent className="flex flex-col gap-6 sm:max-w-md">
+      <SheetContent className="gap-2 data-[side=right]:w-full data-[side=right]:sm:max-w-md">
         <SheetHeader>
           <SheetTitle>Crear proveedor</SheetTitle>
           <SheetDescription>
@@ -72,9 +72,9 @@ export function CreateSupplierSheet() {
         </SheetHeader>
 
         <SupplierForm form={form}>
-          <SheetFooter>
+          <SheetFooter className="shrink-0 flex-row justify-end border-t">
             <SheetClose asChild>
-              <Button variant="outline">Cancelar</Button>
+              <Button type="button" variant="outline">Cancelar</Button>
             </SheetClose>
 
             <Button type="submit" disabled={isPending}>
