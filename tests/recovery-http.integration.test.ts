@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-const databaseUrl = process.env.TEST_DATABASE_URL;
+const databaseUrl = process.env.TEST_RECOVERY_HTTP_DATABASE_URL ?? process.env.TEST_DATABASE_URL;
 const enabled = process.env.RECOVERY_HTTP_ALLOW_DISPOSABLE_DB === "1";
 
 test(
@@ -14,7 +14,7 @@ test(
   {
     skip:
       !enabled || !databaseUrl
-        ? "Set the explicit disposable recovery HTTP test database guards"
+        ? "Set TEST_RECOVERY_HTTP_DATABASE_URL and RECOVERY_HTTP_ALLOW_DISPOSABLE_DB for the recovery HTTP test"
         : false,
     timeout: 600_000,
   },
@@ -22,7 +22,7 @@ test(
     const target = new URL(databaseUrl!);
     assert.ok(
       ["127.0.0.1", "localhost", "::1"].includes(target.hostname),
-      "TEST_DATABASE_URL must use loopback"
+      "The recovery HTTP integration database must use loopback"
     );
     assert.match(
       target.pathname,

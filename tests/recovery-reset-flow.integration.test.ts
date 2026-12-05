@@ -210,13 +210,14 @@ test(
         return cookie.split(";", 1)[0]!;
       };
       const onboardingCookie = await login(emailExpired);
-      for (const path of ["/seleccionar-empresa", "/crear-empresa"]) {
-        const response = await fetch(`${baseUrl}${path}`, {
-          headers: { cookie: onboardingCookie },
-          redirect: "manual",
-        });
-        assert.equal(response.status, 200, `${path} stays available without a company`);
-      }
+      const onboardingOptions = { headers: { cookie: onboardingCookie }, redirect: "manual" } as const;
+      const companySelection = await fetch(`${baseUrl}/seleccionar-empresa`, onboardingOptions);
+      assert.equal(companySelection.status, 307, "an account without memberships is sent to company creation");
+      const onboardingTarget = companySelection.headers.get("location");
+      assert.ok(onboardingTarget);
+      assert.equal(new URL(onboardingTarget, baseUrl).pathname, "/crear-empresa");
+      const companyCreation = await fetch(`${baseUrl}/crear-empresa`, onboardingOptions);
+      assert.equal(companyCreation.status, 200, "company creation is available without a membership");
       const sessionCookie = await login(emailOne);
       const dashboardBeforeReset = await fetch(`${baseUrl}/dashboard`, {
         headers: { cookie: sessionCookie },

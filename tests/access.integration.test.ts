@@ -6,25 +6,25 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-const databaseUrl = process.env.TEST_DATABASE_URL;
+const databaseUrl = process.env.TEST_ACCESS_DATABASE_URL ?? process.env.TEST_DATABASE_URL;
 
 test(
   "access, memberships and reset integration",
   {
     skip: !databaseUrl
-      ? "Set TEST_DATABASE_URL to run disposable PostgreSQL integration tests"
+      ? "Set TEST_ACCESS_DATABASE_URL to a disposable loopback PostgreSQL database named access_test"
       : false,
   },
   async () => {
     const target = new URL(databaseUrl!);
     assert.ok(
       ["127.0.0.1", "localhost", "::1"].includes(target.hostname),
-      "TEST_DATABASE_URL must use loopback"
+      "The access integration database must use loopback"
     );
     assert.equal(
       target.pathname,
       "/access_test",
-      "TEST_DATABASE_URL must target database access_test"
+      "The access integration database must be named access_test"
     );
     assert.equal(
       process.env.INTEGRATION_ALLOW_SCHEMA_RESET,
