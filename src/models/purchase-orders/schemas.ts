@@ -60,6 +60,7 @@ export const purchaseOrderRevisionSchema = z.object({
 export const updatePurchaseOrderSchema = createPurchaseOrderSchema.extend(
   purchaseOrderRevisionSchema.shape
 );
+export const purchaseReceiptRequestHeader = "x-inventra-purchase-receipt-request";
 export const receivePurchaseOrderSchema = z.object({
   idempotencyKey: z.string().trim().min(1).max(200),
   items: z.array(purchaseOrderReceiptItemSchema).min(1),

@@ -19,7 +19,11 @@ async (page) => {
     requests.push(route.request().postDataJSON());
     if (requests.length === 1) return route.abort("failed");
     if (requests.length === 2) {
-      return route.fulfill({ status: 409, json: { message: "Cantidad recibida excede la cantidad pendiente" } });
+      return route.fulfill({
+        status: 409,
+        headers: { "x-inventra-purchase-receipt-request": orderId + ":" + requests.at(-1).idempotencyKey },
+        json: { message: "Cantidad recibida excede la cantidad pendiente" },
+      });
     }
     return route.fulfill({
       status: 200,

@@ -11,6 +11,7 @@ import {
   createPurchaseOrderRequestSchema,
   purchaseOrderCreateKeyHeader,
   purchaseOrderRevisionSchema,
+  purchaseReceiptRequestHeader,
   purchaseVariantOptionsQuerySchema,
   receivePurchaseOrderSchema,
   updatePurchaseOrderSchema,
@@ -137,11 +138,14 @@ export const purchaseOrdersController = new Elysia({
   )
   .post(
     "/:id/receive",
-    async ({ session, params, body, status }) => {
+    async ({ session, params, body, status, set }) => {
       if (!session?.companyId || !session.userId)
         return status(StatusCodes.UNAUTHORIZED, {
           message: ReasonPhrases.UNAUTHORIZED,
         });
+      if (idParamsSchema.shape.id.safeParse(body.idempotencyKey).success) {
+        set.headers[purchaseReceiptRequestHeader] = `${params.id}:${body.idempotencyKey}`;
+      }
       return status(
         StatusCodes.OK,
         await PurchaseOrdersService.receive(

@@ -10,6 +10,7 @@ import { PurchaseOrderCreationUnconfirmedError, PurchaseOrderDraftConflictError 
 import {
   purchaseOrderCreateKeyHeader,
   purchaseOrderCreateKeyReused,
+  purchaseReceiptRequestHeader,
   type ReceivePurchaseOrderSchema,
   type RetryablePurchaseOrder,
   type UpdatePurchaseOrderSchema,
@@ -143,13 +144,15 @@ export function useReceivePurchaseOrder() {
         const workspaceChanged =
           response.response.headers.get(WORKSPACE_HEADER) === WORKSPACE_CHANGED ||
           (typeof detail === "object" && detail !== null && "code" in detail && detail.code === WORKSPACE_CHANGED);
-        if (!workspaceChanged && message && [400, 409, 422].includes(response.status)) {
-          throw new PurchaseReceiptValidationError(
-            message,
-            response.status === 409
-          );
+        if (workspaceChanged) throw new Error(message || receiptUnconfirmedMessage);
+
+        if (
+          message && (response.status === 400 || response.status === 409) &&
+          response.response.headers.get(purchaseReceiptRequestHeader) === `${id}:${data.idempotencyKey}`
+        ) {
+          throw new PurchaseReceiptValidationError(message);
         }
-        throw new Error(message || receiptUnconfirmedMessage);
+        throw new Error(receiptUnconfirmedMessage);
       }
       const confirmation = receiptResultSchema.safeParse(response.data).data;
       if (
@@ -166,8 +169,4 @@ export function useReceivePurchaseOrder() {
   );
 }
 
-export class PurchaseReceiptValidationError extends Error {
-  constructor(message: string, readonly isConflict: boolean) {
-    super(message);
-  }
-}
+export class PurchaseReceiptValidationError extends Error {}

@@ -13,8 +13,9 @@ async (page) => {
   const requests = [];
   await page.route(api, (route) => {
     requests.push(route.request().postDataJSON());
+    const headers = { "x-inventra-purchase-receipt-request": orderId + ":" + requests.at(-1).idempotencyKey };
     if (requests.length === 1) {
-      return route.fulfill({ status: 400, json: { message: "Revisa la cantidad de la partida." } });
+      return route.fulfill({ status: 400, headers, json: { message: "Revisa la cantidad de la partida." } });
     }
     if (requests.length === 2 || requests.length === 6) return route.abort("failed");
     if (requests.length === 3) {
@@ -28,7 +29,7 @@ async (page) => {
       return route.fulfill({ status: 422, json: { message: "Solicitud no validada." } });
     }
     if (requests.length === 5) {
-      return route.fulfill({ status: 409, json: { message: "Cantidad recibida excede la cantidad pendiente" } });
+      return route.fulfill({ status: 400, headers, json: { message: "Revisa las partidas de la recepción." } });
     }
     if (requests.length === 7) return route.fulfill({ status: 200, json: { replayed: true } });
     return route.fulfill({
@@ -48,11 +49,13 @@ async (page) => {
   try {
     const quantity = page.getByRole("spinbutton", { name: "Cantidad recibida", exact: true }).first();
     const submit = page.getByRole("button", { name: "Registrar recepción", exact: true });
+    const editableSubmit = submit.and(page.locator('button:not([disabled]):not([aria-disabled="true"])'));
     const retry = page.getByRole("button", { name: "Reintentar recepción", exact: true });
     const unconfirmed = page.getByRole("alert").filter({ hasText: "No se pudo confirmar la recepción" });
     await quantity.fill("2");
     await submit.press("Enter");
     await page.getByRole("alert").filter({ hasText: "Revisa la cantidad de la partida." }).waitFor();
+    await editableSubmit.waitFor();
     if (await quantity.isDisabled() || await quantity.inputValue() !== "2") {
       throw new Error("La validación bloqueó o descartó los datos de la partida");
     }
@@ -64,9 +67,10 @@ async (page) => {
     await page.getByRole("alert").filter({ hasText: "La sesión cambió." }).waitFor();
     await page.reload();
     await retry.press("Enter");
-    await page.getByRole("alert").filter({ hasText: "Solicitud no validada." }).waitFor();
+    await unconfirmed.waitFor();
     await retry.press("Enter");
-    await page.getByRole("alert").filter({ hasText: "Cantidad recibida excede la cantidad pendiente" }).waitFor({ timeout: 5000 });
+    await page.getByRole("alert").filter({ hasText: "Revisa las partidas de la recepción." }).waitFor({ timeout: 5000 });
+    await editableSubmit.waitFor();
     if (await quantity.isDisabled() || await quantity.inputValue() !== "2") {
       throw new Error("El conflicto no restauró los datos editables de la recepción");
     }

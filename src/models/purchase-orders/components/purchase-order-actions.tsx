@@ -290,21 +290,19 @@ export function PurchaseOrderActions({
         return;
       }
       setReceiptError(error.message);
-      if (!pendingReceipt || error.isConflict) storePendingReceipt(null);
-      if (error.isConflict) {
-        if (pendingReceipt) {
-          const restoredDraft: Record<string, ReceiptAllocation[]> = {};
-          for (const [index, item] of pendingReceipt.items.entries()) {
-            (restoredDraft[item.purchaseOrderItemId] ??= []).push({
-              id: `${item.purchaseOrderItemId}-${index}`,
-              quantity: String(item.quantity),
-              lotId: item.lotId ?? "",
-            });
-          }
-          setReceiptDraft(restoredDraft);
+      storePendingReceipt(null);
+      if (pendingReceipt) {
+        const restoredDraft: Record<string, ReceiptAllocation[]> = {};
+        for (const [index, item] of pendingReceipt.items.entries()) {
+          (restoredDraft[item.purchaseOrderItemId] ??= []).push({
+            id: `${item.purchaseOrderItemId}-${index}`,
+            quantity: String(item.quantity),
+            lotId: item.lotId ?? "",
+          });
         }
-        startRefresh(() => router.refresh());
+        setReceiptDraft(restoredDraft);
       }
+      startRefresh(() => router.refresh());
     } finally {
       submittingReceipt.current = false;
       setIsPending(false);
@@ -491,10 +489,10 @@ export function PurchaseOrderActions({
           <FieldError ref={receiptErrorRef} tabIndex={-1} className="scroll-my-20 text-sm wrap-anywhere">{receiptError}</FieldError>
           <Button
             type="submit"
-            className="sm:justify-self-start"
+            className="aria-disabled:opacity-50 sm:justify-self-start"
+            aria-disabled={isPending || undefined}
             disabled={
               storedReceipt === undefined ||
-              isPending ||
               isRefreshing ||
               (!pendingReceipt && !canSubmitNewReceipt)
             }

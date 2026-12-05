@@ -220,6 +220,8 @@ Las hojas de alta y edición etiquetan el nombre, la abreviación y el estado, y
 
 Al recuperar una recepción, el formulario muestra el saldo actualizado junto a la cantidad que se había ingresado. Si una partida ya está completa o se quedó sin lotes, la cantidad sigue visible y el aviso junto al campo indica cómo continuar. El envío se habilita al resolver las cantidades incompatibles.
 
+Si queda pendiente confirmar la recepción, el detalle mantiene visibles las partidas, los lotes y las cantidades. «Reintentar recepción» conserva el foco durante el envío. Un rechazo confirmado devuelve los valores a la edición y la confirmación muestra el enlace al movimiento si la persona puede consultarlo.
+
 ### Traslados de stock
 
 La hoja muestra el saldo consultado junto a la cantidad. Tras un rechazo confirmado conserva el borrador y señala el máximo actualizado. Si queda pendiente confirmar el resultado, presenta el mismo traslado para reintentar. Al cerrar, el foco vuelve a la acción de origen.
