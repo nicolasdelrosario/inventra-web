@@ -25,6 +25,7 @@ import { useProductOptions } from "@/models/products/queries";
 import type { AdjustStockForm } from "@/models/stocks/forms";
 import { useStockBalance } from "@/models/stocks/queries";
 import { adjustStockSchema } from "@/models/stocks/schemas";
+import { WarehouseOptionsFeedback } from "@/models/warehouses/components/warehouse-options-feedback";
 import { useWarehouses } from "@/models/warehouses/queries";
 
 type Props = {
@@ -42,7 +43,8 @@ export function AdjustStockForm({
   onResetError,
   children,
 }: Props) {
-  const { data: warehouses } = useWarehouses();
+  const warehouseQuery = useWarehouses();
+  const { data: warehouses } = warehouseQuery;
 
   const values = useStore(form.store, (s) => s.values);
   const { productId, variantId, warehouseId, quantity, reservedQuantity, expectedBalance } =
@@ -207,6 +209,7 @@ export function AdjustStockForm({
                   Almacén
                 </FieldLabel>
                 <Select
+                  disabled={!warehouses?.length}
                   value={field.state.value}
                   onValueChange={(value) => {
                     field.handleChange(value);
@@ -227,6 +230,7 @@ export function AdjustStockForm({
                     ))}
                   </SelectContent>
                 </Select>
+                <WarehouseOptionsFeedback query={warehouseQuery} />
                 {hasError && <FieldError errors={field.state.meta.errors} />}
               </Field>
             );

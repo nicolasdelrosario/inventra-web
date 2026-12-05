@@ -24,6 +24,7 @@ import { CatalogPicker } from "@/models/products/components/catalog-picker";
 import { useProductOptions } from "@/models/products/queries";
 import type { TransferStockForm } from "@/models/stocks/forms";
 import { useStockBalance } from "@/models/stocks/queries";
+import { WarehouseOptionsFeedback } from "@/models/warehouses/components/warehouse-options-feedback";
 import { getWarehouseSelectionIssue, type WarehouseSelectionRejection } from "@/models/warehouses/movement-conflict";
 import { useWarehouses } from "@/models/warehouses/queries";
 
@@ -36,7 +37,8 @@ type Props = {
 };
 
 export function TransferStockForm({ form, isPending, warehouseRejection, onResetError, children }: Props) {
-  const { data: warehouses } = useWarehouses();
+  const warehouseQuery = useWarehouses();
+  const { data: warehouses } = warehouseQuery;
   const { productId, variantId, fromWarehouseId, toWarehouseId, quantity } = useStore(
     form.store,
     (s) => s.values
@@ -113,6 +115,7 @@ export function TransferStockForm({ form, isPending, warehouseRejection, onReset
                   Almacén origen
                 </FieldLabel>
                 <Select
+                  disabled={!warehouses?.length}
                   value={field.state.value}
                   onValueChange={(value) => {
                     field.handleChange(value);
@@ -143,6 +146,7 @@ export function TransferStockForm({ form, isPending, warehouseRejection, onReset
                     ))}
                   </SelectContent>
                 </Select>
+                <WarehouseOptionsFeedback query={warehouseQuery} />
                 <FieldError id={`${fieldId}-origin-error`} errors={field.state.meta.errors}>
                   {originIssue?.message}
                 </FieldError>
@@ -212,6 +216,7 @@ export function TransferStockForm({ form, isPending, warehouseRejection, onReset
                   Almacén destino
                 </FieldLabel>
                 <Select
+                  disabled={!warehouses?.length}
                   value={field.state.value}
                   onValueChange={(value) => {
                     field.handleChange(value);
@@ -245,7 +250,7 @@ export function TransferStockForm({ form, isPending, warehouseRejection, onReset
                 <FieldError id={`${fieldId}-destination-error`} errors={field.state.meta.errors}>
                   {destinationIssue?.message}
                 </FieldError>
-                {warehouses?.every((warehouse) => !warehouse.isActive) && (
+                {warehouses && warehouses.length > 0 && warehouses.every((warehouse) => !warehouse.isActive) && (
                   <FieldDescription>No hay almacenes activos para usar como destino.</FieldDescription>
                 )}
               </Field>

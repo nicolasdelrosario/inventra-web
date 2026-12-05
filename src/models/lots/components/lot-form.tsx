@@ -21,6 +21,7 @@ import {
 import type { CreateLotForm, UpdateLotForm } from "@/models/lots/forms";
 import { useProductVariantsOptions } from "@/models/product-variants/queries";
 import { useProducts } from "@/models/products/queries";
+import { WarehouseOptionsFeedback } from "@/models/warehouses/components/warehouse-options-feedback";
 import { useWarehouses } from "@/models/warehouses/queries";
 
 type CreateProps = {
@@ -38,7 +39,8 @@ type UpdateProps = {
 export function CreateLotFormComponent({ form, children, fixedPosition = false }: CreateProps) {
   const formId = React.useId();
   const { data: products } = useProducts({ enabled: !fixedPosition });
-  const { data: warehouses } = useWarehouses({ enabled: !fixedPosition });
+  const warehouseQuery = useWarehouses({ enabled: !fixedPosition });
+  const { data: warehouses } = warehouseQuery;
 
   const productId = useStore(form.store, (s) => s.values.productId);
 
@@ -137,6 +139,7 @@ export function CreateLotFormComponent({ form, children, fixedPosition = false }
                   <Field data-invalid={hasError}>
                     <FieldLabel htmlFor={id}>Almacén</FieldLabel>
                     <Select
+                      disabled={!warehouses?.length}
                       value={field.state.value ?? ""}
                       onValueChange={field.handleChange}
                     >
@@ -156,6 +159,7 @@ export function CreateLotFormComponent({ form, children, fixedPosition = false }
                         ))}
                       </SelectContent>
                     </Select>
+                    <WarehouseOptionsFeedback query={warehouseQuery} />
                     <FieldError id={`${id}-error`} errors={field.state.meta.errors} />
                   </Field>
                 );

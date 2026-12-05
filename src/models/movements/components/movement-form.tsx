@@ -46,6 +46,7 @@ import { useProductVariantsOptions } from "@/models/product-variants/queries";
 import { CatalogPicker } from "@/models/products/components/catalog-picker";
 import { useProductOptions } from "@/models/products/queries";
 import { useStockBalance } from "@/models/stocks/queries";
+import { WarehouseOptionsFeedback } from "@/models/warehouses/components/warehouse-options-feedback";
 import { getWarehouseSelectionIssue, type WarehouseSelectionRejection } from "@/models/warehouses/movement-conflict";
 import { useWarehouses } from "@/models/warehouses/queries";
 
@@ -437,7 +438,8 @@ export function MovementForm({ form, referenceError, warehouseRejection, catalog
     }
   }, [form, referenceError]);
 
-  const { data: warehouses } = useWarehouses();
+  const warehouseQuery = useWarehouses();
+  const { data: warehouses } = warehouseQuery;
 
   const type = useStore(form.store, (s) => s.values.type);
   const catalogIndex = useStore(form.store, ({ values }) => {
@@ -594,6 +596,8 @@ export function MovementForm({ form, referenceError, warehouseRejection, catalog
           }}
         </form.Field>
 
+        <WarehouseOptionsFeedback query={warehouseQuery} />
+
         {(type === MovementType.EXIT || type === MovementType.TRANSFER) && (
           <form.Field name="warehouseOriginId">
             {(field) => (
@@ -601,6 +605,7 @@ export function MovementForm({ form, referenceError, warehouseRejection, catalog
                 <FieldLabel htmlFor={field.name}>Almacén origen</FieldLabel>
 
                 <Select
+                  disabled={!warehouses?.length}
                   value={field.state.value ?? ""}
                   onValueChange={(value) => {
                     field.handleChange(value || null);
@@ -657,6 +662,7 @@ export function MovementForm({ form, referenceError, warehouseRejection, catalog
                 <FieldLabel htmlFor={field.name}>Almacén destino</FieldLabel>
 
                 <Select
+                  disabled={!warehouses?.length}
                   value={field.state.value ?? ""}
                   onValueChange={(value) => {
                     field.handleChange(value || null);
@@ -700,7 +706,7 @@ export function MovementForm({ form, referenceError, warehouseRejection, catalog
                 >
                   {destinationIssue?.message}
                 </FieldError>
-                {warehouses?.every((warehouse) => !warehouse.isActive) && (
+                {warehouses && warehouses.length > 0 && warehouses.every((warehouse) => !warehouse.isActive) && (
                   <FieldDescription>No hay almacenes activos para usar como destino.</FieldDescription>
                 )}
               </Field>
