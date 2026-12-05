@@ -256,6 +256,10 @@ En las tablas, el botón «Exportar» muestra «Preparando CSV…» mientras se 
 
 La ficha coloca el nombre y el tamaño a la izquierda y la acción de descarga a la derecha. El foco se conserva durante la descarga y el aviso de error aparece en la fila del archivo. Al recuperar el listado con el teclado, el foco pasa a «Adjuntos» y desde ahí se puede continuar hacia los archivos.
 
+### Invitaciones
+
+Usuarios muestra los enlaces «Miembros» e «Invitaciones» a quienes pueden invitar. Cada fila identifica el correo, el rol, el estado y la fecha correspondiente. El formulario conserva correo y rol si falla el envío y muestra el motivo junto a la acción de reintento.
+
 ### FAQ
 
 - Acordeón de filas separadas por bordes; cada pregunta es un botón de ancho completo con `aria-expanded` y panel asociado.

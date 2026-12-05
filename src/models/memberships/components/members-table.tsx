@@ -9,11 +9,11 @@ import { DataTableFilterList } from "@/components/data-table/data-table-filter-l
 import { DataTableFilterMenu } from "@/components/data-table/data-table-filter-menu";
 import { DataTableSortList } from "@/components/data-table/data-table-sort-list";
 import { DataTableToolbar } from "@/components/data-table/data-table-toolbar";
+import { TableExportActions } from "@/components/data-table/table-export-actions";
 import { useDataTable } from "@/hooks/use-data-table";
 import { DeleteMembersDialog } from "@/models/memberships/components/delete-members-dialog";
 import { MembersTableActionBar } from "@/models/memberships/components/members-table-action-bar";
 import { getMembersTableColumns } from "@/models/memberships/components/members-table-columns";
-import { MembersTableToolbarActions } from "@/models/memberships/components/members-table-toolbar-actions";
 import { UpdateMemberSheet } from "@/models/memberships/components/update-member-sheet";
 import { MembershipsService } from "@/models/memberships/mvc/service";
 import type { DataTableRowAction, QueryKeys } from "@/types/data-table";
@@ -63,7 +63,7 @@ export function MembersTable({ promises, queryKeys }: Props) {
       >
         {enableAdvancedFilter ? (
           <DataTableAdvancedToolbar table={table}>
-            <MembersTableToolbarActions table={table} />
+            <TableExportActions table={table} resource="members" filename="memberships" />
             <DataTableSortList table={table} align="start" />
 
             {filterFlag === "advancedFilters" ? (
@@ -85,7 +85,7 @@ export function MembersTable({ promises, queryKeys }: Props) {
           </DataTableAdvancedToolbar>
         ) : (
           <DataTableToolbar table={table}>
-            <MembersTableToolbarActions table={table} />
+            <TableExportActions table={table} resource="members" filename="memberships" />
             <DataTableSortList table={table} align="end" />
           </DataTableToolbar>
         )}

@@ -212,6 +212,31 @@ test("membership invitations enforce tenant, email, expiry, replay, and delivery
       "select revoked_at from membership_invitations where email='mail-failure@example.test'"
     )).rows;
     assert.ok(failedDelivery.revoked_at, "undelivered invitation is revoked");
+
+    rejectMail = false;
+    await InvitationsService.create(ids.companyA, admin, { email: "pending@example.test", role: UserRole.CLERK });
+    await client.query(
+      `insert into membership_invitations (company_id,email,role,token_hash,expires_at,created_at)
+       select $1,'historical-' || n || '@example.test','viewer',gen_random_uuid()::text,
+              now()-interval '1 day',now()-interval '2 days'
+       from generate_series(1,7) n`, [ids.companyA]
+    );
+    const firstPage = await InvitationsService.getPage(ids.companyA, 1);
+    const secondPage = await InvitationsService.getPage(ids.companyA, 2);
+    const listed = firstPage.invitations;
+    assert.equal(firstPage.hasNext, true);
+    assert.equal(secondPage.hasNext, false);
+    assert.equal(listed.length, 10);
+    assert.equal(secondPage.invitations.length, 3);
+    assert.equal(new Set([...listed, ...secondPage.invitations].map(({ id }) => id)).size, 13);
+    assert.deepEqual(secondPage.invitations.map(({ id }) => id),
+      (await InvitationsService.getPage(ids.companyA, 2)).invitations.map(({ id }) => id));
+    assert.deepEqual(listed.filter(({ email }) => email === "new@example.test").map(({ status }) => status), ["accepted", "revoked"]);
+    assert.equal(listed.find(({ email }) => email === "expired@example.test")?.status, "expired");
+    assert.equal(listed.find(({ email }) => email === "mail-failure@example.test")?.status, "revoked");
+    assert.equal(listed.find(({ email }) => email === "pending@example.test")?.status, "pending");
+    assert.deepEqual(Object.keys(listed[0]!).sort(), ["email", "id", "role", "status", "statusDate"]);
+    assert.deepEqual(await InvitationsService.getPage(ids.companyB, 1), { hasNext: false, invitations: [] });
   } finally {
     await dbClient?.$client.end();
     await client.end().catch(() => undefined);

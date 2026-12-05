@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 
 import bcrypt from "bcryptjs";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 
 import { ServiceError } from "@/core/errors";
 import type { Session } from "@/core/session";
@@ -23,6 +23,7 @@ import {
 } from "@/server/db/schema";
 
 const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const INVITATIONS_PAGE_SIZE = 10;
 const INVALID_INVITATION = "La invitación no es válida o venció.";
 
 function tokenHash(token: string) {
@@ -70,6 +71,34 @@ async function validateInviter(
 }
 
 export abstract class InvitationsService {
+  static async getPage(companyId: string, page: number) {
+    const rows = await db.select({
+      id: membershipInvitations.id,
+      email: membershipInvitations.email,
+      role: membershipInvitations.role,
+      expiresAt: membershipInvitations.expiresAt,
+      acceptedAt: membershipInvitations.acceptedAt,
+      revokedAt: membershipInvitations.revokedAt,
+    })
+      .from(membershipInvitations)
+      .where(eq(membershipInvitations.companyId, companyId))
+      .orderBy(desc(membershipInvitations.createdAt), desc(membershipInvitations.id))
+      .limit(INVITATIONS_PAGE_SIZE + 1)
+      .offset((page - 1) * INVITATIONS_PAGE_SIZE);
+    const now = new Date();
+    return {
+      hasNext: rows.length > INVITATIONS_PAGE_SIZE,
+      invitations: rows.slice(0, INVITATIONS_PAGE_SIZE).map(({ id, email, role, expiresAt, acceptedAt, revokedAt }) => ({
+        id,
+        email,
+        role,
+        status: acceptedAt ? "accepted" as const : revokedAt ? "revoked" as const :
+          expiresAt <= now ? "expired" as const : "pending" as const,
+        statusDate: acceptedAt ?? revokedAt ?? expiresAt,
+      })),
+    };
+  }
+
   static async create(
     companyId: string,
     actor: InvitationActor,
