@@ -33,11 +33,14 @@ type Props = {
 export function TagsSelector({ id, value, onChange, assignedTags = [] }: Props) {
   const { can } = useRBACContext();
   const canRead = can(Permission.READ_TAGS);
-  const { data, isPending, isError, refetch } = useTags({ enabled: canRead });
+  const { data, isPending, isError, isFetching, refetch } = useTags({ enabled: canRead });
   const activeTags = data ?? [];
   const tagsById = new Map([...assignedTags, ...activeTags].map((tag) => [tag.id, tag]));
   const selectedIds = new Set(value);
   const addButton = useRef<HTMLButtonElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
+  const loadingTags = isPending || (isError && isFetching);
+  const failed = isError && !isFetching;
 
   const toggle = (id: string) => {
     onChange(selectedIds.has(id) ? value.filter((current) => current !== id) : [...value, id]);
@@ -80,42 +83,56 @@ export function TagsSelector({ id, value, onChange, assignedTags = [] }: Props) 
             </Button>
           </PopoverTrigger>
           <PopoverContent className="w-64 max-w-[calc(100vw-2rem)] p-0" align="start">
-            {isError ? (
+            <Command label="Buscar etiqueta">
+              <CommandInput ref={searchInput} placeholder="Buscar etiqueta" />
+              {loadingTags && (
+                <p role="status" className="p-3 text-sm text-muted-foreground">Cargando etiquetas…</p>
+              )}
+              <CommandList>
+                {!loadingTags && !failed && (
+                  <>
+                    <CommandEmpty role="status">
+                      {activeTags.length ? "No hay coincidencias." : "No hay etiquetas activas."}
+                    </CommandEmpty>
+                    <CommandGroup>
+                      {activeTags.map((tag) => {
+                        const checked = selectedIds.has(tag.id);
+                        const color = colorOptions.find(({ value }) => value === tag.color);
+                        const name = tag.name.trim() || "Etiqueta sin nombre";
+                        return (
+                          <CommandItem
+                            key={tag.id}
+                            value={tag.id}
+                            keywords={[name]}
+                            aria-label={checked ? `${name}, seleccionada` : name}
+                            onSelect={() => toggle(tag.id)}
+                          >
+                            <Check aria-hidden="true" className={checked ? "opacity-100" : "opacity-0"} />
+                            <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${color?.class ?? "bg-tag-gray"}`} />
+                            <span className="wrap-anywhere">{name}</span>
+                          </CommandItem>
+                        );
+                      })}
+                    </CommandGroup>
+                  </>
+                )}
+              </CommandList>
+            </Command>
+            {failed && (
               <div className="grid gap-2 p-3 text-sm">
-                <p role="status">No se pudieron cargar las etiquetas.</p>
-                <Button type="button" size="sm" variant="outline" onClick={() => void refetch()}>
+                <p role="alert" className="text-destructive">No se pudieron cargar las etiquetas.</p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    searchInput.current?.focus();
+                    void refetch();
+                  }}
+                >
                   Reintentar
                 </Button>
               </div>
-            ) : (
-              <Command label="Buscar etiqueta">
-                <CommandInput placeholder="Buscar etiqueta" />
-                <CommandList>
-                  <CommandEmpty>
-                    {isPending ? "Cargando etiquetas…" : activeTags.length ? "No hay coincidencias." : "No hay etiquetas activas."}
-                  </CommandEmpty>
-                  <CommandGroup>
-                    {activeTags.map((tag) => {
-                      const checked = selectedIds.has(tag.id);
-                      const color = colorOptions.find(({ value }) => value === tag.color);
-                      const name = tag.name.trim() || "Etiqueta sin nombre";
-                      return (
-                        <CommandItem
-                          key={tag.id}
-                          value={tag.id}
-                          keywords={[name]}
-                          aria-label={checked ? `${name}, seleccionada` : name}
-                          onSelect={() => toggle(tag.id)}
-                        >
-                          <Check aria-hidden="true" className={checked ? "opacity-100" : "opacity-0"} />
-                          <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${color?.class ?? "bg-tag-gray"}`} />
-                          <span className="wrap-anywhere">{name}</span>
-                        </CommandItem>
-                      );
-                    })}
-                  </CommandGroup>
-                </CommandList>
-              </Command>
             )}
           </PopoverContent>
         </Popover>

@@ -247,7 +247,9 @@ export function getCategoriesTableColumns({
 
     {
       id: "actions",
-      cell: ({ row }) => {
+      cell: function CategoryActions({ row }) {
+        const openingEditor = React.useRef(false);
+
         return (
           <IfAllowed
             anyOf={[Permission.UPDATE_CATEGORY, Permission.DELETE_CATEGORY]}
@@ -264,15 +266,23 @@ export function getCategoriesTableColumns({
                 </Button>
               </DropdownMenuTrigger>
 
-              <DropdownMenuContent align="end">
+              <DropdownMenuContent
+                align="end"
+                onCloseAutoFocus={(event) => {
+                  if (!openingEditor.current) return;
+                  event.preventDefault();
+                  openingEditor.current = false;
+                }}
+              >
                 <IfAllowed permission={Permission.UPDATE_CATEGORY}>
                   <DropdownMenuItem
-                    onSelect={() =>
+                    onSelect={() => {
+                      openingEditor.current = true;
                       setRowAction({
                         row,
                         variant: "update",
-                      })
-                    }
+                      });
+                    }}
                   >
                     Editar
                   </DropdownMenuItem>
