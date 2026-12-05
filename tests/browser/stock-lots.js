@@ -8,6 +8,13 @@ async (page) => {
   const assert = (condition, message) => {
     if (!condition) throw new Error(message);
   };
+  const api = new URL("/api/v1/", base).href;
+  const read = async (path) => {
+    const response = await page.request.get(api + path);
+    assert(response.ok(), `No se pudo consultar ${path} (${response.status()})`);
+    return response.json();
+  };
+  assert((await read("auth/me")).isDemo, "La prueba requiere una demo local.");
   const stockPath = "/dashboard/almacenes/stock";
   const lotsPath = "/dashboard/almacenes/lotes";
   await page.setViewportSize({ width: 390, height: 844 });
@@ -28,14 +35,43 @@ async (page) => {
   const stockId = scopedUrl.searchParams.get("stockId");
   await page.getByText("Café Andino 500 g · Bolsa 500 g · Almacén Central", { exact: true }).waitFor();
 
+  const positions = await read("stocks");
+  const position = positions.find(({ id }) => id === stockId);
+  const untrackedPosition = positions.find(({ productName }) => productName === "Botella reutilizable");
+  assert(position && untrackedPosition, "Faltan las posiciones de la demo.");
+  const { productId, variantId, warehouseId } = position;
+  const balance = `stocks/balance?${new URLSearchParams({ productId, variantId, warehouseId })}`;
+  const previous = await read(balance);
+
   const lots = page.getByRole("table", { name: "Lotes", exact: true });
   const central = lots.getByRole("cell", { name: "Almacén Central", exact: true });
   const other = lots.getByRole("cell", { name: "Tienda Miraflores", exact: true });
-  await central.waitFor();
+  await central.first().waitFor();
   assert(await other.count() === 0, "Se incluyeron lotes de otro almacén");
-  await page.getByText("Filtros por comandos", { exact: true }).click();
+  await page.getByRole("radio", { name: "Filtros por comandos", exact: true }).click();
   await page.waitForURL(url => url.searchParams.get("filterFlag") === "commandFilters");
   assert(new URL(page.url()).searchParams.get("stockId") === stockId, "Cambiar de modo elimina el alcance");
+
+  await page.setViewportSize({ width: 320, height: 780 });
+  await page.getByRole("button", { name: "Crear lote", exact: true }).press("Enter");
+  const create = page.getByRole("dialog", { name: "Crear lote", exact: true });
+  await create.getByText("Café Andino 500 g · Bolsa 500 g (DEMO-CAF-500-A) · Almacén Central", { exact: true }).waitFor();
+  assert(await create.getByRole("combobox").count() === 0, "El alta vuelve a pedir la posición.");
+  assert(await create.evaluate((element) => element.scrollWidth <= element.clientWidth), "La hoja desborda en móvil.");
+  const lotNumber = `DEMO-LOTE-POS-${Date.now()}`;
+  await create.getByRole("textbox", { name: "Número de lote", exact: true }).fill(lotNumber);
+  const creating = page.waitForResponse((response) => response.url() === api + "lots" && response.request().method() === "POST");
+  await create.getByRole("button", { name: "Crear", exact: true }).press("Enter");
+  const created = await creating;
+  assert(created.status() === 201, "No se creó el lote desde la posición.");
+  const lot = await created.json();
+  assert(lot.productId === productId && lot.variantId === variantId && lot.warehouseId === warehouseId,
+    "El lote se creó fuera de la posición.");
+  assert(lot.initialQuantity === 0 && lot.currentQuantity === 0, "El alta atribuyó saldo al lote.");
+  await create.waitFor({ state: "hidden" });
+  await lots.getByText(lotNumber, { exact: true }).waitFor();
+  assert(new URL(page.url()).searchParams.get("stockId") === stockId, "El alta perdió el alcance de la lista.");
+  assert(JSON.stringify(await read(balance)) === JSON.stringify(previous), "El alta cambió el saldo de la posición.");
 
   await page.getByRole("button", { name: "Exportar", exact: true }).click();
   const pending = page.waitForEvent("download");
@@ -44,16 +80,28 @@ async (page) => {
   const content = [];
   for await (const chunk of await file.createReadStream()) content.push(String(chunk));
   const csv = content.join("");
-  assert(file.suggestedFilename() === "lots-resultados.csv" && csv.includes("DEMO-CAF-LOTE-01") &&
+  assert(file.suggestedFilename() === "lots-resultados.csv" && csv.includes("DEMO-CAF-LOTE-01") && csv.includes(lotNumber) &&
     csv.includes("Almacén Central") && !csv.includes("Tienda Miraflores"),
     "El CSV incluye lotes fuera de la posición");
 
   await page.getByRole("link", { name: "Ver posición de stock", exact: true }).click();
   await page.waitForURL(url => url.pathname === stockPath && url.searchParams.get("stockId") === stockId);
   await page.getByText("Vista filtrada por posición de stock", { exact: true }).waitFor();
-  await page.goto(scopedUrl.href);
+  await page.goto(new URL(`/dashboard/operaciones/kardex?lotId=${lot.id}`, base).href);
+  await page.getByRole("table", { name: "Kardex", exact: true }).waitFor();
+  await page.getByRole("main").getByText("Sin resultados.", { exact: true }).waitFor();
+  for (const scope of ["stockId=invalid", `stockId=${untrackedPosition.id}`, `lotId=${lot.id}`]) {
+    await page.goto(new URL(`${lotsPath}?${scope}`, base).href);
+    await lots.waitFor();
+    await page.getByRole("link", { name: "Ver todos los lotes", exact: true }).waitFor();
+    assert(await page.getByRole("button", { name: /^(Crear|Nuevo) lote$/ }).count() === 0,
+      "El alta sigue disponible en un alcance que no la admite.");
+  }
   await page.getByRole("link", { name: "Ver todos los lotes", exact: true }).click();
   await page.waitForURL(url => url.pathname === lotsPath && !url.search);
-  await other.waitFor();
-  return "Acceso a lotes, alcance de exportación y regreso al stock verificados";
+  await other.first().waitFor();
+  await page.getByRole("button", { name: "Nuevo lote", exact: true }).press("Enter");
+  await create.getByRole("combobox", { name: "Producto", exact: true }).waitFor();
+  await page.keyboard.press("Escape");
+  return "Alta en la posición, saldos, Kardex, exportación y regreso al listado general verificados";
 }

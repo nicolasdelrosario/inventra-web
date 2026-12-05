@@ -320,7 +320,9 @@ export abstract class StocksService {
         ...stockResponseColumns,
         productName: products.name,
         productSku: products.sku,
+        hasLots: products.hasLots,
         variantName: productVariants.name,
+        variantSku: productVariants.sku,
         warehouseName: warehouses.name,
       })
       .from(stock)

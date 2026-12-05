@@ -10,6 +10,7 @@ import { DataTableFilterMenu } from "@/components/data-table/data-table-filter-m
 import { DataTableSortList } from "@/components/data-table/data-table-sort-list";
 import { DataTableToolbar } from "@/components/data-table/data-table-toolbar";
 import { useDataTable } from "@/hooks/use-data-table";
+import type { LotPosition } from "@/models/lots/components/create-lot-sheet";
 import { DeleteLotsDialog } from "@/models/lots/components/delete-lots-dialog";
 import { LotsTableActionBar } from "@/models/lots/components/lots-table-action-bar";
 import { getLotsTableColumns } from "@/models/lots/components/lots-table-columns";
@@ -28,6 +29,7 @@ type Lot = Lots["data"][number];
 type Props = {
   promises: Promise<[Lots, Products, Warehouses]>;
   canCreate: boolean;
+  createPosition?: LotPosition;
   canReadKardex: boolean;
   canUpdate: boolean;
   canDelete: boolean;
@@ -37,6 +39,7 @@ type Props = {
 export function LotsTable({
   promises,
   canCreate,
+  createPosition,
   canReadKardex,
   canUpdate,
   canDelete,
@@ -90,6 +93,7 @@ export function LotsTable({
             <LotsTableToolbarActions
               table={table}
               canCreate={canCreate}
+              createPosition={createPosition}
             />
             <DataTableSortList table={table} align="start" />
             {filterFlag === "advancedFilters" ? (
@@ -114,6 +118,7 @@ export function LotsTable({
             <LotsTableToolbarActions
               table={table}
               canCreate={canCreate}
+              createPosition={createPosition}
             />
             <DataTableSortList table={table} align="end" />
           </DataTableToolbar>

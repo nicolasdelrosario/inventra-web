@@ -12,6 +12,7 @@ import { getValidFilters } from "@/lib/data-table";
 import { Permission } from "@/lib/rbac/permissions";
 import { hasPermission } from "@/lib/rbac/roles";
 import { idParamsSchema } from "@/lib/schemas";
+import type { LotPosition } from "@/models/lots/components/create-lot-sheet";
 import { LotsTable } from "@/models/lots/components/lots-table";
 import { LotsService } from "@/models/lots/mvc/service";
 import { lotsSearchParamsCache } from "@/models/lots/schemas";
@@ -70,6 +71,19 @@ async function LotsTableToggle({ searchParams }: Props) {
   const positionLabel = stockPosition
     ? [stockPosition.productName, stockPosition.variantName, stockPosition.warehouseName].filter(Boolean).join(" · ")
     : null;
+  const createPosition: LotPosition | undefined = stockPosition?.hasLots &&
+    stockPosition.productName && stockPosition.variantName && stockPosition.variantSku && stockPosition.warehouseName
+    ? {
+        productId: stockPosition.productId,
+        variantId: stockPosition.variantId,
+        warehouseId: stockPosition.warehouseId,
+        productName: stockPosition.productName,
+        variantName: `${stockPosition.variantName} (${stockPosition.variantSku})`,
+        warehouseName: stockPosition.warehouseName,
+      }
+    : undefined;
+  const canCreate = hasPermission(session.role, Permission.CREATE_BATCH) &&
+    search.lotId === null && (search.stockId === null || Boolean(createPosition));
 
   return (
     <>
@@ -97,7 +111,8 @@ async function LotsTableToggle({ searchParams }: Props) {
       )}
       <LotsTable
         promises={promises}
-        canCreate={hasPermission(session.role, Permission.CREATE_BATCH)}
+        canCreate={canCreate}
+        createPosition={createPosition}
         canReadKardex={hasPermission(session.role, Permission.READ_KARDEX)}
         canUpdate={hasPermission(session.role, Permission.UPDATE_BATCH)}
         canDelete={hasPermission(session.role, Permission.DELETE_BATCH)}

@@ -1378,6 +1378,9 @@ test(
       assert.deepEqual(firstLot.data.map(({ variantLabel }) => variantLabel), [`${otherVariant.name} (${otherVariant.sku})`]);
       const secondLot = await LotsService.getAll({ ...variantSort, page: 2 }, companyA.id);
       assert.deepEqual(secondLot.data.map(({ variantLabel }) => variantLabel), [`${lotVariant.name} (${lotVariant.sku})`]);
+      const trackedStockDetail = await StocksService.getById(lotStock!.id, companyA.id);
+      assert.equal(trackedStockDetail.hasLots, true);
+      assert.equal(trackedStockDetail.variantSku, lotVariant.sku);
       for (const filterFlag of [undefined, "advancedFilters", "commandFilters"]) {
         const positionScope: GetLotsSchema = lotsSearchParamsCache.parse({
           stockId: lotStock!.id, lotNumber: metadataLot.lotNumber, perPage: "1", filterFlag,
@@ -1552,7 +1555,9 @@ test(
       const stockDetail = await StocksService.getById(crossStock.id, companyA.id);
       assert.equal("kardexSequence" in stockDetail, false);
       assert.equal(stockDetail.productName, null);
+      assert.equal(stockDetail.hasLots, null);
       assert.equal(stockDetail.variantName, null);
+      assert.equal(stockDetail.variantSku, null);
       assert.equal(stockDetail.warehouseName, null);
       await assert.rejects(StocksService.getById(stockB.id, companyA.id), /Stock no encontrado/);
       const productSuppliersQuery = await productSuppliersSearchParamsCache.parse({});
