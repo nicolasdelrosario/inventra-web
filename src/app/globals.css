@@ -182,3 +182,54 @@
     @apply font-sans;
   }
 }
+
+:root:has(.toaster [data-sonner-toast][data-front="true"]):has(
+    [data-state="open"]:is(
+      [data-slot="sheet-content"],
+      [data-slot="dialog-content"],
+      [data-slot="alert-dialog-content"],
+      [data-slot="drawer-content"],
+      [data-slot="sidebar"][data-mobile="true"]
+    )
+  ) {
+  --modal-notice-top: calc(0.75rem + env(safe-area-inset-top, 0px));
+  --modal-notice-space: calc(var(--modal-notice-top) + var(--modal-notice-height, 0px) + 0.75rem);
+
+  & .toaster[data-sonner-toaster] {
+    top: var(--modal-notice-top);
+    right: 0.75rem;
+    bottom: auto;
+    left: 0.75rem;
+    width: min(var(--width), calc(100% - 1.5rem));
+    height: var(--modal-notice-height, 0px);
+    margin-inline: auto;
+    transform: none;
+    clip-path: inset(-0.75rem);
+  }
+
+  & .toaster [data-sonner-toast] {
+    width: 100%;
+  }
+
+  & .toaster [data-sonner-toast][data-front="false"] {
+    visibility: hidden;
+  }
+
+  & :is([data-slot="sheet-content"], [data-slot="sidebar"][data-mobile="true"])[data-side] {
+    max-height: calc(100dvh - var(--modal-notice-space));
+  }
+
+  & :is([data-slot="sheet-content"], [data-slot="sidebar"][data-mobile="true"]):is([data-side="left"], [data-side="right"], [data-side="top"]) {
+    top: var(--modal-notice-space);
+  }
+
+  & :is([data-slot="dialog-content"], [data-slot="alert-dialog-content"]) {
+    top: calc(50dvh + var(--modal-notice-space) / 2);
+    max-height: calc(100dvh - var(--modal-notice-space) - 2rem);
+    overflow-y: auto;
+  }
+
+  & [data-slot="drawer-content"][data-vaul-drawer-direction="bottom"] {
+    max-height: min(80vh, calc(100dvh - var(--modal-notice-space)));
+  }
+}

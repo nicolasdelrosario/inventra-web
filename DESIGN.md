@@ -154,7 +154,7 @@ Los controles usan esquinas suavemente redondeadas derivadas del radio base de `
 
 ### Avisos transitorios
 
-En pantallas estrechas, los avisos aparecen debajo de la cabecera y dejan libre el pie de las hojas de confirmación. En escritorio aparecen en la esquina inferior derecha.
+Los avisos aparecen debajo de la cabecera en pantallas estrechas y en la esquina inferior derecha en escritorio. Cuando hay un panel modal abierto, el aviso más reciente ocupa una franja centrada encima del panel. La franja se ajusta al alto del aviso y se libera al terminar su presentación.
 
 ### Errores de página
 
