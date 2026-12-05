@@ -6,7 +6,9 @@ async (page) => {
     throw new Error("Abre una orden local con una partida de al menos tres unidades pendientes y dos lotes elegibles");
   }
 
-  const endpoint = `${order.origin}/api/v1/purchase-orders/${order.pathname.split("/").at(-1)}/receive`;
+  const orderId = order.pathname.split("/").at(-1);
+  const endpoint = `${order.origin}/api/v1/purchase-orders/${orderId}/receive`;
+  const movementId = "584ac6d9-b824-4aee-bd40-40fa05459fa3";
   const add = page.getByRole("button", { name: "Añadir otro lote", exact: true });
   const line = page.getByRole("group").filter({ has: add }).first();
   const quantities = line.getByRole("spinbutton", { name: /^Cantidad recibida/ });
@@ -19,7 +21,19 @@ async (page) => {
     if (requests.length === 2) {
       return route.fulfill({ status: 409, json: { message: "Cantidad recibida excede la cantidad pendiente" } });
     }
-    return route.fulfill({ status: 200, json: { replayed: false } });
+    return route.fulfill({
+      status: 200,
+      json: {
+        replayed: false,
+        movementId,
+        receipt: {
+          id: "ea808b67-3dcc-4648-8091-dd95fc529b71",
+          purchaseOrderId: orderId,
+          idempotencyKey: requests.at(-1).idempotencyKey,
+          movementId,
+        },
+      },
+    });
   });
 
   try {

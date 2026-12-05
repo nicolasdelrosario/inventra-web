@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   type FormEvent,
@@ -28,6 +29,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { PurchaseOrderStatus } from "@/core/constants";
+import { Routes } from "@/core/routes";
 import { PurchaseOrderDraftConflict } from "@/models/purchase-orders/components/purchase-order-draft-conflict";
 import {
   PurchaseOrderReceiptFields,
@@ -62,6 +64,7 @@ type Props = {
   canCancel: boolean;
   canReceive: boolean;
   canReadLots: boolean;
+  canReadMovements: boolean;
   warehouse: { id: string; name: string; isActive: boolean } | null;
   receiptStorageKey: string;
   items: Item[];
@@ -92,6 +95,7 @@ export function PurchaseOrderActions({
   canCancel,
   canReceive: hasReceivePermission,
   canReadLots,
+  canReadMovements,
   warehouse,
   receiptStorageKey,
   items,
@@ -108,7 +112,8 @@ export function PurchaseOrderActions({
     useState<PendingReceipt | null>();
   const [receiptError, setReceiptError] = useState<string | null>(null);
   const receiptErrorRef = useRef<HTMLDivElement>(null);
-  const [receiptConfirmed, setReceiptConfirmed] = useState(false);
+  const [confirmedMovementId, setConfirmedMovementId] = useState<string | null>(null);
+  const receiptStatusRef = useRef<HTMLParagraphElement>(null);
   const [isPending, setIsPending] = useState(false);
   const [isRefreshing, startRefresh] = useTransition();
   const [conflictedRevision, setConflictedRevision] = useState<string>();
@@ -142,6 +147,9 @@ export function PurchaseOrderActions({
   useEffect(() => {
     if (receiptError) receiptErrorRef.current?.scrollIntoView({ block: "nearest" });
   }, [receiptError, showReceiptForm]);
+  useEffect(() => {
+    if (confirmedMovementId) receiptStatusRef.current?.focus();
+  }, [confirmedMovementId]);
 
   const pendingItems = items
     .filter((item) => item.receivedQuantity < item.orderedQuantity)
@@ -261,18 +269,18 @@ export function PurchaseOrderActions({
     submittingReceipt.current = true;
     setIsPending(true);
     setReceiptError(null);
-    setReceiptConfirmed(false);
+    setConfirmedMovementId(null);
     storePendingReceipt(data);
     try {
       const { idempotencyKey, items } = data;
-      await receive.mutateAsync({ id, data: { idempotencyKey, items } });
+      const movementId = await receive.mutateAsync({ id, data: { idempotencyKey, items } });
       storePendingReceipt(null);
       setReceiptDraft({});
-      setReceiptConfirmed(true);
+      setConfirmedMovementId(movementId);
       router.refresh();
     } catch (error) {
       if (!(error instanceof PurchaseReceiptValidationError)) {
-        setReceiptError("No se pudo confirmar la recepción");
+        setReceiptError(error instanceof Error ? error.message : "No se pudo confirmar la recepción");
         return;
       }
       setReceiptError(error.message);
@@ -381,6 +389,25 @@ export function PurchaseOrderActions({
           La recepción requiere un almacén de destino asignado a la orden.
         </p>
       )}
+      {confirmedMovementId && (
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-t pt-4">
+          <p
+            ref={receiptStatusRef}
+            role="status"
+            tabIndex={-1}
+            className="scroll-my-20 text-sm font-medium"
+          >
+            Recepción confirmada.
+          </p>
+          {canReadMovements && (
+            <Button asChild variant="outline" size="sm">
+              <Link href={`${Routes.movements.path}/${confirmedMovementId}`} prefetch={false}>
+                Ver movimiento de la recepción
+              </Link>
+            </Button>
+          )}
+        </div>
+      )}
       {showReceiptForm && (
         <form
           method="post"
@@ -470,11 +497,6 @@ export function PurchaseOrderActions({
       )}
       {!showReceiptForm && hasReceivePermission && receiptError && (
         <FieldError ref={receiptErrorRef} className="scroll-my-20 text-sm wrap-anywhere">{receiptError}</FieldError>
-      )}
-      {receiptConfirmed && (
-        <p role="status" className="text-sm text-muted-foreground">
-          Recepción confirmada.
-        </p>
       )}
     </div>
   );

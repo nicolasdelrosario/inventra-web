@@ -51,6 +51,7 @@ export default async function PurchaseOrderDetailPage({
     hasPermission(session.role, Permission.DELETE_ORDER);
   const canReceive = hasPermission(session.role, Permission.RECEIVE_ORDER);
   const canReadLots = hasPermission(session.role, Permission.READ_BATCH);
+  const canReadMovements = hasPermission(session.role, Permission.READ_MOVEMENT);
   const canReadSupplier = hasPermission(session.role, Permission.READ_SUPPLIER);
   const receiptPage = parseAsTablePage.parseServerSide(
     (await searchParams).recepciones
@@ -66,7 +67,7 @@ export default async function PurchaseOrderDetailPage({
     order.status === PurchaseOrderStatus.PARTIAL || order.status === PurchaseOrderStatus.RECEIVED
       ? PurchaseOrdersService.getReceiptHistory(id, session.companyId, receiptPage, {
           includeLots: canReadLots,
-          includeMovements: hasPermission(session.role, Permission.READ_MOVEMENT),
+          includeMovements: canReadMovements,
         })
       : Promise.resolve(null),
   ]);
@@ -193,6 +194,7 @@ export default async function PurchaseOrderDetailPage({
           canCancel={canCancel}
           canReceive={canReceive}
           canReadLots={canReadLots}
+          canReadMovements={canReadMovements}
           warehouse={order.warehouseId && order.warehouseName
             ? { id: order.warehouseId, name: order.warehouseName, isActive: order.warehouseActive }
             : null}

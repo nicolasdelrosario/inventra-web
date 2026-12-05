@@ -64,8 +64,8 @@ El sistema SHALL acumular recepciones por partida sin permitir que la cantidad r
 - **THEN** el sistema SHALL devolver el resultado previamente registrado sin volver a incrementar cantidades ni inventario
 
 #### Scenario: Reutilizar clave con contenido distinto
-- **WHEN** se presenta una clave de idempotencia ya registrada con partidas o cantidades diferentes
-- **THEN** el sistema SHALL rechazar la solicitud sin modificar la recepción ni el inventario
+- **WHEN** se presenta una clave de idempotencia ya registrada con otra orden, partidas o cantidades diferentes
+- **THEN** el sistema SHALL devolver `409` con código `PURCHASE_RECEIPT_KEY_REUSED` sin modificar la recepción ni el inventario
 
 ### Requirement: Autorización de órdenes de compra
 El sistema SHALL autorizar las acciones en servidor con los permisos existentes: `READ_ORDER` para consultar, `CREATE_ORDER` para crear, `UPDATE_ORDER` para editar borradores, `APPROVE_ORDER` para enviar, `RECEIVE_ORDER` para recibir y `DELETE_ORDER` para cancelar borradores.
@@ -86,12 +86,16 @@ El formulario SHALL permitir corregir un rechazo de validación confirmado de la
 - **THEN** el formulario SHALL ofrecer la confirmación con las mismas partidas y clave de idempotencia, aunque la orden ya se haya completado, y SHALL reflejar el resultado sin duplicar el movimiento
 
 #### Scenario: Conflicto definitivo al reintentar
-- **WHEN** un reintento recibe `409` por saldo insuficiente o por cierre de la orden
+- **WHEN** un reintento recibe `409` por saldo insuficiente, cierre de la orden o reutilización de la clave con otros datos
 - **THEN** el formulario SHALL anunciar el motivo, actualizar el estado de la orden y permitir editar los datos recuperados si todavía quedan partidas elegibles. El siguiente envío SHALL usar una clave nueva.
 
 #### Scenario: Reintento sin un resultado definitivo
-- **WHEN** el servidor o la conexión no pueden confirmar el resultado de un reintento
+- **WHEN** el servidor o la conexión no pueden confirmar el resultado de un reintento, la sesión cambió o el cuerpo de éxito no identifica la orden, la clave y el movimiento esperados
 - **THEN** el formulario SHALL mantener las partidas y la clave para una confirmación posterior
+
+#### Scenario: Confirmación con el movimiento registrado
+- **WHEN** el servicio confirma una recepción inicial o un reintento con la orden, la clave y el movimiento correspondientes
+- **THEN** el formulario SHALL anunciar el resultado, retirar la solicitud pendiente y enlazar el movimiento exacto si la sesión cuenta con `READ_MOVEMENT`.
 
 ### Requirement: Referencia de movimientos de recepción
 El movimiento de cada recepción aceptada SHALL tener una referencia única que incluya el número de la orden y permita identificar la recepción de origen.

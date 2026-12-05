@@ -8,3 +8,12 @@ export class PurchaseOrderDraftConflictError extends ConflictError {
     super(PurchaseOrderDraftConflictError.description);
   }
 }
+
+export class PurchaseReceiptKeyConflictError extends ConflictError {
+  constructor() {
+    super(
+      "La clave de idempotencia ya fue usada con otro contenido",
+      "PURCHASE_RECEIPT_KEY_REUSED"
+    );
+  }
+}

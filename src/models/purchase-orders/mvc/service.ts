@@ -18,7 +18,7 @@ import {
   getReceiptQuantitiesByItem,
   sameReceiptItems,
 } from "@/models/purchase-order-items/receipt-utils";
-import { PurchaseOrderDraftConflictError } from "@/models/purchase-orders/errors";
+import { PurchaseOrderDraftConflictError, PurchaseReceiptKeyConflictError } from "@/models/purchase-orders/errors";
 import type {
   CreatePurchaseOrderSchema,
   PurchaseOrdersSearchParams,
@@ -39,6 +39,7 @@ import {
   suppliers,
   warehouses,
 } from "@/server/db/schema";
+import { getUniqueViolationConstraint } from "@/server/db/utils";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 const RECEIPT_HISTORY_PAGE_SIZE = 20;
@@ -449,12 +450,12 @@ export abstract class PurchaseOrdersService {
         this.receiveInTransaction(tx, id, data, companyId, userId)
       );
     } catch (error) {
-      if (!this.isReceiptKeyConflict(error)) throw error;
+      if (getUniqueViolationConstraint(error) !== "purchase_order_receipts_company_key_unique") {
+        throw error;
+      }
       const replay = await this.getReceiptReplay(db, id, data, companyId);
       if (replay) return replay;
-      throw new ServiceError(
-        "La clave de idempotencia ya fue usada con otro contenido"
-      );
+      throw new PurchaseReceiptKeyConflictError();
     }
   }
 
@@ -613,24 +614,8 @@ export abstract class PurchaseOrdersService {
         lines,
         data.items.map((item) => ({ ...item, lotId: item.lotId ?? null }))
       );
-    if (!same)
-      throw new ServiceError(
-        "La clave de idempotencia ya fue usada con otro contenido"
-      );
+    if (!same) throw new PurchaseReceiptKeyConflictError();
     return { receipt, movementId: receipt.movementId, replayed: true };
-  }
-
-  private static isReceiptKeyConflict(error: unknown) {
-    const candidate = error as {
-      code?: unknown;
-      constraint?: unknown;
-      cause?: { code?: unknown; constraint?: unknown };
-    };
-    const pgError = candidate.cause?.code ? candidate.cause : candidate;
-    return (
-      pgError.code === "23505" &&
-      pgError.constraint === "purchase_order_receipts_company_key_unique"
-    );
   }
 
   private static async lockOrder(tx: Tx, id: string, companyId: string) {

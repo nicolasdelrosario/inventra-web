@@ -406,7 +406,7 @@ test(
           company.id,
           user.id
         ),
-        /clave de idempotencia/
+        (error) => error instanceof ConflictError && error.code === "PURCHASE_RECEIPT_KEY_REUSED"
       );
       await assert.rejects(
         PurchaseOrdersService.receive(
@@ -463,7 +463,8 @@ test(
       );
       if (!rejectedCrossOrder || rejectedCrossOrder.status !== "rejected")
         throw new Error("Expected a domain conflict for the reused key");
-      assert.match(String(rejectedCrossOrder.reason), /clave de idempotencia/);
+      assert.ok(rejectedCrossOrder.reason instanceof ConflictError);
+      assert.equal(rejectedCrossOrder.reason.code, "PURCHASE_RECEIPT_KEY_REUSED");
 
       const [stockRow] = await db
         .select()

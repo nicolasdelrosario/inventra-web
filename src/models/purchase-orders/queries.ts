@@ -1,8 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createQuery } from "react-query-kit";
+import z from "zod";
 
 import { getApiErrorMessage } from "@/lib/api-error";
 import { api } from "@/lib/eden";
+import { WORKSPACE_CHANGED, WORKSPACE_HEADER } from "@/lib/workspace-session";
 import { PurchaseOrderDraftConflictError } from "@/models/purchase-orders/errors";
 import type {
   CreatePurchaseOrderSchema,
@@ -94,21 +96,51 @@ export function useCancelPurchaseOrder() {
   });
 }
 
+const receiptResultSchema = z.object({
+  movementId: z.uuid(),
+  receipt: z.object({
+    id: z.uuid(),
+    purchaseOrderId: z.uuid(),
+    idempotencyKey: z.string(),
+    movementId: z.uuid(),
+  }),
+});
+const receiptUnconfirmedMessage = "No se pudo confirmar la recepción";
+
 export function useReceivePurchaseOrder() {
   return usePurchaseOrderMutation(
     async ({ id, data }: { id: string; data: ReceivePurchaseOrderSchema }) => {
-      const response = await api.v1["purchase-orders"]({ id }).receive.post(data);
+      const response = await api.v1["purchase-orders"]({ id }).receive.post(data).catch(() => null);
+      if (!response?.response || response.response.status >= 500) {
+        throw new Error(receiptUnconfirmedMessage);
+      }
       if (response.error) {
         const message = getApiErrorMessage(response.error, "");
-        if (message && [400, 409, 422].includes(response.status)) {
+        const detail = typeof response.error === "object" && "value" in response.error
+          ? response.error.value
+          : undefined;
+        const workspaceChanged =
+          response.response.headers.get(WORKSPACE_HEADER) === WORKSPACE_CHANGED ||
+          (typeof detail === "object" && detail !== null && "code" in detail && detail.code === WORKSPACE_CHANGED);
+        if (!workspaceChanged && message && [400, 409, 422].includes(response.status)) {
           throw new PurchaseReceiptValidationError(
             message,
             response.status === 409
           );
         }
-        throw new Error(message || "No se pudo confirmar la recepción");
+        throw new Error(message || receiptUnconfirmedMessage);
       }
-      return response.data;
+      const confirmation = receiptResultSchema.safeParse(response.data).data;
+      if (
+        response.status !== 200 ||
+        !confirmation ||
+        confirmation.receipt.purchaseOrderId !== id ||
+        confirmation.receipt.idempotencyKey !== data.idempotencyKey ||
+        confirmation.receipt.movementId !== confirmation.movementId
+      ) {
+        throw new Error(receiptUnconfirmedMessage);
+      }
+      return confirmation.movementId;
     }
   );
 }
