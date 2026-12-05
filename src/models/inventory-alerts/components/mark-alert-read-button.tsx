@@ -66,7 +66,7 @@ export function MarkAlertReadButton({ alert, filteredByType = false }: Props) {
           return;
         }
         if (!response.ok) throw new Error("No se pudo guardar la lectura");
-        toast.success(alert ? "Alerta marcada como leída." : "Alertas marcadas como leídas.");
+        toast.success(alert ? "Alerta marcada como leída." : "Alertas activas marcadas como leídas.");
         refreshAlerts(alert?.contextId);
       } catch {
         setError("No se pudo guardar la lectura. Inténtalo de nuevo.");

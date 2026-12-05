@@ -250,6 +250,8 @@ El editor permite dejar vacíos los datos de contacto opcionales. Un rechazo del
 
 Alertas y Notificaciones comparten el selector de tipo y su botón «Filtrar». En Notificaciones, el conteo de «Sin leer» corresponde al tipo seleccionado y la campana cuenta los avisos de todos los tipos. La acción de lectura colectiva explicita su alcance cuando hay un filtro.
 
+La confirmación colectiva se refiere a las alertas activas al guardar. Si un aviso visible ya se resolvió, Notificaciones anuncia el cambio y actualiza la lista y el contador.
+
 ### Filtros de reportes
 
 El tipo de reporte y sus filtros comparten una sola acción «Ver reporte». Los campos se apilan en pantallas estrechas. Las fechas muestran la zona UTC y aparecen al elegir Movimientos. Los resultados y el enlace CSV corresponden a la última consulta aplicada.

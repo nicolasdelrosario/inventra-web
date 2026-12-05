@@ -427,15 +427,21 @@ test(
         .update(schema.lots)
         .set({ currentQuantity: 0 })
         .where(eq(schema.lots.id, expiringLot.id));
-      assert.equal(
-        (await InventoryAlertsService.list(company.id, users[0]!.id)).length,
-        0
-      );
       await assert.rejects(
         InventoryAlertsService.markRead(
           lowStockAlert.id, company.id, users[1]!.id, lowStockAlert.lastTriggeredAt.toISOString()
         ),
         /La alerta cambió/
+      );
+      assert.deepEqual(
+        await db.select({ active: schema.inventoryAlerts.isActive })
+          .from(schema.inventoryAlerts).where(eq(schema.inventoryAlerts.id, lowStockAlert.id)),
+        [{ active: false }],
+        "the conflict commits the locally observed resolution"
+      );
+      assert.equal(
+        (await InventoryAlertsService.list(company.id, users[0]!.id)).length,
+        0
       );
       await InventoryAlertsService.markAllRead(company.id, users[1]!.id);
       assert.equal(await unreadCount(company.id, users[1]!.id), 0);
@@ -584,6 +590,35 @@ test(
         assert.deepEqual(await byType("lot_expiring", 1, users[1]!.id), {
           alerts: [], page: 1, pageCount: 1, unreadCount: 23, unreadOfType: 0,
         });
+      });
+
+      await t.test("marking all includes newly active conditions and excludes newly resolved ones", async () => {
+        const [outgoing, incoming] = await db.insert(schema.products).values([
+          { companyId: company.id, name: "Outgoing notice", sku: `outgoing-${marker}`, minStock: 1 },
+          { companyId: company.id, name: "Incoming notice", sku: `incoming-${marker}`, minStock: 0 },
+        ]).returning();
+        assert.ok(outgoing && incoming);
+        const readerId = users[1]!.id;
+        const visible = await InventoryAlertsService.list(company.id, readerId);
+        const outgoingAlert = visible.find(({ productId }) => productId === outgoing.id);
+        assert.ok(outgoingAlert && !outgoingAlert.isRead);
+        assert.ok(visible.every(({ productId }) => productId !== incoming.id));
+
+        await db.update(schema.products).set({ minStock: 0 }).where(eq(schema.products.id, outgoing.id));
+        await db.update(schema.products).set({ minStock: 1 }).where(eq(schema.products.id, incoming.id));
+        await InventoryAlertsService.markAllRead(company.id, readerId);
+
+        const updated = await InventoryAlertsService.list(company.id, readerId);
+        assert.equal(updated.find(({ productId }) => productId === incoming.id)?.isRead, true);
+        assert.equal(await unreadCount(company.id, readerId), 0);
+        assert.equal(await unreadCount(company.id), 1, "the other user still has the new notice unread");
+        assert.equal(await unreadCount(otherCompany.id), otherTenantAlerts.length);
+        assert.deepEqual(
+          await db.select({ id: schema.inventoryAlertReads.id }).from(schema.inventoryAlertReads)
+            .where(eq(schema.inventoryAlertReads.alertId, outgoingAlert.id)),
+          [],
+          "the collective action did not mark the resolved notice"
+        );
       });
     } finally {
       await integrationDb?.$client.end();

@@ -16,7 +16,8 @@ import {
 const RECONCILIATION_BATCH_SIZE = 500;
 const DASHBOARD_ALERT_LIMIT = 5;
 const ALERT_PAGE_SIZE = 20;
-type AlertReader = Pick<Parameters<Parameters<typeof db.transaction>[0]>[0], "select">;
+type AlertTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+type AlertReader = Pick<AlertTransaction, "select">;
 
 const alertFields = {
   id: inventoryAlerts.id,
@@ -55,100 +56,107 @@ function companyAlertLock(companyId: string) {
 }
 
 export abstract class InventoryAlertsService {
-  static async reconcile(companyId: string, now = new Date()) {
-    await db.transaction(async (tx) => {
-      // shortcut: inventory writes do not share this lock; concurrent changes appear on the next surface read.
-      await tx.execute(companyAlertLock(companyId));
-      const conditions = await getInventoryAlertConditions(companyId, now, tx);
-      const activeConditions = new Set(conditions.map(({ conditionKey }) => conditionKey));
-      const existing = await tx
-        .select({
-          id: inventoryAlerts.id,
-          conditionKey: inventoryAlerts.conditionKey,
-          isActive: inventoryAlerts.isActive,
-          type: inventoryAlerts.type,
-          productId: inventoryAlerts.productId,
-          lotId: inventoryAlerts.lotId,
-          quantity: inventoryAlerts.quantity,
-          minStock: inventoryAlerts.minStock,
-        })
-        .from(inventoryAlerts)
+  static async reconcile(companyId: string, observedAt?: Date) {
+    await db.transaction((tx) => this.reconcileInTransaction(tx, companyId, observedAt));
+  }
+
+  private static async reconcileInTransaction(
+    tx: AlertTransaction,
+    companyId: string,
+    observedAt?: Date
+  ) {
+    // shortcut: inventory writes do not share this lock; concurrent changes appear on the next surface read.
+    await tx.execute(companyAlertLock(companyId));
+    const now = observedAt ?? new Date();
+    const conditions = await getInventoryAlertConditions(companyId, now, tx);
+    const activeConditions = new Set(conditions.map(({ conditionKey }) => conditionKey));
+    const existing = await tx
+      .select({
+        id: inventoryAlerts.id,
+        conditionKey: inventoryAlerts.conditionKey,
+        isActive: inventoryAlerts.isActive,
+        type: inventoryAlerts.type,
+        productId: inventoryAlerts.productId,
+        lotId: inventoryAlerts.lotId,
+        quantity: inventoryAlerts.quantity,
+        minStock: inventoryAlerts.minStock,
+      })
+      .from(inventoryAlerts)
+      .where(
+        and(
+          eq(inventoryAlerts.companyId, companyId),
+          or(
+            eq(inventoryAlerts.isActive, true),
+            sql`${inventoryAlerts.conditionKey} = any(${sql.param([...activeConditions])}::text[])`
+          )
+        )
+      );
+    const toResolve = existing
+      .filter((alert) => alert.isActive && !activeConditions.has(alert.conditionKey))
+      .map(({ id }) => id);
+    const reactivatedIds = existing
+      .filter((alert) => !alert.isActive && activeConditions.has(alert.conditionKey))
+      .map(({ id }) => id);
+    const existingByKey = new Map(existing.map((alert) => [alert.conditionKey, alert]));
+    const changedConditions = conditions.filter((condition) => {
+      const alert = existingByKey.get(condition.conditionKey);
+      return (
+        !alert?.isActive ||
+        alert.type !== condition.type ||
+        alert.productId !== condition.productId ||
+        alert.lotId !== condition.lotId ||
+        alert.quantity !== condition.quantity ||
+        alert.minStock !== condition.minStock
+      );
+    });
+
+    for (let index = 0; index < toResolve.length; index += RECONCILIATION_BATCH_SIZE) {
+      await tx
+        .update(inventoryAlerts)
+        .set({ isActive: false, resolvedAt: now, updatedAt: now })
         .where(
           and(
             eq(inventoryAlerts.companyId, companyId),
-            or(
-              eq(inventoryAlerts.isActive, true),
-              sql`${inventoryAlerts.conditionKey} = any(${sql.param([...activeConditions])}::text[])`
-            )
+            eq(inventoryAlerts.isActive, true),
+            inArray(inventoryAlerts.id, toResolve.slice(index, index + RECONCILIATION_BATCH_SIZE))
           )
         );
-      const toResolve = existing
-        .filter((alert) => alert.isActive && !activeConditions.has(alert.conditionKey))
-        .map(({ id }) => id);
-      const reactivatedIds = existing
-        .filter((alert) => !alert.isActive && activeConditions.has(alert.conditionKey))
-        .map(({ id }) => id);
-      const existingByKey = new Map(existing.map((alert) => [alert.conditionKey, alert]));
-      const changedConditions = conditions.filter((condition) => {
-        const alert = existingByKey.get(condition.conditionKey);
-        return (
-          !alert?.isActive ||
-          alert.type !== condition.type ||
-          alert.productId !== condition.productId ||
-          alert.lotId !== condition.lotId ||
-          alert.quantity !== condition.quantity ||
-          alert.minStock !== condition.minStock
-        );
-      });
+    }
 
-      for (let index = 0; index < toResolve.length; index += RECONCILIATION_BATCH_SIZE) {
-        await tx
-          .update(inventoryAlerts)
-          .set({ isActive: false, resolvedAt: now, updatedAt: now })
-          .where(
-            and(
-              eq(inventoryAlerts.companyId, companyId),
-              eq(inventoryAlerts.isActive, true),
-              inArray(inventoryAlerts.id, toResolve.slice(index, index + RECONCILIATION_BATCH_SIZE))
-            )
-          );
-      }
+    for (let index = 0; index < reactivatedIds.length; index += RECONCILIATION_BATCH_SIZE) {
+      await tx
+        .delete(inventoryAlertReads)
+        .where(inArray(inventoryAlertReads.alertId, reactivatedIds.slice(index, index + RECONCILIATION_BATCH_SIZE)));
+    }
 
-      for (let index = 0; index < reactivatedIds.length; index += RECONCILIATION_BATCH_SIZE) {
-        await tx
-          .delete(inventoryAlertReads)
-          .where(inArray(inventoryAlertReads.alertId, reactivatedIds.slice(index, index + RECONCILIATION_BATCH_SIZE)));
-      }
-
-      for (let index = 0; index < changedConditions.length; index += RECONCILIATION_BATCH_SIZE) {
-        const batch = changedConditions.slice(index, index + RECONCILIATION_BATCH_SIZE);
-        await tx
-          .insert(inventoryAlerts)
-          .values(batch.map((condition) => ({
-            companyId,
-            ...condition,
+    for (let index = 0; index < changedConditions.length; index += RECONCILIATION_BATCH_SIZE) {
+      const batch = changedConditions.slice(index, index + RECONCILIATION_BATCH_SIZE);
+      await tx
+        .insert(inventoryAlerts)
+        .values(batch.map((condition) => ({
+          companyId,
+          ...condition,
+          isActive: true,
+          lastTriggeredAt: now,
+        })))
+        .onConflictDoUpdate({
+          target: [inventoryAlerts.companyId, inventoryAlerts.conditionKey],
+          set: {
+            type: sql`excluded.type`,
+            productId: sql`excluded.product_id`,
+            lotId: sql`excluded.lot_id`,
+            quantity: sql`excluded.quantity`,
+            minStock: sql`excluded.min_stock`,
             isActive: true,
-            lastTriggeredAt: now,
-          })))
-          .onConflictDoUpdate({
-            target: [inventoryAlerts.companyId, inventoryAlerts.conditionKey],
-            set: {
-              type: sql`excluded.type`,
-              productId: sql`excluded.product_id`,
-              lotId: sql`excluded.lot_id`,
-              quantity: sql`excluded.quantity`,
-              minStock: sql`excluded.min_stock`,
-              isActive: true,
-              lastTriggeredAt: sql`CASE
-                WHEN ${inventoryAlerts.isActive} THEN ${inventoryAlerts.lastTriggeredAt}
-                ELSE greatest(excluded.last_triggered_at, ${inventoryAlerts.lastTriggeredAt} + interval '1 millisecond')
-              END`,
-              resolvedAt: null,
-              updatedAt: now,
-            },
-          })
-      }
-    });
+            lastTriggeredAt: sql`CASE
+              WHEN ${inventoryAlerts.isActive} THEN ${inventoryAlerts.lastTriggeredAt}
+              ELSE greatest(excluded.last_triggered_at, ${inventoryAlerts.lastTriggeredAt} + interval '1 millisecond')
+            END`,
+            resolvedAt: null,
+            updatedAt: now,
+          },
+        })
+    }
   }
 
   static async list(companyId: string, userId: string) {
@@ -249,8 +257,8 @@ export abstract class InventoryAlertsService {
   }
 
   static async markRead(id: string, companyId: string, userId: string, expectedLastTriggeredAt: string) {
-    await db.transaction(async (tx) => {
-      await tx.execute(companyAlertLock(companyId));
+    const changed = await db.transaction(async (tx) => {
+      await this.reconcileInTransaction(tx, companyId);
       const [alert] = await tx
         .select({ isActive: inventoryAlerts.isActive, lastTriggeredAt: inventoryAlerts.lastTriggeredAt })
         .from(inventoryAlerts)
@@ -258,19 +266,24 @@ export abstract class InventoryAlertsService {
         .where(and(eq(inventoryAlerts.id, id), eq(inventoryAlerts.companyId, companyId)));
       if (!alert) throw new ServiceError("Notificación no encontrada");
       if (!alert.isActive || alert.lastTriggeredAt.toISOString() !== expectedLastTriggeredAt) {
-        throw new ConflictError("La alerta cambió. Revisa el aviso actualizado antes de marcarlo.");
+        // Conservar lo reconciliado aunque la activación visible ya no se pueda confirmar.
+        return true;
       }
 
       await tx
         .insert(inventoryAlertReads)
         .values({ companyId, alertId: id, userId })
         .onConflictDoNothing();
+      return false;
     });
+    if (changed) {
+      throw new ConflictError("La alerta cambió. Revisa el aviso actualizado antes de marcarlo.");
+    }
   }
 
   static async markAllRead(companyId: string, userId: string) {
     await db.transaction(async (tx) => {
-      await tx.execute(companyAlertLock(companyId));
+      await this.reconcileInTransaction(tx, companyId);
       const unread = tx
         .select({
           companyId: inventoryAlerts.companyId,
