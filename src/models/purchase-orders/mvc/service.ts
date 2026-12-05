@@ -44,6 +44,7 @@ import {
 import { getUniqueViolationConstraint } from "@/server/db/utils";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+type OrderCatalogReference = { productId: string; variantId: string | null };
 const RECEIPT_HISTORY_PAGE_SIZE = 20;
 const PURCHASE_ORDER_PAGE_SIZE = 20;
 // The revision must advance even when PostgreSQL timestamps round to the same JavaScript millisecond.
@@ -200,6 +201,7 @@ export abstract class PurchaseOrdersService {
           productHasLots: products.hasLots,
           variantName: productVariants.name,
           variantSku: productVariants.sku,
+          catalogActive: sql<boolean>`${products.isActive} and coalesce(${productVariants.isActive}, false)`,
         })
         .from(purchaseOrderItems)
         .innerJoin(products, and(
@@ -442,6 +444,11 @@ export abstract class PurchaseOrdersService {
     const draft = await this.lockDraft(tx, id, companyId, expectedUpdatedAt);
     await this.requireActiveSupplier(tx, draft.supplierId, companyId);
     await this.requireActiveWarehouse(tx, draft.warehouseId, companyId);
+    const items = await tx
+      .select({ productId: purchaseOrderItems.productId, variantId: purchaseOrderItems.variantId })
+      .from(purchaseOrderItems)
+      .where(and(eq(purchaseOrderItems.purchaseOrderId, id), eq(purchaseOrderItems.companyId, companyId)));
+    await this.requireActiveCatalog(tx, items, companyId);
 
     const [order] = await tx
       .update(purchaseOrders)
@@ -721,25 +728,47 @@ export abstract class PurchaseOrdersService {
   ) {
     await this.requireActiveSupplier(tx, data.supplierId, companyId);
     await this.requireActiveWarehouse(tx, data.warehouseId, companyId);
-    for (const i of data.items) {
-      const [variant] = await tx
-        .select({ id: productVariants.id })
-        .from(productVariants)
-        .innerJoin(
-          products,
-          and(
-            eq(products.id, productVariants.productId),
-            eq(products.companyId, companyId)
-          )
-        )
-        .where(
-          and(
-            eq(productVariants.id, i.variantId),
-            eq(productVariants.productId, i.productId),
-            eq(productVariants.companyId, companyId)
-          )
-        );
-      if (!variant) throw new ServiceError("Producto o variante no encontrado");
+    await this.requireActiveCatalog(tx, data.items, companyId);
+  }
+
+  private static async requireActiveCatalog(
+    tx: Tx,
+    items: OrderCatalogReference[],
+    companyId: string
+  ) {
+    const variantIds = items.flatMap(({ variantId }) => variantId ? [variantId.toLowerCase()] : []);
+    if (!items.length || variantIds.length !== items.length) {
+      throw new ConflictError("Guarda al menos una partida y selecciona una variante activa para cada una.");
+    }
+    const productIds = items.map(({ productId }) => productId.toLowerCase());
+    const ownedProducts = await tx
+      .select({ id: products.id, isActive: products.isActive })
+      .from(products)
+      .where(and(eq(products.companyId, companyId), inArray(products.id, [...new Set(productIds)])))
+      .orderBy(asc(products.id))
+      .for("share");
+    const ownedVariants = await tx
+      .select({
+        id: productVariants.id,
+        productId: productVariants.productId,
+        isActive: productVariants.isActive,
+        sku: productVariants.sku,
+      })
+      .from(productVariants)
+      .where(and(eq(productVariants.companyId, companyId), inArray(productVariants.id, [...new Set(variantIds)])))
+      .orderBy(asc(productVariants.id))
+      .for("share");
+    const productsById = new Map(ownedProducts.map((product) => [product.id, product]));
+    const variantsById = new Map(ownedVariants.map((variant) => [variant.id, variant]));
+    for (const { productId, variantId } of items) {
+      const product = productsById.get(productId.toLowerCase());
+      const variant = variantsById.get(variantId?.toLowerCase() ?? "");
+      if (!product || variant?.productId !== product.id) {
+        throw new ServiceError("Producto o variante no encontrado");
+      }
+      if (!product.isActive || !variant.isActive) {
+        throw new ConflictError(`La partida con SKU «${variant.sku}» está inactiva para compras. Selecciona una variante activa.`);
+      }
     }
   }
 }

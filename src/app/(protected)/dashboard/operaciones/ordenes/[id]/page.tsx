@@ -45,15 +45,10 @@ export default async function PurchaseOrderDetailPage({
     throw error;
   }
 
-  const canEdit =
-    order.status === PurchaseOrderStatus.DRAFT &&
-    hasPermission(session.role, Permission.UPDATE_ORDER);
-  const canSend =
-    order.status === PurchaseOrderStatus.DRAFT &&
-    hasPermission(session.role, Permission.APPROVE_ORDER);
-  const canCancel =
-    order.status === PurchaseOrderStatus.DRAFT &&
-    hasPermission(session.role, Permission.DELETE_ORDER);
+  const isDraft = order.status === PurchaseOrderStatus.DRAFT;
+  const canEdit = isDraft && hasPermission(session.role, Permission.UPDATE_ORDER);
+  const canSend = isDraft && hasPermission(session.role, Permission.APPROVE_ORDER);
+  const canCancel = isDraft && hasPermission(session.role, Permission.DELETE_ORDER);
   const canReceive = hasPermission(session.role, Permission.RECEIVE_ORDER);
   const canReadLots = hasPermission(session.role, Permission.READ_BATCH);
   const canReadMovements = hasPermission(session.role, Permission.READ_MOVEMENT);
@@ -146,6 +141,11 @@ export default async function PurchaseOrderDetailPage({
                         {item.variantName ?? item.variantSku ?? "Variante no disponible"}
                         {item.variantName && item.variantSku && item.variantSku !== item.variantName && ` · ${item.variantSku}`}
                       </p>
+                      {isDraft && !item.catalogActive && (
+                        <p className="mt-1 text-xs font-normal text-destructive">
+                          {item.variantId ? "Referencia inactiva para compras" : "Falta una variante activa"}
+                        </p>
+                      )}
                     </th>
                     <td role="cell" className="max-w-full wrap-anywhere tabular-nums @xl/order-items:p-3 @xl/order-items:text-right">
                       <span aria-hidden="true" className="block text-xs text-muted-foreground @xl/order-items:hidden">Pedidas</span>
@@ -182,12 +182,13 @@ export default async function PurchaseOrderDetailPage({
               expectedDate: order.expectedDate,
               notes: order.notes,
               items: order.items.map(
-                ({ productId, productName, variantId, variantName, variantSku, orderedQuantity, unitCostCents }) => ({
+                ({ productId, productName, variantId, variantName, variantSku, catalogActive, orderedQuantity, unitCostCents }) => ({
                   productId,
                   productName,
                   variantId: variantId ?? "",
                   variantName,
                   variantSku,
+                  catalogActive,
                   orderedQuantity,
                   unitCostCents,
                 })
@@ -202,6 +203,7 @@ export default async function PurchaseOrderDetailPage({
           updatedAt={order.updatedAt.toISOString()}
           status={order.status}
           supplierActive={order.supplierActive}
+          catalogReady={order.items.length > 0 && order.items.every(({ catalogActive }) => catalogActive)}
           canSend={canSend}
           canCancel={canCancel}
           canReceive={canReceive}

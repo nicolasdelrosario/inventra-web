@@ -36,6 +36,7 @@ type Props = {
       productName: string;
       variantName: string | null;
       variantSku: string | null;
+      catalogActive: boolean;
     })[];
   };
 };
@@ -88,6 +89,9 @@ export function PurchaseOrderForm({ options, order, listSearch }: Props) {
   const updateOrder = useUpdatePurchaseOrder();
   const router = useRouter();
   const isPending = createOrder.isPending || updateOrder.isPending;
+  const inactiveVariantIds = new Set(order?.items
+    .filter(({ catalogActive }) => !catalogActive)
+    .map(({ variantId }) => variantId));
   const activeSupplierId = options.suppliers.some(
     (supplier) => supplier.id === supplierId
   )
@@ -286,7 +290,11 @@ export function PurchaseOrderForm({ options, order, listSearch }: Props) {
           const variantId = inputId(item.id, "variant");
           const quantityId = inputId(item.id, "quantity");
           const costId = inputId(item.id, "cost");
-          const variantInvalid = issue?.id === variantId;
+          const variantError = issue?.id === variantId
+            ? issue.message
+            : item.variantId && inactiveVariantIds.has(item.variantId)
+              ? "La referencia está inactiva. Elige una variante activa."
+              : undefined;
           const costInvalid = issue?.id === costId;
           return (
             <div
@@ -295,14 +303,14 @@ export function PurchaseOrderForm({ options, order, listSearch }: Props) {
               aria-label={`Partida ${index + 1}`}
               className="grid min-w-0 grid-cols-1 gap-3 rounded-md border p-3 sm:grid-cols-[minmax(0,1fr)_6rem_10rem_auto]"
             >
-              <Field className="min-w-0" data-invalid={variantInvalid}>
+              <Field className="min-w-0" data-invalid={Boolean(variantError)}>
                 <FieldLabel htmlFor={variantId}>Variante</FieldLabel>
                 <PurchaseOrderVariantPicker
                   id={variantId}
                   value={item.variantId}
                   selectedLabel={item.variantLabel}
                   disabled={isPending}
-                  errorId={variantInvalid ? `${variantId}-error` : undefined}
+                  errorId={variantError ? `${variantId}-error` : undefined}
                   onSelect={(variant) =>
                     updateItem(item.id, {
                       productId: variant.productId,
@@ -312,9 +320,9 @@ export function PurchaseOrderForm({ options, order, listSearch }: Props) {
                     })
                   }
                 />
-                {variantInvalid && (
+                {variantError && (
                   <FieldError id={`${variantId}-error`}>
-                    {issue.message}
+                    {variantError}
                   </FieldError>
                 )}
               </Field>

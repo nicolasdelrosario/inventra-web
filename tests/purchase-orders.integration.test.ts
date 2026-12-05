@@ -903,6 +903,65 @@ test(
         assert.equal(received.items[0]?.receivedQuantity, 2);
       });
 
+      await context.test("saving and sending a draft require active catalog references", async () => {
+        const sku = `draft-catalog-${marker}`;
+        const [catalogProduct] = await db.insert(schema.products).values({
+          companyId, name: "Purchase draft catalog", sku,
+        }).returning();
+        assert.ok(catalogProduct);
+        const [catalogVariant] = await db.insert(schema.productVariants).values({
+          companyId, productId: catalogProduct.id, name: "Standard", sku,
+        }).returning();
+        assert.ok(catalogVariant);
+        const input = createPurchaseOrderSchema.parse({
+          supplierId: replacement.id,
+          warehouseId,
+          items: [{
+            productId: catalogProduct.id.toUpperCase(),
+            variantId: catalogVariant.id.toUpperCase(),
+            orderedQuantity: 2,
+            unitCostCents: 500,
+          }],
+        });
+        const draft = await PurchaseOrdersService.create(input, companyId, userId);
+        const expectedUpdatedAt = draft.updatedAt.toISOString();
+        const initial = await PurchaseOrdersService.get(draft.id, companyId);
+        const [line] = initial.items;
+        assert.ok(line);
+
+        const rejectsDraftChanges = async () => {
+          const inactive = (error: unknown) =>
+            error instanceof ConflictError && error.message.includes(catalogVariant.sku);
+          await assert.rejects(PurchaseOrdersService.create(input, companyId, userId), inactive);
+          await assert.rejects(
+            PurchaseOrdersService.update(draft.id, { ...input, notes: "rejected", expectedUpdatedAt }, companyId),
+            inactive
+          );
+          await assert.rejects(PurchaseOrdersService.send(draft.id, companyId, expectedUpdatedAt), inactive);
+          const current = await PurchaseOrdersService.get(draft.id, companyId);
+          assert.equal(current.updatedAt.toISOString(), expectedUpdatedAt);
+          assert.equal(current.status, PurchaseOrderStatus.DRAFT);
+          assert.equal(current.notes, initial.notes);
+          assert.deepEqual(current.items, [{ ...line, catalogActive: false }]);
+        };
+
+        await db.update(schema.products).set({ isActive: false }).where(eq(schema.products.id, catalogProduct.id));
+        await rejectsDraftChanges();
+        await db.update(schema.products).set({ isActive: true }).where(eq(schema.products.id, catalogProduct.id));
+        await db.update(schema.productVariants).set({ isActive: false }).where(eq(schema.productVariants.id, catalogVariant.id));
+        await rejectsDraftChanges();
+
+        await db.update(schema.purchaseOrderItems).set({ variantId: null }).where(eq(schema.purchaseOrderItems.id, line.id));
+        await assert.rejects(PurchaseOrdersService.send(draft.id, companyId, expectedUpdatedAt), ConflictError);
+        const repaired = await PurchaseOrdersService.update(draft.id, {
+          ...input,
+          expectedUpdatedAt,
+          items: [{ productId, variantId, orderedQuantity: 2, unitCostCents: 500 }],
+        }, companyId);
+        const sent = await PurchaseOrdersService.send(repaired.id, companyId, repaired.updatedAt.toISOString());
+        assert.equal(sent.status, PurchaseOrderStatus.SENT);
+      });
+
       await context.test("receipt options distinguish today's lot from expired stock", async () => {
         const { StocksService } = await import("../src/models/stocks/mvc/service");
         const [tracked] = await db.insert(schema.products).values({

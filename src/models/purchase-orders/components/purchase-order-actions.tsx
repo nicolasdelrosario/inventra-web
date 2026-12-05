@@ -61,6 +61,7 @@ type Props = {
   updatedAt: string;
   status: PurchaseOrderStatus;
   supplierActive: boolean;
+  catalogReady: boolean;
   canSend: boolean;
   canCancel: boolean;
   canReceive: boolean;
@@ -93,6 +94,7 @@ export function PurchaseOrderActions({
   updatedAt,
   status,
   supplierActive,
+  catalogReady,
   canSend,
   canCancel,
   canReceive: hasReceivePermission,
@@ -314,7 +316,7 @@ export function PurchaseOrderActions({
           {canSend && (
             <AlertDialog onOpenChange={rememberDraftRevision}>
               <AlertDialogTrigger asChild>
-                <Button disabled={isPending || isRefreshing || draftConflict || !supplierActive || !warehouse?.isActive}>
+                <Button disabled={isPending || isRefreshing || draftConflict || !supplierActive || !warehouse?.isActive || !catalogReady}>
                   Registrar envío
                 </Button>
               </AlertDialogTrigger>
@@ -384,6 +386,11 @@ export function PurchaseOrderActions({
       {isDraft && canSend && warehouse?.isActive === false && (
         <p className="text-sm text-muted-foreground">
           Guarda un almacén activo en el borrador para registrar el envío.
+        </p>
+      )}
+      {isDraft && canSend && !catalogReady && (
+        <p className="text-sm text-muted-foreground">
+          Guarda partidas con productos y variantes activos para registrar el envío.
         </p>
       )}
       {canBeginReceipt && hasReceivePermission && !showReceiptForm && !receiptError && (
