@@ -1,522 +1,103 @@
-# Inventra — Sistema SaaS de Gestión de Inventario
-
-## 1. Introducción
-
-Inventra es un sistema web tipo SaaS (Software as a Service) orientado a la gestión de inventarios para pequeñas y medianas empresas, que permite administrar productos, almacenes, movimientos, órdenes de compra y control de stock en tiempo real, con soporte para múltiples empresas dentro de una misma plataforma.
-
-El sistema está diseñado para ser escalable, seguro y adaptable, permitiendo que cada empresa tenga sus propios datos aislados dentro del mismo sistema, implementando un modelo multi-tenant basado en base de datos compartida.
-
-Inventra está pensado para ser utilizado por empresas comerciales, almacenes, distribuidores, tiendas, importadores y cualquier organización que requiera control preciso de su inventario.
-
-## 2. Objetivo General
-
-Desarrollar un sistema SaaS de gestión de inventarios multiempresa que permita controlar productos, almacenes, movimientos, órdenes de compra y alertas, garantizando integridad de datos, auditoría completa y escalabilidad para uso empresarial.
-
-## 3. Objetivos Específicos
-
-Implementar un sistema multiempresa con aislamiento de datos
-
-Permitir control de stock en múltiples almacenes
-
-Gestionar productos con variantes y lotes
-
-Registrar movimientos con historial completo
-
-Administrar proveedores y órdenes de compra
-
-Generar alertas automáticas de stock mínimo
-
-Permitir auditoría de cambios
-
-Soportar múltiples usuarios con roles
-
-Permitir configuración por empresa
-
-Diseñar una interfaz moderna y responsive
-
-## 4. Alcance del Sistema
-
-El sistema incluirá los siguientes módulos:
-
-* Autenticación y gestión de usuarios
-
-* Gestión de empresas (multi-tenant)
-
-* Configuración por empresa
-
-* Gestión de productos
-
-* Gestión de categorías
-
-* Gestión de unidades de medida
-
-* Gestión de proveedores
-
-* Gestión de variantes de producto
-
-* Gestión de almacenes
-
-* Control de stock
-
-* Control por lotes
-
-* Movimientos de inventario
-
-* Órdenes de compra
-
-* Alertas y notificaciones
-
-* Auditoría de cambios
-
-* Consulta de adjuntos históricos
-
-* Etiquetas y campos personalizados
-
-* Dashboard con estadísticas
-
-* Reportes exportables
-
-## 5.  Arquitectura del Sistema
-
-El sistema utiliza arquitectura cliente-servidor con base de datos relacional.
-
-### Frontend
-
-* React
-
-* Next.js
-
-* Typescript
-
-* Tailwind CSS
-
-* Shadcn UI
-
-* TanStack Query
-
-* TanStack Form
-
-* TanStack Table
-
-* Zod
-
-### Backend
-
-* Elysia
-
-* Node.js
-
-* Typescript
-
-* Drizzle ORM
-
-* PostgreSQL
-
-* Zod
-
-### Base de datos
-
-* PostgreSQL
-
-* Modelo multi-tenant con company_id
-
-* UUID como clave primaria
-
-## 6. Modelo Multiempresa
-
-El sistema permite que múltiples empresas utilicen la misma plataforma.
-
-Cada empresa tiene:
-
-* sus usuarios
-
-* sus productos
-
-* sus almacenes
-
-* sus movimientos
-
-* sus configuraciones
-
-Esto se logra mediante:
-
-* company_id en todas las tablas.
-
-* Cada consulta filtra por empresa.
-
-* Esto garantiza aislamiento de datos.
-
-7. Gestión de Usuarios y Roles
-
-El sistema permite múltiples usuarios por empresa.
-
-Roles disponibles:
-
-* Super Admin
-
-* Admin
-
-* Manager
-
-* Clerk
-
-* Viewer
-
-La plataforma ofrece roles predefinidos; los permisos se determinan por rol y no se configuran individualmente.
-
-Un usuario puede pertenecer a varias empresas.
-
-8. Gestión de Productos
-
-El sistema permite registrar productos con:
-
-* SKU
-
-* Código de barras
-
-* Categoría
-
-* Unidad de medida
-
-* Precio de costo
-
-* Precio de venta
-
-* Stock mínimo
-
-* Stock máximo
-
-* Imagen
-
-También permite:
-
-* Variantes
-
-* Lotes
-
-* Proveedores
-
-* Campos personalizados
-
-* Etiquetas
-
-## 9. Variantes de Producto
-
-El sistema soporta variantes estilo Shopify.
-
-Ejemplo:
-
-Producto: Polo
-
-Opciones:
-
-* Talla: S, M, L
-
-* Color: Rojo, Azul
-
-Se generan variantes:
-
-* Polo S Rojo
-
-* Polo S Azul
-
-* Polo M Rojo
-
-* Polo M Azul
-
-Cada variante tiene su propio stock.
-
-## 10. Control de Almacenes
-
-Cada empresa puede tener múltiples almacenes.
-
-Cada almacén tiene:
-
-* Nombre
-
-* Dirección
-
-* Responsable
-
-El stock se controla por almacén.
-
-## 11. Control de Stock
-
-El sistema mantiene:
-
-* Stock por producto
-
-* Stock por variante
-
-* Stock por almacén
-
-* Stock por lote
-
-También mantiene:
-
-* Kardex
-
-* Historial completo de movimientos.
-
-## 12. Control por Lotes
-
-Permite registrar:
-
-* Número de lote
-
-* Fecha fabricación
-
-* Fecha expiración
-
-* Cantidad inicial
-
-* Cantidad actual
-
-Se usa para:
-
-* FIFO
-
-* productos perecibles
-
-* medicamentos
-
-* alimentos
-
-## 13. Movimientos de Inventario
-
-Tipos:
-
-* Entrada
-
-* Salida
-
-* Transferencia
-
-* Ajuste
-
-Cada movimiento registra:
-
-* usuario
-
-* fecha
-
-* almacén origen
-
-* almacén destino
-
-* producto
-
-* lote
-
-* cantidad
-
-* costo
-
-El sistema actualiza stock automáticamente.
-
-## 14. Órdenes de Compra
-
-Permite:
-
-* Crear orden
-
-* Enviar a proveedor
-
-* Recibir productos
-
-* Recepción parcial
-
-* Recepción completa
-
-Al recibir:
-
-se actualiza el stock.
-
-## 15. Alertas y Notificaciones
-
-El sistema genera alertas cuando:
-
-* stock bajo
-
-* lote vencido
-
-* lote por vencer
-
-Se muestran en:
-
-* campana de notificaciones
-
-* dashboard
-
-## 16. Auditoría
-
-El sistema registra cambios en:
-
-* productos
-
-* movimientos
-
-* usuarios
-
-* empresas
-
-Se guarda:
-
-* usuario
-
-* acción
-
-* tabla
-
-* datos
-
-* fecha
-
-Esto permite trazabilidad.
-
-## 17. Archivos y Adjuntos
-
-Permite adjuntar archivos a:
-
-* productos
-
-* órdenes
-
-* movimientos
-
-* proveedores
-
-Ejemplo:
-
-* imágenes
-
-* pdf
-
-* documentos
-
-## 18. Campos Personalizados
-
-Cada empresa puede crear campos propios.
-
-Ejemplo:
-
-* marca
-
-* modelo
-
-* serie
-
-* ubicación
-
-Esto hace el sistema flexible.
-
-## 19. Dashboard
-
-Mostrará:
-
-* total productos
-
-* total almacenes
-
-* stock bajo
-
-* movimientos recientes
-
-* valor de inventario
-
-También gráficos.
-
-## 20. Reportes
-
-Reportes disponibles:
-
-* stock actual
- 
-* movimientos
-
-* inventario por almacén
-
-* inventario por categoría
-
-* stock bajo
-
-Exportación:
-
-* PDF
-
-* Excel
-
-## 21. Seguridad
-
-* UUID en claves
-
-* Validación en backend
-
-* Roles
-
-* Filtros por empresa
-
-* Auditoría
-
-## Despliegue en Vercel
-
-Inventra puede usar una sola base PostgreSQL para empresas reales y demos. Cada
-demo tiene un tenant aislado y sus datos vencen a las 2 horas.
-
-Configura `TRUSTED_PROXY_IP_HEADER=x-forwarded-for` si Vercel recibe el tráfico
-directamente y sobrescribe ese encabezado con una sola IP del cliente. Con un
-proxy delante de Vercel, el encabezado puede identificar al proxy intermedio.
-En ese caso, usa el encabezado que la infraestructura confiable establece para
-el cliente. [Encabezados de Vercel](https://vercel.com/docs/headers/request-headers).
-
-Antes de dar por aplicadas las cuotas por IP, confirma en el despliegue que el
-encabezado configurado lo sobrescribe la infraestructura y que dos conexiones
-de prueba con IP públicas distintas llegan como clientes distintos. Deja la
-variable sin configurar mientras falte esa evidencia.
-
-Guarda las credenciales de PostgreSQL y un `CRON_SECRET` aleatorio de al menos
-32 caracteres en las variables del entorno Production. `vercel.json` declara
-`demo-cleanup` cada 15 minutos. Vercel envía un `POST` a `/api/cron/demo-cleanup`
-con el secreto del despliegue activo. Comprueba el estado y la última ejecución
-en Schedules después del despliegue. [Autenticación de Schedules](https://vercel.com/docs/schedules/handle-runs#path-targets).
-
-Los schedules estáticos nuevos empiezan activos en Production e inactivos en
-Preview. Usa una base de prueba aislada si activas la limpieza en Preview.
-[Entornos de Schedules](https://vercel.com/docs/schedules/concepts#environments).
-
-Las cookies de sesión llevan `Secure` en producción o sobre HTTPS. Para las
-pruebas locales por HTTP, `COOKIE_SECURE=false` conserva el acceso de desarrollo.
-
-## 22. Escalabilidad
-
-El sistema está preparado para:
-
-* múltiples empresas
-
-* miles de productos
-
-* múltiples usuarios
-
-* grandes inventarios
-
-## 23. Público Objetivo
-
-* Empresas pequeñas
-
-* Empresas medianas
-
-* Distribuidores
-
-* Tiendas
-
-* Importadores
-
-* Almacenes
-
-* Farmacias
-
-* Ferreterías
-
-## 24. Conclusión
-
-Inventra es un sistema SaaS profesional de gestión de inventarios que permite controlar productos, almacenes y movimientos con precisión, ofreciendo una solución escalable, segura y adaptable para empresas que requieren control real de su stock.
+<p align="center">
+  <img src="public/logo.png" alt="" width="76" height="76">
+</p>
+
+<h1 align="center">Inventra</h1>
+
+<p align="center">
+  Gestión de inventario multiempresa para controlar existencias, compras y movimientos.
+</p>
+
+<p align="center">
+  <a href="#funcionalidades">Funcionalidades</a> ·
+  <a href="#inicio-rápido">Inicio rápido</a> ·
+  <a href="#verificación">Verificación</a> ·
+  <a href="#despliegue">Despliegue</a>
+</p>
+
+## Funcionalidades
+
+| Área                   | Qué puedes hacer                                                                                                                                                          |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Catálogo**           | Organizar productos, categorías, unidades, variantes con SKU propio, proveedores, etiquetas y campos personalizados.                                                      |
+| **Inventario**         | Consultar existencias por almacén, variante y lote. Registrar entradas, salidas, transferencias y ajustes. Revisar el historial y los descuadres desde Kardex.            |
+| **Compras**            | Preparar órdenes, registrar su envío al proveedor y recibir partidas de forma parcial o completa. Cada recepción actualiza las existencias y deja un movimiento asociado. |
+| **Alertas y reportes** | Revisar stock bajo y vencimientos, consultar indicadores y exportar reportes en CSV.                                                                                      |
+| **Empresas y acceso**  | Cambiar de empresa según las membresías activas, gestionar invitaciones y consultar la auditoría según los permisos del rol.                                              |
+
+Los adjuntos históricos de productos, proveedores, movimientos y órdenes se pueden consultar y descargar con permiso de lectura. Los formatos y las restricciones están en la [guía de adjuntos](src/models/attachments/README.md).
+
+## Inicio rápido
+
+Usa Node.js 24, pnpm 11 y Docker con Compose. El entorno local usa PostgreSQL 16.
+
+```bash
+git clone https://github.com/nicolasdelrosario/inventra-web.git
+cd inventra-web
+pnpm install --frozen-lockfile
+docker compose up -d postgres
+```
+
+Crea un archivo `.env` en la raíz. Sustituye el valor de `JWT_SECRET` por uno generado con `openssl rand -hex 32`.
+
+```dotenv
+DATABASE_URL=postgresql://inventra:inventra@127.0.0.1:5432/inventra_db
+JWT_SECRET=reemplazar-por-un-secreto-local
+NEXT_PUBLIC_API_URL=http://localhost:3000
+APP_URL=http://localhost:3000
+COOKIE_SECURE=false
+```
+
+Cuando PostgreSQL acepte conexiones, prepara el esquema en **una base local vacía** y arranca la app.
+
+```bash
+docker compose exec -T postgres pg_isready -U inventra -d inventra_db
+pnpm db:push
+pnpm dev
+```
+
+Abre [http://localhost:3000](http://localhost:3000). Para entrar al panel, usa una cuenta aprovisionada o una invitación válida. Una base nueva empieza sin usuarios y el registro público está cerrado.
+
+La referencia de la API está en [`/api/v1/openapi`](http://localhost:3000/api/v1/openapi) con la aplicación en ejecución. El esquema de configuración está en [`src/env.mjs`](src/env.mjs).
+
+## Arquitectura
+
+- **Interfaz** con Next.js App Router, React, TypeScript, Tailwind CSS, shadcn/ui y TanStack.
+- **API** con Elysia bajo `/api/v1`, cliente tipado con Eden y validación con Zod.
+- **Persistencia** con PostgreSQL y Drizzle. El servidor verifica la sesión y los permisos y limita las consultas de cada espacio a su empresa activa.
+
+```text
+src/app/          Páginas, rutas de API y composición del panel
+src/models/       Módulos de dominio, servicios, validación y componentes
+src/server/db/    Esquema y conexión a PostgreSQL
+src/components/   Componentes compartidos
+db/migrations/    Migraciones SQL manuales
+openspec/         Especificaciones y cambios del proyecto
+tests/            Pruebas automatizadas y recorridos de navegador
+```
+
+## Verificación
+
+```bash
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+```
+
+`pnpm test` ejecuta las pruebas de Node.js. Los casos de integración se activan con las variables indicadas en cada archivo. Para ejecutar la integración de acceso, crea una base local desechable:
+
+```bash
+docker compose exec -T postgres createdb -U inventra access_test
+TEST_ACCESS_DATABASE_URL=postgresql://inventra:inventra@127.0.0.1:5432/access_test \
+  INTEGRATION_ALLOW_SCHEMA_RESET=1 pnpm test:integration
+```
+
+Los [recorridos de navegador](tests/browser/) cubren flujos como el acceso, el cambio de empresa, el inventario, las compras y los reportes. Los cambios de comportamiento se documentan en [OpenSpec](openspec/specs/) y las convenciones de interfaz están en [`DESIGN.md`](DESIGN.md).
+
+## Despliegue
+
+1. **Base de datos.** Revisa las [migraciones SQL](db/migrations/README.md) antes de actualizar una base existente. El comando `pnpm db:push` del inicio rápido está reservado al entorno local vacío.
+2. **URL y secretos.** Configura `APP_URL` y `NEXT_PUBLIC_API_URL` con el origen HTTPS canónico. Guarda `DATABASE_URL`, `JWT_SECRET` y las credenciales de SMTP o S3 en las variables del despliegue.
+3. **IP del cliente.** Usa `TRUSTED_PROXY_IP_HEADER=x-forwarded-for` cuando Vercel recibe el tráfico directamente y sobrescribe ese encabezado con una sola IP del cliente. Con un proxy intermedio, usa el encabezado que establece la infraestructura confiable. Verifica la configuración en el entorno desplegado antes de activar las cuotas por IP. [Encabezados de Vercel](https://vercel.com/docs/headers/request-headers).
+4. **Limpieza de la demo.** La demo usa un espacio aislado que vence a las dos horas. [`vercel.json`](vercel.json) programa `demo-cleanup` cada 15 minutos mediante un `POST` autenticado. Configura `CRON_SECRET` con un valor aleatorio de al menos 32 caracteres y comprueba la última ejecución en Vercel Schedules. Las tareas nuevas en Preview empiezan inactivas. Si habilitas la limpieza allí, usa una base de prueba aislada. [Entornos de Schedules](https://vercel.com/docs/schedules/concepts#environments).
