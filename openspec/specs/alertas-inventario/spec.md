@@ -88,6 +88,11 @@ El sistema SHALL reconciliar alertas al abrir las superficies de alertas, notifi
 - **WHEN** se compara la reconciliación con un conjunto determinista documentado de condiciones y tenant
 - **THEN** la verificación SHALL informar volumen y número de consultas antes/después, sin afirmar un umbral de duración no medido
 
+#### Scenario: Baja concurrente de un producto o lote con una condición observada
+
+- **WHEN** se retira un producto o lote después de observar su condición y antes de proteger su referencia para escribir el aviso
+- **THEN** la reconciliación SHALL omitir la condición retirada y SHALL guardar los avisos restantes de la empresa
+
 ### Requirement: Calendario para alertas de vencimiento
 
 El sistema SHALL clasificar las alertas de vencimiento comparando la fecha registrada del lote con el día civil actual de `America/Lima`. La fecha actual y el día 30 siguiente SHALL estar incluidos en la ventana de próximo vencimiento.

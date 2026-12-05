@@ -11,6 +11,7 @@ import {
 } from "@/core/constants";
 import { RateLimitError, ServiceError } from "@/core/errors";
 import { env } from "@/env.mjs";
+import { lockInventoryAlertReconciliation } from "@/models/inventory-alerts/mvc/service";
 import { MovementsService } from "@/models/movements/mvc/service";
 import { PurchaseOrdersService } from "@/models/purchase-orders/mvc/service";
 import { db } from "@/server/db";
@@ -72,6 +73,7 @@ export abstract class DemoService {
         .for("update", { skipLocked: true });
 
       for (const { companyId } of expired) {
+        await lockInventoryAlertReconciliation(tx, companyId);
         const demoUserIds = await tx
           .select({ userId: memberships.userId })
           .from(memberships)

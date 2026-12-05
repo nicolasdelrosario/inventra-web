@@ -676,13 +676,17 @@ test(
         return { source, notice };
       }
 
-      async function deleteWhileSaving(productId: string, save: () => Promise<void>) {
+      type AlertTestTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+      async function deleteWhileSaving(
+        remove: (tx: AlertTestTransaction) => Promise<{ id: string }[]>,
+        save: () => Promise<void>
+      ) {
         let saving: Promise<unknown> | undefined;
         await db.transaction(async (tx) => {
           const { rows: [backend] } = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
           assert.ok(backend);
-          const deleted = await tx.delete(schema.products).where(eq(schema.products.id, productId))
-            .returning({ id: schema.products.id });
+          const deleted = await remove(tx);
           assert.equal(deleted.length, 1);
 
           saving = save().then(() => null, (error: unknown) => error);
@@ -701,6 +705,42 @@ test(
         return saving;
       }
 
+      const removeProduct = (id: string) => (tx: AlertTestTransaction) =>
+        tx.delete(schema.products).where(eq(schema.products.id, id)).returning({ id: schema.products.id });
+
+      await t.test("concurrent deletion of an observed product preserves the other new alert", async () => {
+        const [removed, retained] = await db.insert(schema.products).values(
+          ["removed-product", "retained-product"].map((name) => ({
+            companyId: company.id, name, sku: `${name}-${marker}`, minStock: 1,
+          }))
+        ).returning({ id: schema.products.id });
+        assert.ok(removed && retained);
+        const outcome = await deleteWhileSaving(removeProduct(removed.id), () => InventoryAlertsService.reconcile(company.id));
+        assert.equal(outcome, null, String(outcome));
+        const rows = await db.select({ productId: schema.inventoryAlerts.productId }).from(schema.inventoryAlerts)
+          .where(inArray(schema.inventoryAlerts.productId, [removed.id, retained.id]));
+        assert.deepEqual(rows, [{ productId: retained.id }]);
+      });
+
+      await t.test("concurrent deletion of an observed lot preserves the other new alert", async () => {
+        const [removed, retained] = await db.insert(schema.lots).values(
+          ["removed-lot", "retained-lot"].map((lotNumber) => ({
+            companyId: company.id, productId: product.id, variantId: variant.id,
+            warehouseId: warehouseA.id, lotNumber, currentQuantity: 1, initialQuantity: 1,
+            expirationDate: new Date(Date.now() - 86_400_000),
+          }))
+        ).returning({ id: schema.lots.id });
+        assert.ok(removed && retained);
+        const outcome = await deleteWhileSaving(
+          (tx) => tx.delete(schema.lots).where(eq(schema.lots.id, removed.id)).returning({ id: schema.lots.id }),
+          () => InventoryAlertsService.reconcile(company.id)
+        );
+        assert.equal(outcome, null, String(outcome));
+        const rows = await db.select({ lotId: schema.inventoryAlerts.lotId }).from(schema.inventoryAlerts)
+          .where(inArray(schema.inventoryAlerts.lotId, [removed.id, retained.id]));
+        assert.deepEqual(rows, [{ lotId: retained.id }]);
+      });
+
       await t.test("an unavailable alert reports a conflict before or during an individual read", async () => {
         const earlier = await addNotice("deleted-before-read");
         const read = ({ notice }: typeof earlier) => InventoryAlertsService.markRead(
@@ -710,7 +750,7 @@ test(
         await assert.rejects(read(earlier), ConflictError);
 
         const concurrent = await addNotice("deleted-during-read");
-        const outcome = await deleteWhileSaving(concurrent.source.id, () => read(concurrent));
+        const outcome = await deleteWhileSaving(removeProduct(concurrent.source.id), () => read(concurrent));
         assert.ok(outcome instanceof ConflictError, String(outcome));
         const rows = await db.select({ id: schema.inventoryAlertReads.id }).from(schema.inventoryAlertReads)
           .where(inArray(schema.inventoryAlertReads.alertId, [earlier.notice.id, concurrent.notice.id]));
@@ -720,7 +760,7 @@ test(
       await t.test("a competing deletion leaves the other alerts readable in the collective action", async () => {
         const concurrent = await addNotice("deleted-during-bulk-read");
         const retained = await addNotice("retained-during-bulk-read");
-        const outcome = await deleteWhileSaving(concurrent.source.id, () => InventoryAlertsService.markAllRead(company.id, readerId));
+        const outcome = await deleteWhileSaving(removeProduct(concurrent.source.id), () => InventoryAlertsService.markAllRead(company.id, readerId));
         assert.equal(outcome, null, String(outcome));
         const reads = await db.select({ alertId: schema.inventoryAlertReads.alertId }).from(schema.inventoryAlertReads)
           .where(and(

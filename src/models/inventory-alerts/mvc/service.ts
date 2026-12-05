@@ -1,4 +1,4 @@
-import { and, count, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import type { SelectedFields } from "drizzle-orm/pg-core";
 
 import { ConflictError } from "@/core/errors";
@@ -51,8 +51,8 @@ function alertReadByUser(companyId: string, userId: string) {
   );
 }
 
-function companyAlertLock(companyId: string) {
-  return sql`SELECT pg_advisory_xact_lock(hashtext(${companyId}))`;
+export async function lockInventoryAlertReconciliation(tx: AlertTransaction, companyId: string) {
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${companyId}))`);
 }
 
 export abstract class InventoryAlertsService {
@@ -66,7 +66,7 @@ export abstract class InventoryAlertsService {
     observedAt?: Date
   ) {
     // shortcut: inventory writes do not share this lock; concurrent changes appear on the next surface read.
-    await tx.execute(companyAlertLock(companyId));
+    await lockInventoryAlertReconciliation(tx, companyId);
     const now = observedAt ?? new Date();
     const conditions = await getInventoryAlertConditions(companyId, now, tx);
     const activeConditions = new Set(conditions.map(({ conditionKey }) => conditionKey));
@@ -110,6 +110,23 @@ export abstract class InventoryAlertsService {
       );
     });
 
+    // Lock parents before writing alert rows, in the same order as inventory operations.
+    const productIds = [...new Set(changedConditions.map(({ productId }) => productId))];
+    const lotIds = [...new Set(changedConditions.flatMap(({ lotId }) => lotId ? [lotId] : []))];
+    const presentProducts = new Set(productIds.length ? (
+      await tx.select({ id: products.id }).from(products)
+        .where(and(eq(products.companyId, companyId), sql`${products.id} = any(${sql.param(productIds)}::uuid[])`))
+        .orderBy(asc(products.id)).for("key share")
+    ).map(({ id }) => id) : []);
+    const presentLots = new Set(lotIds.length ? (
+      await tx.select({ id: lots.id }).from(lots)
+        .where(and(eq(lots.companyId, companyId), sql`${lots.id} = any(${sql.param(lotIds)}::uuid[])`))
+        .orderBy(asc(lots.createdAt), asc(lots.id)).for("key share")
+    ).map(({ id }) => id) : []);
+    const writableConditions = changedConditions.filter(
+      ({ productId, lotId }) => presentProducts.has(productId) && (!lotId || presentLots.has(lotId))
+    );
+
     for (let index = 0; index < toResolve.length; index += RECONCILIATION_BATCH_SIZE) {
       await tx
         .update(inventoryAlerts)
@@ -129,8 +146,8 @@ export abstract class InventoryAlertsService {
         .where(inArray(inventoryAlertReads.alertId, reactivatedIds.slice(index, index + RECONCILIATION_BATCH_SIZE)));
     }
 
-    for (let index = 0; index < changedConditions.length; index += RECONCILIATION_BATCH_SIZE) {
-      const batch = changedConditions.slice(index, index + RECONCILIATION_BATCH_SIZE);
+    for (let index = 0; index < writableConditions.length; index += RECONCILIATION_BATCH_SIZE) {
+      const batch = writableConditions.slice(index, index + RECONCILIATION_BATCH_SIZE);
       await tx
         .insert(inventoryAlerts)
         .values(batch.map((condition) => ({
