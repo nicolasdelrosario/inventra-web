@@ -64,6 +64,7 @@ export function MovementsTable({ promises, canCreate, movementStorageKey, queryK
 
   return (
     <DataTable
+      label="Movimientos"
       table={table}
       actionBar={<MovementsTableActionBar table={table} />}
     >

@@ -57,6 +57,7 @@ export function MembersTable({ promises, queryKeys }: Props) {
   return (
     <>
       <DataTable
+        label="Miembros"
         table={table}
         actionBar={<MembersTableActionBar table={table} />}
       >

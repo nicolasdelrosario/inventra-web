@@ -27,7 +27,7 @@ test("an empty table announces the result outside the scroll area and omits the 
     getVisibleLeafColumns: () => [{ id: "name" }, { id: "sku" }],
     getPageCount: () => 0,
   } as unknown as Table<unknown>;
-  const markup = renderToStaticMarkup(createElement(DataTable, { table }));
+  const markup = renderToStaticMarkup(createElement(DataTable, { label: "Productos", table }));
   assert.match(
     markup,
     /aria-hidden="true"[\s\S]*?<td[^>]*colspan="2"[^>]*>[\s\S]*?<\/table>[\s\S]*?<p role="status">Sin resultados\.<\/p>/i
@@ -81,7 +81,7 @@ test("a bookmarked page beyond the results shows a direct recovery action", () =
     getPageCount: () => 3,
     getState: () => ({ pagination: { pageIndex: 99, pageSize: 10 } }),
   } as unknown as Table<unknown>;
-  const markup = renderToStaticMarkup(createElement(DataTable, { table }));
+  const markup = renderToStaticMarkup(createElement(DataTable, { label: "Productos", table }));
   assert.match(markup, /Esta página ya no está disponible/);
   assert.match(markup, /<button[^>]*>Ir a la página 3<\/button>/);
 });

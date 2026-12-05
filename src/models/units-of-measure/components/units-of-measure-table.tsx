@@ -62,6 +62,7 @@ export function UnitsOfMeasureTable({ promises, queryKeys }: Props) {
   return (
     <>
       <DataTable
+        label="Unidades de medida"
         table={table}
         actionBar={<UnitsOfMeasureTableActionBar table={table} />}
       >

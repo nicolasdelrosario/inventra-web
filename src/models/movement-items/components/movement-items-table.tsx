@@ -57,7 +57,7 @@ export function MovementItemsTable({ promises, queryKeys, movementId }: Props) {
         <TypographySmall>Items</TypographySmall>
       </div>
 
-      <DataTable table={table}>
+      <DataTable label="Partidas del movimiento" table={table}>
         {enableAdvancedFilter ? (
           <DataTableAdvancedToolbar table={table}>
             <TableExportActions

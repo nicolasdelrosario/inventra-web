@@ -77,6 +77,7 @@ export function StockTable({
   return (
     <>
       <DataTable
+        label="Control de stock"
         table={table}
         actionBar={<StockTableActionBar table={table} />}
       >

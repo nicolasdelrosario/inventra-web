@@ -69,6 +69,7 @@ export function ProductSuppliersTable({
   return (
     <>
       <DataTable
+        label="Proveedores del producto"
         table={table}
         actionBar={<ProductSuppliersTableActionBar table={table} />}
       >

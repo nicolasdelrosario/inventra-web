@@ -74,6 +74,7 @@ export function ProductsTable({ promises, canCreate, canUpdate, canDelete, query
   return (
     <>
       <DataTable
+        label="Productos"
         table={table}
         actionBar={<ProductsTableActionBar table={table} canDelete={canDelete} />}
       >

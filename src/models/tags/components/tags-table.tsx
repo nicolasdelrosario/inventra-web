@@ -60,7 +60,7 @@ export function TagsTable({ promises, queryKeys }: Props) {
 
   return (
     <>
-      <DataTable table={table} actionBar={<TagsTableActionBar table={table} />}>
+      <DataTable label="Etiquetas" table={table} actionBar={<TagsTableActionBar table={table} />}>
         {enableAdvancedFilter ? (
           <DataTableAdvancedToolbar table={table}>
             <TagsTableToolbarActions table={table} />

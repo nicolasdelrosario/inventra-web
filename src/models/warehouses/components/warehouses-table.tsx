@@ -65,6 +65,7 @@ export function WarehousesTable({ promises, queryKeys }: Props) {
   return (
     <>
       <DataTable
+        label="Almacenes"
         table={table}
         actionBar={<WarehousesTableActionBar table={table} />}
       >

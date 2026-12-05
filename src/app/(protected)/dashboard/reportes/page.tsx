@@ -238,45 +238,34 @@ export default async function ReportsPage({ searchParams }: Props) {
                 )}
               </div>
             ) : (
-              <>
-                <p id="report-scroll-help" className="text-xs text-muted-foreground sm:sr-only">
-                  Desplázate horizontalmente para ver todas las columnas.
-                </p>
-                <div
-                  role="region"
-                  aria-label="Tabla del reporte"
-                  aria-describedby="report-scroll-help"
-                  tabIndex={0}
-                  className="min-w-0 overflow-x-auto rounded-lg border focus-visible:ring-2 focus-visible:ring-ring [&>[data-slot=table-container]]:overflow-visible"
-                >
-                  <Table aria-labelledby="report-result">
-                    <TableHeader>
-                      <TableRow>
+              <div className="min-w-0 overflow-hidden rounded-lg border outline-offset-2 outline-ring has-[>[data-slot=table-container]:focus-visible]:outline-2">
+                <Table aria-labelledby="report-result" scrollLabel="Tabla del reporte">
+                  <TableHeader>
+                    <TableRow>
+                      {columns.map((column) => (
+                        <TableHead scope="col" key={column}
+                          className={numericColumns.has(column) ? "text-right" : undefined}
+                        >
+                          {report === "stock" && column === "quantity" ? "Cantidad física" : reportColumnLabels[column]}
+                        </TableHead>
+                      ))}
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {result.rows.map((row, index) => (
+                      <TableRow key={index}>
                         {columns.map((column) => (
-                          <TableHead scope="col" key={column}
-                            className={numericColumns.has(column) ? "text-right" : undefined}
+                          <TableCell key={column}
+                            className={numericColumns.has(column) ? "text-right tabular-nums" : undefined}
                           >
-                            {report === "stock" && column === "quantity" ? "Cantidad física" : reportColumnLabels[column]}
-                          </TableHead>
+                            {renderReportCell(column, row, canRead)}
+                          </TableCell>
                         ))}
                       </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {result.rows.map((row, index) => (
-                        <TableRow key={index}>
-                          {columns.map((column) => (
-                            <TableCell key={column}
-                              className={numericColumns.has(column) ? "text-right tabular-nums" : undefined}
-                            >
-                              {renderReportCell(column, row, canRead)}
-                            </TableCell>
-                          ))}
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              </>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
             )}
             {result.rows.length > 0 && (page > 1 || result.hasNext) && (
               <nav aria-label="Paginación del reporte" className="flex flex-wrap items-center gap-2">

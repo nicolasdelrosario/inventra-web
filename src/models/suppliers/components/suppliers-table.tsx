@@ -62,6 +62,7 @@ export function SuppliersTable({ promises, queryKeys }: Props) {
   return (
     <>
       <DataTable
+        label="Proveedores"
         table={table}
         actionBar={<SuppliersTableActionBar table={table} />}
       >

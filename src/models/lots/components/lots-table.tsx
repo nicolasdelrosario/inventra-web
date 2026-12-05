@@ -81,6 +81,7 @@ export function LotsTable({
   return (
     <>
       <DataTable
+        label="Lotes"
         table={table}
         actionBar={<LotsTableActionBar table={table} canDelete={canDelete} />}
       >

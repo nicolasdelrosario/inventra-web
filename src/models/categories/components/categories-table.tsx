@@ -65,6 +65,7 @@ export function CategoriesTable({ promises, queryKeys }: Props) {
   return (
     <>
       <DataTable
+        label="Categorías"
         table={table}
         actionBar={<CategoriesTableActionBar table={table} />}
       >

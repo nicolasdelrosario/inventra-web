@@ -15,11 +15,13 @@ import { getColumnPinningStyle } from "@/lib/data-table";
 import { cn } from "@/lib/utils";
 
 interface DataTableProps<TData> extends React.ComponentProps<"div"> {
+  label: string;
   table: TanstackTable<TData>;
   actionBar?: React.ReactNode;
 }
 
 export function DataTable<TData>({
+  label,
   table,
   actionBar,
   children,
@@ -36,8 +38,8 @@ export function DataTable<TData>({
       {...props}
     >
       {children}
-      <div className="relative min-w-0 overflow-hidden rounded-md border">
-        <Table>
+      <div className="relative min-w-0 overflow-hidden rounded-md border outline-offset-2 outline-ring has-[>[data-slot=table-container]:focus-visible]:outline-2">
+        <Table aria-label={label} scrollLabel={rows.length ? label : undefined}>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
               <TableRow key={headerGroup.id}>

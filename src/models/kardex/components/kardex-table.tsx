@@ -57,7 +57,7 @@ export function KardexTable({ promises, canReadMovement }: Props) {
   });
 
   return (
-    <DataTable table={table}>
+    <DataTable label="Kardex" table={table}>
       {enableAdvancedFilter ? (
         <DataTableAdvancedToolbar table={table}>
           <TableExportActions table={table} resource="kardex" filename="kardex" />

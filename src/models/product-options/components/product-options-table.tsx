@@ -65,6 +65,7 @@ export function ProductOptionsTable({ promises, productId, queryKeys }: Props) {
   return (
     <>
       <DataTable
+        label="Opciones del producto"
         table={table}
         actionBar={<ProductOptionsTableActionBar table={table} />}
       >

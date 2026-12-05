@@ -77,6 +77,7 @@ export function ProductVariantsTable({
   return (
     <>
       <DataTable
+        label="Variantes del producto"
         table={table}
         actionBar={<ProductVariantsTableActionBar table={table} />}
       >
