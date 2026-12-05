@@ -32,6 +32,7 @@ type Props = {
   canAdjust: boolean;
   canReadLots: boolean;
   canTransfer: boolean;
+  adjustmentStorageKey: string;
   transferStorageKey: string;
   queryKeys?: Partial<QueryKeys>;
 };
@@ -40,6 +41,7 @@ export function StockTable({
   canAdjust,
   canReadLots,
   canTransfer,
+  adjustmentStorageKey,
   transferStorageKey,
   promises,
   queryKeys,
@@ -90,6 +92,7 @@ export function StockTable({
               table={table}
               canAdjust={canAdjust}
               canTransfer={canTransfer}
+              adjustmentStorageKey={adjustmentStorageKey}
               transferStorageKey={transferStorageKey}
             />
             <DataTableSortList table={table} align="start" />
@@ -116,6 +119,7 @@ export function StockTable({
               table={table}
               canAdjust={canAdjust}
               canTransfer={canTransfer}
+              adjustmentStorageKey={adjustmentStorageKey}
               transferStorageKey={transferStorageKey}
             />
             <DataTableSortList table={table} align="end" />
@@ -126,6 +130,7 @@ export function StockTable({
         <AdjustStockSheet
           key={`adjust-${rowAction?.row.original.id ?? "none"}`}
           triggerId={`stock-actions-${rowAction?.row.original.id}`}
+          storageKey={adjustmentStorageKey}
           open={rowAction?.variant === "adjust"}
           onOpenChange={() => setRowAction(null)}
           stock={rowAction?.row.original ?? null}

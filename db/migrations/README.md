@@ -84,6 +84,13 @@ creation retry flow. The migration adds a table linked to existing orders and
 keeps all existing orders and their numbers. Leave this table in place if the
 application is rolled back.
 
+## Stock adjustment confirmations
+
+Apply `20261205_stock_adjustment_requests.sql` once before deploying adjustment
+confirmation retries. The migration adds a table and preserves all existing
+stock balances, movements, and audit events. Keep the table during application
+rollback.
+
 ## Fresh local development databases
 
 For an explicitly authorized empty local database, the Drizzle schema at commit

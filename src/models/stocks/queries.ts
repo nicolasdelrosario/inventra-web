@@ -6,8 +6,10 @@ import { idParamsSchema } from "@/lib/schemas";
 import { WORKSPACE_CHANGED, WORKSPACE_HEADER } from "@/lib/workspace-session";
 import { getStockBalanceConflictError } from "@/models/stocks/balance-conflict";
 import {
-  AdjustStockSchema,
+  RetryableAdjustStock,
   RetryableTransferStock,
+  stockAdjustmentKeyHeader,
+  stockAdjustmentKeyReused,
   StockLocation,
   stockTransferKeyHeader,
   stockTransferMovementPrefix,
@@ -47,22 +49,44 @@ export function useGetStocks() {
   });
 }
 
+export class StockAdjustmentUnconfirmedError extends Error {
+  constructor(message = "No se pudo confirmar el ajuste.") {
+    super(message);
+  }
+}
+
 export function useAdjustStock() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (data: AdjustStockSchema) => {
-      const res = await api.v1.stocks.adjust.post(data);
-
-      if (res.error) {
-        throw getStockBalanceConflictError(res.error) ??
-          new Error(getApiErrorMessage(res.error, "Error al ajustar stock"));
+    mutationFn: async (data: RetryableAdjustStock) => {
+      const res = await api.v1.stocks.adjust.post(data).catch(() => null);
+      if (
+        !res?.response ||
+        res.response.headers.get(stockAdjustmentKeyHeader) !== data.idempotencyKey
+      ) {
+        throw new StockAdjustmentUnconfirmedError();
       }
-
-      return res.data;
+      if (res.error && [400, 409].includes(res.response.status)) {
+        const detail = typeof res.error === "object" && "value" in res.error ? res.error.value : undefined;
+        if (typeof detail === "object" && detail !== null &&
+          "code" in detail && detail.code === stockAdjustmentKeyReused) {
+          throw new StockAdjustmentUnconfirmedError(
+            "La solicitud corresponde a otro ajuste. Revisa el historial de movimientos."
+          );
+        }
+        throw getStockBalanceConflictError(res.error) ??
+          new Error(getApiErrorMessage(res.error, "No se pudo ajustar el stock."));
+      }
+      if (res.error || res.response.status !== 204) {
+        throw new StockAdjustmentUnconfirmedError();
+      }
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["stocks"] }),
-    onError: (_error, location) => queryClient.invalidateQueries({ queryKey: stockBalanceKey(location) }),
+    onError: (error, location) => {
+      if (error instanceof StockAdjustmentUnconfirmedError) return;
+      return queryClient.invalidateQueries({ queryKey: stockBalanceKey(location) });
+    },
   });
 }
 

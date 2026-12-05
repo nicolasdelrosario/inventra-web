@@ -739,6 +739,23 @@ export const stock = pgTable(
   ]
 );
 
+export const stockAdjustmentRequests = pgTable(
+  "stock_adjustment_requests",
+  {
+    actorUserId: uuid("actor_user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    companyId: uuid("company_id").notNull().references(() => companies.id, { onDelete: "cascade" }),
+    idempotencyKey: uuid("idempotency_key").notNull(),
+    payloadHash: text("payload_hash").notNull(),
+  },
+  (t) => [
+    primaryKey({
+      name: "stock_adjustment_requests_pkey",
+      columns: [t.actorUserId, t.companyId, t.idempotencyKey],
+    }),
+    index("stock_adjustment_requests_company_idx").on(t.companyId),
+  ]
+);
+
 export type Stock = typeof stock.$inferSelect;
 export type NewStock = typeof stock.$inferInsert;
 

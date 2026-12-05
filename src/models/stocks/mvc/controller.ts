@@ -6,7 +6,8 @@ import { Permission } from "@/lib/rbac/permissions";
 import { errorResponseSchema } from "@/lib/schemas";
 import { StocksService } from "@/models/stocks/mvc/service";
 import {
-  adjustStockSchema,
+  adjustStockRequestSchema,
+  stockAdjustmentKeyHeader,
   stockBalanceResponseSchema,
   stockLocationSchema,
   stockTransferKeyHeader,
@@ -68,6 +69,17 @@ export const stocksController = new Elysia({
           message: ReasonPhrases.UNAUTHORIZED,
         });
 
+      const { idempotencyKey, expectedBalance } = ctx.body;
+      if (idempotencyKey && expectedBalance) {
+        ctx.set.headers[stockAdjustmentKeyHeader] = idempotencyKey;
+        await StocksService.confirmAdjustment(
+          { ...ctx.body, idempotencyKey, expectedBalance },
+          ctx.session.companyId,
+          ctx.session.userId
+        );
+        return ctx.status(StatusCodes.NO_CONTENT);
+      }
+
       const stock = await StocksService.adjust(
         ctx.body,
         ctx.session.companyId,
@@ -77,7 +89,7 @@ export const stocksController = new Elysia({
     },
     {
       requirePermission: Permission.ADJUST_STOCK,
-      body: adjustStockSchema,
+      body: adjustStockRequestSchema,
       detail: {
         summary: "Ajustar stock",
         description:

@@ -128,6 +128,39 @@ test("indirect stock adjustments and purchase receipts audit atomically without 
     assert.deepEqual((await client.query("select (select count(*)::int from movements where company_id=$1) movements, (select count(*)::int from kardex where company_id=$1) kardex, (select count(*)::int from audit_events where company_id=$1) audit_events", [company.id])).rows[0], {
       movements: 3, kardex: 3, audit_events: 5,
     });
+
+    const adjustment = {
+      ...position,
+      idempotencyKey: randomUUID(),
+      expectedBalance: { quantity: 6, reservedQuantity: 2 },
+      quantity: 8,
+      reservedQuantity: 3,
+    };
+    await Promise.all([
+      StocksService.confirmAdjustment(adjustment, company.id, user.id),
+      StocksService.confirmAdjustment(adjustment, company.id, user.id),
+    ]);
+    await assert.rejects(
+      StocksService.confirmAdjustment({ ...adjustment, quantity: 9 }, company.id, user.id),
+      /ajuste con otros datos/
+    );
+    const reservation = {
+      ...adjustment,
+      idempotencyKey: randomUUID(),
+      expectedBalance: { quantity: 8, reservedQuantity: 3 },
+      reservedQuantity: 4,
+    };
+    await StocksService.confirmAdjustment(reservation, company.id, user.id);
+    await StocksService.confirmAdjustment(reservation, company.id, user.id);
+    assert.deepEqual((await client.query("select (select count(*)::int from movements where company_id=$1) movements, (select count(*)::int from kardex where company_id=$1) kardex, (select count(*)::int from audit_events where company_id=$1) audit_events", [company.id])).rows[0], {
+      movements: 4, kardex: 4, audit_events: 8,
+    });
+    assert.equal((await StocksService.getBalance(position, company.id)).reservedQuantity, 4);
+    await StocksService.adjust({ ...position, quantity: 6, reservedQuantity: 2 }, company.id, user.id);
+    const afterLaterAdjustment = await StocksService.getBalance(position, company.id);
+    await StocksService.confirmAdjustment(adjustment, company.id, user.id);
+    assert.deepEqual(await StocksService.getBalance(position, company.id), afterLaterAdjustment);
+    assert.equal((await client.query("select count(*)::int as count from stock_adjustment_requests where company_id=$1", [company.id])).rows[0].count, 2);
   } finally {
     if (appDb) {
       await client.query("DROP TRIGGER IF EXISTS reject_movement_audit ON audit_events");

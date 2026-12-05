@@ -23,6 +23,7 @@ import { useRBACContext } from "@/models/auth/components/rbac-context";
 import { useProductVariantsOptions } from "@/models/product-variants/queries";
 import { useProductOptions } from "@/models/products/queries";
 import { TransferStockForm } from "@/models/stocks/components/transfer-stock-form";
+import { usePendingStockRequest } from "@/models/stocks/components/use-pending-stock-request";
 import { useTransferStockForm } from "@/models/stocks/forms";
 import type { StocksService } from "@/models/stocks/mvc/service";
 import {
@@ -40,18 +41,12 @@ import { useWarehouses } from "@/models/warehouses/queries";
 type Stocks = Awaited<ReturnType<typeof StocksService.getAll>>;
 type Stock = Stocks["data"][number];
 const quantities = new Intl.NumberFormat(DEFAULT_LOCALE);
-const pendingTransferEvent = "inventra:pending-transfer-changed";
 
 type Props = React.ComponentPropsWithRef<typeof Sheet> & {
   stock: Stock | null;
   storageKey: string;
   triggerId: string;
 };
-
-function subscribeToPendingTransfer(onChange: () => void) {
-  window.addEventListener(pendingTransferEvent, onChange);
-  return () => window.removeEventListener(pendingTransferEvent, onChange);
-}
 
 export function TransferStockSheet({ stock, storageKey, triggerId, ...props }: Props) {
   const { mutateAsync, isPending, error, reset, variables } =
@@ -61,29 +56,8 @@ export function TransferStockSheet({ stock, storageKey, triggerId, ...props }: P
   const [receipt, setReceipt] = React.useState<
     RetryableTransferStock & { movementId: string }
   >();
-  const [unstoredTransfer, setUnstoredTransfer] = React.useState<RetryableTransferStock | null>();
+  const [pending, storePendingTransfer] = usePendingStockRequest(storageKey, retryableTransferStockSchema);
   const submitting = React.useRef(false);
-  const readPendingTransfer = React.useCallback(() => {
-    try {
-      return window.sessionStorage.getItem(storageKey);
-    } catch {
-      return null;
-    }
-  }, [storageKey]);
-  const storedTransfer = React.useSyncExternalStore(
-    subscribeToPendingTransfer,
-    readPendingTransfer,
-    () => null
-  );
-  const pending = React.useMemo(() => {
-    if (unstoredTransfer !== undefined) return unstoredTransfer;
-    if (!storedTransfer) return null;
-    try {
-      return retryableTransferStockSchema.safeParse(JSON.parse(storedTransfer)).data ?? null;
-    } catch {
-      return null;
-    }
-  }, [storedTransfer, unstoredTransfer]);
   const transfer = receipt ?? pending;
   const { data: warehouses } = useWarehouses({ enabled: Boolean(props.open && transfer) });
   const origin = warehouses?.find(({ id }) => id === transfer?.fromWarehouseId);
@@ -114,18 +88,6 @@ export function TransferStockSheet({ stock, storageKey, triggerId, ...props }: P
   React.useEffect(() => {
     if (props.open && !transfer && error && !rejectedWarehouseId) rejection.current?.focus();
   }, [props.open, transfer, error, rejectedWarehouseId]);
-
-  function storePendingTransfer(values: RetryableTransferStock | null) {
-    try {
-      if (values) window.sessionStorage.setItem(storageKey, JSON.stringify(values));
-      else window.sessionStorage.removeItem(storageKey);
-      setUnstoredTransfer(undefined);
-      window.dispatchEvent(new Event(pendingTransferEvent));
-    } catch {
-      // shortcut: blocked session storage limits recovery to this sheet instance, upgrade if offline storage is needed.
-      setUnstoredTransfer(values);
-    }
-  }
 
   async function submitTransfer(values: RetryableTransferStock) {
     if (submitting.current) return;

@@ -100,6 +100,7 @@ async function StocksTableWrapper({ searchParams }: Props) {
         canAdjust={hasPermission(session.role, Permission.ADJUST_STOCK)}
         canReadLots={hasPermission(session.role, Permission.READ_BATCH)}
         canTransfer={hasPermission(session.role, Permission.TRANSFER_STOCK)}
+        adjustmentStorageKey={`inventra:adjustment:${session.companyId}:${session.userId}`}
         transferStorageKey={`inventra:transfer:${session.companyId}:${session.userId}`}
       />
     </>

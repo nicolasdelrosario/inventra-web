@@ -26,7 +26,11 @@ async (page) => {
     submitted.push(route.request().postDataJSON());
     quantity = submitted.length === 1 ? 11 : 13;
     reservedQuantity = 4;
-    return route.fulfill({ status: 409, json: { code: "STOCK_BALANCE_CHANGED", message: "El saldo cambió." } });
+    return route.fulfill({
+      status: 409,
+      headers: { "x-inventra-adjustment-key": submitted.at(-1).idempotencyKey },
+      json: { code: "STOCK_BALANCE_CHANGED", message: "El saldo cambió." },
+    });
   });
   const transferAttempts = [];
   await page.route(transferRoute, (route) => {

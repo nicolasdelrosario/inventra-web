@@ -28,6 +28,8 @@ import { StockBalanceConflictError } from "@/models/stocks/balance-conflict";
 import {
   AdjustStockSchema,
   GetStockSchema,
+  RetryableAdjustStock,
+  stockAdjustmentKeyReused,
   StockLocation,
   TransferStockRequest,
 } from "@/models/stocks/schemas";
@@ -38,9 +40,12 @@ import {
   products,
   productVariants,
   stock,
+  stockAdjustmentRequests,
   warehouses,
 } from "@/server/db/schema";
 import { decodeIntegerTotal } from "@/server/db/utils";
+
+type StockTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 const stockResponseColumns = {
   id: stock.id,
@@ -352,130 +357,181 @@ export abstract class StocksService {
     return row;
   }
 
-  static async adjust(
+  static async adjust(data: AdjustStockSchema, companyId: string, userId: string) {
+    return db.transaction(async (tx) => {
+      // Match the lock order used by movements before reading the adjustment baseline.
+      await lockDemoSpace(tx, companyId);
+      return this.adjustInTransaction(tx, data, companyId, userId);
+    });
+  }
+
+  static async confirmAdjustment(input: RetryableAdjustStock, companyId: string, userId: string) {
+    const { idempotencyKey, ...data } = input;
+    const requestKey = idempotencyKey.toLowerCase();
+    const payloadHash = createHash("sha256").update(JSON.stringify({
+      productId: data.productId.toLowerCase(),
+      variantId: data.variantId.toLowerCase(),
+      warehouseId: data.warehouseId.toLowerCase(),
+      quantity: data.quantity,
+      reservedQuantity: data.reservedQuantity,
+      expectedBalance: {
+        quantity: data.expectedBalance.quantity,
+        reservedQuantity: data.expectedBalance.reservedQuantity,
+      },
+    })).digest("hex");
+    const lockKey = `stock-adjustment:${companyId.toLowerCase()}:${userId.toLowerCase()}:${requestKey}`;
+    await db.transaction(async (tx) => {
+      await lockDemoSpace(tx, companyId);
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`);
+      const [confirmed] = await tx
+        .select({ payloadHash: stockAdjustmentRequests.payloadHash })
+        .from(stockAdjustmentRequests)
+        .where(and(
+          eq(stockAdjustmentRequests.actorUserId, userId),
+          eq(stockAdjustmentRequests.companyId, companyId),
+          eq(stockAdjustmentRequests.idempotencyKey, requestKey)
+        ));
+      if (confirmed) {
+        if (confirmed.payloadHash !== payloadHash) {
+          throw new ConflictError(
+            "Esta solicitud ya se usó para registrar un ajuste con otros datos.",
+            stockAdjustmentKeyReused
+          );
+        }
+        return;
+      }
+
+      await this.adjustInTransaction(tx, data, companyId, userId);
+      await tx.insert(stockAdjustmentRequests).values({
+        actorUserId: userId,
+        companyId,
+        idempotencyKey: requestKey,
+        payloadHash,
+      });
+    });
+  }
+
+  private static async adjustInTransaction(
+    tx: StockTransaction,
     data: AdjustStockSchema,
     companyId: string,
     userId: string
   ) {
-    return db.transaction(async (tx) => {
-      // Match the lock order used by movements before reading the adjustment baseline.
-      await lockDemoSpace(tx, companyId);
-      const [variant] = await tx
-        .select({ id: productVariants.id, hasLots: products.hasLots })
-        .from(productVariants)
-        .innerJoin(products, eq(products.id, productVariants.productId))
-        .innerJoin(warehouses, eq(warehouses.id, data.warehouseId))
-        .where(
-          and(
-            eq(productVariants.id, data.variantId),
-            eq(productVariants.companyId, companyId),
-            eq(productVariants.productId, data.productId),
-            eq(products.companyId, companyId),
-            eq(warehouses.companyId, companyId)
-          )
+    const [variant] = await tx
+      .select({ id: productVariants.id, hasLots: products.hasLots })
+      .from(productVariants)
+      .innerJoin(products, eq(products.id, productVariants.productId))
+      .innerJoin(warehouses, eq(warehouses.id, data.warehouseId))
+      .where(
+        and(
+          eq(productVariants.id, data.variantId),
+          eq(productVariants.companyId, companyId),
+          eq(productVariants.productId, data.productId),
+          eq(products.companyId, companyId),
+          eq(warehouses.companyId, companyId)
         )
-        .for("update", { of: products });
-      if (!variant) throw new ServiceError("Stock no encontrado");
-      if (variant.hasLots) {
-        throw new ServiceError(
-          "Los productos con lotes deben ajustarse mediante movimientos"
-        );
-      }
+      )
+      .for("update", { of: products });
+    if (!variant) throw new ServiceError("Stock no encontrado");
+    if (variant.hasLots) {
+      throw new ServiceError(
+        "Los productos con lotes deben ajustarse mediante movimientos"
+      );
+    }
 
-      await tx
-        .insert(stock)
-        .values({
-          companyId,
-          productId: data.productId,
-          variantId: data.variantId,
-          warehouseId: data.warehouseId,
-          quantity: 0,
-        })
-        .onConflictDoNothing({
-          target: [
-            stock.companyId,
-            stock.productId,
-            stock.variantId,
-            stock.warehouseId,
+    await tx
+      .insert(stock)
+      .values({
+        companyId,
+        productId: data.productId,
+        variantId: data.variantId,
+        warehouseId: data.warehouseId,
+        quantity: 0,
+      })
+      .onConflictDoNothing({
+        target: [
+          stock.companyId,
+          stock.productId,
+          stock.variantId,
+          stock.warehouseId,
+        ],
+      });
+    const [current] = await tx
+      .select()
+      .from(stock)
+      .where(
+        and(
+          eq(stock.companyId, companyId),
+          eq(stock.productId, data.productId),
+          eq(stock.variantId, data.variantId),
+          eq(stock.warehouseId, data.warehouseId)
+        )
+      )
+      .for("update");
+    if (!current) throw new ServiceError("Stock no encontrado");
+    if (data.expectedBalance && (
+      data.expectedBalance.quantity !== current.quantity ||
+      data.expectedBalance.reservedQuantity !== current.reservedQuantity
+    )) {
+      throw new StockBalanceConflictError();
+    }
+    if (current.reservedQuantity > current.quantity) {
+      throw new ServiceError("El stock reservado supera el stock disponible");
+    }
+    if (data.reservedQuantity > data.quantity) {
+      throw new ServiceError(
+        "El stock reservado no puede superar la cantidad"
+      );
+    }
+
+    const delta = data.quantity - current.quantity;
+    if (delta === 0 && data.reservedQuantity === current.reservedQuantity) {
+      return current;
+    }
+    if (delta < 0 && -delta > current.quantity - current.reservedQuantity) {
+      throw new ServiceError("No se puede reducir stock reservado");
+    }
+    if (delta !== 0) {
+      await MovementsService.createInTransaction(
+        tx,
+        {
+          type: delta > 0 ? MovementType.ENTRY : MovementType.EXIT,
+          reason: MovementReason.ADJUSTMENT,
+          warehouseOriginId: delta < 0 ? data.warehouseId : null,
+          warehouseDestinationId: delta > 0 ? data.warehouseId : null,
+          items: [
+            {
+              productId: data.productId,
+              variantId: data.variantId,
+              quantity: Math.abs(delta),
+            },
           ],
-        });
-      const [current] = await tx
-        .select()
-        .from(stock)
-        .where(
-          and(
-            eq(stock.companyId, companyId),
-            eq(stock.productId, data.productId),
-            eq(stock.variantId, data.variantId),
-            eq(stock.warehouseId, data.warehouseId)
-          )
-        )
-        .for("update");
-      if (!current) throw new ServiceError("Stock no encontrado");
-      if (data.expectedBalance && (
-        data.expectedBalance.quantity !== current.quantity ||
-        data.expectedBalance.reservedQuantity !== current.reservedQuantity
-      )) {
-        throw new StockBalanceConflictError();
-      }
-      if (current.reservedQuantity > current.quantity) {
-        throw new ServiceError("El stock reservado supera el stock disponible");
-      }
-      if (data.reservedQuantity > data.quantity) {
-        throw new ServiceError(
-          "El stock reservado no puede superar la cantidad"
-        );
-      }
+        },
+        companyId,
+        userId,
+        { allowInactiveInbound: true }
+      );
+    }
 
-      const delta = data.quantity - current.quantity;
-      if (delta === 0 && data.reservedQuantity === current.reservedQuantity) {
-        return current;
-      }
-      if (delta < 0 && -delta > current.quantity - current.reservedQuantity) {
-        throw new ServiceError("No se puede reducir stock reservado");
-      }
-      if (delta !== 0) {
-        await MovementsService.createInTransaction(
-          tx,
-          {
-            type: delta > 0 ? MovementType.ENTRY : MovementType.EXIT,
-            reason: MovementReason.ADJUSTMENT,
-            warehouseOriginId: delta < 0 ? data.warehouseId : null,
-            warehouseDestinationId: delta > 0 ? data.warehouseId : null,
-            items: [
-              {
-                productId: data.productId,
-                variantId: data.variantId,
-                quantity: Math.abs(delta),
-              },
-            ],
-          },
-          companyId,
-          userId,
-          { allowInactiveInbound: true }
-        );
-      }
-
-      const [row] = await tx
-        .update(stock)
-        .set({ reservedQuantity: data.reservedQuantity })
-        .where(eq(stock.id, current.id))
-        .returning();
-      if (!row) throw new ServiceError("Error al ajustar el stock");
-      if (row.reservedQuantity !== current.reservedQuantity) {
-        await writeAuditEvent({
-          tx,
-          companyId,
-          actor: { type: "user", id: userId },
-          action: "update",
-          entityType: "stock",
-          entityId: row.id,
-          before: current,
-          after: row,
-        });
-      }
-      return row;
-    });
+    const [row] = await tx
+      .update(stock)
+      .set({ reservedQuantity: data.reservedQuantity })
+      .where(eq(stock.id, current.id))
+      .returning();
+    if (!row) throw new ServiceError("Error al ajustar el stock");
+    if (row.reservedQuantity !== current.reservedQuantity) {
+      await writeAuditEvent({
+        tx,
+        companyId,
+        actor: { type: "user", id: userId },
+        action: "update",
+        entityType: "stock",
+        entityId: row.id,
+        before: current,
+        after: row,
+      });
+    }
+    return row;
   }
 
   static async transfer(

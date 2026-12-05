@@ -224,6 +224,8 @@ Al recuperar una recepción, el formulario muestra el saldo actualizado junto a 
 
 La hoja muestra el saldo consultado junto a la cantidad. Tras un rechazo confirmado conserva el borrador y señala el máximo actualizado. Si queda pendiente confirmar el resultado, presenta el mismo traslado para reintentar. Al cerrar, el foco vuelve a la acción de origen.
 
+Si se interrumpe la confirmación de un ajuste, la hoja identifica la posición y muestra la cantidad final y las reservas solicitadas. «Reintentar el mismo ajuste» confirma la solicitud pendiente al volver a abrir la hoja en la misma pestaña.
+
 ### Proveedores
 
 La cabecera de edición muestra el nombre del proveedor seleccionado. El estado «Inactivo» se indica junto al proveedor en la ficha del producto y en la hoja donde se editan el precio, el plazo y el SKU asociados.

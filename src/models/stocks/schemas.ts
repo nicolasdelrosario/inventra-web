@@ -85,6 +85,19 @@ export const adjustStockSchema = stockLocationSchema
     path: ["reservedQuantity"],
   });
 
+export const retryableAdjustStockSchema = adjustStockSchema.safeExtend({
+  idempotencyKey: z.uuid().toLowerCase(),
+  expectedBalance: stockBalanceSchema,
+});
+export const adjustStockRequestSchema = adjustStockSchema.safeExtend({
+  idempotencyKey: retryableAdjustStockSchema.shape.idempotencyKey.optional(),
+}).refine(({ idempotencyKey, expectedBalance }) => !idempotencyKey || Boolean(expectedBalance), {
+  path: ["expectedBalance"],
+  message: "Indica el saldo de referencia del ajuste.",
+});
+export const stockAdjustmentKeyHeader = "x-inventra-adjustment-key";
+export const stockAdjustmentKeyReused = "STOCK_ADJUSTMENT_KEY_REUSED";
+
 export const transferStockSchema = z
   .object({
     productId: z.uuid().meta({
@@ -132,6 +145,7 @@ export type GetStockSchema = Awaited<
   ReturnType<typeof stockSearchParamsCache.parse>
 >;
 export type AdjustStockSchema = z.infer<typeof adjustStockSchema>;
+export type RetryableAdjustStock = z.infer<typeof retryableAdjustStockSchema>;
 export type StockLocation = z.infer<typeof stockLocationSchema>;
 export type TransferStockSchema = z.infer<typeof transferStockSchema>;
 export type RetryableTransferStock = z.infer<typeof retryableTransferStockSchema>;
