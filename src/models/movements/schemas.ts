@@ -49,6 +49,7 @@ export const movementsSearchParamsCache = createSearchParamsCache({
 });
 
 export const inactiveMovementCatalogCode = "INACTIVE_MOVEMENT_CATALOG";
+export const movementRequestKeyHeader = "x-inventra-movement-key";
 
 export const createMovementSchema = z
   .object({

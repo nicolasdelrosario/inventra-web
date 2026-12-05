@@ -226,6 +226,10 @@ La hoja muestra el saldo consultado junto a la cantidad. Tras un rechazo confirm
 
 Si se interrumpe la confirmación de un ajuste, la hoja identifica la posición y muestra la cantidad final y las reservas solicitadas. «Reintentar el mismo ajuste» confirma la solicitud pendiente al volver a abrir la hoja en la misma pestaña.
 
+### Confirmación de movimientos
+
+La hoja conserva el tipo, las partidas, los almacenes y la referencia si queda pendiente confirmar el registro. «Reintentar el mismo movimiento» mantiene el foco durante la consulta. Al confirmar, «Ver movimiento» abre el registro guardado. «Cerrar» devuelve el foco a la acción de origen.
+
 ### Proveedores
 
 La cabecera de edición muestra el nombre del proveedor seleccionado. El estado «Inactivo» se indica junto al proveedor en la ficha del producto y en la hoja donde se editan el precio, el plazo y el SKU asociados.

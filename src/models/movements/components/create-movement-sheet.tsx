@@ -100,6 +100,7 @@ export function CreateMovementSheet({ storageKey, warehouses }: Props) {
       router.refresh();
     } catch (error) {
       if (!(error instanceof MovementResultUnavailableError)) {
+        title.current?.focus();
         form.reset(createMovementSchema.parse(request), { keepDefaultValues: true });
         storePending(null);
       }
@@ -161,6 +162,7 @@ export function CreateMovementSheet({ storageKey, warehouses }: Props) {
       </SheetTrigger>
       <SheetContent
         className="gap-4 data-[side=right]:w-full data-[side=right]:sm:max-w-lg"
+        showCloseButton={!movement}
         onOpenAutoFocus={(event) => {
           if (movement && title.current) {
             event.preventDefault();
@@ -168,7 +170,7 @@ export function CreateMovementSheet({ storageKey, warehouses }: Props) {
           }
         }}
       >
-        <SheetHeader className="pr-10 text-left">
+        <SheetHeader className={movement ? "text-left" : "pr-10 text-left"}>
           <SheetTitle
             ref={title}
             tabIndex={-1}
@@ -207,7 +209,9 @@ export function CreateMovementSheet({ storageKey, warehouses }: Props) {
               </dl>
             )}
             {pending && !isPending && (
-              <FieldError className="wrap-anywhere">{error?.message ?? "No se pudo confirmar el movimiento."}</FieldError>
+              <FieldError id="movement-result-error" className="wrap-anywhere">
+                {error?.message ?? "No se pudo confirmar el movimiento."}
+              </FieldError>
             )}
             <SheetFooter className="gap-2 p-0 sm:space-x-0">
               <SheetClose asChild>
@@ -224,10 +228,12 @@ export function CreateMovementSheet({ storageKey, warehouses }: Props) {
               ) : pending && (
                 <Button
                   type="button"
-                  disabled={isPending}
+                  aria-disabled={isPending || undefined}
+                  aria-describedby={isPending ? undefined : "movement-result-error"}
+                  className="aria-disabled:opacity-50"
                   onClick={() => void submitMovement(pending)}
                 >
-                  {isPending ? <><Spinner /> Confirmando…</> : "Reintentar el mismo movimiento"}
+                  {isPending ? <><Spinner aria-hidden="true" /> Confirmando…</> : "Reintentar el mismo movimiento"}
                 </Button>
               )}
             </SheetFooter>

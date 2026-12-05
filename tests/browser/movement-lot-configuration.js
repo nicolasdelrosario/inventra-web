@@ -24,12 +24,13 @@ async (page) => {
   await page.route(endpoint, (route) => {
     if (route.request().method() !== "POST") return route.continue();
     requests.push(route.request().postDataJSON());
+    const headers = { "x-inventra-movement-key": requests.at(-1).idempotencyKey };
     if (requests.length === 1) {
       hasLots = false;
-      return route.fulfill({ status: 400, json: { message: "El producto ya no se gestiona por lotes. Revisa la partida." } });
+      return route.fulfill({ status: 400, headers, json: { message: "El producto ya no se gestiona por lotes. Revisa la partida." } });
     }
     if (requests.length === 2) return route.abort("failed");
-    return route.fulfill({ status: 201, json: { id: productId } });
+    return route.fulfill({ status: 201, headers, json: { id: productId } });
   });
 
   try {

@@ -5,7 +5,13 @@ import { getApiErrorMessage } from "@/lib/api-error";
 import { api } from "@/lib/eden";
 import { idParamsSchema } from "@/lib/schemas";
 import { WORKSPACE_CHANGED, WORKSPACE_HEADER } from "@/lib/workspace-session";
-import { type CreateMovementSchema, inactiveMovementCatalogCode, type MovementLotOptions, type RetryableMovement } from "@/models/movements/schemas";
+import {
+  type CreateMovementSchema,
+  inactiveMovementCatalogCode,
+  type MovementLotOptions,
+  movementRequestKeyHeader,
+  type RetryableMovement,
+} from "@/models/movements/schemas";
 import { getInactiveWarehouseDestinationError } from "@/models/warehouses/destination-conflict";
 
 export const useMovements = createQuery({
@@ -57,7 +63,11 @@ export class MovementReferenceConflictError extends Error {
 
 export class MovementCatalogConflictError extends Error {}
 
-export class MovementResultUnavailableError extends Error {}
+export class MovementResultUnavailableError extends Error {
+  constructor(message = "No se pudo confirmar el movimiento.") {
+    super(message);
+  }
+}
 
 export function useCreateMovement() {
   const queryClient = useQueryClient();
@@ -65,29 +75,30 @@ export function useCreateMovement() {
   return useMutation({
     mutationFn: async (data: RetryableMovement) => {
       const res = await api.v1.movements.post(data).catch(() => null);
-      if (!res?.response || res.response.status >= 500) {
-        throw new MovementResultUnavailableError("No se pudo confirmar el movimiento.");
-      }
+      if (!res?.response) throw new MovementResultUnavailableError();
+
+      const { headers, status } = res.response;
+      const matchingKey = headers.get(movementRequestKeyHeader) === data.idempotencyKey.toLowerCase();
 
       if (res.error) {
         const message = getApiErrorMessage(res.error, "No se pudo confirmar el movimiento.");
-        if (
-          ![400, 409, 422].includes(res.response.status) ||
-          res.response.headers.get(WORKSPACE_HEADER) === WORKSPACE_CHANGED
-        ) {
+        if (headers.get(WORKSPACE_HEADER) === WORKSPACE_CHANGED) {
           throw new MovementResultUnavailableError(message);
+        }
+        if (!matchingKey || (status !== 400 && status !== 409)) {
+          throw new MovementResultUnavailableError();
         }
         const warehouseError = getInactiveWarehouseDestinationError(res.error);
         if (warehouseError) throw warehouseError;
         const detail = typeof res.error === "object" && "value" in res.error
           ? res.error.value
           : undefined;
-        if (res.status === 409 && typeof detail === "object" && detail &&
+        if (status === 409 && typeof detail === "object" && detail &&
           "code" in detail && detail.code === inactiveMovementCatalogCode) {
           throw new MovementCatalogConflictError(message);
         }
         if (
-          res.status === 409 && typeof detail === "object" && detail !== null &&
+          status === 409 && typeof detail === "object" && detail !== null &&
           "field" in detail && detail.field === "referenceNumber"
         ) {
           throw new MovementReferenceConflictError(message, data.referenceNumber);
@@ -95,9 +106,9 @@ export function useCreateMovement() {
         throw new Error(message);
       }
 
-      const movement = res.data;
-      if (!movement || !idParamsSchema.safeParse(movement).success) {
-        throw new MovementResultUnavailableError("No se pudo confirmar el movimiento.");
+      const movement = idParamsSchema.safeParse(res.data).data;
+      if (!matchingKey || status !== 201 || !movement) {
+        throw new MovementResultUnavailableError();
       }
       return movement;
     },

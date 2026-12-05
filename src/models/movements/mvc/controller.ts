@@ -5,7 +5,7 @@ import { errorHandler } from "@/app/api/[[...slugs]]/error-handler";
 import { Permission } from "@/lib/rbac/permissions";
 import { idParamsSchema } from "@/lib/schemas";
 import { MovementReferenceInUseError, MovementsService } from "@/models/movements/mvc/service";
-import { createMovementRequestSchema, movementLotOptionsSchema } from "@/models/movements/schemas";
+import { createMovementRequestSchema, movementLotOptionsSchema, movementRequestKeyHeader } from "@/models/movements/schemas";
 import { authPlugin } from "@/server/plugins/auth";
 
 export const movementsController = new Elysia({
@@ -87,6 +87,9 @@ export const movementsController = new Elysia({
           message: ReasonPhrases.UNAUTHORIZED,
         });
 
+      if (ctx.body.idempotencyKey) {
+        ctx.set.headers[movementRequestKeyHeader] = ctx.body.idempotencyKey;
+      }
       try {
         const movement = await MovementsService.create(
           ctx.body,
