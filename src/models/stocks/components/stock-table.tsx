@@ -30,6 +30,7 @@ type Warehouses = Awaited<ReturnType<typeof WarehousesService.get>>;
 type Props = {
   promises: Promise<[Stocks, Products, Warehouses]>;
   canAdjust: boolean;
+  canReadLots: boolean;
   canTransfer: boolean;
   transferStorageKey: string;
   queryKeys?: Partial<QueryKeys>;
@@ -37,6 +38,7 @@ type Props = {
 
 export function StockTable({
   canAdjust,
+  canReadLots,
   canTransfer,
   transferStorageKey,
   promises,
@@ -53,10 +55,11 @@ export function StockTable({
         products,
         warehouses,
         canAdjust,
+        canReadLots,
         canTransfer,
         setRowAction,
       }),
-    [canAdjust, canTransfer, products, warehouses]
+    [canAdjust, canReadLots, canTransfer, products, warehouses]
   );
 
   const { table, shallow, debounceMs, throttleMs } = useDataTable({

@@ -5,15 +5,18 @@ import { FeatureFlagsProvider } from "@/app/(protected)/dashboard/components/pro
 import { DataTableSkeleton } from "@/components/data-table/data-table-skeleton";
 import { Shell } from "@/components/shell";
 import { Button } from "@/components/ui/button";
+import { ServiceError } from "@/core/errors";
 import { Routes } from "@/core/routes";
 import { verifySession } from "@/lib/dal";
 import { getValidFilters } from "@/lib/data-table";
 import { Permission } from "@/lib/rbac/permissions";
 import { hasPermission } from "@/lib/rbac/roles";
+import { idParamsSchema } from "@/lib/schemas";
 import { LotsTable } from "@/models/lots/components/lots-table";
 import { LotsService } from "@/models/lots/mvc/service";
 import { lotsSearchParamsCache } from "@/models/lots/schemas";
 import { ProductsService } from "@/models/products/mvc/service";
+import { StocksService } from "@/models/stocks/mvc/service";
 import { WarehousesService } from "@/models/warehouses/mvc/service";
 import { SearchParams } from "@/types";
 
@@ -57,15 +60,39 @@ async function LotsTableToggle({ searchParams }: Props) {
     ProductsService.get(session.companyId),
     WarehousesService.get(session.companyId),
   ]);
+  const stockId = idParamsSchema.safeParse({ id: search.stockId }).data?.id;
+  const stockPosition = stockId && hasPermission(session.role, Permission.READ_STOCK)
+    ? await StocksService.getById(stockId, session.companyId).catch((error: unknown) => {
+        if (error instanceof ServiceError) return null;
+        throw error;
+      })
+    : null;
+  const positionLabel = stockPosition
+    ? [stockPosition.productName, stockPosition.variantName, stockPosition.warehouseName].filter(Boolean).join(" · ")
+    : null;
 
   return (
     <>
-      {search.lotId !== null && (
+      {(search.lotId !== null || search.stockId !== null) && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3">
-          <p className="text-sm font-medium">Vista filtrada por lote</p>
-          <Button asChild size="sm" variant="outline">
-            <Link href={Routes.batches.path}>Ver todos los lotes</Link>
-          </Button>
+          <div className="min-w-0">
+            <p className="text-sm font-medium">
+              {search.stockId !== null ? "Lotes de la posición de stock" : "Vista filtrada por lote"}
+            </p>
+            {positionLabel && <p className="mt-1 text-sm text-muted-foreground wrap-anywhere">{positionLabel}</p>}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {stockPosition && (
+              <Button asChild size="sm" variant="ghost">
+                <Link href={{ pathname: Routes.stock.path, query: { stockId: stockPosition.id } }}>
+                  Ver posición de stock
+                </Link>
+              </Button>
+            )}
+            <Button asChild size="sm" variant="outline">
+              <Link href={Routes.batches.path}>Ver todos los lotes</Link>
+            </Button>
+          </div>
         </div>
       )}
       <LotsTable

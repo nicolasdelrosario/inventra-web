@@ -29,6 +29,7 @@ export const lotsSearchParamsCache = createSearchParamsCache({
     },
   ]),
   lotId: parseAsString,
+  stockId: parseAsString,
   lotNumber: parseAsString.withDefault(""),
   manufactureDate: parseAsArrayOf(parseAsString).withDefault([]),
   expirationDate: parseAsArrayOf(parseAsString).withDefault([]),

@@ -250,6 +250,7 @@ export abstract class StocksService {
         .select({
           ...stockResponseColumns,
           ...relatedColumns,
+          hasLots: products.hasLots,
           available,
         })
         .from(stock)

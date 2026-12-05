@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
 
+import type { GetLotsSchema } from "../src/models/lots/schemas";
 import { getUniqueViolationConstraint } from "../src/server/db/utils";
 import { prepareTestSchema } from "./helpers/postgres-schema";
 
@@ -1247,6 +1248,21 @@ test(
       assert.deepEqual(firstLot.data.map(({ variantLabel }) => variantLabel), [`${otherVariant.name} (${otherVariant.sku})`]);
       const secondLot = await LotsService.getAll({ ...variantSort, page: 2 }, companyA.id);
       assert.deepEqual(secondLot.data.map(({ variantLabel }) => variantLabel), [`${lotVariant.name} (${lotVariant.sku})`]);
+      for (const filterFlag of [undefined, "advancedFilters", "commandFilters"]) {
+        const positionScope: GetLotsSchema = lotsSearchParamsCache.parse({
+          stockId: lotStock!.id, lotNumber: metadataLot.lotNumber, perPage: "1", filterFlag,
+        });
+        const positionLots = await LotsService.getAll(positionScope, companyA.id);
+        assert.equal(positionLots.pageCount, 1);
+        assert.deepEqual(positionLots.data.map(({ id, currentQuantity }) => ({ id, currentQuantity })), [
+          { id: metadataLot.id, currentQuantity: 0 },
+        ]);
+        assert.deepEqual(await LotsService.getAll({ ...positionScope, page: 2 }, companyA.id), {
+          data: [], pageCount: 1,
+        });
+        const conflictingLot = { ...positionScope, lotId: otherVariantLot.id };
+        assert.deepEqual(await LotsService.getAll(conflictingLot, companyA.id), { data: [], pageCount: 0 });
+      }
       const emptyHistory = kardexSearchParamsCache.parse({ lotId: otherVariantLot.id });
       assert.deepEqual(await KardexService.getAll(emptyHistory, companyA.id), { data: [], pageCount: 0 });
       const otherVariantEntry = await MovementsService.create(createMovementSchema.parse({
@@ -1419,6 +1435,10 @@ test(
       assert.deepEqual(scopedStock.data.map(({ id }) => id), [adjusted.id]);
       for (const stockId of [stockB.id, "not-a-stock-id"]) {
         assert.deepEqual(await StocksService.getAll({ ...stockQuery, stockId }, companyA.id), { data: [], pageCount: 0 });
+      }
+      for (const stockId of [stockB.id, "not-a-stock-id", randomUUID()]) {
+        const positionScope = lotsSearchParamsCache.parse({ stockId, filterFlag: "advancedFilters" });
+        assert.deepEqual(await LotsService.getAll(positionScope, companyA.id), { data: [], pageCount: 0 });
       }
       const [legacyStock] = (await StocksService.getAll(
         stockSearchParamsCache.parse({ productId: productB.id, warehouseId: warehouseB.id }), companyA.id

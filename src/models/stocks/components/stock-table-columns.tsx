@@ -10,6 +10,7 @@ import {
   SlidersHorizontal,
   Warehouse,
 } from "lucide-react";
+import Link from "next/link";
 import * as React from "react";
 
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
@@ -24,6 +25,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Routes } from "@/core/routes";
 import { formatDate } from "@/lib/format";
 import type { ProductsService } from "@/models/products/mvc/service";
 import type { StocksService } from "@/models/stocks/mvc/service";
@@ -43,6 +45,7 @@ type Props = {
   products: Products;
   warehouses: Warehouses;
   canAdjust: boolean;
+  canReadLots: boolean;
   canTransfer: boolean;
   setRowAction: React.Dispatch<React.SetStateAction<StockRowAction | null>>;
 };
@@ -51,6 +54,7 @@ export function getStockTableColumns({
   products = [],
   warehouses = [],
   canAdjust,
+  canReadLots,
   canTransfer,
   setRowAction,
 }: Props): ColumnDef<Stock>[] {
@@ -229,43 +233,59 @@ export function getStockTableColumns({
 
     {
       id: "actions",
-      cell: ({ row }) => (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              size="icon"
-              variant="ghost"
-              aria-label={`Acciones de stock de ${row.original.productName}`}
-            >
-              <Ellipsis className="size-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            {canAdjust && (
-              <DropdownMenuItem
-                onSelect={() => setRowAction({ row, variant: "adjust" })}
+      cell: ({ row }) => {
+        const { id, hasLots, productName, variantName, warehouseName } = row.original;
+        const canOpenLots = canReadLots && hasLots;
+        if (!canAdjust && !canTransfer && !canOpenLots) return null;
+
+        const position = [productName, variantName, warehouseName].filter(Boolean).join(", ");
+        return (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                size="icon"
+                variant="ghost"
+                aria-label={position ? `Acciones de stock de ${position}` : "Acciones de stock"}
               >
-                <SlidersHorizontal className="mr-2 size-4" />
-                Ajustar
-              </DropdownMenuItem>
-            )}
-            {canAdjust && canTransfer && <DropdownMenuSeparator />}
-            {canTransfer && (
-              <DropdownMenuItem
-                onSelect={() => setRowAction({ row, variant: "transfer" })}
-              >
-                <ArrowRightLeft className="mr-2 size-4" />
-                Transferir
-              </DropdownMenuItem>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      ),
+                <Ellipsis className="size-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {canOpenLots && (
+                <DropdownMenuItem asChild>
+                  <Link href={{ pathname: Routes.batches.path, query: { stockId: id } }} prefetch={false}>
+                    <Package className="mr-2 size-4" />
+                    Ver lotes
+                  </Link>
+                </DropdownMenuItem>
+              )}
+              {canOpenLots && (canAdjust || canTransfer) && <DropdownMenuSeparator />}
+              {canAdjust && (
+                <DropdownMenuItem
+                  onSelect={() => setRowAction({ row, variant: "adjust" })}
+                >
+                  <SlidersHorizontal className="mr-2 size-4" />
+                  Ajustar
+                </DropdownMenuItem>
+              )}
+              {canAdjust && canTransfer && <DropdownMenuSeparator />}
+              {canTransfer && (
+                <DropdownMenuItem
+                  onSelect={() => setRowAction({ row, variant: "transfer" })}
+                >
+                  <ArrowRightLeft className="mr-2 size-4" />
+                  Transferir
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        );
+      },
       size: 40,
     },
   ];
 
-  return canAdjust || canTransfer
+  return canAdjust || canReadLots || canTransfer
     ? columns
     : columns.filter((column) => column.id !== "actions");
 }

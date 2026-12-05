@@ -74,7 +74,7 @@ test("all-results export projects the data columns of each listing", () => {
     suppliers: getSuppliersTableColumns({ setRowAction }),
     warehouses: getWarehousesTableColumns({ members: [], setRowAction }),
     stocks: getStockTableColumns({
-      products: [], warehouses: [], setRowAction, canAdjust: true, canTransfer: true,
+      products: [], warehouses: [], setRowAction, canAdjust: true, canReadLots: true, canTransfer: true,
     }),
     lots: getLotsTableColumns({ ...editable, canReadKardex: true, products: [], warehouses: [] }),
     movements: getMovementsTableColumns({ members: [], warehouses: [], setRowAction }),

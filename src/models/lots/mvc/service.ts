@@ -4,6 +4,7 @@ import {
   count,
   desc,
   eq,
+  exists,
   getTableColumns,
   gte,
   ilike,
@@ -29,6 +30,7 @@ import {
   movementItems,
   products,
   productVariants,
+  stock,
   warehouses,
 } from "@/server/db/schema";
 import { getUniqueViolationConstraint, isForeignKeyViolation } from "@/server/db/utils";
@@ -49,12 +51,28 @@ export abstract class LotsService {
     const selectedLot = input.lotId === null
       ? undefined
       : idParamsSchema.safeParse({ id: input.lotId });
-    if (selectedLot && !selectedLot.success) return { data: [], pageCount: 0 };
+    const selectedStock = input.stockId === null
+      ? undefined
+      : idParamsSchema.safeParse({ id: input.stockId });
+    if ((selectedLot && !selectedLot.success) || (selectedStock && !selectedStock.success)) {
+      return { data: [], pageCount: 0 };
+    }
 
     const offset = (input.page - 1) * input.perPage;
     const scope = and(
       eq(lots.companyId, companyId),
-      selectedLot ? eq(lots.id, selectedLot.data.id) : undefined
+      selectedLot ? eq(lots.id, selectedLot.data.id) : undefined,
+      selectedStock ? exists(
+        db.select({ id: stock.id })
+          .from(stock)
+          .where(and(
+            eq(stock.id, selectedStock.data.id),
+            eq(stock.companyId, companyId),
+            eq(stock.productId, lots.productId),
+            eq(stock.variantId, lots.variantId),
+            eq(stock.warehouseId, lots.warehouseId)
+          ))
+      ) : undefined
     );
 
     const advancedTable =
