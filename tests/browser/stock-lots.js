@@ -25,13 +25,17 @@ async (page) => {
   await untracked.getByRole("button", { name: /^Acciones de stock de / }).click();
   const lotLink = page.getByRole("menuitem", { name: "Ver lotes", exact: true });
   const historyLink = page.getByRole("menuitem", { name: "Ver en Kardex", exact: true });
+  const adjust = page.getByRole("menuitem", { name: "Ajustar", exact: true });
   assert(await lotLink.count() === 0, "Se ofrece consultar lotes de un producto sin seguimiento");
   await historyLink.waitFor();
+  await adjust.waitFor();
   await page.keyboard.press("Escape");
   await historyLink.waitFor({ state: "hidden" });
   const coffee = stock.getByRole("row").filter({ hasText: "Café Andino" })
     .filter({ has: page.getByRole("cell", { name: "Almacén Central", exact: true }) });
   await coffee.getByRole("button", { name: /Acciones de stock de Café Andino.*Almacén Central/ }).press("Enter");
+  await lotLink.waitFor();
+  assert(await adjust.count() === 0, "Se ofrece un ajuste directo para una posición con lotes");
   const stockHistoryUrl = new URL(await historyLink.getAttribute("href"), base);
   await lotLink.press("Enter");
   await page.waitForURL(url => url.pathname === lotsPath && url.searchParams.has("stockId"));

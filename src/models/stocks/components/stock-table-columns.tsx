@@ -268,9 +268,10 @@ export function getStockTableColumns({
       cell: ({ row }) => {
         if (!hasValidReferences(row.original)) return null;
         const { id, hasLots, productName, variantName, variantSku, warehouseName } = row.original;
+        const canAdjustPosition = canAdjust && !hasLots;
         const canOpenLots = canReadLots && hasLots;
         const canOpenHistory = canReadKardex;
-        if (!canAdjust && !canTransfer && !canOpenLots && !canOpenHistory) return null;
+        if (!canAdjustPosition && !canTransfer && !canOpenLots && !canOpenHistory) return null;
 
         const position = [productName, variantName, variantSku, warehouseName].filter(Boolean).join(", ");
         return (
@@ -302,8 +303,8 @@ export function getStockTableColumns({
                   </Link>
                 </DropdownMenuItem>
               )}
-              {(canOpenLots || canOpenHistory) && (canAdjust || canTransfer) && <DropdownMenuSeparator />}
-              {canAdjust && (
+              {(canOpenLots || canOpenHistory) && (canAdjustPosition || canTransfer) && <DropdownMenuSeparator />}
+              {canAdjustPosition && (
                 <DropdownMenuItem
                   onSelect={() => setRowAction({ row, variant: "adjust" })}
                 >
@@ -311,7 +312,7 @@ export function getStockTableColumns({
                   Ajustar
                 </DropdownMenuItem>
               )}
-              {canAdjust && canTransfer && <DropdownMenuSeparator />}
+              {canAdjustPosition && canTransfer && <DropdownMenuSeparator />}
               {canTransfer && (
                 <DropdownMenuItem
                   onSelect={() => setRowAction({ row, variant: "transfer" })}

@@ -60,3 +60,28 @@ test("stock rows with missing references show the review status and omit actions
   assert.doesNotMatch(renderToStaticMarkup(renderCell(productCell, valid)), /Referencias por revisar/);
   assert.ok(renderCell(actionsCell, valid));
 });
+
+test("adjustment permission alone offers a row menu only for stock without lots", () => {
+  const columns = getStockTableColumns({
+    products: [],
+    warehouses: [],
+    canAdjust: true,
+    canReadLots: false,
+    canTransfer: false,
+    setRowAction: () => {},
+  });
+  const actionsCell = columns.find(({ id }) => id === "actions")?.cell;
+  assert.equal(typeof actionsCell, "function");
+  if (typeof actionsCell !== "function") return;
+  const original = {
+    id: "stock",
+    productName: "Café",
+    variantName: "500 g",
+    variantSku: "CAFE-500",
+    warehouseName: "Almacén Central",
+  };
+  const renderActions = (hasLots: boolean) =>
+    actionsCell({ row: { original: { ...original, hasLots } } } as Parameters<typeof actionsCell>[0]);
+  assert.equal(renderActions(true), null);
+  assert.ok(renderActions(false));
+});

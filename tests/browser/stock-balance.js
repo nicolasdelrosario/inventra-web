@@ -3,7 +3,7 @@
 async (page) => {
   const base = new URL(page.url());
   if (!["127.0.0.1", "localhost"].includes(base.hostname)) {
-    throw new Error("Abre una instancia local con stock editable y dos almacenes activos");
+    throw new Error("Abre una demo local con stock editable y dos almacenes activos");
   }
 
   const pageUrl = new URL("/dashboard/almacenes/stock", base).href;
@@ -58,7 +58,7 @@ async (page) => {
   try {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(pageUrl);
-    const actions = page.getByRole("button", { name: /^Acciones de stock de / }).first();
+    const actions = page.getByRole("button", { name: /^Acciones de stock de Botella reutilizable/ });
     const actionId = await actions.getAttribute("id");
     await actions.click();
     await page.getByRole("menuitem", { name: "Ajustar", exact: true }).click();
