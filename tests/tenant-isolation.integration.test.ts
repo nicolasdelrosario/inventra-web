@@ -563,7 +563,7 @@ test(
       await assert.rejects(StocksService.transfer(transferStockSchema.parse({
         productId: productA.id, variantId: variantA.id, fromWarehouseId: warehouseA.id,
         toWarehouseId: warehouseB.id, quantity: 1,
-       }), companyA.id, userB.id), /Almacén no encontrado/);
+       }), companyA.id, userB.id), { code: "MOVEMENT_WAREHOUSE_DESTINATION_UNAVAILABLE" });
       assert.equal((await StocksService.getById(sourceStock.id, companyA.id)).quantity, 10);
       await assert.rejects(ProductSuppliersService.create(productA.id, createProductSupplierSchema.parse({ supplierId: supplierB.id }), companyA.id), /Producto o proveedor no encontrado/);
       await assert.rejects(ProductSuppliersService.create(productB.id, createProductSupplierSchema.parse({ supplierId: supplierA.id }), companyA.id), /Producto o proveedor no encontrado/);
@@ -662,7 +662,7 @@ test(
       await assert.rejects(MovementsService.create(createMovementSchema.parse({
         type: MovementType.ENTRY, reason: MovementReason.PURCHASE, warehouseDestinationId: warehouseB.id,
         items: [{ productId: productA.id, variantId: variantA.id, quantity: 1 }],
-      }), companyA.id, randomUUID()), /Almacén no encontrado/);
+      }), companyA.id, randomUUID()), { code: "MOVEMENT_WAREHOUSE_DESTINATION_UNAVAILABLE" });
       assert.equal((await db.select().from(schema.movements).where((await import("drizzle-orm")).eq(schema.movements.companyId, companyA.id))).length, movementCountBefore.length);
       assert.equal((await StocksService.getById(sourceStock.id, companyA.id)).quantity, 10);
       assert.equal((await db.select().from(schema.kardex).where((await import("drizzle-orm")).eq(schema.kardex.companyId, companyA.id))).length, kardexCountBefore.length);

@@ -40,14 +40,14 @@ import { useProductVariantsOptions } from "@/models/product-variants/queries";
 import { CatalogPicker } from "@/models/products/components/catalog-picker";
 import { useProductOptions } from "@/models/products/queries";
 import { useStockBalance } from "@/models/stocks/queries";
-import { inactiveWarehouseDestinationMessage } from "@/models/warehouses/destination-conflict";
+import { getWarehouseSelectionIssue, type WarehouseSelectionRejection } from "@/models/warehouses/movement-conflict";
 import { useWarehouses } from "@/models/warehouses/queries";
 
 type Props = {
   form: MovementForm;
   referenceError?: MovementReferenceConflictError;
-  rejectedWarehouseId?: string;
-  children: React.ReactNode;
+  warehouseRejection?: WarehouseSelectionRejection;
+  children: (warehouseBlocked: boolean) => React.ReactNode;
 };
 
 type MovementItemProps = {
@@ -399,8 +399,9 @@ function MovementItem({
   );
 }
 
-export function MovementForm({ form, referenceError, rejectedWarehouseId, children }: Props) {
+export function MovementForm({ form, referenceError, warehouseRejection, children }: Props) {
   const referenceInput = React.useRef<HTMLInputElement>(null);
+  const originInput = React.useRef<HTMLButtonElement>(null);
   const destinationInput = React.useRef<HTMLButtonElement>(null);
   React.useEffect(() => {
     if (referenceError && referenceError.referenceNumber === form.getFieldValue("referenceNumber")) {
@@ -419,16 +420,21 @@ export function MovementForm({ form, referenceError, rejectedWarehouseId, childr
   const inactiveDestination = warehouses?.some(
     (warehouse) => warehouse.id === destinationId && !warehouse.isActive
   );
-  const destinationError = inactiveDestination || (rejectedWarehouseId && destinationId === rejectedWarehouseId)
-    ? inactiveWarehouseDestinationMessage
-    : undefined;
+  const originIssue = getWarehouseSelectionIssue("origin", originId, warehouses, warehouseRejection);
+  const destinationIssue = getWarehouseSelectionIssue("destination", destinationId, warehouses, warehouseRejection);
+  const rejectedSelection = warehouseRejection?.role === "origin" ? originId : destinationId;
+  const retiredId = warehouseRejection?.kind === "unavailable" ? warehouseRejection.warehouseId : undefined;
   React.useEffect(() => {
-    if (rejectedWarehouseId && destinationId === rejectedWarehouseId) {
-      destinationInput.current?.focus();
-    }
-  }, [destinationId, rejectedWarehouseId]);
-  const warehouseId =
-    (type === MovementType.ENTRY ? (inactiveDestination ? "" : destinationId) : originId) ?? "";
+    if (!warehouseRejection || rejectedSelection !== warehouseRejection.warehouseId) return;
+    const input = warehouseRejection.role === "origin" ? originInput.current : destinationInput.current;
+    input?.focus({ preventScroll: true });
+    input?.scrollIntoView({ block: "center" });
+  }, [rejectedSelection, warehouseRejection]);
+  const blockedDestination = inactiveDestination || destinationIssue?.kind === "unavailable";
+  const blockedWarehouse = originIssue ? "warehouseOriginId" : blockedDestination ? "warehouseDestinationId" : undefined;
+  const warehouseId = (type === MovementType.ENTRY
+    ? (blockedDestination ? null : destinationId)
+    : (originIssue ? null : originId)) ?? "";
   const warehouseName = warehouses?.find((warehouse) => warehouse.id === warehouseId)?.name;
 
   function clearLots() {
@@ -441,13 +447,13 @@ export function MovementForm({ form, referenceError, rejectedWarehouseId, childr
         e.preventDefault();
         e.stopPropagation();
         const { ownerDocument } = e.currentTarget;
-        if (!inactiveDestination) await form.handleSubmit();
+        if (!blockedWarehouse) await form.handleSubmit();
 
         const warehouseFields = [
           "warehouseOriginId",
           "warehouseDestinationId",
         ] as const;
-        const invalidWarehouse = inactiveDestination ? "warehouseDestinationId" : warehouseFields.find(
+        const invalidWarehouse = blockedWarehouse ?? warehouseFields.find(
           (name) => form.getFieldMeta(name)?.isValid === false
         );
         if (invalidWarehouse) {
@@ -552,7 +558,7 @@ export function MovementForm({ form, referenceError, rejectedWarehouseId, childr
         {(type === MovementType.EXIT || type === MovementType.TRANSFER) && (
           <form.Field name="warehouseOriginId">
             {(field) => (
-              <Field data-invalid={!field.state.meta.isValid}>
+              <Field data-invalid={Boolean(originIssue) || !field.state.meta.isValid}>
                 <FieldLabel htmlFor={field.name}>Almacén origen</FieldLabel>
 
                 <Select
@@ -564,12 +570,15 @@ export function MovementForm({ form, referenceError, rejectedWarehouseId, childr
                 >
                   <SelectTrigger
                     id={field.name}
-                    aria-invalid={!field.state.meta.isValid}
+                    ref={originInput}
+                    aria-invalid={Boolean(originIssue) || !field.state.meta.isValid}
                     aria-describedby={
-                      field.state.meta.isValid ? undefined : `${field.name}-error`
+                      field.state.meta.isValid && !originIssue ? undefined : `${field.name}-error`
                     }
                   >
-                    <SelectValue placeholder="Seleccionar almacén" />
+                    <SelectValue placeholder="Seleccionar almacén">
+                      {originIssue?.kind === "unavailable" ? "Almacén no disponible" : undefined}
+                    </SelectValue>
                   </SelectTrigger>
 
                   <SelectContent>
@@ -578,7 +587,7 @@ export function MovementForm({ form, referenceError, rejectedWarehouseId, childr
                         key={warehouse.id}
                         value={warehouse.id}
                         disabled={
-                          type === MovementType.TRANSFER && warehouse.id === destinationId
+                          warehouse.id === retiredId || (type === MovementType.TRANSFER && warehouse.id === destinationId)
                         }
                       >
                         {warehouse.name}
@@ -591,7 +600,9 @@ export function MovementForm({ form, referenceError, rejectedWarehouseId, childr
                 <FieldError
                   id={`${field.name}-error`}
                   errors={field.state.meta.errors}
-                />
+                >
+                  {originIssue?.message}
+                </FieldError>
                 {!originId && (
                   <FieldDescription>Elige el almacén origen para buscar artículos con saldo.</FieldDescription>
                 )}
@@ -603,7 +614,7 @@ export function MovementForm({ form, referenceError, rejectedWarehouseId, childr
         {(type === MovementType.ENTRY || type === MovementType.TRANSFER) && (
           <form.Field name="warehouseDestinationId">
             {(field) => (
-              <Field data-invalid={Boolean(destinationError) || !field.state.meta.isValid}>
+              <Field data-invalid={Boolean(destinationIssue) || !field.state.meta.isValid}>
                 <FieldLabel htmlFor={field.name}>Almacén destino</FieldLabel>
 
                 <Select
@@ -616,12 +627,14 @@ export function MovementForm({ form, referenceError, rejectedWarehouseId, childr
                   <SelectTrigger
                     id={field.name}
                     ref={destinationInput}
-                    aria-invalid={Boolean(destinationError) || !field.state.meta.isValid}
+                    aria-invalid={Boolean(destinationIssue) || !field.state.meta.isValid}
                     aria-describedby={
-                      field.state.meta.isValid && !destinationError ? undefined : `${field.name}-error`
+                      field.state.meta.isValid && !destinationIssue ? undefined : `${field.name}-error`
                     }
                   >
-                    <SelectValue placeholder="Seleccionar almacén" />
+                    <SelectValue placeholder="Seleccionar almacén">
+                      {destinationIssue?.kind === "unavailable" ? "Almacén no disponible" : undefined}
+                    </SelectValue>
                   </SelectTrigger>
 
                   <SelectContent>
@@ -631,6 +644,7 @@ export function MovementForm({ form, referenceError, rejectedWarehouseId, childr
                         value={warehouse.id}
                         disabled={
                           !warehouse.isActive ||
+                          warehouse.id === retiredId ||
                           (type === MovementType.TRANSFER && warehouse.id === originId)
                         }
                       >
@@ -645,7 +659,7 @@ export function MovementForm({ form, referenceError, rejectedWarehouseId, childr
                   id={`${field.name}-error`}
                   errors={field.state.meta.errors}
                 >
-                  {destinationError}
+                  {destinationIssue?.message}
                 </FieldError>
                 {warehouses?.every((warehouse) => !warehouse.isActive) && (
                   <FieldDescription>No hay almacenes activos para usar como destino.</FieldDescription>
@@ -744,7 +758,7 @@ export function MovementForm({ form, referenceError, rejectedWarehouseId, childr
         )}
       </form.Field>
 
-      {children}
+      {children(Boolean(blockedWarehouse))}
     </form>
   );
 }

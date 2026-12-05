@@ -15,7 +15,7 @@ import {
   stockTransferKeyHeader,
   stockTransferMovementPrefix,
 } from "@/models/stocks/schemas";
-import { getInactiveWarehouseDestinationError } from "@/models/warehouses/destination-conflict";
+import { getMovementWarehouseConflict } from "@/models/warehouses/movement-conflict";
 
 function stockBalanceKey(location: StockLocation) {
   const { productId, variantId, warehouseId } = location;
@@ -121,7 +121,7 @@ export function useTransferStock() {
         ) {
           throw new TransferResultUnavailableError(message);
         }
-        throw getInactiveWarehouseDestinationError(res.error) ?? new Error(message);
+        throw getMovementWarehouseConflict(res.error) ?? new Error(message);
       }
 
       const location = res.response.headers.get("location");

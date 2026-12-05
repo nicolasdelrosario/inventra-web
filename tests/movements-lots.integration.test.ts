@@ -659,6 +659,55 @@ test("movement lot allocation is FEFO/FIFO, atomic on shortage, transferable and
       assert.equal(adjusted.quantity, 3);
     });
 
+    await context.test("unavailable origin or destination leaves stock, lots and movement history intact", async () => {
+      const [tracked] = await db.insert(schema.products).values({
+        companyId: company.id, name: "Almacén retirado", sku: `${marker}-retired-warehouse`, hasLots: true,
+      }).returning();
+      assert.ok(tracked);
+      const [trackedVariant] = await db.insert(schema.productVariants).values({
+        companyId: company.id, productId: tracked.id, name: "Estándar", sku: `${marker}-retired-warehouse`,
+      }).returning();
+      const [retired] = await db.insert(schema.warehouses).values({
+        companyId: company.id, name: `${marker}-retired`,
+      }).returning();
+      assert.ok(trackedVariant && retired);
+      const position = { productId: tracked.id, variantId: trackedVariant.id };
+      const lot = await LotsService.create({
+        ...position, warehouseId: origin.id, lotNumber: "ALMACÉN-RETIRADO", manufactureDate: null, expirationDate: null,
+      }, company.id);
+      await MovementsService.create({
+        type: MovementType.ENTRY, reason: MovementReason.PURCHASE, warehouseDestinationId: origin.id,
+        items: [{ ...position, lotId: lot.id, quantity: 3, unitCostCents: 125 }],
+      }, company.id, user.id);
+      const reserved = await client.query(
+        "update stock set reserved_quantity=1 where company_id=$1 and variant_id=$2 and warehouse_id=$3",
+        [company.id, trackedVariant.id, origin.id]
+      );
+      assert.equal(reserved.rowCount, 1);
+      await db.delete(schema.warehouses).where(eq(schema.warehouses.id, retired.id));
+
+      const snapshot = () => Promise.all([
+        db.select().from(schema.stock).where(eq(schema.stock.productId, tracked.id)).orderBy(schema.stock.id),
+        db.select().from(schema.lots).where(eq(schema.lots.productId, tracked.id)).orderBy(schema.lots.id),
+        db.select().from(schema.movements).where(eq(schema.movements.companyId, company.id)).orderBy(schema.movements.id),
+        db.select().from(schema.movementRequests).where(eq(schema.movementRequests.companyId, company.id)).orderBy(schema.movementRequests.idempotencyKey),
+        db.select().from(schema.kardex).where(eq(schema.kardex.productId, tracked.id)).orderBy(schema.kardex.id),
+      ]);
+      const before = await snapshot();
+      await assert.rejects(MovementsService.create({
+        type: MovementType.EXIT, reason: MovementReason.SALE, warehouseOriginId: retired.id,
+        items: [{ ...position, lotId: lot.id, quantity: 1 }], idempotencyKey: randomUUID(),
+      }, company.id, user.id), { code: "MOVEMENT_WAREHOUSE_ORIGIN_UNAVAILABLE" });
+      await assert.rejects(MovementsService.create({
+        type: MovementType.ENTRY, reason: MovementReason.PURCHASE, warehouseDestinationId: retired.id,
+        items: [{ ...position, lotId: lot.id, quantity: 1, unitCostCents: 125 }], idempotencyKey: randomUUID(),
+      }, company.id, user.id), { code: "MOVEMENT_WAREHOUSE_DESTINATION_UNAVAILABLE" });
+      await assert.rejects(StocksService.transfer({
+        ...position, fromWarehouseId: origin.id, toWarehouseId: retired.id, quantity: 1, idempotencyKey: randomUUID(),
+      }, company.id, user.id), { code: "MOVEMENT_WAREHOUSE_DESTINATION_UNAVAILABLE" });
+      assert.deepEqual(await snapshot(), before);
+    });
+
     await context.test("inbound capacity is checked across lines and rolls back transfers and lot changes", async () => {
       const maximum = 2_147_483_647;
       const [capacityVariant] = await db.insert(schema.productVariants).values({

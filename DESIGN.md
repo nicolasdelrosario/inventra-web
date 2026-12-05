@@ -244,6 +244,8 @@ Si se interrumpe la confirmación de un ajuste, la hoja identifica la posición 
 
 La hoja conserva el tipo, las partidas, los almacenes y la referencia si queda pendiente confirmar el registro. «Reintentar el mismo movimiento» mantiene el foco durante la consulta. Al confirmar, «Ver movimiento» abre el registro guardado. «Cerrar» devuelve el foco a la acción de origen.
 
+Si un almacén deja de estar disponible, las hojas de Movimientos y Control de stock mantienen el borrador, señalan el selector afectado y le dan el foco tras el rechazo confirmado. El selector muestra «Almacén no disponible» hasta elegir un reemplazo.
+
 ### Proveedores
 
 La cabecera de edición muestra el nombre del proveedor seleccionado. El estado «Inactivo» se indica junto al proveedor en la ficha del producto y en la hoja donde se editan el precio, el plazo y el SKU asociados.

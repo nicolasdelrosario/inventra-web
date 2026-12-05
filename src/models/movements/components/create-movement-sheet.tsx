@@ -30,7 +30,7 @@ import {
   useCreateMovement,
 } from "@/models/movements/queries";
 import { createMovementSchema, type RetryableMovement, retryableMovementSchema } from "@/models/movements/schemas";
-import { InactiveWarehouseDestinationError } from "@/models/warehouses/destination-conflict";
+import { getWarehouseSelectionRejection } from "@/models/warehouses/movement-conflict";
 import type { Warehouse } from "@/server/db/schema";
 
 const noopSubscribe = () => () => {};
@@ -49,9 +49,9 @@ export function CreateMovementSheet({ storageKey, warehouses }: Props) {
   const title = React.useRef<HTMLHeadingElement>(null);
   const { mutateAsync, isPending, error, reset, variables } = useCreateMovement();
   const referenceError = error instanceof MovementReferenceConflictError ? error : undefined;
-  const rejectedWarehouseId = error instanceof InactiveWarehouseDestinationError
-    ? variables?.warehouseDestinationId ?? undefined
-    : undefined;
+  const warehouseRejection = React.useMemo(() => getWarehouseSelectionRejection(
+    error, variables?.warehouseOriginId, variables?.warehouseDestinationId,
+  ), [error, variables]);
   const router = useRouter();
   const readPending = React.useCallback(() => {
     try {
@@ -239,18 +239,27 @@ export function CreateMovementSheet({ storageKey, warehouses }: Props) {
             </SheetFooter>
           </div>
         ) : (
-          <MovementForm form={form} referenceError={referenceError} rejectedWarehouseId={rejectedWarehouseId}>
-            <FieldError className="wrap-anywhere">
-              {referenceError || rejectedWarehouseId || previousCatalogChanged ? undefined : error?.message}
-            </FieldError>
-            <SheetFooter className="gap-2 pt-2 sm:space-x-0">
-              <SheetClose asChild>
-                <Button type="button" variant="outline">Cancelar</Button>
-              </SheetClose>
-              <Button type="submit" disabled={isPending}>
-                {isPending ? <><Spinner /> Registrando…</> : "Registrar"}
-              </Button>
-            </SheetFooter>
+          <MovementForm form={form} referenceError={referenceError} warehouseRejection={warehouseRejection}>
+            {(warehouseBlocked) => (
+              <>
+                <FieldError className="wrap-anywhere">
+                  {referenceError || warehouseRejection || previousCatalogChanged ? undefined : error?.message}
+                </FieldError>
+                <SheetFooter className="gap-2 pt-2 sm:space-x-0">
+                  <SheetClose asChild>
+                    <Button type="button" variant="outline">Cancelar</Button>
+                  </SheetClose>
+                  <Button
+                    type="submit"
+                    disabled={isPending}
+                    aria-disabled={warehouseBlocked || undefined}
+                    className="aria-disabled:opacity-50"
+                  >
+                    {isPending ? <><Spinner /> Registrando…</> : "Registrar"}
+                  </Button>
+                </SheetFooter>
+              </>
+            )}
           </MovementForm>
         )}
       </SheetContent>

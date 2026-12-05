@@ -13,7 +13,7 @@ import {
   movementRequestKeyHeader,
   type RetryableMovement,
 } from "@/models/movements/schemas";
-import { getInactiveWarehouseDestinationError } from "@/models/warehouses/destination-conflict";
+import { getMovementWarehouseConflict } from "@/models/warehouses/movement-conflict";
 
 export const useMovements = createQuery({
   queryKey: ["movements"],
@@ -89,7 +89,7 @@ export function useCreateMovement() {
         if (!matchingKey || (status !== 400 && status !== 409)) {
           throw new MovementResultUnavailableError();
         }
-        const warehouseError = getInactiveWarehouseDestinationError(res.error);
+        const warehouseError = getMovementWarehouseConflict(res.error);
         if (warehouseError) throw warehouseError;
         const detail = typeof res.error === "object" && "value" in res.error
           ? res.error.value

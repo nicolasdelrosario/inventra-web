@@ -35,7 +35,7 @@ import {
   retryableTransferStockSchema,
   transferStockSchema,
 } from "@/models/stocks/schemas";
-import { InactiveWarehouseDestinationError } from "@/models/warehouses/destination-conflict";
+import { getWarehouseSelectionRejection } from "@/models/warehouses/movement-conflict";
 import { useWarehouses } from "@/models/warehouses/queries";
 
 type Stocks = Awaited<ReturnType<typeof StocksService.getAll>>;
@@ -76,18 +76,17 @@ export function TransferStockSheet({ stock, storageKey, triggerId, ...props }: P
   const variant = variants?.find(({ id }) => id === pending?.variantId);
   const title = React.useRef<HTMLHeadingElement>(null);
   const rejection = React.useRef<HTMLDivElement>(null);
-  const rejectedWarehouseId =
-    error instanceof InactiveWarehouseDestinationError
-      ? variables?.toWarehouseId
-      : undefined;
+  const warehouseRejection = React.useMemo(() => getWarehouseSelectionRejection(
+    error, variables?.fromWarehouseId, variables?.toWarehouseId,
+  ), [error, variables]);
   const router = useRouter();
 
   React.useLayoutEffect(() => {
     if (props.open && transfer) title.current?.focus();
   }, [props.open, transfer]);
   React.useEffect(() => {
-    if (props.open && !transfer && error && !rejectedWarehouseId) rejection.current?.focus();
-  }, [props.open, transfer, error, rejectedWarehouseId]);
+    if (props.open && !transfer && error && !warehouseRejection) rejection.current?.focus();
+  }, [props.open, transfer, error, warehouseRejection]);
 
   async function submitTransfer(values: RetryableTransferStock) {
     if (submitting.current) return;
@@ -245,13 +244,15 @@ export function TransferStockSheet({ stock, storageKey, triggerId, ...props }: P
           <TransferStockForm
             form={form}
             isPending={isPending}
-            onResetError={reset}
-            rejectedWarehouseId={rejectedWarehouseId}
+            onResetError={() => {
+              if (warehouseRejection?.kind !== "unavailable") reset();
+            }}
+            warehouseRejection={warehouseRejection}
           >
             {(canSubmit) => (
               <>
                 <FieldError ref={rejection} tabIndex={-1} className="wrap-anywhere">
-                  {rejectedWarehouseId ? undefined : error?.message}
+                  {warehouseRejection ? undefined : error?.message}
                 </FieldError>
                 <SheetFooter className="gap-2 pt-2 sm:space-x-0">
                   <SheetClose asChild>

@@ -24,18 +24,18 @@ import { CatalogPicker } from "@/models/products/components/catalog-picker";
 import { useProductOptions } from "@/models/products/queries";
 import type { TransferStockForm } from "@/models/stocks/forms";
 import { useStockBalance } from "@/models/stocks/queries";
-import { inactiveWarehouseDestinationMessage } from "@/models/warehouses/destination-conflict";
+import { getWarehouseSelectionIssue, type WarehouseSelectionRejection } from "@/models/warehouses/movement-conflict";
 import { useWarehouses } from "@/models/warehouses/queries";
 
 type Props = {
   form: TransferStockForm;
   isPending: boolean;
-  rejectedWarehouseId?: string;
+  warehouseRejection?: WarehouseSelectionRejection;
   onResetError: () => void;
   children: (canSubmit: boolean) => React.ReactNode;
 };
 
-export function TransferStockForm({ form, isPending, rejectedWarehouseId, onResetError, children }: Props) {
+export function TransferStockForm({ form, isPending, warehouseRejection, onResetError, children }: Props) {
   const { data: warehouses } = useWarehouses();
   const { productId, variantId, fromWarehouseId, toWarehouseId, quantity } = useStore(
     form.store,
@@ -45,8 +45,14 @@ export function TransferStockForm({ form, isPending, rejectedWarehouseId, onRese
     variables: { id: productId }, enabled: !!productId, staleTime: 0,
   });
   const fieldId = React.useId();
+  const originInput = React.useRef<HTMLButtonElement>(null);
   const destinationInput = React.useRef<HTMLButtonElement>(null);
-  const hasOrigin = Boolean(productId && variantId && fromWarehouseId);
+  const originIssue = getWarehouseSelectionIssue("origin", fromWarehouseId, warehouses, warehouseRejection);
+  const destinationIssue = getWarehouseSelectionIssue("destination", toWarehouseId, warehouses, warehouseRejection);
+  const rejectedSelection = warehouseRejection?.role === "origin" ? fromWarehouseId : toWarehouseId;
+  const retiredId = warehouseRejection?.kind === "unavailable" ? warehouseRejection.warehouseId : undefined;
+  const usableOriginId = originIssue ? "" : fromWarehouseId;
+  const hasOrigin = Boolean(productId && variantId && usableOriginId);
   const {
     data: balance,
     isError,
@@ -55,7 +61,7 @@ export function TransferStockForm({ form, isPending, rejectedWarehouseId, onRese
   } = useStockBalance({
     productId,
     variantId,
-    warehouseId: fromWarehouseId,
+    warehouseId: usableOriginId,
   });
   const currentBalance = isFetching || isError ? undefined : balance;
   const transferable = currentBalance?.transferableQuantity ?? 0;
@@ -64,29 +70,26 @@ export function TransferStockForm({ form, isPending, rejectedWarehouseId, onRese
       ? "El almacén origen ya no tiene unidades disponibles para transferir."
       : `Reduce la cantidad a ${transferable} ${transferable === 1 ? "unidad" : "unidades"} como máximo.`
     : undefined;
-  const inactiveDestination = warehouses?.some((warehouse) => warehouse.id === toWarehouseId && !warehouse.isActive);
-  const destinationError = inactiveDestination || (rejectedWarehouseId && toWarehouseId === rejectedWarehouseId)
-    ? inactiveWarehouseDestinationMessage
-    : undefined;
   React.useEffect(() => {
-    if (rejectedWarehouseId && toWarehouseId === rejectedWarehouseId) {
-      destinationInput.current?.focus();
-    }
-  }, [rejectedWarehouseId, toWarehouseId]);
+    if (!warehouseRejection || rejectedSelection !== warehouseRejection.warehouseId) return;
+    const input = warehouseRejection.role === "origin" ? originInput.current : destinationInput.current;
+    input?.focus({ preventScroll: true });
+    input?.scrollIntoView({ block: "center" });
+  }, [rejectedSelection, warehouseRejection]);
   const canSubmit =
     hasOrigin &&
     !isError &&
     Number.isInteger(quantity) &&
     quantity > 0 &&
     !quantityError &&
-    !destinationError &&
+    !destinationIssue &&
     transferable > 0 &&
     Boolean(toWarehouseId && toWarehouseId !== fromWarehouseId);
 
   const variantQuery = useProductVariantsOptions({
-    variables: { id: productId, warehouseId: fromWarehouseId || undefined, selectedId: variantId || undefined },
+    variables: { id: productId, warehouseId: usableOriginId || undefined, selectedId: variantId || undefined },
     enabled: !!productId,
-    ...(fromWarehouseId ? { staleTime: 0 } : {}),
+    ...(usableOriginId ? { staleTime: 0 } : {}),
   });
   const selectedVariant = variantQuery.data?.find(({ id }) => id === variantId);
   const canSave = canSubmit && Boolean(selectedProduct?.[0] && selectedVariant);
@@ -105,7 +108,7 @@ export function TransferStockForm({ form, isPending, rejectedWarehouseId, onRese
           {(field) => {
             const hasError = field.state.meta.errors.length > 0;
             return (
-              <Field data-invalid={hasError}>
+              <Field data-invalid={hasError || Boolean(originIssue)}>
                 <FieldLabel htmlFor={`${fieldId}-origin`}>
                   Almacén origen
                 </FieldLabel>
@@ -118,16 +121,21 @@ export function TransferStockForm({ form, isPending, rejectedWarehouseId, onRese
                 >
                   <SelectTrigger
                     id={`${fieldId}-origin`}
+                    ref={originInput}
+                    aria-invalid={hasError || Boolean(originIssue)}
+                    aria-describedby={hasError || originIssue ? `${fieldId}-origin-error` : undefined}
                     onBlur={field.handleBlur}
                   >
-                    <SelectValue placeholder="Seleccionar almacén origen" />
+                    <SelectValue placeholder="Seleccionar almacén origen">
+                      {originIssue?.kind === "unavailable" ? "Almacén no disponible" : undefined}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     {warehouses?.map((w) => (
                       <SelectItem
                         key={w.id}
                         value={w.id}
-                        disabled={w.id === toWarehouseId}
+                        disabled={w.id === toWarehouseId || w.id === retiredId}
                       >
                         {w.name}
                         {!w.isActive && " · Inactivo"}
@@ -135,7 +143,9 @@ export function TransferStockForm({ form, isPending, rejectedWarehouseId, onRese
                     ))}
                   </SelectContent>
                 </Select>
-                {hasError && <FieldError errors={field.state.meta.errors} />}
+                <FieldError id={`${fieldId}-origin-error`} errors={field.state.meta.errors}>
+                  {originIssue?.message}
+                </FieldError>
               </Field>
             );
           }}
@@ -152,7 +162,7 @@ export function TransferStockForm({ form, isPending, rejectedWarehouseId, onRese
                   id={`${fieldId}-product`}
                   label="Producto"
                   selected={selectedProduct?.[0]}
-                  warehouseId={fromWarehouseId || undefined}
+                  warehouseId={usableOriginId || undefined}
                   disabled={isPending}
                   errorId={hasError ? `${fieldId}-product-error` : undefined}
                   onSelect={(value) => {
@@ -197,7 +207,7 @@ export function TransferStockForm({ form, isPending, rejectedWarehouseId, onRese
           {(field) => {
             const hasError = field.state.meta.errors.length > 0;
             return (
-              <Field data-invalid={hasError || Boolean(destinationError)}>
+              <Field data-invalid={hasError || Boolean(destinationIssue)}>
                 <FieldLabel htmlFor={`${fieldId}-destination`}>
                   Almacén destino
                 </FieldLabel>
@@ -211,18 +221,20 @@ export function TransferStockForm({ form, isPending, rejectedWarehouseId, onRese
                   <SelectTrigger
                     id={`${fieldId}-destination`}
                     ref={destinationInput}
-                    aria-invalid={hasError || Boolean(destinationError)}
-                    aria-describedby={hasError || destinationError ? `${fieldId}-destination-error` : undefined}
+                    aria-invalid={hasError || Boolean(destinationIssue)}
+                    aria-describedby={hasError || destinationIssue ? `${fieldId}-destination-error` : undefined}
                     onBlur={field.handleBlur}
                   >
-                    <SelectValue placeholder="Seleccionar almacén destino" />
+                    <SelectValue placeholder="Seleccionar almacén destino">
+                      {destinationIssue?.kind === "unavailable" ? "Almacén no disponible" : undefined}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     {warehouses?.map((w) => (
                       <SelectItem
                         key={w.id}
                         value={w.id}
-                        disabled={!w.isActive || w.id === fromWarehouseId}
+                        disabled={!w.isActive || w.id === fromWarehouseId || w.id === retiredId}
                       >
                         {w.name}
                         {!w.isActive && " · Inactivo"}
@@ -231,7 +243,7 @@ export function TransferStockForm({ form, isPending, rejectedWarehouseId, onRese
                   </SelectContent>
                 </Select>
                 <FieldError id={`${fieldId}-destination-error`} errors={field.state.meta.errors}>
-                  {destinationError}
+                  {destinationIssue?.message}
                 </FieldError>
                 {warehouses?.every((warehouse) => !warehouse.isActive) && (
                   <FieldDescription>No hay almacenes activos para usar como destino.</FieldDescription>

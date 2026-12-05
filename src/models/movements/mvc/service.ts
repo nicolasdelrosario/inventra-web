@@ -35,6 +35,7 @@ import {
   type MovementLotOptions,
 } from "@/models/movements/schemas";
 import { InactiveWarehouseDestinationError } from "@/models/warehouses/destination-conflict";
+import { MovementWarehouseUnavailableError } from "@/models/warehouses/movement-conflict";
 import { db, readSnapshot } from "@/server/db";
 import {
   lots,
@@ -402,10 +403,13 @@ export abstract class MovementsService {
           .orderBy(asc(warehouses.id))
           .for("share")
       : [];
-    if (ownedWarehouses.length !== new Set(warehouseIds).size) {
-      throw new ServiceError("Almacén no encontrado");
+    if (data.warehouseOriginId && !ownedWarehouses.some(({ id }) => id === data.warehouseOriginId)) {
+      throw new MovementWarehouseUnavailableError("origin");
     }
     const destination = ownedWarehouses.find(({ id }) => id === data.warehouseDestinationId);
+    if (data.warehouseDestinationId && !destination) {
+      throw new MovementWarehouseUnavailableError("destination");
+    }
     if (!allowInactiveInbound && destination?.isActive === false) {
       throw new InactiveWarehouseDestinationError();
     }
