@@ -61,6 +61,8 @@ export async function getDashboardMetrics(
           .select({
             complete: sql<boolean>`coalesce(bool_and(${valuationPositions.issue} is null), true)`,
             cents: sql<string>`coalesce(sum(${valuationPositions.balanceValueCents}), 0)::text`,
+            invalidPositions: sql<boolean>`coalesce(bool_or(${valuationPositions.issue} = 'invalid_position'), false)`,
+            costOrHistory: sql<boolean>`coalesce(bool_or(${valuationPositions.issue} <> 'invalid_position'), false)`,
           })
           .from(valuationPositions)
       : undefined,
@@ -86,5 +88,6 @@ export async function getDashboardMetrics(
     stockByWarehouse,
     valuationCents: valuation?.complete ? BigInt(valuation.cents) : undefined,
     valuationComplete: valuation?.complete ?? false,
+    valuationIssues: valuation && { invalidPositions: valuation.invalidPositions, costOrHistory: valuation.costOrHistory },
   };
 }

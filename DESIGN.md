@@ -141,7 +141,7 @@ Los reportes identifican los filtros aplicados junto al título del resultado. S
 
 Stock bajo identifica la cantidad física y el mínimo global del producto. El texto del reporte aclara que la cantidad incluye reservas y unidades en lotes vencidos. En móvil, el SKU aparece debajo del nombre para mantener los dos valores visibles junto al producto.
 
-La valoración interna presenta el importe con sus decimales exactos. Cuando faltan datos para calcularlo, muestra «Valoración incompleta» y explica qué información de costo o Kardex falta.
+La valoración interna presenta el importe con sus decimales exactos. Cuando no se puede calcular, muestra «Valoración incompleta» e indica si hay referencias de inventario, costos o saldos de Kardex que requieren revisión.
 
 El detalle de partidas distingue el costo unitario guardado del costo unitario y total aplicados. Los importes de Kardex se muestran con su permiso de lectura y los costos ausentes se representan con un guion.
 

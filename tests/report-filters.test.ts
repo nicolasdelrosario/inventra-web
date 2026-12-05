@@ -406,6 +406,7 @@ test(
           ],
           valuationCents: undefined,
           valuationComplete: false,
+          valuationIssues: { invalidPositions: false, costOrHistory: true },
         }
       );
       assert.deepEqual(
@@ -422,6 +423,7 @@ test(
           stockByWarehouse: undefined,
           valuationCents: undefined,
           valuationComplete: false,
+          valuationIssues: undefined,
         }
       );
       assert.deepEqual(
@@ -438,6 +440,7 @@ test(
           stockByWarehouse: undefined,
           valuationCents: undefined,
           valuationComplete: false,
+          valuationIssues: undefined,
         }
       );
       const warehouseRows = (await getReportRows(a.id, { report: "warehouse" }))
@@ -1150,6 +1153,38 @@ test(
       assert.ok(localIssues.every(({ productId }) => productId !== productB!.id));
       assert.deepEqual(await KardexService.getValuationIssues(b.id, 1), { issues: [], hasNext: false });
 
+      const invalidPositions = [
+        { productId: productB!.id, variantId: valuedVariants[0]!.id, warehouseId: warehouseA.id },
+        { productId: productB!.id, variantId: variantA.id, warehouseId: warehouseB.id },
+        { productId: productA!.id, variantId: variantA.id, warehouseId: warehouseB.id },
+      ];
+      const invalidStock = await db.insert(schema.stock).values(invalidPositions.map((position) => ({
+        ...position, companyId: b.id, quantity: 3, kardexSequence: 1,
+      }))).returning({ id: schema.stock.id });
+      const invalidLedger = await db.insert(schema.kardex).values(invalidPositions.map((position) => ({
+        ...recordedBalance, ...position, id: randomUUID(), companyId: b.id,
+        sequence: 1, entryQuantity: 3, exitQuantity: 0, balanceQuantity: 3,
+        unitCostCents: 259, totalCostCents: BigInt(777), balanceValueCents: BigInt(777),
+      }))).returning({ id: schema.kardex.id });
+      const invalidValue = await valuation();
+      assert.equal(invalidValue.valuationComplete, false, "Inconsistent stock references must block a complete valuation");
+      assert.equal(invalidValue.valuationCents, undefined);
+      assert.deepEqual(invalidValue.valuationIssues, { invalidPositions: true, costOrHistory: false });
+      const invalidIssues = (await KardexService.getValuationIssues(b.id, 1)).issues;
+      assert.equal(invalidIssues.length, invalidStock.length);
+      const identifiers = [
+        [productB!.id, valuedVariants[0]!.id, null],
+        [productB!.id, null, warehouseB.id],
+        [null, null, warehouseB.id],
+      ];
+      for (const [index, row] of invalidStock.entries()) {
+        const issue = invalidIssues.find(({ stockId }) => stockId === row.id);
+        assert.ok(issue);
+        assert.equal(issue.issue, "invalid_position");
+        assert.equal(issue.kardexQuantity, null);
+        assert.deepEqual([issue.productId, issue.variantId, issue.warehouseId], identifiers[index]);
+      }
+
       const { SignJWT } = await import("jose");
       const signSession = (account: typeof user, companyId: string, role: string) =>
         new SignJWT({
@@ -1260,8 +1295,31 @@ test(
         assert.match(diagnosisHtml, /El saldo del Kardex carece de valor positivo/);
         assert.ok(!diagnosisHtml.includes(productB!.name));
         const valuationToken = await signSession(user, b.id, movementConstants.UserRole.ADMIN);
+        const valuationAuth = { cookie: `session=${valuationToken}` };
+        const [reviewDashboard, reviewDiagnosis] = await Promise.all([
+          fetch(`${origin}/dashboard`, { headers: valuationAuth }),
+          fetch(`${origin}${diagnosisPath}`, { headers: valuationAuth }),
+        ]);
+        assert.equal(reviewDashboard.status, 200);
+        assert.equal(reviewDiagnosis.status, 200);
+        const reviewDashboardHtml = await reviewDashboard.text();
+        assert.match(reviewDashboardHtml, />Valoración incompleta</);
+        assert.match(reviewDashboardHtml, /referencias de producto, variante o almacén que requieren revisión/);
+        assert.doesNotMatch(reviewDashboardHtml, /Hay existencias con costo desconocido/);
+        const reviewDiagnosisHtml = await reviewDiagnosis.text();
+        assert.match(reviewDiagnosisHtml, /Las referencias de esta posición de inventario requieren revisión/);
+        assert.match(reviewDiagnosisHtml, />Pendiente de validar<\/dd>/);
+        assert.doesNotMatch(reviewDiagnosisHtml, />Ver Kardex<\/a>/);
+        for (const reference of [productA!.id, variantA.id, warehouseA.id, productA!.name, variantA.sku, warehouseA.name]) {
+          assert.ok(!reviewDiagnosisHtml.includes(reference), "Invalid references must not expose another workspace");
+        }
+        for (const { id } of invalidStock) {
+          assert.ok(reviewDiagnosisHtml.includes(`href="/dashboard/almacenes/stock?stockId=${id}"`));
+        }
+        await db.delete(schema.kardex).where(inArray(schema.kardex.id, invalidLedger.map(({ id }) => id)));
+        await db.delete(schema.stock).where(inArray(schema.stock.id, invalidStock.map(({ id }) => id)));
         const valuedDashboard = await fetch(`${origin}/dashboard`, {
-          headers: { cookie: `session=${valuationToken}` },
+          headers: valuationAuth,
         });
         assert.equal(valuedDashboard.status, 200);
         const valuedHtml = await valuedDashboard.text();

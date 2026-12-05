@@ -89,9 +89,16 @@ export default async function Page() {
             <div className="mt-3 grid justify-items-start gap-3">
               <div role="status" className="text-sm">
                 <p className="font-medium">Valoración incompleta</p>
-                <p className="mt-1 text-muted-foreground">
-                  Hay existencias con costo desconocido o con diferencias en el saldo de Kardex.
-                </p>
+                {metrics.valuationIssues?.invalidPositions && (
+                  <p className="mt-1 text-muted-foreground">
+                    Hay posiciones con referencias de producto, variante o almacén que requieren revisión.
+                  </p>
+                )}
+                {metrics.valuationIssues?.costOrHistory && (
+                  <p className="mt-1 text-muted-foreground">
+                    Hay existencias con costo desconocido o con diferencias en el saldo de Kardex.
+                  </p>
+                )}
               </div>
               {hasPermission(session.role, Permission.READ_KARDEX) && (
                 <Button asChild variant="outline" size="sm">

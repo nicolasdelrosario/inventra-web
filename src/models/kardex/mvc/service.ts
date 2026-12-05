@@ -79,10 +79,10 @@ export abstract class KardexService {
         productId: positions.productId,
         variantId: positions.variantId,
         warehouseId: positions.warehouseId,
-        productName: products.name,
-        variantName: productVariants.name,
-        variantSku: productVariants.sku,
-        warehouseName: warehouses.name,
+        productName: positions.productName,
+        variantName: positions.variantName,
+        variantSku: positions.variantSku,
+        warehouseName: positions.warehouseName,
         stockQuantity: positions.stockQuantity,
         stockSequence: positions.stockSequence,
         kardexQuantity: positions.kardexQuantity,
@@ -90,15 +90,8 @@ export abstract class KardexService {
         issue: sql<ValuationIssue>`${positions.issue}`,
       })
       .from(positions)
-      .leftJoin(products, and(eq(products.id, positions.productId), eq(products.companyId, companyId)))
-      .leftJoin(productVariants, and(
-        eq(productVariants.id, positions.variantId),
-        eq(productVariants.productId, products.id),
-        eq(productVariants.companyId, companyId)
-      ))
-      .leftJoin(warehouses, and(eq(warehouses.id, positions.warehouseId), eq(warehouses.companyId, companyId)))
       .where(isNotNull(positions.issue))
-      .orderBy(asc(products.name), asc(productVariants.sku), asc(warehouses.name), asc(positions.stockId))
+      .orderBy(asc(positions.productName), asc(positions.variantSku), asc(positions.warehouseName), asc(positions.stockId))
       .limit(pageSize + 1)
       .offset((page - 1) * pageSize);
     return { issues: rows.slice(0, pageSize), hasNext: rows.length > pageSize };

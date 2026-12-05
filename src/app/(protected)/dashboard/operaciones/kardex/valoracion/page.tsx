@@ -14,6 +14,7 @@ import type { SearchParams } from "@/types";
 
 const quantities = new Intl.NumberFormat(DEFAULT_LOCALE);
 const reasons: Record<ValuationIssue, string> = {
+  invalid_position: "Las referencias de esta posición de inventario requieren revisión.",
   missing_history: "Falta un asiento con secuencia para esta posición.",
   sequence_mismatch: "La secuencia del stock difiere de la del último asiento.",
   quantity_mismatch: "El saldo físico difiere del último saldo de Kardex.",
@@ -36,7 +37,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
           <div>
             <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Diagnóstico de valoración</h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              Posiciones con existencias que requieren revisar su costo o historial.
+              Posiciones con existencias que requieren revisar sus referencias, costo o historial.
             </p>
           </div>
           <Button asChild variant="outline" size="sm">
@@ -65,7 +66,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
                     </div>
                     <div className="flex gap-1.5">
                       <dt className="text-muted-foreground">Saldo Kardex</dt>
-                      <dd>{issue.kardexQuantity === null ? "Sin registro" : quantities.format(issue.kardexQuantity)}</dd>
+                      <dd>
+                        {issue.issue === "invalid_position" ? "Pendiente de validar"
+                          : issue.kardexQuantity === null ? "Sin registro" : quantities.format(issue.kardexQuantity)}
+                      </dd>
                     </div>
                     {issue.issue === "sequence_mismatch" && (
                       <div className="flex gap-1.5">
@@ -87,7 +91,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
                       </Link>
                     </Button>
                   )}
-                  {issue.productName && (
+                  {issue.productId && issue.variantId && issue.warehouseId && (
                     <Button asChild variant="outline" size="sm">
                       <Link
                         href={{ pathname: Routes.kardex.path, query: {
