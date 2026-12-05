@@ -305,7 +305,10 @@ export abstract class MovementsService {
     input: CreateMovementSchema,
     companyId: string,
     userId: string,
-    { allowInactiveInbound = false }: { allowInactiveInbound?: boolean } = {}
+    { allowInactiveInbound = false, movementId }: {
+      allowInactiveInbound?: boolean;
+      movementId?: string;
+    } = {}
   ) {
     const result = createMovementSchema.safeParse(input);
     if (!result.success) {
@@ -544,6 +547,7 @@ export abstract class MovementsService {
     const [movement] = await tx
       .insert(movements)
       .values({
+        id: movementId,
         companyId,
         responsibleUserId: userId,
         type: data.type,

@@ -9,7 +9,7 @@ import {
   adjustStockSchema,
   stockBalanceResponseSchema,
   stockLocationSchema,
-  transferStockSchema,
+  transferStockRequestSchema,
 } from "@/models/stocks/schemas";
 import { authPlugin } from "@/server/plugins/auth";
 
@@ -104,7 +104,7 @@ export const stocksController = new Elysia({
     },
     {
       requirePermission: Permission.TRANSFER_STOCK,
-      body: transferStockSchema,
+      body: transferStockRequestSchema,
       detail: {
         summary: "Transferir stock",
         description: "Transfiere unidades de un almacén a otro.",

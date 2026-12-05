@@ -23,10 +23,10 @@ async (page) => {
     reservedQuantity = 4;
     return route.fulfill({ status: 409, json: { code: "STOCK_BALANCE_CHANGED", message: "El saldo cambió." } });
   });
-  let transferAttempts = 0;
+  const transferAttempts = [];
   await page.route(transferRoute, (route) => {
-    transferAttempts += 1;
-    return transferAttempts === 1
+    transferAttempts.push(route.request().postDataJSON());
+    return transferAttempts.length === 1
       ? route.abort("failed")
       : route.fulfill({ status: 204, headers: { location: "/api/v1/movements/" + movementId } });
   });
@@ -86,16 +86,25 @@ async (page) => {
     const amount = transfer.getByRole("spinbutton", { name: "Cantidad a transferir" });
     await amount.fill("2");
     await transfer.getByRole("button", { name: "Transferir", exact: true }).click();
-    await transfer.getByRole("alert").filter({ hasText: "No se pudo confirmar la transferencia" }).waitFor();
-    const history = transfer.getByRole("link", { name: "Consultar transferencias en otra pestaña", exact: true });
+    const pending = page.getByRole("dialog", { name: "Confirmar transferencia", exact: true });
+    await pending.getByRole("alert").filter({ hasText: "No se pudo confirmar la transferencia" }).waitFor();
+    await pending.getByText("2 unidades solicitadas.", { exact: true }).waitFor();
+    const history = pending.getByRole("link", { name: "Consultar transferencias en otra pestaña", exact: true });
     const historyUrl = new URL(await history.getAttribute("href"), base);
-    if (await amount.inputValue() !== "2" || historyUrl.searchParams.get("type") !== "transfer" ||
+    if (historyUrl.searchParams.get("type") !== "transfer" ||
       !historyUrl.searchParams.get("warehouseOriginId") || !historyUrl.searchParams.get("warehouseDestinationId")) {
       throw new Error("La transferencia incierta perdió la edición o el contexto del historial");
     }
-    await transfer.getByRole("button", { name: "Transferir", exact: true }).click();
+    quantity = reservedQuantity;
+    await page.reload();
+    await page.getByRole("button", { name: "Transferir stock", exact: true }).click();
+    await pending.getByText("2 unidades solicitadas.", { exact: true }).waitFor();
+    await pending.getByRole("button", { name: "Reintentar la misma transferencia", exact: true }).click();
     const result = page.getByRole("dialog", { name: "Transferencia registrada", exact: true });
     await result.getByText("2 unidades transferidas.", { exact: true }).waitFor();
+    if (!transferAttempts[0]?.idempotencyKey || JSON.stringify(transferAttempts[0]) !== JSON.stringify(transferAttempts[1])) {
+      throw new Error("El reintento cambió la clave o los datos de la transferencia");
+    }
     if (await result.getByRole("link", { name: "Ver movimiento", exact: true }).getAttribute("href") !== "/dashboard/operaciones/movimientos/" + movementId) {
       throw new Error("La confirmación enlaza otro movimiento");
     }

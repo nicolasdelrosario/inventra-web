@@ -31,12 +31,14 @@ type Props = {
   promises: Promise<[Stocks, Products, Warehouses]>;
   canAdjust: boolean;
   canTransfer: boolean;
+  transferStorageKey: string;
   queryKeys?: Partial<QueryKeys>;
 };
 
 export function StockTable({
   canAdjust,
   canTransfer,
+  transferStorageKey,
   promises,
   queryKeys,
 }: Props) {
@@ -84,6 +86,7 @@ export function StockTable({
               table={table}
               canAdjust={canAdjust}
               canTransfer={canTransfer}
+              transferStorageKey={transferStorageKey}
             />
             <DataTableSortList table={table} align="start" />
             {filterFlag === "advancedFilters" ? (
@@ -109,6 +112,7 @@ export function StockTable({
               table={table}
               canAdjust={canAdjust}
               canTransfer={canTransfer}
+              transferStorageKey={transferStorageKey}
             />
             <DataTableSortList table={table} align="end" />
           </DataTableToolbar>
@@ -126,6 +130,7 @@ export function StockTable({
         <TransferStockSheet
           key={`transfer-${rowAction?.row.original.id ?? "none"}`}
           open={rowAction?.variant === "transfer"}
+          storageKey={transferStorageKey}
           onOpenChange={() => setRowAction(null)}
           stock={rowAction?.row.original ?? null}
         />

@@ -602,9 +602,11 @@ test(
       const loginBody = await login.json();
       assert.equal(JSON.stringify(loginBody).includes(passwordHash), false);
       {
-        const { products, productVariants, warehouses } = await import("../src/server/db/schema");
+        const { eq } = await import("drizzle-orm");
+        const { kardex, lots, products, productVariants, warehouses } = await import("../src/server/db/schema");
         const [product] = await db.insert(products).values({
           companyId: company.id, name: `Transfer test ${marker}`, sku: `transfer-${marker}`,
+          hasLots: true,
         }).returning();
         assert.ok(product);
         const [variant] = await db.insert(productVariants).values({
@@ -618,27 +620,65 @@ test(
         assert.ok(source && destination);
         const headers = { cookie: adminCookie, "content-type": "application/json" };
         const position = { productId: product.id, variantId: variant.id };
-        const initial = await request("/stocks/adjust", {
+        const post = (path: string, body: object) => request(path, {
           method: "POST", headers,
-          body: JSON.stringify({ ...position, warehouseId: source.id, quantity: 5, reservedQuantity: 1 }),
+          body: JSON.stringify(body),
         });
-        assert.equal(initial.status, 200);
-        const transfer = await request("/stocks/transfer", {
-          method: "POST", headers,
-          body: JSON.stringify({ ...position, fromWarehouseId: source.id, toWarehouseId: destination.id, quantity: 2 }),
+        const sourceLots = await db.insert(lots).values(["A", "B"].map((label) => ({
+          ...position, companyId: company.id, warehouseId: source.id, lotNumber: `Transfer ${marker} ${label}`,
+          initialQuantity: 0, currentQuantity: 0,
+        }))).returning();
+        const initial = await post("/movements", {
+          type: "entry", reason: "purchase", warehouseDestinationId: source.id,
+          items: sourceLots.map(({ id }) => ({ ...position, lotId: id, quantity: 4 })),
         });
+        assert.equal(initial.status, 201);
+        const transferData = { ...position, fromWarehouseId: source.id, toWarehouseId: destination.id, quantity: 5 };
+        const idempotencyKey = randomUUID();
+        const keyedData = { ...transferData, idempotencyKey };
+        const [transfer, concurrent] = await Promise.all([
+          post("/stocks/transfer", keyedData),
+          post("/stocks/transfer", keyedData),
+        ]);
         assert.equal(transfer.status, 204);
         assert.equal(await transfer.text(), "");
         const location = transfer.headers.get("location");
         assert.ok(location);
         assert.match(location, /^\/api\/v1\/movements\//);
+        assert.equal(concurrent.status, 204);
+        assert.equal(concurrent.headers.get("location"), location);
+        const replay = await post("/stocks/transfer", { ...keyedData, idempotencyKey: idempotencyKey.toUpperCase() });
+        assert.equal(replay.status, 204);
+        assert.equal(replay.headers.get("location"), location);
+        const different = await post("/stocks/transfer", { ...keyedData, quantity: 1 });
+        assert.equal(different.status, 409);
+        assert.equal((await different.json()).code, "STOCK_TRANSFER_KEY_REUSED");
         const detail = await request(location.slice("/api/v1".length), { headers });
         assert.equal(detail.status, 200);
         const movement = await detail.json();
         assert.equal(movement.type, "transfer");
         assert.equal(movement.warehouseOriginId, source.id);
         assert.equal(movement.warehouseDestinationId, destination.id);
-        assert.deepEqual(movement.items.map((item: { variantId: string; quantity: number }) => [item.variantId, item.quantity]), [[variant.id, 2]]);
+        assert.deepEqual(movement.items.map((item: { variantId: string; quantity: number }) => [item.variantId, item.quantity]).sort(), [
+          [variant.id, 1], [variant.id, 4],
+        ]);
+        const balance = async (warehouseId: string) => {
+          const response = await request("/stocks/balance?" + new URLSearchParams({ ...position, warehouseId }), { headers });
+          assert.equal(response.status, 200);
+          return response.json();
+        };
+        assert.equal((await balance(source.id)).quantity, 3);
+        assert.equal((await balance(destination.id)).quantity, 5);
+        const lotBalances = await db.select().from(lots).where(eq(lots.productId, product.id));
+        assert.deepEqual(lotBalances.filter(({ warehouseId }) => warehouseId === source.id).map(({ currentQuantity }) => currentQuantity).sort(), [0, 3]);
+        assert.deepEqual(lotBalances.filter(({ warehouseId }) => warehouseId === destination.id).map(({ currentQuantity }) => currentQuantity).sort(), [1, 4]);
+        const history = await db.select().from(kardex).where(eq(kardex.movementId, movement.id));
+        assert.equal(history.filter(({ warehouseId }) => warehouseId === source.id).length, 2);
+        assert.equal(history.filter(({ warehouseId }) => warehouseId === destination.id).length, 2);
+        const legacy = await post("/stocks/transfer", { ...transferData, quantity: 1 });
+        assert.equal(legacy.status, 204);
+        assert.match(legacy.headers.get("location") ?? "", /^\/api\/v1\/movements\//);
+        assert.notEqual(legacy.headers.get("location"), location);
       }
       const { SignJWT } = await import("jose");
       const legacyToken = await new SignJWT({

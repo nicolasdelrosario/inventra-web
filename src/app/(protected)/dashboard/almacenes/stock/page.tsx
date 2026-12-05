@@ -95,9 +95,11 @@ async function StocksTableWrapper({ searchParams }: Props) {
         </div>
       )}
       <StockTable
+        key={`${session.companyId}:${session.userId}`}
         promises={promises}
         canAdjust={hasPermission(session.role, Permission.ADJUST_STOCK)}
         canTransfer={hasPermission(session.role, Permission.TRANSFER_STOCK)}
+        transferStorageKey={`inventra:transfer:${session.companyId}:${session.userId}`}
       />
     </>
   );

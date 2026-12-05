@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import {
   and,
   asc,
@@ -9,25 +11,29 @@ import {
   inArray,
   lte,
   sql,
+  sum,
 } from "drizzle-orm";
 
 import { MovementReason, MovementType } from "@/core/constants";
-import { ServiceError } from "@/core/errors";
+import { ConflictError, ServiceError } from "@/core/errors";
 import { filterColumns, parseNumericFilter } from "@/lib/filter-columns";
 import { idParamsSchema } from "@/lib/schemas";
 import { writeAuditEvent } from "@/models/audit/mvc/service";
 import { lockDemoSpace } from "@/models/demo/quotas";
 import { MovementsService } from "@/models/movements/mvc/service";
+import type { CreateMovementSchema } from "@/models/movements/schemas";
 import { selectTransferableQuantity } from "@/models/stocks/availability";
 import { StockBalanceConflictError } from "@/models/stocks/balance-conflict";
 import {
   AdjustStockSchema,
   GetStockSchema,
   StockLocation,
-  TransferStockSchema,
+  TransferStockRequest,
 } from "@/models/stocks/schemas";
 import { db } from "@/server/db";
 import {
+  movementItems,
+  movements,
   products,
   productVariants,
   stock,
@@ -472,22 +478,67 @@ export abstract class StocksService {
   }
 
   static async transfer(
-    data: TransferStockSchema,
+    data: TransferStockRequest,
     companyId: string,
     userId: string
   ) {
-    const { productId, variantId, fromWarehouseId, toWarehouseId, quantity } =
-      data;
-    return MovementsService.create(
-      {
-        type: MovementType.TRANSFER,
-        reason: MovementReason.MANUAL,
-        warehouseOriginId: fromWarehouseId,
-        warehouseDestinationId: toWarehouseId,
-        items: [{ productId, variantId, quantity }],
-      },
-      companyId,
-      userId
-    );
+    const { idempotencyKey, quantity } = data;
+    const productId = data.productId.toLowerCase();
+    const variantId = data.variantId.toLowerCase();
+    const fromWarehouseId = data.fromWarehouseId.toLowerCase();
+    const toWarehouseId = data.toWarehouseId.toLowerCase();
+    const movement: CreateMovementSchema = {
+      type: MovementType.TRANSFER,
+      reason: MovementReason.MANUAL,
+      warehouseOriginId: fromWarehouseId,
+      warehouseDestinationId: toWarehouseId,
+      items: [{ productId, variantId, quantity }],
+    };
+    if (!idempotencyKey) return MovementsService.create(movement, companyId, userId);
+
+    // The movement's UUIDv8 doubles as a durable key scoped to the company and actor.
+    const digest = createHash("sha256")
+      .update(`stock-transfer:${companyId}:${userId}:${idempotencyKey.toLowerCase()}`)
+      .digest("hex");
+    const movementId = `${digest.slice(0, 8)}-${digest.slice(8, 12)}-8${digest.slice(13, 16)}-a${digest.slice(17, 20)}-${digest.slice(20, 32)}`;
+
+    return db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`stock-transfer:${movementId}`}))`);
+      const [existing] = await tx
+        .select()
+        .from(movements)
+        .where(and(eq(movements.id, movementId), eq(movements.companyId, companyId)));
+      if (!existing) {
+        return MovementsService.createInTransaction(tx, movement, companyId, userId, { movementId });
+      }
+
+      const items = await tx
+        .select({
+          productId: movementItems.productId,
+          variantId: movementItems.variantId,
+          quantity: sum(movementItems.quantity),
+        })
+        .from(movementItems)
+        .where(and(eq(movementItems.movementId, movementId), eq(movementItems.companyId, companyId)))
+        .groupBy(movementItems.productId, movementItems.variantId);
+      const [item] = items;
+      if (
+        existing.type === movement.type &&
+        existing.reason === movement.reason &&
+        existing.responsibleUserId === userId &&
+        existing.warehouseOriginId === fromWarehouseId &&
+        existing.warehouseDestinationId === toWarehouseId &&
+        items.length === 1 &&
+        item?.productId === productId &&
+        item.variantId === variantId &&
+        Number(item.quantity) === quantity
+      ) {
+        return existing;
+      }
+      throw new ConflictError(
+        "Esta solicitud ya se usó para una transferencia con otros datos. Revisa el historial.",
+        "STOCK_TRANSFER_KEY_REUSED"
+      );
+    });
   }
 }

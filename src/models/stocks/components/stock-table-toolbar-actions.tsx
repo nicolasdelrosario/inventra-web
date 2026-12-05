@@ -17,12 +17,14 @@ type Props = {
   table: Table<Stock>;
   canAdjust: boolean;
   canTransfer: boolean;
+  transferStorageKey: string;
 };
 
 export function StockTableToolbarActions({
   table,
   canAdjust,
   canTransfer,
+  transferStorageKey,
 }: Props) {
   const [showAdjustSheet, setShowAdjustSheet] = React.useState(false);
   const [showTransferSheet, setShowTransferSheet] = React.useState(false);
@@ -51,6 +53,7 @@ export function StockTableToolbarActions({
           <TransferStockSheet
             open={showTransferSheet}
             onOpenChange={setShowTransferSheet}
+            storageKey={transferStorageKey}
             stock={null}
           />
           <Button

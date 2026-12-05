@@ -111,10 +111,18 @@ export const transferStockSchema = z
         description: "Cantidad a transferir",
       }),
   })
-  .refine((data) => data.fromWarehouseId !== data.toWarehouseId, {
+  .refine((data) => data.fromWarehouseId.toLowerCase() !== data.toWarehouseId.toLowerCase(), {
     error: "El almacén origen y destino no pueden ser el mismo",
     path: ["toWarehouseId"],
   });
+
+export const retryableTransferStockSchema = transferStockSchema.safeExtend({
+  idempotencyKey: z.uuid(),
+});
+
+export const transferStockRequestSchema = transferStockSchema.safeExtend({
+  idempotencyKey: retryableTransferStockSchema.shape.idempotencyKey.optional(),
+});
 
 export type GetStockSchema = Awaited<
   ReturnType<typeof stockSearchParamsCache.parse>
@@ -122,3 +130,5 @@ export type GetStockSchema = Awaited<
 export type AdjustStockSchema = z.infer<typeof adjustStockSchema>;
 export type StockLocation = z.infer<typeof stockLocationSchema>;
 export type TransferStockSchema = z.infer<typeof transferStockSchema>;
+export type RetryableTransferStock = z.infer<typeof retryableTransferStockSchema>;
+export type TransferStockRequest = z.infer<typeof transferStockRequestSchema>;

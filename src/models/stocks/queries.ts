@@ -3,11 +3,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { api } from "@/lib/eden";
 import { idParamsSchema } from "@/lib/schemas";
+import { WORKSPACE_CHANGED, WORKSPACE_HEADER } from "@/lib/workspace-session";
 import { getStockBalanceConflictError } from "@/models/stocks/balance-conflict";
 import {
   AdjustStockSchema,
+  RetryableTransferStock,
   StockLocation,
-  TransferStockSchema,
 } from "@/models/stocks/schemas";
 import { getInactiveWarehouseDestinationError } from "@/models/warehouses/destination-conflict";
 
@@ -64,8 +65,8 @@ export function useAdjustStock() {
 }
 
 export class TransferResultUnavailableError extends Error {
-  constructor() {
-    super("No se pudo confirmar la transferencia. Revisa el historial antes de reintentar.");
+  constructor(message = "No se pudo confirmar la transferencia.") {
+    super(message);
   }
 }
 
@@ -73,20 +74,27 @@ export function useTransferStock() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (data: TransferStockSchema) => {
+    mutationFn: async (data: RetryableTransferStock) => {
       const res = await api.v1.stocks.transfer.post(data).catch(() => null);
       if (!res?.response || res.response.status >= 500) {
         throw new TransferResultUnavailableError();
       }
 
       if (res.error) {
-        throw getInactiveWarehouseDestinationError(res.error) ?? new Error(
-          getApiErrorMessage(res.error, "Error al transferir stock")
-        );
+        const message = getApiErrorMessage(res.error, "Error al transferir stock");
+        if (
+          ![400, 409, 422].includes(res.response.status) ||
+          res.response.headers.get(WORKSPACE_HEADER) === WORKSPACE_CHANGED
+        ) {
+          throw new TransferResultUnavailableError(message);
+        }
+        throw getInactiveWarehouseDestinationError(res.error) ?? new Error(message);
       }
 
       const location = res.response.headers.get("location");
-      return idParamsSchema.safeParse({ id: location?.split("/").at(-1) }).data?.id;
+      const movement = idParamsSchema.safeParse({ id: location?.split("/").at(-1) }).data;
+      if (!movement) throw new TransferResultUnavailableError();
+      return movement.id;
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["stocks"] }),
     onError: (_error, { productId, variantId, fromWarehouseId }) => {
