@@ -31,6 +31,9 @@ export function DataTablePagination<TData>({
   if (pageCount === 0) return null;
 
   const { pageIndex, pageSize } = table.getState().pagination;
+  const canGoBack = table.getCanPreviousPage();
+  const canGoForward = table.getCanNextPage();
+  const canGoToLast = pageCount > 0 && canGoForward;
   const selectedCount = table.getFilteredSelectedRowModel().rows.length;
   const rowCount = table.getFilteredRowModel().rows.length;
   const sizes = pageSizeOptions.includes(pageSize)
@@ -76,17 +79,18 @@ export function DataTablePagination<TData>({
             </SelectContent>
           </Select>
         </div>
-        <div aria-live="polite" className="max-w-full text-center text-sm font-medium [overflow-wrap:anywhere]">
+        <div aria-live="polite" aria-atomic="true" className="max-w-full text-center text-sm font-medium [overflow-wrap:anywhere]">
           Página {pageIndex + 1} de {pageCount === -1 ? "—" : pageCount}
         </div>
-        <div className="flex flex-wrap items-center justify-center gap-2">
+        <div className="flex flex-wrap items-center justify-center gap-2 [&_button[aria-disabled=true]]:opacity-50">
           <Button
             aria-label="Ir a la primera página"
             variant="outline"
             size="icon"
             className="hidden size-8 lg:flex"
-            onClick={() => table.setPageIndex(0)}
-            disabled={!table.getCanPreviousPage()}
+            aria-disabled={!canGoBack}
+            tabIndex={canGoBack ? undefined : -1}
+            onClick={() => { if (canGoBack) table.setPageIndex(0); }}
           >
             <ChevronsLeft />
           </Button>
@@ -95,8 +99,9 @@ export function DataTablePagination<TData>({
             variant="outline"
             size="icon"
             className="size-8"
-            onClick={() => table.previousPage()}
-            disabled={!table.getCanPreviousPage()}
+            aria-disabled={!canGoBack}
+            tabIndex={canGoBack ? undefined : -1}
+            onClick={() => { if (canGoBack) table.previousPage(); }}
           >
             <ChevronLeft />
           </Button>
@@ -105,8 +110,9 @@ export function DataTablePagination<TData>({
             variant="outline"
             size="icon"
             className="size-8"
-            onClick={() => table.nextPage()}
-            disabled={!table.getCanNextPage()}
+            aria-disabled={!canGoForward}
+            tabIndex={canGoForward ? undefined : -1}
+            onClick={() => { if (canGoForward) table.nextPage(); }}
           >
             <ChevronRight />
           </Button>
@@ -115,8 +121,9 @@ export function DataTablePagination<TData>({
             variant="outline"
             size="icon"
             className="hidden size-8 lg:flex"
-            onClick={() => table.setPageIndex(pageCount - 1)}
-            disabled={pageCount <= 0 || !table.getCanNextPage()}
+            aria-disabled={!canGoToLast}
+            tabIndex={canGoToLast ? undefined : -1}
+            onClick={() => { if (canGoToLast) table.setPageIndex(pageCount - 1); }}
           >
             <ChevronsRight />
           </Button>

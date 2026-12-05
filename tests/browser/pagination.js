@@ -26,6 +26,39 @@ async (page) => {
   await recovery.press("Enter");
   await page.getByText(`Página ${last} de ${last}`, { exact: true }).filter({ visible: true }).waitFor();
 
+  async function checkBoundary(buttonName, target) {
+    const button = page.getByRole("button", { name: buttonName, exact: true });
+    await button.press("Enter");
+    await page.waitForURL((url) => url.searchParams.get("page") === String(target));
+    const label = page.getByText(`Página ${target} de ${last}`, { exact: true });
+    await label.waitFor();
+    await page.getByRole("button", { name: "Exportar", exact: true }).waitFor();
+    if (!await button.evaluate((element) => document.activeElement === element)) {
+      throw new Error(`El botón «${buttonName}» pierde el foco en la página ${target}.`);
+    }
+    if (!await button.isDisabled() || await button.getAttribute("tabindex") !== "-1") {
+      throw new Error(`El botón «${buttonName}» sigue disponible en la página ${target}.`);
+    }
+    if (!await button.evaluate(async (element) => {
+      await Promise.allSettled(element.getAnimations().map((animation) => animation.finished));
+      return Number(getComputedStyle(element).opacity) < 1;
+    })) {
+      throw new Error(`El botón «${buttonName}» no muestra su estado inactivo.`);
+    }
+  }
+
+  await page.goto(path + `?page=${Number(last) - 1}&perPage=1`);
+  await checkBoundary("Ir a la página siguiente", Number(last));
+  await page.goto(path + "?page=2&perPage=1");
+  await checkBoundary("Ir a la página anterior", 1);
+
+  await page.setViewportSize({ width: 1280, height: 850 });
+  await page.goto(path + "?page=1&perPage=1");
+  await checkBoundary("Ir a la última página", Number(last));
+  await checkBoundary("Ir a la primera página", 1);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(path + `?page=${last}&perPage=1`);
+
   const filters = page.getByRole("button", { name: /^Filtros(?: \d+)?$/ });
   await filters.click();
   const name = products[0].name;

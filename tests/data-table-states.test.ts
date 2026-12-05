@@ -58,7 +58,7 @@ test("pagination distinguishes zero pages from unknown and positive page counts"
 
   const isDisabled = (markup: string, label: string) =>
     new RegExp(
-      `<button(?=[^>]*aria-label="${label}")(?=[^>]*\\sdisabled(?:=|\\s|>))[^>]*>`
+      `<button(?=[^>]*aria-label="${label}")(?=[^>]*aria-disabled="true")(?=[^>]*tabindex="-1")[^>]*>`
     ).test(markup);
 
   assert.equal(renderPagination(0, 3), "");

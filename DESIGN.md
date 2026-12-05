@@ -198,6 +198,8 @@ Un enlace a un registro no disponible conserva la cabecera y la navegación del 
 
 El aviso se mantiene centrado dentro del ancho visible de la tabla. Los filtros y las acciones disponibles quedan a la vista. El pie se muestra cuando hay páginas y el contador aparece al seleccionar filas visibles.
 
+Al llegar a un extremo de la paginación, el botón usado conserva el foco y el indicador anuncia la página. Tab omite los botones que ya no pueden cambiarla.
+
 Los selectores de filtros muestran «No disponible» si una selección guardada ya no figura entre sus opciones. «Quitar opciones no disponibles» conserva las selecciones válidas y devuelve el foco al selector.
 
 En filtros avanzados, una condición ocupa una fila cuando hay espacio. En un panel estrecho, el campo y el operador se apilan sobre el valor y las acciones. La lista se desplaza verticalmente y mantiene visibles «Añadir filtro» y «Quitar filtros».
