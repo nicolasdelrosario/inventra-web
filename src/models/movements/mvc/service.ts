@@ -145,25 +145,23 @@ export abstract class MovementsService {
           filterDateColumn(movements.createdAt, "isBetween", input.createdAt)
         );
 
-    const columns = getTableColumns(movements);
+    const responsibleName = sql`trim(${users.name} || ' ' || ${users.paternalLastName})`;
+    const sortColumns = {
+      ...getTableColumns(movements),
+      warehouseOriginId: warehouseOrigin.name,
+      warehouseOriginName: warehouseOrigin.name,
+      warehouseDestinationId: warehouseDestination.name,
+      warehouseDestinationName: warehouseDestination.name,
+      responsibleUserId: responsibleName,
+      responsibleUserName: responsibleName,
+    };
 
     const orderBy =
       input.sort.length > 0
         ? input.sort
             .map((item) => {
-              const sortId = String(item.id);
-
-              const column =
-                sortId === "warehouseOriginName"
-                  ? warehouseOrigin.name
-                  : sortId === "warehouseDestinationName"
-                    ? warehouseDestination.name
-                    : sortId === "responsibleUserName"
-                      ? users.name
-                      : columns[sortId as keyof typeof columns];
-
-              if (!column) return null;
-
+              if (!Object.hasOwn(sortColumns, item.id)) return null;
+              const column = sortColumns[item.id as keyof typeof sortColumns];
               return item.desc ? desc(column) : asc(column);
             })
             .filter((v) => v !== null)

@@ -229,21 +229,20 @@ export abstract class ProductsService {
           filterDateColumn(products.createdAt, "isBetween", input.createdAt)
         );
 
-    const columns = getTableColumns(products);
+    const sortColumns = {
+      ...getTableColumns(products),
+      categoryId: categories.name,
+      categoryName: categories.name,
+      unitOfMeasureId: unitsOfMeasure.name,
+      unitOfMeasureName: unitsOfMeasure.name,
+    };
 
     const orderBy =
       input.sort.length > 0
         ? input.sort
             .map((item) => {
-              const column =
-                (item.id as string) === "categoryName"
-                  ? categories.name
-                  : (item.id as string) === "unitOfMeasureName"
-                    ? unitsOfMeasure.name
-                    : columns[item.id as keyof typeof columns];
-
-              if (!column) return null;
-
+              if (!Object.hasOwn(sortColumns, item.id)) return null;
+              const column = sortColumns[item.id as keyof typeof sortColumns];
               return item.desc ? desc(column) : asc(column);
             })
             .filter((v) => v !== null)

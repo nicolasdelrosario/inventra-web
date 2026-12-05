@@ -7,6 +7,7 @@ import {
   getTableColumns,
   ilike,
   inArray,
+  sql,
 } from "drizzle-orm";
 
 import { ConflictError, ServiceError } from "@/core/errors";
@@ -86,19 +87,19 @@ export abstract class WarehousesService {
           filterDateColumn(warehouses.createdAt, "isBetween", input.createdAt)
         );
 
-    const columns = getTableColumns(warehouses);
+    const responsibleName = sql`trim(${users.name} || ' ' || ${users.paternalLastName})`;
+    const sortColumns = {
+      ...getTableColumns(warehouses),
+      responsibleUserId: responsibleName,
+      responsibleUserName: responsibleName,
+    };
 
     const orderBy =
       input.sort.length > 0
         ? input.sort
             .map((item) => {
-              const column =
-                (item.id as string) === "responsibleUserName"
-                  ? users.name
-                  : columns[item.id as keyof typeof columns];
-
-              if (!column) return null;
-
+              if (!Object.hasOwn(sortColumns, item.id)) return null;
+              const column = sortColumns[item.id as keyof typeof sortColumns];
               return item.desc ? desc(column) : asc(column);
             })
             .filter((v) => v !== null)

@@ -40,9 +40,13 @@ test(
         { categoriesSearchParamsCache },
         { StocksService },
         { stockSearchParamsCache },
-        { TagEntityType },
+        { MovementReason, MovementType, TagEntityType, UserRole },
         { ProductVariantsService },
         { productVariantsSearchParamsCache, productVariantsQueryKeys },
+        { MovementsService },
+        { movementsSearchParamsCache },
+        { WarehousesService },
+        { warehousesSearchParamsCache },
       ] = await Promise.all([
         import("../src/server/db"),
         import("../src/server/db/schema"),
@@ -55,6 +59,10 @@ test(
         import("../src/core/constants"),
         import("../src/models/product-variants/mvc/service"),
         import("../src/models/product-variants/schemas"),
+        import("../src/models/movements/mvc/service"),
+        import("../src/models/movements/schemas"),
+        import("../src/models/warehouses/mvc/service"),
+        import("../src/models/warehouses/schemas"),
       ]);
       integrationDb = db;
       const marker = randomUUID();
@@ -378,6 +386,75 @@ test(
           pages.flatMap(({ data }) => data.map(({ id }) => id)),
           tiedProducts.map(({ id }) => id).sort()
         );
+      }
+
+      const [sortCompany] = await db.insert(schema.companies).values({
+        name: `related sort ${marker}`, country: "PE",
+      }).returning({ id: schema.companies.id });
+      assert.ok(sortCompany);
+      const sortCompanyId = sortCompany.id;
+      const [zuluId, alfaId] = [randomUUID(), randomUUID()].sort();
+      const relations = [
+        { id: alfaId!, name: "Alfa", companyId: sortCompanyId },
+        { id: zuluId!, name: "Zulu", companyId: sortCompanyId },
+      ];
+      await db.insert(schema.categories).values(relations);
+      await db.insert(schema.unitsOfMeasure).values(relations.map(relation => ({
+        ...relation, symbol: relation.name,
+      })));
+      await db.insert(schema.users).values(relations.map(({ id, name }) => ({
+        id, name: "Ana", paternalLastName: name, maternalLastName: "Prueba",
+        email: `related-${name}-${marker}@example.test`, password: "fixture",
+      })));
+      await db.insert(schema.memberships).values(relations.map(({ id, companyId }) => ({
+        userId: id, companyId, role: UserRole.ADMIN,
+      })));
+      await db.insert(schema.warehouses).values(relations.map(relation => ({
+        ...relation, responsibleUserId: relation.id,
+      })));
+      const orderedProducts = await db.insert(schema.products).values(relations.map(({ id, name, companyId }) => ({
+        name, sku: name, companyId, categoryId: id, unitOfMeasureId: id,
+      }))).returning();
+      const orderedMovements = await db.insert(schema.movements).values(relations.map(({ id, name, companyId }, index) => ({
+        companyId, referenceNumber: name, type: MovementType.TRANSFER, reason: MovementReason.MANUAL,
+        warehouseOriginId: id, warehouseDestinationId: relations[1 - index]!.id, responsibleUserId: id,
+      }))).returning();
+
+      type Search = Record<string, string>;
+      const relatedSorts = [
+        {
+          list: (input: Search) => ProductsService.getAll(productsSearchParamsCache.parse(input), sortCompanyId),
+          records: orderedProducts,
+          sortKeys: ["categoryId", "categoryName", "unitOfMeasureId", "unitOfMeasureName"],
+        },
+        {
+          list: (input: Search) => MovementsService.getAll(movementsSearchParamsCache.parse(input), sortCompanyId),
+          records: orderedMovements,
+          sortKeys: ["warehouseOriginId", "warehouseOriginName", "responsibleUserId", "responsibleUserName"],
+        },
+        {
+          list: (input: Search) => MovementsService.getAll(movementsSearchParamsCache.parse(input), sortCompanyId),
+          records: [...orderedMovements].reverse(),
+          sortKeys: ["warehouseDestinationId", "warehouseDestinationName"],
+        },
+        {
+          list: (input: Search) => WarehousesService.getAll(warehousesSearchParamsCache.parse(input), sortCompanyId),
+          records: relations,
+          sortKeys: ["responsibleUserId", "responsibleUserName"],
+        },
+      ];
+      for (const { list, records, sortKeys } of relatedSorts) {
+        for (const id of sortKeys) {
+          for (const desc of [false, true]) {
+            const expected = (desc ? [...records].reverse() : records).map(row => row.id);
+            const sort = JSON.stringify([{ id, desc }]);
+            const first = await list({ sort, perPage: "1", page: "1" });
+            const second = await list({ sort, perPage: "1", page: "2" });
+            assert.deepEqual([first.pageCount, second.pageCount], [2, 2]);
+            assert.deepEqual([...first.data, ...second.data].map(row => row.id), expected, sort);
+            assert.deepEqual((await list({ sort })).data.map(row => row.id), expected, sort);
+          }
+        }
       }
     } finally {
       await integrationDb?.$client.end();
