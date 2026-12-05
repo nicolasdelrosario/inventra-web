@@ -5,6 +5,7 @@ export const PEN_CURRENCY = "PEN";
 export const CENTS_PER_SOL = 100;
 
 export const DATABASE_PREFIX = "table";
+export const SIDEBAR_COOKIE_NAME = "sidebar_state";
 
 export const WHATSAPP_URL = "https://wa.me/51913621524";
 

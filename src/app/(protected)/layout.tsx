@@ -1,9 +1,11 @@
+import { cookies } from "next/headers";
 import { Suspense } from "react";
 
 import { AppHeader } from "@/app/(protected)/dashboard/components/layout/app-header";
 import { SidebarApp } from "@/app/(protected)/dashboard/components/layout/sidebar/sidebar-app";
 import { RBACProvider } from "@/components/providers/rbac-provider";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { SIDEBAR_COOKIE_NAME } from "@/core/constants";
 import { verifySession } from "@/lib/dal";
 import { formatDateTime } from "@/lib/format";
 import { workspaceSessionKey } from "@/lib/workspace-session";
@@ -22,14 +24,15 @@ export default async function DashboardLayout({ children }: Props) {
     ? new Date(session.demoExpiresAt)
     : undefined;
 
-  const [member, companies] = await Promise.all([
+  const [member, companies, cookieStore] = await Promise.all([
     MembershipsService.getById(session.companyId, session.userId),
     session.isDemo ? [] : AuthService.getMyCompanies(session.userId),
+    cookies(),
   ]);
 
   return (
     <RBACProvider key={workspace} session={session}>
-      <SidebarProvider>
+      <SidebarProvider defaultOpen={cookieStore.get(SIDEBAR_COOKIE_NAME)?.value !== "false"}>
         <SidebarApp member={member} canSwitchCompany={companies.length > 1} />
         <SidebarInset>
           <div

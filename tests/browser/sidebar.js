@@ -25,12 +25,22 @@ async (page) => {
   if (await menuTrigger.getAttribute("aria-expanded") !== "false") {
     throw new Error("El disparador no anuncia la navegación contraída");
   }
+  await page.reload();
+  if (await menuTrigger.getAttribute("aria-expanded") !== "false") {
+    throw new Error("La navegación de escritorio se abrió al recargar");
+  }
+  await page.locator('[data-slot="sidebar-inner"][inert]').waitFor({ state: "attached" });
   await menuButton.press("Shift+Tab");
   if (await desktopPanel.evaluate(panel => panel.contains(document.activeElement))) {
     throw new Error("El foco entra en la navegación oculta de escritorio");
   }
   await menuButton.press("Enter");
   await nav.waitFor();
+  await page.reload();
+  await nav.waitFor();
+  if (await menuTrigger.getAttribute("aria-expanded") !== "true") {
+    throw new Error("La navegación de escritorio se cerró al recargar");
+  }
 
   await group("Inventario").press("Enter");
   await products.waitFor();
@@ -61,8 +71,13 @@ async (page) => {
     throw new Error("El enlace del historial no anuncia la página actual");
   }
 
+  await menuButton.press("Enter");
+  await page.locator('[data-slot="sidebar-inner"][inert]').waitFor({ state: "attached" });
   await page.setViewportSize({ width: 390, height: 844 });
   await desktopPanel.waitFor({ state: "detached" });
+  if (await menuTrigger.getAttribute("aria-expanded") !== "false") {
+    throw new Error("La navegación móvil empezó abierta");
+  }
   await menuButton.press("Enter");
   await dialog.waitFor();
   if (await menuTrigger.getAttribute("aria-expanded") !== "true" ||
