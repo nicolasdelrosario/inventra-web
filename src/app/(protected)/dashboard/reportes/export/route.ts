@@ -6,10 +6,7 @@ import { Permission } from "@/lib/rbac/permissions";
 import { hasPermission } from "@/lib/rbac/roles";
 import { WORKSPACE_CHANGED_MESSAGE } from "@/lib/workspace-session";
 import { reportColumns } from "@/models/reports/columns";
-import {
-  getReportRows,
-  hasAvailableReportReferences,
-} from "@/models/reports/queries";
+import { getReportRows } from "@/models/reports/queries";
 import { parseReportFilters } from "@/models/reports/schemas";
 
 export async function GET(request: NextRequest) {
@@ -30,16 +27,16 @@ export async function GET(request: NextRequest) {
   if (!parsed.success)
     return NextResponse.json({ message: "Filtros inválidos" }, { status: 400 });
 
-  if (!(await hasAvailableReportReferences(session.companyId, parsed.data)))
+  const { rows, truncated, limit, referencesAvailable } = await getReportRows(
+    session.companyId,
+    parsed.data
+  );
+  if (!referencesAvailable)
     return NextResponse.json(
       { message: "El producto o almacén seleccionado no está disponible" },
       { status: 400 }
     );
 
-  const { rows, truncated, limit } = await getReportRows(
-    session.companyId,
-    parsed.data
-  );
   const headers = [...reportColumns[parsed.data.report]];
   const csv = buildCSV(
     headers,

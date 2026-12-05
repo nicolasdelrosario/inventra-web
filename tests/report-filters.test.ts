@@ -9,6 +9,7 @@ import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 
 import { and, eq, inArray } from "drizzle-orm";
+import type { PoolClient } from "pg";
 
 import { MovementType } from "../src/core/constants";
 import { reportColumns } from "../src/models/reports/columns";
@@ -154,7 +155,7 @@ test(
       const [
         { db },
         schema,
-        { getReportFilterOptions, getReportRows, hasAvailableReportReferences },
+        { getReportFilterOptions, getReportPage, getReportRows, hasAvailableReportReferences },
         { getDashboardMetrics },
         { buildCSV },
         movementConstants,
@@ -176,6 +177,65 @@ test(
         ])
         .returning();
       assert.ok(a && b);
+
+      async function deleteProductBeforeReadingRows<T>(read: (productId: string) => Promise<T>) {
+        const [product] = await db.insert(schema.products).values({
+          companyId: a!.id, name: "Referencia concurrente", sku: randomUUID(), minStock: 3,
+        }).returning({ id: schema.products.id });
+        assert.ok(product);
+
+        let deleted = false;
+        const intercepted = new Map<PoolClient, PoolClient["query"]>();
+        // Remove the filter on another connection after its lookup and before the report query.
+        const beforeReportQuery = (connection: PoolClient) => {
+          if (intercepted.has(connection)) return;
+          const query = connection.query;
+          intercepted.set(connection, query);
+          connection.query = ((...args: unknown[]) => {
+            const [statement] = args;
+            const execute = () => Reflect.apply(query, connection, args);
+            if (deleted || !statement || typeof statement !== "object" || !("text" in statement) ||
+              typeof statement.text !== "string" || !statement.text.includes('from "products" left join "stock"')) {
+              return execute();
+            }
+            return client.query("delete from products where id = $1 and company_id = $2", [product.id, a!.id])
+              .then(({ rowCount }) => {
+                assert.equal(rowCount, 1);
+                deleted = true;
+                return execute();
+              });
+          }) as typeof query;
+        };
+        db.$client.on("acquire", beforeReportQuery);
+        try {
+          const result = await read(product.id);
+          assert.ok(deleted, "The product must be removed before the report reads its rows");
+          return { result, productId: product.id };
+        } finally {
+          db.$client.off("acquire", beforeReportQuery);
+          for (const [connection, query] of intercepted) connection.query = query;
+        }
+      }
+
+      const exportDuringDeletion = await deleteProductBeforeReadingRows((productId) =>
+        getReportRows(a.id, { report: "low-stock", productId })
+      );
+      assert.equal(exportDuringDeletion.result.referencesAvailable, true);
+      assert.deepEqual(exportDuringDeletion.result.rows.map(({ productId }) => productId), [exportDuringDeletion.productId]);
+      const exportAfterDeletion = await getReportRows(a.id, { report: "low-stock", productId: exportDuringDeletion.productId });
+      assert.equal(exportAfterDeletion.referencesAvailable, false);
+      assert.deepEqual(exportAfterDeletion.rows, []);
+
+      const pageDuringDeletion = await deleteProductBeforeReadingRows((productId) =>
+        getReportPage(a.id, { report: "low-stock", productId }, 1)
+      );
+      assert.equal(pageDuringDeletion.result.options.product?.id, pageDuringDeletion.productId);
+      assert.deepEqual(pageDuringDeletion.result.result?.rows.map(({ productId }) => productId), [pageDuringDeletion.productId]);
+      const pageAfterDeletion = await getReportPage(a.id, { report: "low-stock", productId: pageDuringDeletion.productId }, 1);
+      assert.equal(pageAfterDeletion.options.product, undefined);
+      assert.equal(pageAfterDeletion.unavailableField, "productId");
+      assert.equal(pageAfterDeletion.result, null);
+
       const [category] = await db
         .insert(schema.categories)
         .values({ companyId: a.id, name: `category ${marker}` })

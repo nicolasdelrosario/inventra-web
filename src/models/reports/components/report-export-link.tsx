@@ -20,6 +20,7 @@ const messages = {
   complete: "El CSV está listo.",
   truncated: `El CSV incluye las primeras ${rowLimit} filas. Hay más resultados.`,
   failed: "No se pudo exportar el CSV. Vuelve a intentarlo.",
+  invalidFilters: "No se pudo exportar con estos filtros. Corrígelos y pulsa «Ver reporte».",
   workspaceChanged: WORKSPACE_CHANGED_MESSAGE,
 };
 
@@ -27,7 +28,7 @@ export function ReportExportLink({ href }: { href: string }) {
   const hintId = useId();
   const [status, setStatus] = useState<keyof typeof messages>();
   const pending = status === "pending";
-  const failed = status === "failed" || status === "workspaceChanged";
+  const failed = status === "failed" || status === "invalidFilters" || status === "workspaceChanged";
   const showScope = status !== "truncated";
 
   async function exportReport(event: MouseEvent<HTMLAnchorElement>) {
@@ -50,7 +51,7 @@ export function ReportExportLink({ href }: { href: string }) {
         return;
       }
       if (!blob) {
-        setStatus("failed");
+        setStatus(response.status === 400 ? "invalidFilters" : "failed");
         return;
       }
 

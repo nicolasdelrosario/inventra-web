@@ -76,7 +76,8 @@ export abstract class ProductsService {
 
   static async getOptions(
     companyId: string,
-    { id, q, warehouseId, includeInactive, matchVariantSku }: ProductOptionsQuery
+    { id, q, warehouseId, includeInactive, matchVariantSku }: ProductOptionsQuery,
+    queryDb: Pick<typeof db, "select"> = db
   ) {
     const search = id ? "" : (q ?? "").trim().replace(/[\\%_]/g, "\\$&");
     const eligibleVariants = (pattern?: string) => and(
@@ -88,10 +89,10 @@ export abstract class ProductsService {
       pattern ? ilike(productVariants.sku, pattern) : undefined
     );
     const variantMatches = (pattern?: string) => exists(
-      db.select({ id: productVariants.id }).from(productVariants).where(eligibleVariants(pattern))
+      queryDb.select({ id: productVariants.id }).from(productVariants).where(eligibleVariants(pattern))
     );
     const exactVariants = matchVariantSku && search
-      ? db
+      ? queryDb
           .select({
             variant: sql<MatchedVariant>`jsonb_build_object(
               'id', ${productVariants.id}, 'name', ${productVariants.name},
@@ -108,7 +109,7 @@ export abstract class ProductsService {
       ? or(ilike(products.sku, search), variantMatches(search))
       : undefined;
 
-    return db
+    return queryDb
       .select({
         id: products.id, name: products.name, sku: products.sku,
         hasLots: products.hasLots, isActive: products.isActive,

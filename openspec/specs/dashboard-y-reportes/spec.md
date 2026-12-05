@@ -134,7 +134,7 @@ El dashboard SHALL obtener en una misma consulta el total de alertas activas rec
 
 ### Requirement: Recuperación y presentación de reportes filtrados
 
-La página de reportes SHALL conservar controles editables al recibir filtros inválidos y mostrar únicamente opciones autorizadas de la empresa. SHALL indicar el error y ofrecer una forma de corregirlo o limpiar los filtros. Cuando la consulta sea válida, SHALL mostrar etiquetas en español para el inventario y un estado explícito si no hay filas. El CSV SHALL conservar su encabezado y el orden de las columnas cuando un reporte válido no tenga datos.
+La página de reportes SHALL conservar controles editables al recibir filtros inválidos y mostrar únicamente opciones autorizadas de la empresa. SHALL indicar el error y ofrecer corregir o limpiar los filtros. Una consulta válida SHALL mostrar etiquetas en español y un estado si no hay filas. El CSV vacío SHALL conservar el encabezado y el orden de columnas. Cada respuesta SHALL comprobar las referencias del filtro y consultar sus filas en la misma vista de los datos.
 
 #### Scenario: Rango de fechas invertido
 
@@ -155,6 +155,16 @@ La página de reportes SHALL conservar controles editables al recibir filtros in
 
 - **WHEN** una persona limpia los filtros desde una consulta de reportes
 - **THEN** la página SHALL conservar el tipo de reporte activo y restablecer los controles, los resultados y la descarga a la consulta sin filtros
+
+#### Scenario: Eliminación de una referencia durante la consulta
+
+- **WHEN** se confirma la eliminación del producto o almacén filtrado después de que una solicitud haya comprobado que existe
+- **THEN** la respuesta en curso SHALL conservar los resultados de la vista en la que comprobó la referencia. Una nueva consulta SHALL indicar que la referencia ya no está disponible. La exportación de esa nueva consulta SHALL devolver HTTP 400.
+
+#### Scenario: Exportar desde una página que conserva una selección retirada
+
+- **WHEN** la descarga desde un reporte abierto se rechaza porque sus filtros dejaron de ser válidos
+- **THEN** la interfaz SHALL anunciar que la persona puede corregir los filtros y consultar el reporte desde «Ver reporte».
 
 ### Requirement: Etiquetas y cifras visibles de las comparaciones
 

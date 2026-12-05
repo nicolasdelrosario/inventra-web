@@ -20,7 +20,7 @@ import { idParamsSchema } from "@/lib/schemas";
 import { reportColumnLabels, reportColumns, reportLabels } from "@/models/reports/columns";
 import { ReportExportLink } from "@/models/reports/components/report-export-link";
 import { ReportFiltersForm } from "@/models/reports/components/report-filters-form";
-import { getReportFilterOptions, getReportPage } from "@/models/reports/queries";
+import { getReportPage } from "@/models/reports/queries";
 import { readReportFilterParams, reportFiltersSchema, reportTypeSchema } from "@/models/reports/schemas";
 
 type Props = {
@@ -121,24 +121,20 @@ export default async function ReportsPage({ searchParams }: Props) {
   const issue = parsed.success ? undefined : parsed.error.issues[0];
   const report = filters?.report ?? reportTypeSchema.safeParse(input.report).data ?? "stock";
   const selectedId = idParamsSchema.safeParse({ id: input.productId }).data?.id;
-  const options = await getReportFilterOptions(session.companyId, selectedId);
-  const warehouse = options.warehouses.find(({ id }) => id === input.warehouseId?.toLowerCase());
+  const { options, warehouse, unavailableField, result } = await getReportPage(session.companyId, filters, page, {
+    productId: selectedId,
+    warehouseId: input.warehouseId,
+  });
   const warehouseId = warehouse?.id;
-  const unavailableProduct = filters?.productId && !options.product;
-  const unavailableWarehouse = filters?.warehouseId && !warehouseId;
 
   const error = issue?.code === "custom" ? issue.message
     : issue ? "Revisa el tipo de reporte, las fechas o las opciones seleccionadas."
-    : unavailableProduct || unavailableWarehouse ? "El producto o almacén seleccionado no está disponible."
+    : unavailableField ? "El producto o almacén seleccionado no está disponible."
     : null;
   const issueField = issue?.path[0];
-  const invalidField = typeof issueField === "string" ? issueField
-    : unavailableProduct ? "productId"
-    : unavailableWarehouse ? "warehouseId"
-    : undefined;
+  const invalidField = typeof issueField === "string" ? issueField : unavailableField;
   const movementType = reportFiltersSchema.shape.movementType.safeParse(input.movementType).data;
   const positiveStock = reportFiltersSchema.shape.positiveStock.safeParse(input.positiveStock).data;
-  const result = filters && !error ? await getReportPage(session.companyId, filters, page) : null;
   const appliedFilters: { label: string; value: string }[] = [];
   if (options.product) {
     appliedFilters.push({ label: "Producto", value: `${options.product.name} · ${options.product.sku}` });

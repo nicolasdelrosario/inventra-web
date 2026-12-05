@@ -7,7 +7,7 @@ import { selectLowStockProducts } from "@/models/inventory-alerts/queries";
 import { ProductsService } from "@/models/products/mvc/service";
 import type { ReportFilters } from "@/models/reports/schemas";
 import { selectTransferableQuantity } from "@/models/stocks/availability";
-import { db } from "@/server/db";
+import { db, readSnapshot } from "@/server/db";
 import type { Movement } from "@/server/db/schema";
 import {
   categories,
@@ -44,51 +44,40 @@ type MovementReportRow = {
   origin: string | null;
   destination: string | null;
 };
-type BoundedRows<T> = { rows: T[]; truncated: boolean; limit: number };
+type ReportReader = Pick<typeof db, "select">;
+type ReportReferences = Pick<ReportFilters, "productId" | "warehouseId">;
+type BoundedRows<T> = { rows: T[]; truncated: boolean; limit: number; referencesAvailable: boolean };
 
-export async function getReportFilterOptions(companyId: string, productId?: string) {
-  const [productOptions, warehouseOptions] = await Promise.all([
-    productId ? ProductsService.getOptions(companyId, { id: productId }) : [],
-    db
-      .select({ id: warehouses.id, name: warehouses.name })
-      .from(warehouses)
-      .where(eq(warehouses.companyId, companyId))
-      .orderBy(asc(warehouses.name)),
-  ]);
-  return { product: productOptions[0], warehouses: warehouseOptions };
+export async function getReportFilterOptions(companyId: string, productId?: string, queryDb: ReportReader = db) {
+  const [product] = productId ? await ProductsService.getOptions(companyId, { id: productId }, queryDb) : [];
+  const warehouseOptions = await queryDb
+    .select({ id: warehouses.id, name: warehouses.name })
+    .from(warehouses)
+    .where(eq(warehouses.companyId, companyId))
+    .orderBy(asc(warehouses.name));
+  return { product, warehouses: warehouseOptions };
 }
 
 export async function hasAvailableReportReferences(
   companyId: string,
-  filters: ReportFilters
+  { productId, warehouseId }: ReportFilters,
+  queryDb: ReportReader = db
 ) {
-  const [product, warehouse] = await Promise.all([
-    filters.productId
-      ? db
-          .select({ id: products.id })
-          .from(products)
-          .where(
-            and(
-              eq(products.id, filters.productId),
-              eq(products.companyId, companyId)
-            )
-          )
-          .limit(1)
-      : Promise.resolve([true]),
-    filters.warehouseId
-      ? db
-          .select({ id: warehouses.id })
-          .from(warehouses)
-          .where(
-            and(
-              eq(warehouses.id, filters.warehouseId),
-              eq(warehouses.companyId, companyId)
-            )
-          )
-          .limit(1)
-      : Promise.resolve([true]),
-  ]);
-  return product.length > 0 && warehouse.length > 0;
+  if (productId) {
+    const [product] = await queryDb.select({ id: products.id })
+      .from(products)
+      .where(and(eq(products.id, productId), eq(products.companyId, companyId)))
+      .limit(1);
+    if (!product) return false;
+  }
+  if (warehouseId) {
+    const [warehouse] = await queryDb.select({ id: warehouses.id })
+      .from(warehouses)
+      .where(and(eq(warehouses.id, warehouseId), eq(warehouses.companyId, companyId)))
+      .limit(1);
+    if (!warehouse) return false;
+  }
+  return true;
 }
 
 export function getReportRows(
@@ -103,22 +92,45 @@ export async function getReportRows(
   companyId: string,
   filters: ReportFilters
 ): Promise<BoundedRows<Record<string, unknown>>> {
-  const rows = await selectReportRows(companyId, filters, EXPORT_ROW_LIMIT + 1, 0);
-  return limitExportRows(rows);
+  async function readRows(queryDb: ReportReader) {
+    const referencesAvailable = await hasAvailableReportReferences(companyId, filters, queryDb);
+    const rows = referencesAvailable
+      ? await selectReportRows(queryDb, companyId, filters, EXPORT_ROW_LIMIT + 1, 0)
+      : [];
+    return { ...limitExportRows(rows), referencesAvailable };
+  }
+  return filters.productId || filters.warehouseId ? readSnapshot(readRows) : readRows(db);
 }
 
-export async function getReportPage(companyId: string, filters: ReportFilters, page: number) {
-  const offset = (page - 1) * REPORT_PAGE_SIZE;
-  const rows = await selectReportRows(companyId, filters, REPORT_PAGE_SIZE + 1, offset);
-  return { rows: rows.slice(0, REPORT_PAGE_SIZE), hasNext: rows.length > REPORT_PAGE_SIZE, offset };
+export async function getReportPage(
+  companyId: string,
+  filters: ReportFilters | null,
+  page: number,
+  draftReferences: ReportReferences = {}
+) {
+  return readSnapshot(async (queryDb) => {
+    const selected = filters ?? draftReferences;
+    const options = await getReportFilterOptions(companyId, selected.productId, queryDb);
+    const warehouse = options.warehouses.find(({ id }) => id === selected.warehouseId?.toLowerCase());
+    const unavailableField = filters?.productId && !options.product ? "productId"
+      : filters?.warehouseId && !warehouse ? "warehouseId"
+      : undefined;
+    if (!filters || unavailableField) return { options, warehouse, unavailableField, result: null };
+
+    const offset = (page - 1) * REPORT_PAGE_SIZE;
+    const rows = await selectReportRows(queryDb, companyId, filters, REPORT_PAGE_SIZE + 1, offset);
+    const result = { rows: rows.slice(0, REPORT_PAGE_SIZE), hasNext: rows.length > REPORT_PAGE_SIZE, offset };
+    return { options, warehouse, unavailableField, result };
+  });
 }
 
 function selectMovementReportRows(
   companyId: string,
   { productId, warehouseId, movementType, from, toExclusive }:
-    Pick<ReportFilters, "productId" | "warehouseId" | "movementType"> & { from?: Date; toExclusive?: Date }
+    Pick<ReportFilters, "productId" | "warehouseId" | "movementType"> & { from?: Date; toExclusive?: Date },
+  queryDb: ReportReader = db
 ) {
-  return db
+  return queryDb
     .select({
       movementId: movements.id,
       date: movements.createdAt,
@@ -260,18 +272,17 @@ export function getStockReportWarehouseCounts(companyId: string) {
 }
 
 async function selectReportRows(
+  queryDb: ReportReader,
   companyId: string,
   filters: ReportFilters,
   limit: number,
   offset: number
 ): Promise<Record<string, unknown>[]> {
-  if (!(await hasAvailableReportReferences(companyId, filters))) return [];
-
   if (filters.report === "movements") {
     const from = filters.from ? new Date(`${filters.from}T00:00:00.000Z`) : undefined;
     const toExclusive = filters.to ? new Date(`${filters.to}T00:00:00.000Z`) : undefined;
     toExclusive?.setUTCDate(toExclusive.getUTCDate() + 1);
-    return selectMovementReportRows(companyId, { ...filters, from, toExclusive })
+    return selectMovementReportRows(companyId, { ...filters, from, toExclusive }, queryDb)
       .orderBy(
         desc(movements.createdAt),
         desc(kardex.sequence),
@@ -290,7 +301,7 @@ async function selectReportRows(
   const isStockReport = filters.report === "stock";
   if (isStockReport || filters.report === "warehouse")
     return scopeStockReportPositions(
-      db.select({
+      queryDb.select({
         stockId: stock.id,
         warehouse: warehouses.name,
         product: products.name,
@@ -317,7 +328,7 @@ async function selectReportRows(
       .offset(offset);
   if (filters.report === "category")
     return scopeStockReportPositions(
-      db.select({
+      queryDb.select({
         category: categories.name,
         product: products.name,
         sku: products.sku,
@@ -354,7 +365,7 @@ async function selectReportRows(
       )
       .limit(limit)
       .offset(offset);
-  return selectLowStockProducts(companyId, { productId: filters.productId })
+  return selectLowStockProducts(companyId, { productId: filters.productId, queryDb })
     .orderBy(asc(products.name), asc(products.id))
     .limit(limit)
     .offset(offset);
