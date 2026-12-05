@@ -258,6 +258,8 @@ El editor permite dejar vacíos los datos de contacto opcionales. Un rechazo del
 
 Cuando el alta de un borrador queda pendiente de confirmación, el formulario conserva proveedor, almacén y partidas a la vista. «Reintentar guardado» confirma la misma solicitud y mantiene el foco durante el envío.
 
+En el detalle de un borrador, los cambios locales se resuelven junto a «Guardar borrador» y «Descartar cambios». El envío y la cancelación se habilitan cuando el formulario coincide con la versión guardada que se muestra. Descartar devuelve el foco a «Editar borrador».
+
 ### Filtros de alertas
 
 Alertas y Notificaciones comparten el selector de tipo y su botón «Filtrar». En Notificaciones, el conteo de «Sin leer» corresponde al tipo seleccionado y la campana cuenta los avisos de todos los tipos. La acción de lectura colectiva explicita su alcance cuando hay un filtro.

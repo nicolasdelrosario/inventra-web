@@ -72,6 +72,25 @@ export default async function PurchaseOrderDetailPage({
         })
       : Promise.resolve(null),
   ]);
+  const actionProps = {
+    id: order.id,
+    orderHref,
+    updatedAt: order.updatedAt.toISOString(),
+    status: order.status,
+    supplierActive: order.supplierActive,
+    catalogReady: order.items.length > 0 && order.items.every(({ catalogActive }) => catalogActive),
+    canSend,
+    canCancel,
+    canReceive,
+    canReadLots,
+    canReadMovements,
+    warehouse: order.warehouseId && order.warehouseName
+      ? { id: order.warehouseId, name: order.warehouseName, isActive: order.warehouseActive }
+      : null,
+    receiptStorageKey,
+    items: order.items,
+    lots,
+  };
 
   return (
     <Shell className="min-w-0 px-4 pt-8 sm:px-6 sm:pt-10">
@@ -169,10 +188,12 @@ export default async function PurchaseOrderDetailPage({
           entityType="purchaseOrder"
           entityId={order.id}
         />
-        {canEdit && options && (
+        {canEdit && options ? (
           <PurchaseOrderForm
+            key={receiptStorageKey}
             options={options}
             listSearch={listSearch}
+            draftActions={actionProps}
             order={{
               id: order.id,
               updatedAt: order.updatedAt.toISOString(),
@@ -195,27 +216,9 @@ export default async function PurchaseOrderDetailPage({
               ),
             }}
           />
+        ) : (
+          <PurchaseOrderActions key={receiptStorageKey} {...actionProps} />
         )}
-        <PurchaseOrderActions
-          key={receiptStorageKey}
-          id={order.id}
-          orderHref={orderHref}
-          updatedAt={order.updatedAt.toISOString()}
-          status={order.status}
-          supplierActive={order.supplierActive}
-          catalogReady={order.items.length > 0 && order.items.every(({ catalogActive }) => catalogActive)}
-          canSend={canSend}
-          canCancel={canCancel}
-          canReceive={canReceive}
-          canReadLots={canReadLots}
-          canReadMovements={canReadMovements}
-          warehouse={order.warehouseId && order.warehouseName
-            ? { id: order.warehouseId, name: order.warehouseName, isActive: order.warehouseActive }
-            : null}
-          receiptStorageKey={receiptStorageKey}
-          items={order.items}
-          lots={lots}
-        />
         {history && (
           <PurchaseOrderReceiptHistory
             orderId={id}

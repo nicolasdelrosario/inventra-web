@@ -6,6 +6,7 @@ import {
   type FormEvent,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -71,6 +72,8 @@ type Props = {
   receiptStorageKey: string;
   items: Item[];
   lots: ReceiptLotOption[];
+  draftActionsBlocked?: boolean;
+  onDraftTransitionPending?: (pending: boolean) => void;
 };
 
 const noopSubscribe = () => () => {};
@@ -104,6 +107,8 @@ export function PurchaseOrderActions({
   receiptStorageKey,
   items,
   lots,
+  draftActionsBlocked,
+  onDraftTransitionPending,
 }: Props) {
   const router = useRouter();
   const send = useSendPurchaseOrder();
@@ -123,6 +128,8 @@ export function PurchaseOrderActions({
   const [conflictedRevision, setConflictedRevision] = useState<string>();
   const revisionAtConfirmation = useRef(updatedAt);
   const draftConflict = conflictedRevision === updatedAt;
+  const draftTransitionBlocked = draftActionsBlocked || isPending || isRefreshing || draftConflict;
+  const sendBlocked = draftTransitionBlocked || !supplierActive || !warehouse?.isActive || !catalogReady;
   const submittingReceipt = useRef(false);
   const getStoredReceipt = useCallback(() => {
     try {
@@ -154,6 +161,9 @@ export function PurchaseOrderActions({
   useEffect(() => {
     if (confirmedMovementId) receiptStatusRef.current?.focus();
   }, [confirmedMovementId]);
+  useLayoutEffect(() => {
+    onDraftTransitionPending?.(isPending || isRefreshing);
+  }, [onDraftTransitionPending, isPending, isRefreshing]);
 
   const pendingItems = items
     .filter((item) => item.receivedQuantity < item.orderedQuantity || receiptDraft[item.id])
@@ -208,6 +218,7 @@ export function PurchaseOrderActions({
   }
 
   async function run(action: (expectedUpdatedAt: string) => Promise<unknown>, message: string) {
+    if (draftTransitionBlocked) return;
     const expectedUpdatedAt = revisionAtConfirmation.current;
     setIsPending(true);
     try {
@@ -316,7 +327,7 @@ export function PurchaseOrderActions({
           {canSend && (
             <AlertDialog onOpenChange={rememberDraftRevision}>
               <AlertDialogTrigger asChild>
-                <Button disabled={isPending || isRefreshing || draftConflict || !supplierActive || !warehouse?.isActive || !catalogReady}>
+                <Button disabled={sendBlocked}>
                   Registrar envío
                 </Button>
               </AlertDialogTrigger>
@@ -331,6 +342,7 @@ export function PurchaseOrderActions({
                 <AlertDialogFooter>
                   <AlertDialogCancel>Volver</AlertDialogCancel>
                   <AlertDialogAction
+                    disabled={sendBlocked}
                     onClick={() =>
                       void run((expectedUpdatedAt) => send.mutateAsync({ id, expectedUpdatedAt }), "Envío registrado")
                     }
@@ -344,7 +356,7 @@ export function PurchaseOrderActions({
           {canCancel && (
             <AlertDialog onOpenChange={rememberDraftRevision}>
               <AlertDialogTrigger asChild>
-                <Button variant="outline" disabled={isPending || isRefreshing || draftConflict}>
+                <Button variant="outline" disabled={draftTransitionBlocked}>
                   Cancelar borrador
                 </Button>
               </AlertDialogTrigger>
@@ -360,6 +372,7 @@ export function PurchaseOrderActions({
                   <AlertDialogCancel>Volver</AlertDialogCancel>
                   <AlertDialogAction
                     variant="destructive"
+                    disabled={draftTransitionBlocked}
                     onClick={() =>
                       void run((expectedUpdatedAt) => cancel.mutateAsync({ id, expectedUpdatedAt }), "Borrador cancelado")
                     }
