@@ -93,6 +93,7 @@ function MovementItem({
     variantId,
     warehouseId: entry ? "" : warehouseId,
   });
+  const balanceStatus = React.useRef<HTMLParagraphElement>(null);
   const selectedProduct = useProductOptions({
     variables: { id: productId },
     enabled: Boolean(productId),
@@ -119,13 +120,11 @@ function MovementItem({
     enabled: hasLots && hasLocation,
     staleTime: 0,
   });
-  const showAvailability = !entry && hasLocation && (
-    !hasLots || !lotOptions.isError || stockBalance.isError
-  );
+  const showAvailability = !entry && hasLocation;
   const available = useStore(form.store, (s) => {
     if (
       !showAvailability || !stockBalance.data || stockBalance.isFetching ||
-      stockBalance.isError || (hasLots && lotOptions.isFetching)
+      stockBalance.isError || (hasLots && (lotOptions.isFetching || lotOptions.isError))
     ) {
       return;
     }
@@ -339,21 +338,28 @@ function MovementItem({
 
               {showAvailability && (
                 <FieldDescription
+                  ref={balanceStatus}
                   id={balanceId}
                   role="status"
+                  tabIndex={-1}
                   className={exceeds ? "text-destructive" : undefined}
                 >
-                  {stockBalance.isError ? (
+                  {stockBalance.isError && !stockBalance.isFetching ? (
                     <>
                       No se pudo consultar el saldo del origen.{" "}
                       <button
                         type="button"
                         className="underline underline-offset-4"
-                        onClick={() => void stockBalance.refetch()}
+                        onClick={() => {
+                          balanceStatus.current?.focus();
+                          void stockBalance.refetch();
+                        }}
                       >
                         Reintentar consulta
                       </button>
                     </>
+                  ) : !stockBalance.isFetching && hasLots && lotOptions.isError ? (
+                    "El saldo por lote no está disponible."
                   ) : available === undefined ? (
                     "Consultando el saldo del origen…"
                   ) : (

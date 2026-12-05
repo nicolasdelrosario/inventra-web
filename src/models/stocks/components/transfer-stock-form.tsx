@@ -49,6 +49,7 @@ export function TransferStockForm({ form, isPending, warehouseRejection, onReset
   const fieldId = React.useId();
   const originInput = React.useRef<HTMLButtonElement>(null);
   const destinationInput = React.useRef<HTMLButtonElement>(null);
+  const balanceStatus = React.useRef<HTMLParagraphElement>(null);
   const originIssue = getWarehouseSelectionIssue("origin", fromWarehouseId, warehouses, warehouseRejection);
   const destinationIssue = getWarehouseSelectionIssue("destination", toWarehouseId, warehouses, warehouseRejection);
   const rejectedSelection = warehouseRejection?.role === "origin" ? fromWarehouseId : toWarehouseId;
@@ -66,6 +67,7 @@ export function TransferStockForm({ form, isPending, warehouseRejection, onReset
     warehouseId: usableOriginId,
   });
   const currentBalance = isFetching || isError ? undefined : balance;
+  const balanceQueryFailed = isError && !isFetching;
   const transferable = currentBalance?.transferableQuantity ?? 0;
   const quantityError = currentBalance && quantity > transferable
     ? transferable === 0
@@ -285,22 +287,25 @@ export function TransferStockForm({ form, isPending, warehouseRejection, onReset
                   }
                   onBlur={field.handleBlur}
                 />
-                <FieldDescription id={`${fieldId}-balance`} role="status">
+                <FieldDescription ref={balanceStatus} id={`${fieldId}-balance`} role="status" tabIndex={-1}>
                   {!hasOrigin
                     ? "Selecciona el producto, la variante y el almacén origen."
-                    : isError
+                    : balanceQueryFailed
                       ? "No se pudo consultar el saldo del almacén origen."
                       : currentBalance
                         ? `Disponibles para transferir ${transferable} de ${currentBalance.quantity} unidades${currentBalance.hasLots ? " según los lotes vigentes" : ""}. Reservadas ${currentBalance.reservedQuantity}.`
                         : "Consultando el saldo del almacén origen…"}
                 </FieldDescription>
-                {isError && (
+                {balanceQueryFailed && (
                   <Button
                     type="button"
                     size="sm"
                     variant="outline"
                     className="w-fit"
-                    onClick={() => void refetch()}
+                    onClick={() => {
+                      balanceStatus.current?.focus();
+                      void refetch();
+                    }}
                   >
                     Reintentar consulta
                   </Button>

@@ -252,6 +252,8 @@ Si queda pendiente confirmar la recepción, el detalle mantiene visibles las par
 
 La hoja muestra el saldo consultado junto a la cantidad. Tras un rechazo confirmado conserva el borrador y señala el máximo actualizado. Si queda pendiente confirmar el resultado, presenta el mismo traslado para reintentar. Al cerrar, el foco vuelve a la acción de origen.
 
+Si falla la consulta de saldo en un traslado, ajuste o movimiento, «Reintentar consulta» lleva el foco al mensaje de estado. El mensaje anuncia la carga y el resultado, y la hoja conserva las cantidades ingresadas.
+
 Si se interrumpe la confirmación de un ajuste, la hoja identifica la posición y muestra la cantidad final y las reservas solicitadas. «Reintentar el mismo ajuste» confirma la solicitud pendiente al volver a abrir la hoja en la misma pestaña.
 
 ### Confirmación de movimientos

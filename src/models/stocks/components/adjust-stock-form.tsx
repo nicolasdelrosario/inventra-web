@@ -54,6 +54,7 @@ export function AdjustStockForm({
   });
   const fieldId = React.useId();
   const quantityInput = React.useRef<HTMLInputElement>(null);
+  const balanceStatus = React.useRef<HTMLParagraphElement>(null);
   const focusQuantityAfterReview = React.useRef(false);
   const quantityErrorId = `${fieldId}-quantity-error`;
   const reservedErrorId = `${fieldId}-reserved-error`;
@@ -64,6 +65,7 @@ export function AdjustStockForm({
     isError,
     refetch,
   } = useStockBalance({ productId, variantId, warehouseId });
+  const balanceQueryFailed = isError && !isFetching;
   const changed = balanceConflict || Boolean(
     expectedBalance && balance && (
       expectedBalance.quantity !== balance.quantity ||
@@ -244,8 +246,8 @@ export function AdjustStockForm({
                 El saldo cambió mientras preparabas el ajuste.
               </p>
             )}
-            <FieldDescription role="status">
-              {isError
+            <FieldDescription ref={balanceStatus} role="status" tabIndex={-1}>
+              {balanceQueryFailed
                 ? "No se pudo consultar el saldo."
                 : !balance || isFetching
                   ? "Consultando el saldo actual…"
@@ -253,18 +255,21 @@ export function AdjustStockForm({
                     ? "Ajusta este producto desde Movimientos para indicar el lote."
                     : `Saldo actual ${balance.quantity} unidades. Reservadas ${balance.reservedQuantity}.`}
             </FieldDescription>
-            {isError ? (
+            {balanceQueryFailed ? (
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 className="w-fit"
-                onClick={() => void refetch()}
+                onClick={() => {
+                  balanceStatus.current?.focus();
+                  void refetch();
+                }}
               >
                 Reintentar consulta
               </Button>
             ) : (
-              changed && balance && !balance.hasLots && (
+              !isError && changed && balance && !balance.hasLots && (
                 <>
                   {hasChanges && (
                     <FieldDescription>

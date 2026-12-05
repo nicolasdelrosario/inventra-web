@@ -66,7 +66,9 @@ async (page) => {
       "La referencia rechazada quedó habilitada o sin marcar.");
     return key;
   }
-  await sheet.getByRole("combobox", { name: "Almacén destino", exact: true }).press("Enter");
+  const destination = sheet.getByRole("combobox", { name: "Almacén destino", exact: true });
+  await destination.and(page.locator(":enabled")).waitFor();
+  await destination.press("Enter");
   await page.getByRole("option", { name: warehouse.name, exact: true }).click();
   await chooseProduct(0, fixed, fixedVariant);
   await quantity(0).fill("2");
