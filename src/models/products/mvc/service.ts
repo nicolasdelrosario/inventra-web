@@ -717,7 +717,10 @@ export abstract class ProductsService {
     if (sku === variant.sku && costPriceCents === variant.costPriceCents && salePriceCents === variant.salePriceCents) return;
 
     await tx.update(productVariants)
-      .set({ sku, costPriceCents, salePriceCents, updatedAt: new Date() })
+      .set({
+        sku, costPriceCents, salePriceCents,
+        updatedAt: sql`greatest(clock_timestamp(), ${productVariants.updatedAt} + interval '1 millisecond')`,
+      })
       .where(and(eq(productVariants.id, variant.id), eq(productVariants.companyId, product.companyId)))
       .catch((error: unknown) => rethrowCatalogWriteError(error, sku));
   }

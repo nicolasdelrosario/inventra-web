@@ -256,7 +256,7 @@ El selector permite buscar etiquetas activas y mantiene visibles las asignadas, 
 
 La edición conserva los campos personalizados que la persona dejó intactos. Si una definición se retiró durante la edición, la sección muestra el aviso junto al resto de los campos y permite quitar del borrador los valores afectados.
 
-Si otra persona guardó el producto durante la edición, la hoja conserva el borrador y ofrece abrir la ficha guardada en otra pestaña. El aviso queda junto a «Guardar» y el enlace recibe el foco cuando esa acción lo tenía.
+Las hojas de edición de producto y variante usan todo el ancho en móvil. Si otra persona guarda durante la edición, la hoja conserva el borrador y ofrece abrir los datos guardados en otra pestaña. En la edición de variante, el enlace abre la sección «Variantes». El aviso queda junto a «Guardar» y el enlace recibe el foco cuando esa acción lo tenía.
 
 ### Lotes de una posición
 

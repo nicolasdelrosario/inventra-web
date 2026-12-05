@@ -74,7 +74,9 @@ export const createProductVariantSchema = z.object({
   }),
 });
 
-export const updateProductVariantSchema = createProductVariantSchema;
+export const updateProductVariantSchema = createProductVariantSchema.extend({
+  expectedUpdatedAt: z.iso.datetime({ precision: 3 }).optional(),
+});
 
 export const productVariantFormSchema = createProductVariantSchema
   .omit({ costPriceCents: true, salePriceCents: true })

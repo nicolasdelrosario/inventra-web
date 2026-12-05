@@ -3,6 +3,7 @@ import { createQuery } from "react-query-kit";
 
 import { getApiErrorMessage } from "@/lib/api-error";
 import { api } from "@/lib/eden";
+import { ProductVariantRevisionConflictError } from "@/models/product-variants/revision-conflict";
 import {
   BulkCreateProductVariantsSchema,
   CreateProductVariantSchema,
@@ -91,10 +92,15 @@ export function useUpdateProductVariant() {
     }) => {
       const res = await api.v1["product-variants"]({ id }).patch(data);
 
-      if (res.error)
+      if (res.error) {
+        const detail = typeof res.error === "object" && "value" in res.error ? res.error.value : undefined;
+        if (detail && typeof detail === "object" && "code" in detail && detail.code === ProductVariantRevisionConflictError.code) {
+          throw new ProductVariantRevisionConflictError();
+        }
         throw new Error(
           getApiErrorMessage(res.error, "Error al actualizar variante de producto")
         );
+      }
 
       return res.data;
     },

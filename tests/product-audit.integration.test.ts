@@ -199,6 +199,8 @@ test("product creation and audit event roll back together in PostgreSQL", {
       const variantsForProduct = () => ProductVariantsService.getOptionsByProduct(simple.id, company.id);
       const [standard] = await variantsForProduct();
       assert.ok(standard);
+      const futureRevision = new Date(Date.now() + 60_000);
+      await client.query("update product_variants set updated_at = $1 where id = $2", [futureRevision, standard.id]);
 
       const revision = { ...original, sku: `${marker}-shared-new`, costPriceCents: 900, salePriceCents: 1200 };
       await ProductsService.update(simple.id, revision, company.id, user.id);
@@ -209,6 +211,14 @@ test("product creation and audit event roll back together in PostgreSQL", {
         })),
         [{ id: standard.id, sku: revision.sku, costPriceCents: 900, salePriceCents: 1200 }]
       );
+      const synced = await readStandard();
+      assert.ok(synced && synced.updatedAt.getTime() > futureRevision.getTime());
+      await assert.rejects(ProductVariantsService.update(standard.id, {
+        sku: standard.sku, name: "Older draft", isActive: true, optionValueIds: [],
+        costPriceCents: standard.costPriceCents, salePriceCents: standard.salePriceCents,
+        expectedUpdatedAt: futureRevision.toISOString(),
+      }, company.id), { code: "PRODUCT_VARIANT_REVISION_CONFLICT" });
+      assert.deepEqual(await readStandard(), synced);
 
       const countBeforeCollision = await auditCount();
       await assert.rejects(
@@ -235,6 +245,47 @@ test("product creation and audit event roll back together in PostgreSQL", {
       await ProductVariantsService.create(simple.id, { ...variant, sku: `${marker}-additional` }, company.id);
       await ProductsService.update(simple.id, { ...revisedAgain, costPriceCents: 1100 }, company.id, user.id);
       assert.deepEqual(await readStandard(), customized);
+    });
+
+    await context.test("only one variant edit can save data and options from the same revision", async () => {
+      const parent = await ProductsService.create({ ...input, sku: `${marker}-variant-revision`, hasVariants: true }, company.id, user.id);
+      const [option] = await db.insert(schema.productOptions).values({ companyId: company.id, productId: parent.id, name: "Talla" }).returning();
+      assert.ok(option);
+      const choices = await db.insert(schema.productOptionValues).values(["S", "M"].map((value) => ({
+        companyId: company.id, optionId: option.id, value,
+      }))).returning();
+      const initial = { ...variant, sku: `${marker}-editable-variant` };
+      const edited = await ProductVariantsService.create(parent.id, initial, company.id);
+      const futureRevision = new Date(Date.now() + 60_000);
+      await client.query("update product_variants set updated_at = $1 where id = $2", [futureRevision, edited.id]);
+      const changes = choices.map(({ id, value }, index) => ({
+        ...initial, name: `Talla ${value}`, costPriceCents: 100 + index, optionValueIds: [id],
+        expectedUpdatedAt: futureRevision.toISOString(),
+      }));
+
+      const results = await Promise.allSettled(changes.map((change) => ProductVariantsService.update(edited.id, change, company.id)));
+      const winner = results.find((result) => result.status === "fulfilled");
+      const rejection = results.find((result) => result.status === "rejected");
+      assert.ok(winner?.status === "fulfilled" && rejection?.status === "rejected");
+      assert.equal(rejection.reason?.code, "PRODUCT_VARIANT_REVISION_CONFLICT");
+      assert.ok(winner.value.updatedAt.getTime() > futureRevision.getTime());
+      const expected = changes.find((change) => change.name === winner.value.name);
+      assert.ok(expected);
+      const stored = () => client.query(
+        "select v.name, v.cost_price_cents, vv.option_value_id from product_variants v join variant_values vv on vv.variant_id=v.id and vv.company_id=v.company_id where v.id=$1",
+        [edited.id]
+      ).then(({ rows }) => rows);
+      const storedVariant = [{ name: expected.name, cost_price_cents: expected.costPriceCents, option_value_id: expected.optionValueIds[0] }];
+      assert.deepEqual(await stored(), storedVariant);
+
+      const obsolete = changes.find((change) => change !== expected);
+      assert.ok(obsolete);
+      await client.query("delete from product_option_values where id=$1 and company_id=$2", [obsolete.optionValueIds[0], company.id]);
+      await assert.rejects(ProductVariantsService.update(edited.id, obsolete, company.id), { code: "PRODUCT_VARIANT_REVISION_CONFLICT" });
+      await assert.rejects(ProductVariantsService.update(edited.id, {
+        ...expected, expectedUpdatedAt: winner.value.updatedAt.toISOString(),
+      }, foreignCompany.id), /Variante no encontrada/);
+      assert.deepEqual(await stored(), storedVariant);
     });
 
     await context.test("two saves of one revision apply a single catalog and audit change", async () => {

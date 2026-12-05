@@ -15,6 +15,7 @@ import { ConflictError, ServiceError } from "@/core/errors";
 import { filterColumns, filterNumericRange } from "@/lib/filter-columns";
 import { filterDateColumn } from "@/lib/filter-date-column";
 import { filterReferenceIds } from "@/lib/reference-filters";
+import { ProductVariantRevisionConflictError } from "@/models/product-variants/revision-conflict";
 import {
   BulkCreateProductVariantsSchema,
   CreateProductVariantSchema,
@@ -34,10 +35,9 @@ import {
 import { isForeignKeyViolation } from "@/server/db/utils";
 
 export abstract class ProductVariantsService {
-  private static async validateReferences(
+  private static async lockProduct(
     tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
     productId: string,
-    optionValueSelections: string[][],
     companyId: string
   ) {
     const [product] = await tx
@@ -47,7 +47,14 @@ export abstract class ProductVariantsService {
       .for("update")
       .limit(1);
     if (!product) throw new ServiceError("Referencia no encontrada");
+  }
 
+  private static async validateOptionSelections(
+    tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+    productId: string,
+    optionValueSelections: string[][],
+    companyId: string
+  ) {
     const ids = [...new Set(optionValueSelections.flat().map((id) => id.toLowerCase()))];
     if (!ids.length) return;
 
@@ -237,7 +244,8 @@ export abstract class ProductVariantsService {
     const { optionValueIds, ...variantData } = data;
 
     return db.transaction(async (tx) => {
-      await this.validateReferences(tx, productId, [optionValueIds], companyId);
+      await this.lockProduct(tx, productId, companyId);
+      await this.validateOptionSelections(tx, productId, [optionValueIds], companyId);
       const [variant] = await tx
         .insert(productVariants)
         .values({ ...variantData, productId, companyId })
@@ -265,7 +273,8 @@ export abstract class ProductVariantsService {
     companyId: string
   ) {
     return db.transaction(async (tx) => {
-      await this.validateReferences(
+      await this.lockProduct(tx, productId, companyId);
+      await this.validateOptionSelections(
         tx,
         productId,
         data.variants.map(({ optionValueIds }) => optionValueIds),
@@ -305,36 +314,33 @@ export abstract class ProductVariantsService {
     data: UpdateProductVariantSchema,
     companyId: string
   ) {
-    const { optionValueIds, ...variantData } = data;
+    const { optionValueIds, expectedUpdatedAt, ...variantData } = data;
+    const scope = and(eq(productVariants.id, id), eq(productVariants.companyId, companyId));
 
     return db.transaction(async (tx) => {
       const [existing] = await tx
         .select({ productId: productVariants.productId })
         .from(productVariants)
-        .where(
-          and(
-            eq(productVariants.id, id),
-            eq(productVariants.companyId, companyId)
-          )
-        )
+        .where(scope)
         .limit(1);
       if (!existing) throw new ServiceError("Variante no encontrada");
-      await this.validateReferences(
-        tx,
-        existing.productId,
-        [optionValueIds],
-        companyId
-      );
+      await this.lockProduct(tx, existing.productId, companyId);
+
+      if (expectedUpdatedAt !== undefined) {
+        const [current] = await tx.select({ updatedAt: productVariants.updatedAt })
+          .from(productVariants).where(scope).for("update");
+        if (!current) throw new ServiceError("Variante no encontrada");
+        if (current.updatedAt.toISOString() !== expectedUpdatedAt) throw new ProductVariantRevisionConflictError();
+      }
+      await this.validateOptionSelections(tx, existing.productId, [optionValueIds], companyId);
 
       const [updated] = await tx
         .update(productVariants)
-        .set(variantData)
-        .where(
-          and(
-            eq(productVariants.id, id),
-            eq(productVariants.companyId, companyId)
-          )
-        )
+        .set({
+          ...variantData,
+          updatedAt: sql`greatest(clock_timestamp(), ${productVariants.updatedAt} + interval '1 millisecond')`,
+        })
+        .where(scope)
         .returning()
         .catch((error: unknown) => rethrowCatalogWriteError(error, variantData.sku));
 

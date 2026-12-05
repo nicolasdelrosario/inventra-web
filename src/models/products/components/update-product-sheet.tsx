@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { toast } from "sonner";
@@ -18,6 +17,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { Routes } from "@/core/routes";
 import { centsToSoles } from "@/lib/money";
+import { CatalogRevisionNotice } from "@/models/products/components/catalog-revision-notice";
 import { ProductForm } from "@/models/products/components/product-form";
 import { useProductForm } from "@/models/products/forms";
 import type { ProductsService } from "@/models/products/mvc/service";
@@ -104,21 +104,12 @@ export function UpdateProductSheet({ product, ...props }: Props) {
           submitError={revisionConflict ? null : error}
         >
           {revisionConflict && product && (
-            <div role="alert" className="grid min-w-0 gap-2 border-t pt-4 text-sm">
-              <p className="text-destructive">{error.message} Tus cambios siguen en el formulario.</p>
-              <Link
-                href={`${Routes.products.path}/${product.id}`}
-                target="_blank"
-                rel="noopener"
-                prefetch={false}
-                className="w-fit max-w-full wrap-anywhere text-action-text underline underline-offset-4"
-                ref={(link) => {
-                  if (link && link.ownerDocument.activeElement === submitButton.current) link.focus();
-                }}
-              >
-                Abrir versión guardada en otra pestaña
-              </Link>
-            </div>
+            <CatalogRevisionNotice
+              message={error.message}
+              href={`${Routes.products.path}/${product.id}`}
+              linkLabel="Abrir versión guardada en otra pestaña"
+              submitButton={submitButton}
+            />
           )}
           <SheetFooter className="gap-2 pt-2 sm:space-x-0">
             <SheetClose asChild>
