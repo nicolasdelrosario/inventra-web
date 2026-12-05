@@ -31,6 +31,8 @@ import {
 } from "@/server/db/schema";
 import { getUniqueViolationConstraint } from "@/server/db/utils";
 
+type OptionReader = Pick<Parameters<Parameters<typeof db.transaction>[0]>[0], "select">;
+
 function rethrowOptionNameConflict(error: unknown): never {
   if (getUniqueViolationConstraint(error) === "product_options_name_product_unique_idx") {
     throw new ConflictError("Ya existe una opción con ese nombre para este producto.");
@@ -39,8 +41,8 @@ function rethrowOptionNameConflict(error: unknown): never {
 }
 
 export abstract class ProductOptionsService {
-  static async getAllByProduct(productId: string, companyId: string) {
-    const data = await db
+  static async getAllByProduct(productId: string, companyId: string, reader: OptionReader = db) {
+    const data = await reader
       .select(getTableColumns(productOptions))
       .from(productOptions)
       .where(
@@ -54,7 +56,7 @@ export abstract class ProductOptionsService {
     const optionIds = data.map((o) => o.id);
 
     const valuesData = optionIds.length
-      ? await db
+      ? await reader
           .select(getTableColumns(productOptionValues))
           .from(productOptionValues)
           .where(

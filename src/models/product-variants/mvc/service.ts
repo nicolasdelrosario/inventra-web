@@ -15,6 +15,8 @@ import { ConflictError, ServiceError } from "@/core/errors";
 import { filterColumns, filterNumericRange } from "@/lib/filter-columns";
 import { filterDateColumn } from "@/lib/filter-date-column";
 import { filterReferenceIds } from "@/lib/reference-filters";
+import { ProductOptionsService } from "@/models/product-options/mvc/service";
+import { ProductVariantCombinationConflictError } from "@/models/product-variants/combination-conflict";
 import { ProductVariantRevisionConflictError } from "@/models/product-variants/revision-conflict";
 import {
   BulkCreateProductVariantsSchema,
@@ -22,6 +24,7 @@ import {
   GetProductVariantsSchema,
   UpdateProductVariantSchema,
 } from "@/models/product-variants/schemas";
+import { buildVariantPreview, variantCombinationKey } from "@/models/product-variants/variant-generation";
 import { rethrowCatalogWriteError } from "@/models/products/write-conflicts";
 import { variantHasStockInWarehouse } from "@/models/stocks/catalog";
 import { db, readSnapshot } from "@/server/db";
@@ -34,9 +37,11 @@ import {
 } from "@/server/db/schema";
 import { isForeignKeyViolation } from "@/server/db/utils";
 
+type VariantTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
 export abstract class ProductVariantsService {
   private static async lockProduct(
-    tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+    tx: VariantTransaction,
     productId: string,
     companyId: string
   ) {
@@ -50,7 +55,7 @@ export abstract class ProductVariantsService {
   }
 
   private static async validateOptionSelections(
-    tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+    tx: VariantTransaction,
     productId: string,
     optionValueSelections: string[][],
     companyId: string
@@ -78,6 +83,32 @@ export abstract class ProductVariantsService {
       if (options.size !== selection.length) throw new ServiceError("Referencia no encontrada");
     }
     return values;
+  }
+
+  private static async getCombinations(tx: VariantTransaction, productId: string, companyId: string) {
+    const rows = await tx.select({
+      optionValueIds: sql<string[]>`coalesce(array_agg(${variantValues.optionValueId}::text) filter (where ${variantValues.id} is not null), array[]::text[])`,
+    }).from(productVariants)
+      .leftJoin(variantValues, and(eq(variantValues.variantId, productVariants.id), eq(variantValues.companyId, companyId)))
+      .where(and(eq(productVariants.productId, productId), eq(productVariants.companyId, companyId)))
+      .groupBy(productVariants.id);
+    return rows.map(({ optionValueIds }) => optionValueIds);
+  }
+
+  static async getGenerationPreview(productId: string, companyId: string) {
+    return readSnapshot(async (tx) => {
+      const [product] = await tx.select({ sku: products.sku, costPriceCents: products.costPriceCents, salePriceCents: products.salePriceCents })
+        .from(products)
+        .where(and(eq(products.id, productId), eq(products.companyId, companyId)));
+      if (!product) throw new ServiceError("Referencia no encontrada");
+      const options = await ProductOptionsService.getAllByProduct(productId, companyId, tx);
+      const existing = await this.getCombinations(tx, productId, companyId);
+      return {
+        ...buildVariantPreview(options, product.sku, existing),
+        costPriceCents: product.costPriceCents,
+        salePriceCents: product.salePriceCents,
+      };
+    });
   }
 
   static async getOptionsByProduct(
@@ -275,14 +306,30 @@ export abstract class ProductVariantsService {
   ) {
     return db.transaction(async (tx) => {
       await this.lockProduct(tx, productId, companyId);
+      const selections = data.variants.map(({ optionValueIds }) => optionValueIds);
+      const optionsChanged = "Las opciones del producto cambiaron. Actualiza la lista de pendientes.";
       const optionValues = await this.validateOptionSelections(
         tx,
         productId,
-        data.variants.map(({ optionValueIds }) => optionValueIds),
+        selections,
         companyId
-      );
+      ).catch((error: unknown) => {
+        if (data.onlyMissingCombinations && error instanceof ServiceError) throw new ProductVariantCombinationConflictError(optionsChanged);
+        throw error;
+      });
       if (optionValues.some(({ value }) => !value.trim())) {
         throw new ConflictError("La generación incluye un valor vacío. Corrige la opción y vuelve a abrir la vista previa.");
+      }
+      if (data.onlyMissingCombinations) {
+        const [options] = await tx.select({ total: count() }).from(productOptions)
+          .where(and(eq(productOptions.productId, productId), eq(productOptions.companyId, companyId)));
+        if (selections.some((ids) => !ids.length || ids.length !== options?.total)) {
+          throw new ProductVariantCombinationConflictError(optionsChanged);
+        }
+        const keys = new Set(selections.map(variantCombinationKey));
+        if (keys.size !== selections.length) throw new ServiceError("Cada combinación debe aparecer una sola vez.");
+        const existing = await this.getCombinations(tx, productId, companyId);
+        if (existing.some((ids) => keys.has(variantCombinationKey(ids)))) throw new ProductVariantCombinationConflictError();
       }
       const created = [];
 

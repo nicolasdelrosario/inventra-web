@@ -264,6 +264,8 @@ Las hojas de opciones usan todo el ancho en móvil. «Nuevo valor» aparece enci
 
 El listado identifica «Opción sin nombre» y «Valor vacío» cuando quedaron guardados en versiones anteriores. La generación indica si omitió valores vacíos. Cuando una opción necesita un valor, el diálogo orienta a la sección «Opciones».
 
+El diálogo de generación muestra las combinaciones pendientes al abrirse. En móvil, cada combinación coloca su nombre encima del campo de SKU. Si la lista cambia durante la edición, «Actualizar combinaciones» conserva los SKU editados de las combinaciones que aún están pendientes. Cuando todas tienen variante, el diálogo lo indica.
+
 ### Lotes de una posición
 
 «Crear lote» reutiliza el producto, la variante y el almacén de la posición visible. La hoja identifica la variante con su SKU y solicita los datos del lote. La vista ofrece «Ver todos los lotes» para elegir otra posición.

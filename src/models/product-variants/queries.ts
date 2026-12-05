@@ -3,6 +3,7 @@ import { createQuery } from "react-query-kit";
 
 import { getApiErrorMessage } from "@/lib/api-error";
 import { api } from "@/lib/eden";
+import { ProductVariantCombinationConflictError } from "@/models/product-variants/combination-conflict";
 import { ProductVariantRevisionConflictError } from "@/models/product-variants/revision-conflict";
 import {
   BulkCreateProductVariantsSchema,
@@ -23,6 +24,15 @@ export const useProductVariantsOptions = createQuery({
         getApiErrorMessage(res.error, "Error al obtener variantes de producto")
       );
 
+    return res.data;
+  },
+});
+
+export const useVariantGenerationPreview = createQuery({
+  queryKey: ["variant-generation-preview"],
+  fetcher: async ({ id }: { id: string }, { signal }) => {
+    const res = await api.v1["product-variants"]({ id }).generate.get({ fetch: { signal, cache: "no-store" } });
+    if (res.error) throw new Error(getApiErrorMessage(res.error, "No se pudieron cargar las combinaciones."));
     return res.data;
   },
 });
@@ -66,10 +76,15 @@ export function useBulkCreateProductVariants() {
     }) => {
       const res = await api.v1["product-variants"]({ id }).generate.post(data);
 
-      if (res.error)
+      if (res.error) {
+        const detail = typeof res.error === "object" && "value" in res.error ? res.error.value : undefined;
+        if (detail && typeof detail === "object" && "code" in detail && detail.code === ProductVariantCombinationConflictError.code) {
+          throw new ProductVariantCombinationConflictError(getApiErrorMessage(res.error, "Actualiza la lista de combinaciones pendientes."));
+        }
         throw new Error(
           getApiErrorMessage(res.error, "Error al generar variantes de producto")
         );
+      }
 
       return res.data;
     },

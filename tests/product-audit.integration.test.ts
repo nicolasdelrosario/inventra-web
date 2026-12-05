@@ -359,6 +359,55 @@ test("product creation and audit event roll back together in PostgreSQL", {
       assert.equal((await ProductVariantsService.bulkCreate(otherProduct.id, { variants: [bulk] }, company.id)).length, 1);
     });
 
+    await context.test("generation previews missing combinations and rejects concurrent or outdated requests atomically", async () => {
+      const parent = await ProductsService.create({ ...input, sku: `${marker}-pending`, hasVariants: true }, company.id, user.id);
+      const color = await ProductOptionsService.create(parent.id, { name: "Color", values: ["Azul", "Rojo"] }, company.id);
+      const size = await ProductOptionsService.create(parent.id, { name: "Talla", values: ["S", "M"] }, company.id);
+      const [blue, red] = color.values;
+      const [small, medium] = size.values;
+      assert.ok(blue && red && small && medium);
+      const inactive = await ProductVariantsService.create(parent.id, {
+        ...variant, sku: `${marker}-renamed-variant`, isActive: false,
+        optionValueIds: [medium.id, blue.id.toUpperCase()],
+      }, company.id);
+
+      await assert.rejects(ProductVariantsService.getGenerationPreview(parent.id, foreignCompany.id), /Referencia no encontrada/);
+      const initial = await ProductVariantsService.getGenerationPreview(parent.id, company.id);
+      assert.equal(initial.existingCount, 1);
+      assert.equal(initial.costPriceCents, input.costPriceCents);
+      assert.deepEqual(initial.variants.map(({ name }) => name).sort(), ["Azul / S", "Rojo / M", "Rojo / S"]);
+      const target = (ids: string[], suffix: string) => ({ ...variant, sku: `${marker}-${suffix}`, optionValueIds: ids });
+      const existingIds = [blue.id, medium.id];
+      const redMedium = [red.id, medium.id];
+      const blueSmall = [blue.id, small.id];
+      const combinationConflict = { code: "PRODUCT_VARIANT_COMBINATION_CONFLICT" };
+      await assert.rejects(ProductVariantsService.bulkCreate(parent.id, { onlyMissingCombinations: true, variants: [
+        target(blueSmall, "do-not-generate-valid"), target(existingIds, "do-not-generate-inactive"),
+      ] }, company.id), combinationConflict);
+      assert.deepEqual(await ProductVariantsService.getGenerationPreview(parent.id, company.id), initial);
+
+      const results = await Promise.allSettled(["generation-one", "generation-two"].map((suffix) =>
+        ProductVariantsService.bulkCreate(parent.id, { onlyMissingCombinations: true, variants: [target(redMedium, suffix)] }, company.id)
+      ));
+      assert.equal(results.filter(({ status }) => status === "fulfilled").length, 1);
+      assert.equal(results.find((result) => result.status === "rejected")?.reason?.code, combinationConflict.code);
+      await ProductVariantsService.bulkCreate(parent.id, { variants: [target(redMedium, "generation-legacy")] }, company.id);
+      const after = await ProductVariantsService.getGenerationPreview(parent.id, company.id);
+      assert.equal(after.existingCount, 2);
+      assert.deepEqual(after.variants.map(({ name }) => name).sort(), ["Azul / S", "Rojo / S"]);
+      const activeOrInactive = await ProductVariantsService.getOptionsByProduct(parent.id, company.id, { includeInactive: "true" });
+      assert.equal(activeOrInactive.length, 3);
+      assert.equal(activeOrInactive.find(({ id }) => id === inactive.id)?.sku, inactive.sku);
+
+      await ProductOptionsService.create(parent.id, { name: "Acabado", values: ["Mate"] }, company.id);
+      await assert.rejects(ProductVariantsService.bulkCreate(parent.id, { onlyMissingCombinations: true, variants: [
+        target(blueSmall, "obsolete-generation"),
+      ] }, company.id), (error) => error instanceof ConflictError && error.code === combinationConflict.code && /Las opciones del producto cambiaron/.test(error.message));
+      const refreshed = await ProductVariantsService.getGenerationPreview(parent.id, company.id);
+      assert.equal(refreshed.existingCount, 0);
+      assert.equal(refreshed.variants.length, 4);
+    });
+
     await context.test("two saves of one revision apply a single catalog and audit change", async () => {
       const original = { ...input, sku: `${marker}-revision`, maxStock: 100 };
       const edited = await ProductsService.create(original, company.id, user.id);

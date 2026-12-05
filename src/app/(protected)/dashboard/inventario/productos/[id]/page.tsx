@@ -224,15 +224,11 @@ async function ProductVariantsTableWrapper({ params, searchParams, companyId }: 
   const search = productVariantsSearchParamsCache.parse(await searchParams);
   const validFilters = getValidFilters(search.filters);
 
-  const promises = Promise.all([
-    ProductVariantsService.getByProduct(
-      productId,
-      { ...search, filters: validFilters },
-      companyId
-    ),
-    ProductOptionsService.getAllByProduct(productId, companyId),
-    getProductOrNotFound(productId, companyId),
-  ]);
+  const promise = ProductVariantsService.getByProduct(
+    productId,
+    { ...search, filters: validFilters },
+    companyId
+  );
 
-  return <ProductVariantsTable promises={promises} productId={productId} queryKeys={productVariantsQueryKeys} />;
+  return <ProductVariantsTable promise={promise} productId={productId} queryKeys={productVariantsQueryKeys} />;
 }

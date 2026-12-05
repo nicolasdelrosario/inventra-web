@@ -80,6 +80,23 @@ export const productVariantsController = new Elysia({
     }
   )
 
+  .get(
+    "/:id/generate",
+    async (ctx) => {
+      if (!ctx.session?.companyId)
+        return ctx.status(StatusCodes.UNAUTHORIZED, { message: ReasonPhrases.UNAUTHORIZED });
+
+      const preview = await ProductVariantsService.getGenerationPreview(ctx.params.id, ctx.session.companyId);
+      ctx.set.headers["cache-control"] = "private, no-store";
+      return ctx.status(200, preview);
+    },
+    {
+      requirePermission: Permission.CREATE_VARIANT,
+      params: idParamsSchema,
+      detail: { summary: "Consultar las combinaciones pendientes de un producto" },
+    }
+  )
+
   .post(
     "/:id/generate",
     async (ctx) => {

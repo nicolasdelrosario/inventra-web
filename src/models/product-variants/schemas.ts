@@ -93,6 +93,7 @@ export const productVariantFormSchema = createProductVariantSchema
 export type ProductVariantFormValues = z.input<typeof productVariantFormSchema>;
 
 export const bulkCreateProductVariantsSchema = z.object({
+  onlyMissingCombinations: z.literal(true).optional(),
   variants: z.array(createProductVariantSchema)
     .min(1)
     .max(MAX_GENERATED_VARIANTS, `Puedes generar hasta ${MAX_GENERATED_VARIANTS} variantes por solicitud.`)

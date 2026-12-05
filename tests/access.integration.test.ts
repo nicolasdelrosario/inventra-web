@@ -526,6 +526,8 @@ test(
 
       const variantOptionsPath = "/purchase-orders/variant-options";
       assert.equal((await request(variantOptionsPath)).status, 401);
+      const generationPreviewPath = `/product-variants/${randomUUID()}/generate`;
+      assert.equal((await request(generationPreviewPath)).status, 401);
       const roleCookies = new Map<string, string>();
       for (const role of Object.values(UserRole)) {
         const [member] = await db.insert(users).values({
@@ -547,6 +549,8 @@ test(
         roleCookies.set(role, roleCookie);
         const variantOptions = await request(variantOptionsPath, { headers: { cookie: roleCookie } });
         assert.equal(variantOptions.status, role === UserRole.VIEWER ? 403 : 200);
+        const generationPreview = await request(generationPreviewPath, { headers: { cookie: roleCookie } });
+        assert.equal(generationPreview.status, [UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.MANAGER].includes(role) ? 400 : 403);
         if (role === UserRole.VIEWER) {
           const headers = {
             cookie: roleCookie,

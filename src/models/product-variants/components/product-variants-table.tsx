@@ -12,14 +12,12 @@ import { DataTableToolbar } from "@/components/data-table/data-table-toolbar";
 import { useDataTable } from "@/hooks/use-data-table";
 import { Permission } from "@/lib/rbac/permissions";
 import { useRBACContext } from "@/models/auth/components/rbac-context";
-import { ProductOptionsService } from "@/models/product-options/mvc/service";
 import { DeleteProductVariantsDialog } from "@/models/product-variants/components/delete-product-variants-dialog";
 import { ProductVariantsTableActionBar } from "@/models/product-variants/components/product-variants-table-action-bar";
 import { getProductVariantsTableColumns } from "@/models/product-variants/components/product-variants-table-columns";
 import { ProductVariantsTableToolbarActions } from "@/models/product-variants/components/product-variants-table-toolbar-actions";
 import { UpdateProductVariantSheet } from "@/models/product-variants/components/update-product-variant-sheet";
 import { ProductVariantsService } from "@/models/product-variants/mvc/service";
-import { ProductsService } from "@/models/products/mvc/service";
 import type { DataTableRowAction, QueryKeys } from "@/types/data-table";
 
 type ProductVariants = Awaited<
@@ -27,20 +25,14 @@ type ProductVariants = Awaited<
 >;
 type ProductVariant = ProductVariants["data"][number];
 
-type ProductOptions = Awaited<
-  ReturnType<typeof ProductOptionsService.getAllByProduct>
->;
-
-type Product = Awaited<ReturnType<typeof ProductsService.getById>>;
-
 type Props = {
-  promises: Promise<[ProductVariants, ProductOptions, Product]>;
+  promise: Promise<ProductVariants>;
   productId: string;
   queryKeys?: Partial<QueryKeys>;
 };
 
 export function ProductVariantsTable({
-  promises,
+  promise,
   productId,
   queryKeys,
 }: Props) {
@@ -49,7 +41,7 @@ export function ProductVariantsTable({
   const canUpdate = can(Permission.UPDATE_VARIANT);
   const canDelete = can(Permission.DELETE_VARIANT);
 
-  const [{ data, pageCount }, options, product] = use(promises);
+  const { data, pageCount } = use(promise);
 
   const [rowAction, setRowAction] =
     useState<DataTableRowAction<ProductVariant> | null>(null);
@@ -86,8 +78,6 @@ export function ProductVariantsTable({
             <ProductVariantsTableToolbarActions
               table={table}
               productId={productId}
-              product={product}
-              options={options}
             />
 
             <DataTableSortList table={table} align="start" />
@@ -114,8 +104,6 @@ export function ProductVariantsTable({
             <ProductVariantsTableToolbarActions
               table={table}
               productId={productId}
-              product={product}
-              options={options}
             />
             <DataTableSortList table={table} align="end" />
           </DataTableToolbar>
