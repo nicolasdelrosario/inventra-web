@@ -16,10 +16,12 @@ import type { DataTableRowAction } from "@/types/data-table";
 export function getEditDeleteColumns<TData>({
   canUpdate,
   canDelete,
+  getRowLabel,
   setRowAction,
 }: {
   canUpdate: boolean;
   canDelete: boolean;
+  getRowLabel: (row: TData) => string;
   setRowAction: (action: DataTableRowAction<TData>) => void;
 }): ColumnDef<TData>[] {
   if (!canUpdate && !canDelete) return [];
@@ -31,7 +33,7 @@ export function getEditDeleteColumns<TData>({
       cell: ({ row }) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button size="icon" variant="ghost" aria-label="Acciones de la fila">
+            <Button size="icon" variant="ghost" aria-label={`Acciones para ${getRowLabel(row.original)}`}>
               <Ellipsis className="size-4" aria-hidden="true" />
             </Button>
           </DropdownMenuTrigger>

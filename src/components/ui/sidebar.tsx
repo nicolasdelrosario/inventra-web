@@ -23,6 +23,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useComposedRefs } from "@/lib/compose-refs";
 import { cn } from "@/lib/utils";
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state";
@@ -39,6 +40,8 @@ type SidebarContextProps = {
   openMobile: boolean;
   setOpenMobile: (open: boolean) => void;
   isMobile: boolean;
+  sidebarId: string;
+  triggerRef: React.RefObject<HTMLButtonElement | null>;
   toggleSidebar: () => void;
 };
 
@@ -68,6 +71,8 @@ function SidebarProvider({
 }) {
   const isMobile = useIsMobile();
   const [openMobile, setOpenMobile] = React.useState(false);
+  const sidebarId = React.useId();
+  const triggerRef = React.useRef<HTMLButtonElement>(null);
 
   // This is the internal state of the sidebar.
   // We use openProp and setOpenProp for control from outside the component.
@@ -76,6 +81,11 @@ function SidebarProvider({
   const setOpen = React.useCallback(
     (value: boolean | ((value: boolean) => boolean)) => {
       const openState = typeof value === "function" ? value(open) : value;
+      const trigger = triggerRef.current;
+      const ownerDocument = trigger?.ownerDocument;
+      if (!openState && ownerDocument?.getElementById(sidebarId)?.contains(ownerDocument.activeElement)) {
+        trigger?.focus();
+      }
       if (setOpenProp) {
         setOpenProp(openState);
       } else {
@@ -85,7 +95,7 @@ function SidebarProvider({
       // This sets the cookie to keep the sidebar state.
       document.cookie = `${SIDEBAR_COOKIE_NAME}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`;
     },
-    [setOpenProp, open]
+    [setOpenProp, open, sidebarId]
   );
 
   // Helper to toggle the sidebar.
@@ -121,9 +131,11 @@ function SidebarProvider({
       isMobile,
       openMobile,
       setOpenMobile,
+      sidebarId,
+      triggerRef,
       toggleSidebar,
     }),
-    [state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar]
+    [state, open, setOpen, isMobile, openMobile, setOpenMobile, sidebarId, toggleSidebar]
   );
 
   return (
@@ -162,11 +174,12 @@ function Sidebar({
   variant?: "sidebar" | "floating" | "inset";
   collapsible?: "offcanvas" | "icon" | "none";
 }) {
-  const { isMobile, state, openMobile, setOpenMobile } = useSidebar();
+  const { isMobile, state, openMobile, setOpenMobile, sidebarId, triggerRef } = useSidebar();
 
   if (collapsible === "none") {
     return (
       <div
+        id={sidebarId}
         data-slot="sidebar"
         className={cn(
           "flex h-full w-(--sidebar-width) flex-col bg-sidebar text-sidebar-foreground",
@@ -183,12 +196,21 @@ function Sidebar({
     return (
       <Sheet open={openMobile} onOpenChange={setOpenMobile} {...props}>
         <SheetContent
+          id={sidebarId}
           dir={dir}
           data-sidebar="sidebar"
           data-slot="sidebar"
           data-mobile="true"
           className="w-(--sidebar-width) bg-sidebar p-0 text-sidebar-foreground [&_[data-sidebar=header]]:pr-16"
           showCloseButton={false}
+          onCloseAutoFocus={(event) => {
+            const trigger = triggerRef.current;
+            if (!trigger) return;
+            event.preventDefault();
+            if (trigger.ownerDocument.activeElement === trigger.ownerDocument.body) {
+              trigger.focus();
+            }
+          }}
           style={
             {
               "--sidebar-width": SIDEBAR_WIDTH_MOBILE,
@@ -253,6 +275,8 @@ function Sidebar({
         {...props}
       >
         <div
+          id={sidebarId}
+          inert={state === "collapsed" && collapsible === "offcanvas"}
           data-sidebar="sidebar"
           data-slot="sidebar-inner"
           className="flex size-full flex-col bg-sidebar group-data-[variant=floating]:rounded-lg group-data-[variant=floating]:shadow-sm group-data-[variant=floating]:ring-1 group-data-[variant=floating]:ring-sidebar-border"
@@ -267,14 +291,22 @@ function Sidebar({
 function SidebarTrigger({
   className,
   onClick,
+  ref,
   ...props
 }: React.ComponentProps<typeof Button>) {
-  const { toggleSidebar } = useSidebar();
+  const { toggleSidebar, triggerRef, isMobile, open, openMobile, sidebarId } = useSidebar();
+  const composedRef = useComposedRefs(ref, triggerRef);
 
   return (
     <Button
+      ref={composedRef}
+      type="button"
       data-sidebar="trigger"
       data-slot="sidebar-trigger"
+      aria-label="Abrir o cerrar navegación"
+      aria-expanded={isMobile ? openMobile : open}
+      aria-controls={isMobile && !openMobile ? undefined : sidebarId}
+      aria-haspopup={isMobile ? "dialog" : undefined}
       variant="ghost"
       size="icon-sm"
       className={cn(className)}
@@ -284,8 +316,7 @@ function SidebarTrigger({
       }}
       {...props}
     >
-      <PanelLeftIcon />
-      <span className="sr-only">Toggle Sidebar</span>
+      <PanelLeftIcon aria-hidden="true" />
     </Button>
   );
 }
@@ -295,12 +326,13 @@ function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
 
   return (
     <button
+      type="button"
       data-sidebar="rail"
       data-slot="sidebar-rail"
-      aria-label="Toggle Sidebar"
+      aria-label="Abrir o cerrar navegación"
       tabIndex={-1}
       onClick={toggleSidebar}
-      title="Toggle Sidebar"
+      title="Abrir o cerrar navegación"
       className={cn(
         "absolute inset-y-0 z-20 hidden w-4 transition-all ease-linear group-data-[side=left]:-right-4 group-data-[side=right]:left-0 after:absolute after:inset-y-0 after:inset-s-1/2 after:w-[2px] hover:after:bg-sidebar-border sm:flex ltr:-translate-x-1/2 rtl:-translate-x-1/2",
         "in-data-[side=left]:cursor-w-resize in-data-[side=right]:cursor-e-resize",

@@ -212,7 +212,7 @@ export function getMembersTableColumns({
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
-                aria-label="Abrir menú"
+                aria-label={`Acciones para ${row.original.email}`}
                 variant="ghost"
                 className="flex size-8 p-0 data-[state=open]:bg-muted"
               >

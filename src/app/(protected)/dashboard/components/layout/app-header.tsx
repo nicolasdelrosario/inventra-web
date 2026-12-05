@@ -28,10 +28,7 @@ export function AppHeader() {
     <header className="flex min-h-16 shrink-0 items-center justify-between gap-2 border-b px-4 sm:px-6">
       <div className="flex min-w-0 items-center gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <SidebarTrigger
-            className="-ml-1 size-10"
-            aria-label="Abrir o cerrar navegación"
-          />
+          <SidebarTrigger className="-ml-1 size-10" />
 
           <Separator
             orientation="vertical"

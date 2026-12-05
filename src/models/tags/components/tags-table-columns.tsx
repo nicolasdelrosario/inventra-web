@@ -193,8 +193,8 @@ export function getTagsTableColumns({ setRowAction }: Props): ColumnDef<Tag>[] {
       cell: ({ row }) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button size="icon" variant="ghost">
-              <Ellipsis className="size-4" />
+            <Button size="icon" variant="ghost" aria-label={`Acciones para ${row.original.name}`}>
+              <Ellipsis className="size-4" aria-hidden="true" />
             </Button>
           </DropdownMenuTrigger>
 

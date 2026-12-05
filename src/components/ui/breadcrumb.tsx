@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 function Breadcrumb({ className, ...props }: React.ComponentProps<"nav">) {
   return (
     <nav
-      aria-label="breadcrumb"
+      aria-label="Ruta de navegación"
       data-slot="breadcrumb"
       className={cn(className)}
       {...props}
@@ -103,7 +103,6 @@ function BreadcrumbEllipsis({
       {...props}
     >
       <MoreHorizontalIcon />
-      <span className="sr-only">More</span>
     </span>
   );
 }

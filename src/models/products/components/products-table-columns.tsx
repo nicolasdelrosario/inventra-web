@@ -368,12 +368,12 @@ export function getProductsTableColumns({
       cell: ({ row }) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button size="icon" variant="ghost">
-              <Ellipsis className="size-4" />
+              <Button size="icon" variant="ghost" aria-label={`Acciones para ${row.original.name}, ${row.original.sku}`}>
+                <Ellipsis className="size-4" aria-hidden="true" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem>
+              <DropdownMenuItem asChild>
               <Link
                 className="w-full"
                 href={`${Routes.products.path}/${row.original.id}`}

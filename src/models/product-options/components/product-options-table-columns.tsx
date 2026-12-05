@@ -115,6 +115,6 @@ export function getProductOptionsTableColumns({
       enableColumnFilter: true,
     },
 
-    ...getEditDeleteColumns({ canUpdate, canDelete, setRowAction }),
+    ...getEditDeleteColumns({ canUpdate, canDelete, setRowAction, getRowLabel: (row) => row.name }),
   ];
 }

@@ -314,8 +314,12 @@ export function getMovementsTableColumns({
       cell: ({ row }) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button size="icon" variant="ghost">
-              <Ellipsis className="size-4" />
+            <Button
+              size="icon"
+              variant="ghost"
+              aria-label={row.original.referenceNumber ? `Acciones del movimiento ${row.original.referenceNumber}` : "Acciones del movimiento"}
+            >
+              <Ellipsis className="size-4" aria-hidden="true" />
             </Button>
           </DropdownMenuTrigger>
 

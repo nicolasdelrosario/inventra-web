@@ -187,6 +187,8 @@ export function getProductVariantsTableColumns({
       },
     },
 
-    ...getEditDeleteColumns({ canUpdate, canDelete, setRowAction }),
+    ...getEditDeleteColumns({
+      canUpdate, canDelete, setRowAction, getRowLabel: (row) => `${row.name}, ${row.sku}`,
+    }),
   ];
 }

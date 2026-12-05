@@ -198,6 +198,7 @@ function ActionBar(props: ActionBarProps) {
       {ReactDOM.createPortal(
         <RootPrimitive
           role="toolbar"
+          aria-label="Acciones de selección"
           aria-orientation={orientation}
           data-slot="action-bar"
           data-side={side}
@@ -616,6 +617,7 @@ function ActionBarClose(props: ActionBarCloseProps) {
     <ClosePrimitive
       type="button"
       data-slot="action-bar-close"
+      aria-label="Limpiar selección"
       {...closeProps}
       className={cn(
         "rounded-xs opacity-70 outline-none hover:opacity-100 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",

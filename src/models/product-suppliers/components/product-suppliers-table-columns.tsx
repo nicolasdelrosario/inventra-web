@@ -140,6 +140,8 @@ export function getProductSuppliersTableColumns({
       enableColumnFilter: true,
     },
 
-    ...getEditDeleteColumns({ canUpdate, canDelete, setRowAction }),
+    ...getEditDeleteColumns({
+      canUpdate, canDelete, setRowAction, getRowLabel: (row) => row.supplierName ?? "proveedor del producto",
+    }),
   ];
 }
