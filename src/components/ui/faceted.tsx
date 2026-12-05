@@ -255,7 +255,7 @@ function FacetedItem(props: FacetedItemProps) {
     >
       <span
         className={cn(
-          "flex size-4 items-center justify-center rounded-sm border border-primary",
+          "flex size-4 shrink-0 items-center justify-center rounded-sm border border-primary",
           isSelected
             ? "bg-primary text-primary-foreground"
             : "opacity-50 [&_svg]:invisible"

@@ -21,6 +21,7 @@ import { enforceDemoQuota } from "@/models/demo/quotas";
 import { KardexService } from "@/models/kardex/mvc/service";
 import { eligibleLotBalance, lotExpirationFields } from "@/models/lots/availability";
 import { lotCalendarDay } from "@/models/lots/calendar";
+import { MovementItemsService } from "@/models/movement-items/mvc/service";
 import { allocateLots } from "@/models/movements/lot-allocation";
 import {
   type CreateMovementSchema,
@@ -242,7 +243,7 @@ export abstract class MovementsService {
     });
   }
 
-  static async getById(id: string, companyId: string) {
+  static async getSummaryById(id: string, companyId: string) {
     const [movement] = await db
       .select({
         ...getTableColumns(movements),
@@ -279,49 +280,13 @@ export abstract class MovementsService {
       throw new ServiceError("Movimiento no encontrado");
     }
 
-    const items = await db
-      .select({
-        ...getTableColumns(movementItems),
-        productName: products.name,
-        variantName: productVariants.name,
-        lotNumber: lots.lotNumber,
-      })
-      .from(movementItems)
-      .leftJoin(
-        products,
-        and(
-          eq(movementItems.productId, products.id),
-          eq(products.companyId, companyId)
-        )
-      )
-      .leftJoin(
-        productVariants,
-        and(
-          eq(movementItems.variantId, productVariants.id),
-          eq(productVariants.companyId, companyId),
-          eq(productVariants.productId, movementItems.productId)
-        )
-      )
-      .leftJoin(
-        lots,
-        and(
-          eq(movementItems.lotId, lots.id),
-          eq(lots.companyId, companyId),
-          eq(lots.productId, movementItems.productId),
-          eq(lots.variantId, movementItems.variantId)
-        )
-      )
-      .where(
-        and(
-          eq(movementItems.movementId, id),
-          eq(movementItems.companyId, companyId)
-        )
-      );
+    return movement;
+  }
 
-    return {
-      ...movement,
-      items,
-    };
+  static async getById(id: string, companyId: string) {
+    const movement = await this.getSummaryById(id, companyId);
+    const items = await MovementItemsService.getAllByMovement(id, companyId);
+    return { ...movement, items };
   }
 
   static async create(

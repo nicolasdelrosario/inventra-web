@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
+import { cache, Suspense } from "react";
 
 import { FeatureFlagsProvider } from "@/app/(protected)/dashboard/components/providers/feature-flags-provider";
 import { MovementHeader } from "@/app/(protected)/dashboard/operaciones/movimientos/[id]/components/movement-header";
@@ -14,12 +14,10 @@ import { getValidFilters } from "@/lib/data-table";
 import { Permission } from "@/lib/rbac/permissions";
 import { hasPermission } from "@/lib/rbac/roles";
 import { EntityAttachments } from "@/models/attachments/components/entity-attachments";
-import { LotsService } from "@/models/lots/mvc/service";
 import { MovementItemsTable } from "@/models/movement-items/components/movement-items-table";
 import { MovementItemsService } from "@/models/movement-items/mvc/service";
 import { movementItemsSearchParamsCache } from "@/models/movement-items/schemas";
 import { MovementsService } from "@/models/movements/mvc/service";
-import { ProductsService } from "@/models/products/mvc/service";
 import { SearchParams } from "@/types";
 
 type Props = {
@@ -89,14 +87,14 @@ async function MovementInfoCardWrapper({ params }: Pick<Props, "params">) {
   );
 }
 
-async function getMovementOrNotFound(movementId: string, companyId: string) {
+const getMovementOrNotFound = cache(async (movementId: string, companyId: string) => {
   try {
-    return await MovementsService.getById(movementId, companyId);
+    return await MovementsService.getSummaryById(movementId, companyId);
   } catch (error) {
     if (error instanceof ServiceError) notFound();
     throw error;
   }
-}
+});
 
 async function MovementItemsTableWrapper({ params, searchParams }: Props) {
   const { id: movementId } = await params;
@@ -110,8 +108,7 @@ async function MovementItemsTableWrapper({ params, searchParams }: Props) {
       { ...search, filters: validFilters },
       session.companyId
     ),
-    ProductsService.get(session.companyId),
-    LotsService.get(session.companyId),
+    MovementItemsService.getFilterOptions(movementId, session.companyId),
   ]);
 
   return <MovementItemsTable promises={promises} movementId={movementId} />;

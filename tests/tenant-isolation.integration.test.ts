@@ -1309,6 +1309,40 @@ test(
       assert.equal(movementDetail.items[0]?.productName, null);
       assert.equal(movementDetail.items[0]?.variantName, null);
       assert.equal(movementDetail.items[0]?.lotNumber, null);
+      assert.deepEqual(await MovementItemsService.getFilterOptions(movementA.id, companyA.id), {
+        products: [], lots: [],
+      });
+
+      const [filterMovement] = await db.insert(schema.movements).values({
+        companyId: companyA.id, type: MovementType.ENTRY, reason: MovementReason.PURCHASE,
+      }).returning();
+      assert.ok(filterMovement);
+      await db.insert(schema.movementItems).values([
+        { companyId: companyA.id, movementId: filterMovement.id, productId: lotProduct.id, variantId: lotVariant.id, lotId: metadataLot.id, quantity: 1 },
+        { companyId: companyA.id, movementId: filterMovement.id, productId: lotProduct.id, variantId: otherVariant.id, lotId: otherVariantLot.id, quantity: 1 },
+        { companyId: companyA.id, movementId: filterMovement.id, productId: productA.id, variantId: variantA.id, quantity: 1 },
+        { companyId: companyB.id, movementId: filterMovement.id, productId: productB.id, variantId: variantB.id, lotId: lotB.id, quantity: 1 },
+      ]);
+      const options = await MovementItemsService.getFilterOptions(filterMovement.id, companyA.id);
+      assert.deepEqual(options.products.map((option) => option.value).sort(), [productA.id, lotProduct.id].sort());
+      assert.deepEqual(options.lots.map((option) => option.value).sort(), [metadataLot.id, otherVariantLot.id].sort());
+      assert.equal(new Set(options.lots.map((option) => option.label)).size, 2);
+      assert.ok(options.lots.every((option) => option.label.includes(metadataLot.lotNumber)));
+      const sortedItems = await MovementItemsService.getByMovement(filterMovement.id, {
+        ...movementItemsQuery, perPage: 1, sort: [{ id: "productId", desc: false }],
+      }, companyA.id);
+      assert.equal(sortedItems.pageCount, 3);
+      assert.equal(sortedItems.data[0]?.productName, lotProduct.name);
+      const filteredItems = await MovementItemsService.getByMovement(filterMovement.id, {
+        ...movementItemsQuery, lotId: [otherVariantLot.id],
+      }, companyA.id);
+      assert.deepEqual(filteredItems.data.map((item) => item.lotId), [otherVariantLot.id]);
+      assert.deepEqual(await MovementItemsService.getFilterOptions(filterMovement.id, companyB.id), {
+        products: [], lots: [],
+      });
+      assert.deepEqual(await MovementItemsService.getByMovement(filterMovement.id, movementItemsQuery, companyB.id), {
+        data: [], pageCount: 0,
+      });
       const movementsQuery = await movementsSearchParamsCache.parse({ perPage: "100" });
       const movementList = await MovementsService.getAll(movementsQuery, companyA.id);
       const visibleMovement = movementList.data.find((movement) => movement.id === movementA.id);

@@ -7,26 +7,18 @@ import { DataTableColumnHeader } from "@/components/data-table/data-table-column
 import { Checkbox } from "@/components/ui/checkbox";
 import { formatDate } from "@/lib/format";
 import { formatSolesFromCents } from "@/lib/money";
-import { LotsService } from "@/models/lots/mvc/service";
-import { MovementItemsService } from "@/models/movement-items/mvc/service";
-import { ProductsService } from "@/models/products/mvc/service";
+import type { MovementItemsService } from "@/models/movement-items/mvc/service";
 
 type MovementItems = Awaited<
   ReturnType<typeof MovementItemsService.getByMovement>
 >;
-type Products = Awaited<ReturnType<typeof ProductsService.get>>;
-type Lots = Awaited<ReturnType<typeof LotsService.get>>;
 type MovementItem = MovementItems["data"][number];
-
-type Props = {
-  products: Products;
-  lots: Lots;
-};
+type FilterOptions = Awaited<ReturnType<typeof MovementItemsService.getFilterOptions>>;
 
 export function getMovementItemsTableColumns({
   products,
   lots,
-}: Props): ColumnDef<MovementItem>[] {
+}: FilterOptions): ColumnDef<MovementItem>[] {
   return [
     {
       id: "select",
@@ -66,7 +58,7 @@ export function getMovementItemsTableColumns({
         label: "Producto",
         variant: "multiSelect",
         icon: Package,
-        options: products.map((p) => ({ label: p.name, value: p.id })),
+        options: products,
       },
       enableColumnFilter: true,
     },
@@ -104,7 +96,7 @@ export function getMovementItemsTableColumns({
         label: "Lote",
         variant: "multiSelect",
         icon: Hash,
-        options: lots.map((l) => ({ label: l.lotNumber, value: l.id })),
+        options: lots,
       },
       enableColumnFilter: true,
     },
@@ -131,7 +123,7 @@ export function getMovementItemsTableColumns({
       ),
       cell: ({ row }) => {
         const value = row.original.unitCostCents;
-        return value ? (
+        return value !== null ? (
           <span>{formatSolesFromCents(value)}</span>
         ) : (
           <span className="text-muted-foreground">—</span>

@@ -513,10 +513,11 @@ function FilterValueSelector<TData>({
             <CommandItem
               key={option.value}
               value={option.value}
+              keywords={[option.label]}
               onSelect={() => onSelect(option.value)}
             >
               {option.icon && <option.icon />}
-              <span className="truncate">{option.label}</span>
+              <span className="min-w-0 wrap-anywhere">{option.label}</span>
               {option.count && (
                 <span className="ml-auto font-mono text-xs">
                   {option.count}
@@ -732,6 +733,7 @@ function onFilterInputRender<TData>({
                     <CommandItem
                       key={option.value}
                       value={option.value}
+                      keywords={[option.label]}
                       onSelect={() => {
                         const value =
                           filter.variant === "multiSelect"
@@ -743,7 +745,7 @@ function onFilterInputRender<TData>({
                       }}
                     >
                       {option.icon && <option.icon />}
-                      <span className="truncate">{option.label}</span>
+                      <span className="min-w-0 wrap-anywhere">{option.label}</span>
                       {filter.variant === "multiSelect" && (
                         <Check
                           className={cn(

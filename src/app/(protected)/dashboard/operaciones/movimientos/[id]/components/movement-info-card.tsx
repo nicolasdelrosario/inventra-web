@@ -1,7 +1,7 @@
 import { formatDate } from "@/lib/format";
 import type { MovementsService } from "@/models/movements/mvc/service";
 
-type Movement = Awaited<ReturnType<typeof MovementsService.getById>>;
+type Movement = Awaited<ReturnType<typeof MovementsService.getSummaryById>>;
 
 type Props = {
   movement: Movement;

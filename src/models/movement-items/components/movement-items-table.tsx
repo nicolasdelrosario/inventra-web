@@ -12,31 +12,28 @@ import { DataTableToolbar } from "@/components/data-table/data-table-toolbar";
 import { TableExportActions } from "@/components/data-table/table-export-actions";
 import { TypographySmall } from "@/components/typography";
 import { useDataTable } from "@/hooks/use-data-table";
-import { LotsService } from "@/models/lots/mvc/service";
 import { getMovementItemsTableColumns } from "@/models/movement-items/components/movement-items-table-columns";
-import { MovementItemsService } from "@/models/movement-items/mvc/service";
-import { ProductsService } from "@/models/products/mvc/service";
+import type { MovementItemsService } from "@/models/movement-items/mvc/service";
 import { QueryKeys } from "@/types/data-table";
 
 type MovementItems = Awaited<
   ReturnType<typeof MovementItemsService.getByMovement>
 >;
-type Products = Awaited<ReturnType<typeof ProductsService.get>>;
-type Lots = Awaited<ReturnType<typeof LotsService.get>>;
+type FilterOptions = Awaited<ReturnType<typeof MovementItemsService.getFilterOptions>>;
 
 type Props = {
-  promises: Promise<[MovementItems, Products, Lots]>;
+  promises: Promise<[MovementItems, FilterOptions]>;
   queryKeys?: Partial<QueryKeys>;
   movementId: string;
 };
 
 export function MovementItemsTable({ promises, queryKeys, movementId }: Props) {
   const { enableAdvancedFilter, filterFlag } = useFeatureFlags();
-  const [{ data, pageCount }, products, lots] = use(promises);
+  const [{ data, pageCount }, options] = use(promises);
 
   const columns = useMemo(
-    () => getMovementItemsTableColumns({ products, lots }),
-    [products, lots]
+    () => getMovementItemsTableColumns(options),
+    [options]
   );
 
   const { table, shallow, debounceMs, throttleMs } = useDataTable({

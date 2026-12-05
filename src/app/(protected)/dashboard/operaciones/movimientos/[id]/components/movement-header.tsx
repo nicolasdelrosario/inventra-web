@@ -15,7 +15,7 @@ import { MOVEMENT_REASON_LABEL, MovementType } from "@/core/constants";
 import { Routes } from "@/core/routes";
 import type { MovementsService } from "@/models/movements/mvc/service";
 
-type Movement = Awaited<ReturnType<typeof MovementsService.getById>>;
+type Movement = Awaited<ReturnType<typeof MovementsService.getSummaryById>>;
 
 type Props = {
   movement: Movement;

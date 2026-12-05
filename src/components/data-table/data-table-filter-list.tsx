@@ -685,7 +685,7 @@ function onFilterInputRender<TData>({
                 {columnMeta?.options?.map((option) => (
                   <FacetedItem key={option.value} value={option.value}>
                     {option.icon && <option.icon />}
-                    <span>{option.label}</span>
+                    <span className="min-w-0 wrap-anywhere">{option.label}</span>
                     {option.count && (
                       <span className="ml-auto font-mono text-xs">
                         {option.count}
