@@ -203,6 +203,61 @@ test(
         });
       });
 
+      await context.test("order numbers are scoped, sequential and rolled back with the draft", async () => {
+        const input = createPurchaseOrderSchema.parse({
+          supplierId,
+          warehouseId,
+          items: [{ productId, variantId, orderedQuantity: 1, unitCostCents: 1234 }],
+        });
+        const legacyNumber = `PO-f${marker.slice(1)}`;
+        const [legacy] = await db.insert(schema.purchaseOrders).values({
+          companyId, supplierId, warehouseId, number: legacyNumber,
+        }).returning();
+        assert.ok(legacy);
+
+        const orders = await Promise.all(Array.from({ length: 3 }, () =>
+          PurchaseOrdersService.create(input, companyId, userId)
+        ));
+        assert.deepEqual(orders.map(({ number }) => number).sort(), [
+          "PO-000001", "PO-000002", "PO-000003",
+        ]);
+        await assert.rejects(db.transaction(async (tx) => {
+          const rolledBack = await PurchaseOrdersService.createInTransaction(tx, input, companyId, userId);
+          assert.equal(rolledBack.number, "PO-000004");
+          throw new Error("Revert the draft");
+        }), /Revert the draft/);
+        const nextOrder = await PurchaseOrdersService.create(input, companyId, userId);
+        assert.equal(nextOrder.number, "PO-000004");
+        const cancelled = await PurchaseOrdersService.cancel(nextOrder.id, companyId, nextOrder.updatedAt.toISOString());
+        assert.equal(cancelled.number, nextOrder.number);
+        assert.equal((await PurchaseOrdersService.create(input, companyId, userId)).number, "PO-000005");
+
+        const [foreignSupplier] = await db.insert(schema.suppliers).values({
+          companyId: otherCompany.id, name: `Supplier for number test ${marker}`,
+        }).returning();
+        const [foreignWarehouse] = await db.insert(schema.warehouses).values({
+          companyId: otherCompany.id, name: `Warehouse for number test ${marker}`,
+        }).returning();
+        const [foreignVariant] = await db.select().from(schema.productVariants)
+          .where(and(eq(schema.productVariants.sku, variant.sku), eq(schema.productVariants.companyId, otherCompany.id)));
+        assert.ok(foreignSupplier && foreignWarehouse && foreignVariant);
+        const foreignOrder = await PurchaseOrdersService.create({
+          supplierId: foreignSupplier.id,
+          warehouseId: foreignWarehouse.id,
+          items: [{ productId: foreignVariant.productId, variantId: foreignVariant.id, orderedQuantity: 1, unitCostCents: 0 }],
+        }, otherCompany.id, userId);
+        assert.equal(foreignOrder.number, "PO-000001");
+
+        const first = orders.find(({ number }) => number === "PO-000001");
+        assert.ok(first);
+        for (const q of ["PO-000001", "po 1", "PO-1", "PO-0000001", legacyNumber]) {
+          const filters = purchaseOrdersSearchParamsCache.parse({ q });
+          const result = await PurchaseOrdersService.listPage(companyId, filters);
+          assert.deepEqual(result.orders.map(({ id }) => id), [q === legacyNumber ? legacy.id : first.id]);
+        }
+        assert.equal((await PurchaseOrdersService.get(legacy.id, companyId)).number, legacyNumber);
+      });
+
       await context.test("a saved draft revision rejects competing edits, sending and cancellation", async () => {
         const input = createPurchaseOrderSchema.parse({
           supplierId,

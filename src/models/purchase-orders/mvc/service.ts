@@ -32,6 +32,7 @@ import {
   movements,
   products,
   productVariants,
+  purchaseOrderCounters,
   purchaseOrderItems,
   purchaseOrderReceiptItems,
   purchaseOrderReceipts,
@@ -47,6 +48,10 @@ const PURCHASE_ORDER_PAGE_SIZE = 20;
 // The revision must advance even when PostgreSQL timestamps round to the same JavaScript millisecond.
 const nextOrderRevision = sql`greatest(clock_timestamp(), ${purchaseOrders.updatedAt} + interval '1 millisecond')`;
 
+function formatOrderNumber(sequence: bigint) {
+  return `PO-${sequence.toString().padStart(6, "0")}`;
+}
+
 export abstract class PurchaseOrdersService {
   static async list(companyId: string) {
     return db
@@ -60,6 +65,8 @@ export abstract class PurchaseOrdersService {
     { q, status, page }: PurchaseOrdersSearchParams
   ) {
     const pattern = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
+    const sequence = /^po[- ]+([0-9]{1,19})$/i.exec(q)?.[1];
+    const normalizedNumber = sequence ? formatOrderNumber(BigInt(sequence)) : undefined;
     const rows = await db
       .select({
         id: purchaseOrders.id,
@@ -80,7 +87,11 @@ export abstract class PurchaseOrdersService {
         and(
           eq(purchaseOrders.companyId, companyId),
           status ? eq(purchaseOrders.status, status) : undefined,
-          q ? or(ilike(purchaseOrders.number, pattern), ilike(suppliers.name, pattern)) : undefined
+          q ? or(
+            normalizedNumber ? eq(purchaseOrders.number, normalizedNumber) : undefined,
+            ilike(purchaseOrders.number, pattern),
+            ilike(suppliers.name, pattern)
+          ) : undefined
         )
       )
       .orderBy(desc(purchaseOrders.createdAt), desc(purchaseOrders.id))
@@ -346,13 +357,23 @@ export abstract class PurchaseOrdersService {
     userId: string
   ) {
     await this.validateReferences(tx, data, companyId);
+    const [counter] = await tx
+      .insert(purchaseOrderCounters)
+      .values({ companyId, lastNumber: BigInt(1) })
+      .onConflictDoUpdate({
+        target: purchaseOrderCounters.companyId,
+        set: { lastNumber: sql`${purchaseOrderCounters.lastNumber} + 1` },
+      })
+      .returning({ lastNumber: purchaseOrderCounters.lastNumber });
+    if (!counter) throw new ServiceError("No se pudo asignar el número de la orden");
+
     const [order] = await tx
       .insert(purchaseOrders)
       .values({
         companyId,
         supplierId: data.supplierId,
         warehouseId: data.warehouseId,
-        number: `PO-${crypto.randomUUID()}`,
+        number: formatOrderNumber(counter.lastNumber),
         expectedDate: data.expectedDate,
         notes: data.notes,
         createdById: userId,

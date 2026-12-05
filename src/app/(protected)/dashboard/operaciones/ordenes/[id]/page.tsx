@@ -80,7 +80,9 @@ export default async function PurchaseOrderDetailPage({
             <Button asChild size="sm" variant="link" className="mb-2 px-0">
               <Link href="/dashboard/operaciones/ordenes">← Órdenes</Link>
             </Button>
-            <h1 className="break-words text-3xl font-semibold tracking-tight sm:text-4xl">{order.number}</h1>
+            <h1 className="break-words text-3xl font-semibold tracking-tight tabular-nums sm:text-4xl">
+              {order.number}
+            </h1>
             <p className="mt-2 text-muted-foreground">
               {PURCHASE_ORDER_STATUSES_LABEL[order.status]}
             </p>

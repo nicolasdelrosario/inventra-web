@@ -85,6 +85,7 @@ export default async function PurchaseOrdersPage({ searchParams }: Props) {
               name="q"
               maxLength={PURCHASE_ORDER_SEARCH_MAX_LENGTH}
               defaultValue={q}
+              placeholder="PO-000123"
             />
           </Field>
           <Field>
@@ -129,7 +130,7 @@ export default async function PurchaseOrdersPage({ searchParams }: Props) {
                   className="group grid min-w-0 gap-2 px-2 py-3 text-sm transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
                 >
                   <div className="min-w-0 wrap-anywhere">
-                    <span className="font-medium group-hover:underline">
+                    <span className="font-medium tabular-nums group-hover:underline">
                       {order.number}
                     </span>
                     <p className="text-muted-foreground">

@@ -1103,6 +1103,17 @@ export const purchaseOrders = pgTable(
 export type PurchaseOrder = typeof purchaseOrders.$inferSelect;
 export type NewPurchaseOrder = typeof purchaseOrders.$inferInsert;
 
+export const purchaseOrderCounters = pgTable(
+  "purchase_order_counters",
+  {
+    companyId: uuid("company_id")
+      .primaryKey()
+      .references(() => companies.id, { onDelete: "cascade" }),
+    lastNumber: bigint("last_number", { mode: "bigint" }).notNull(),
+  },
+  (t) => [check("purchase_order_counters_positive_check", sql`${t.lastNumber} > 0`)]
+);
+
 export const purchaseOrderItems = pgTable(
   "purchase_order_items",
   {
