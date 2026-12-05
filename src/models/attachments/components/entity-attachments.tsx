@@ -18,14 +18,10 @@ import {
   WORKSPACE_HEADER,
   workspaceFetch,
 } from "@/lib/workspace-session";
+import { attachmentIdHeader, attachmentListSchema, type AttachmentMetadata } from "@/models/attachments/schemas";
 import { useRBACContext } from "@/models/auth/components/rbac-context";
 
 export type AttachmentEntityType = "product" | "supplier" | "movement" | "purchaseOrder";
-type AttachmentMetadata = {
-  id: string;
-  fileName: string;
-  sizeBytes: number;
-};
 
 type EntityAttachmentsProps = {
   entityType: AttachmentEntityType;
@@ -60,7 +56,7 @@ function AttachmentList({ entityType, entityId, companyId, userId }: EntityAttac
       const query = new URLSearchParams({ entityType, entityId });
       const response = await workspaceFetch(`/api/v1/attachments?${query}`, { signal });
       if (!response.ok) throw new Error("No se pudieron cargar los adjuntos.");
-      return response.json();
+      return attachmentListSchema.parse(await response.json());
     },
     staleTime: 0,
     gcTime: 0,
@@ -74,7 +70,9 @@ function AttachmentList({ entityType, entityId, companyId, userId }: EntityAttac
         if (response.headers.get(WORKSPACE_HEADER) === WORKSPACE_CHANGED) {
           throw new Error(WORKSPACE_CHANGED_MESSAGE);
         }
-        if (!response.ok) throw new Error("No se pudo descargar el adjunto.");
+        if (response.status !== 200 || response.headers.get(attachmentIdHeader) !== id) {
+          throw new Error("No se pudo descargar el adjunto.");
+        }
         const blob = await response.blob();
         const sessionMatches = await confirmWorkspaceSession(workspace, signal);
         if (signal.aborted) return;

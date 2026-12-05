@@ -372,6 +372,8 @@ Mientras se aplican filtros, paginación u orden, «Exportar» muestra «Actuali
 
 La ficha coloca el nombre y el tamaño a la izquierda y la acción de descarga a la derecha. El foco se conserva durante la descarga y el aviso de error aparece en la fila del archivo. Al recuperar el listado con el teclado, el foco pasa a «Adjuntos» y desde ahí se puede continuar hacia los archivos.
 
+Si la ficha recibe metadatos incompletos, ofrece reintentar el listado. Antes de guardar un archivo, comprueba que la respuesta corresponde al adjunto solicitado.
+
 Salir de la ficha o cambiar de registro cancela la descarga pendiente.
 
 ### Invitaciones

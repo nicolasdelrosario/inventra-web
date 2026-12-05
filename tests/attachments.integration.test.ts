@@ -94,12 +94,14 @@ test("historical attachments remain readable and write routes are absent", {
 
     const download = await request(`/attachments/${attachment.id}/download`);
     assert.equal(download.status, 200);
+    assert.equal(download.headers.get("x-inventra-attachment-id"), attachment.id);
     assert.deepEqual(Buffer.from(await download.arrayBuffer()), content);
     storageUnavailable = true;
     const failedDownload = await request(`/attachments/${attachment.id}/download`);
     assert.equal(failedDownload.status, 503);
     assert.match((await failedDownload.json()).message, /almacenamiento.*no está disponible/);
     assert.equal(failedDownload.headers.get("content-disposition"), null);
+    assert.equal(failedDownload.headers.get("x-inventra-attachment-id"), null);
     storageUnavailable = false;
     const retriedDownload = await request(`/attachments/${attachment.id}/download`);
     assert.equal(retriedDownload.status, 200);

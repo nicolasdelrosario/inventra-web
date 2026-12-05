@@ -52,6 +52,16 @@ test("fails closed without the current bucket configuration", async () => {
   await assert.rejects(storage.get("any-bucket", "key"), { message: "Storage operation failed" });
 });
 
+test("rejects a finished body that differs from its declared length", async () => {
+  const fake = {
+    async send() {
+      return { ContentLength: 3, Body: (async function* () { yield Uint8Array.of(1, 2); })() };
+    },
+  } as unknown as S3Client;
+  const storage = createS3Storage(fake, { currentBucket: "private-bucket" });
+  await assert.rejects(storage.get("private-bucket", "key"), { message: "Storage operation failed" });
+});
+
 test("accepts HTTPS or loopback endpoints only", () => {
   assert.equal(isValidS3Endpoint("https://s3.example.test"), true);
   assert.equal(isValidS3Endpoint("http://localhost:9000"), true);

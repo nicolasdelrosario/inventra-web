@@ -88,6 +88,9 @@ export function createS3Storage(client?: S3ClientType, storageConfig = configure
           if (size > maxObjectBytes) throw new Error(genericStorageError);
           chunks.push(chunk);
         }
+        if (result.ContentLength !== undefined && size !== result.ContentLength) {
+          throw new Error(genericStorageError);
+        }
         const body = new Uint8Array(size);
         let offset = 0;
         for (const chunk of chunks) {

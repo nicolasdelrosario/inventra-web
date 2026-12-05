@@ -7,6 +7,7 @@ import {
   AttachmentsService,
   AttachmentStorageError,
 } from "@/models/attachments/mvc/service";
+import { attachmentIdHeader } from "@/models/attachments/schemas";
 import { authPlugin } from "@/server/plugins/auth";
 
 const types = ["product", "supplier", "movement", "purchaseOrder"] as const;
@@ -98,10 +99,9 @@ export const attachmentsController = new Elysia({ prefix: "/attachments" })
         /[^\x20-\x7e]|[\\"\r\n\u0000-\u001f\u007f]/g,
         "_"
       );
-      const body = new ArrayBuffer(bytes.byteLength);
-      new Uint8Array(body).set(bytes);
-      return new Response(body, {
+      return new Response(bytes, {
         headers: {
+          [attachmentIdHeader]: row.id,
           "content-type": row.mimeType,
           "content-length": String(bytes.byteLength),
           "content-disposition": `attachment; filename="${safeName}"`,

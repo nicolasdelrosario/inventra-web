@@ -34,7 +34,7 @@ async (page) => {
   let listRequests = 0;
   const listHandler = async route => {
     listRequests++;
-    if (listRequests === 1) return route.fulfill({ status: 503 });
+    if (listRequests === 1) return route.fulfill({ json: { items: [] } });
     await listGate.wait;
     return route.continue();
   };
@@ -59,13 +59,23 @@ async (page) => {
 
   const endpoint = api + "attachments/" + file.id + "/download";
   const downloadGate = gate();
+  const confirmationGate = gate();
   let downloadRequests = 0;
   const downloadHandler = async route => {
     downloadRequests++;
     await downloadGate.wait;
     if (downloadRequests === 1) return route.fulfill({ status: 503 });
+    if (downloadRequests === 2) {
+      await confirmationGate.wait;
+      return route.fulfill({
+        headers: { "content-disposition": 'attachment; filename="respuesta.pdf"', "x-inventra-attachment-id": secondFile.id },
+        body: "Respuesta correspondiente a otro archivo",
+      });
+    }
     return route.continue();
   };
+  let unexpectedDownload = false;
+  const markUnexpectedDownload = () => { unexpectedDownload = true; };
   await page.route(endpoint, downloadHandler);
   try {
     await page.keyboard.press("Tab");
@@ -83,15 +93,25 @@ async (page) => {
       !await second.getAttribute("aria-describedby"), "El error no quedó asociado solo al archivo que falló.");
     assert(await first.evaluate(button => button === document.activeElement), "El botón perdió el foco al fallar.");
 
+    page.on("download", markUnexpectedDownload);
+    await first.press("Enter");
+    await error.waitFor({ state: "hidden" });
+    confirmationGate.release();
+    await error.waitFor();
+    assert(downloadRequests === 2 && !unexpectedDownload, "La ficha entregó una respuesta que identifica otro archivo.");
+    page.off("download", markUnexpectedDownload);
+
     const completed = page.waitForEvent("download");
     await first.press("Enter");
     const saved = await completed;
     let bytes = 0;
     for await (const chunk of await saved.createReadStream()) bytes += chunk.length;
-    assert(downloadRequests === 2 && saved.suggestedFilename() === file.fileName && bytes === file.sizeBytes,
+    assert(downloadRequests === 3 && saved.suggestedFilename() === file.fileName && bytes === file.sizeBytes,
       "El reintento no guardó el archivo esperado.");
   } finally {
     downloadGate.release();
+    confirmationGate.release();
+    page.off("download", markUnexpectedDownload);
     await page.unroute(endpoint, downloadHandler);
   }
 
