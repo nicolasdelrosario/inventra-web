@@ -119,6 +119,8 @@ La navegación de escritorio aparece desde `md`; en móvil se reemplaza por un b
 
 Las cinco rutas comparten marca, espaciado y marco neutral. Recuperación y restablecimiento conservan sus respuestas genéricas y protección de token; crear y seleccionar empresa mantienen sus validaciones y estados. El acento de texto usa violeta claro en modo oscuro.
 
+Los formularios de contraseña conservan el foco mientras esperan. El restablecimiento distingue los datos por corregir de las interrupciones temporales y vacía la contraseña cuando el servidor confirma el cambio.
+
 Al guardar la primera empresa, la confirmación muestra su nombre. Si falla la activación, «Reintentar activación» conserva el foco durante el intento e «Ir a mis empresas» abre el selector.
 
 Si se interrumpe la creación, el formulario conserva los datos y permite reintentar. Si la empresa ya está disponible, el reintento abre el selector.

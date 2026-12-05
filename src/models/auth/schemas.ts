@@ -61,10 +61,13 @@ export const resetPasswordSchema = z.object({
   token: z.string().min(1, { error: "Token requerido" }),
   password: z
     .string()
-    .min(6, { error: "La contraseña debe tener al menos 6 caracteres" })
     .trim()
+    .min(6, { error: "La contraseña debe tener al menos 6 caracteres" })
     .meta({ description: "Nueva contraseña" }),
 });
+
+export const passwordUpdatedCode = "PASSWORD_UPDATED";
+export const passwordResetConfirmationSchema = z.object({ code: z.literal(passwordUpdatedCode) });
 
 export type LoginSchema = z.infer<typeof loginSchema>;
 export type RegisterSchema = z.infer<typeof registerSchema>;

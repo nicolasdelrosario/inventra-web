@@ -309,6 +309,7 @@ test(
         "127.0.0.21"
       );
       assert.equal(successfulReset.status, 200);
+      assert.equal((await successfulReset.json()).code, "PASSWORD_UPDATED");
       const revokedDashboard = await fetch(`${baseUrl}/dashboard`, {
         headers: { cookie: sessionCookie },
         redirect: "manual",

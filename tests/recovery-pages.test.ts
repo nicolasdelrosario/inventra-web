@@ -218,4 +218,10 @@ test("server reset endpoint rejects cross-origin requests and preserves the cook
   assert.equal(invalidPassword.status, 422);
   assert.equal(invalidPassword.headers.get("set-cookie"), null);
   assert.doesNotMatch(await invalidPassword.text(), /opaque-test-token/);
+
+  const { resetPasswordSchema } = await import("../src/models/auth/schemas");
+  for (const password of ["      ", "  abc  "]) {
+    assert.equal(resetPasswordSchema.safeParse({ token: "fixture", password }).success, false);
+  }
+  assert.equal(resetPasswordSchema.parse({ token: "fixture", password: "  valid-password  " }).password, "valid-password");
 });

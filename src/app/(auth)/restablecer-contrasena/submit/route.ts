@@ -5,7 +5,7 @@ import { env } from "@/env.mjs";
 import { verifyToken } from "@/lib/jwt";
 import { AuthService, RecoveryRateLimitError } from "@/models/auth/mvc/service";
 import { recoveryBaseUrl } from "@/models/auth/recovery-url";
-import { resetPasswordSchema } from "@/models/auth/schemas";
+import { passwordUpdatedCode, resetPasswordSchema } from "@/models/auth/schemas";
 import { trustedClientIp } from "@/models/auth/trusted-client-ip";
 import { resolveSession } from "@/server/auth/session";
 
@@ -92,7 +92,7 @@ export async function POST(request: NextRequest) {
   try {
     await AuthService.resetPassword(parsed.data, trustedClientIp(request));
     const response = NextResponse.json(
-      { message: "Contraseña actualizada." },
+      { code: passwordUpdatedCode, message: "Contraseña actualizada." },
       { headers: privateHeaders }
     );
     clearTokenCookie(response, secure);
