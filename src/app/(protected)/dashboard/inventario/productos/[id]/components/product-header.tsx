@@ -22,7 +22,7 @@ type Props = {
 export function ProductHeader({ product }: Props) {
   const { can } = useRBACContext();
   const canUpdate = can(Permission.UPDATE_PRODUCT);
-  const [sheetOpen, setSheetOpen] = React.useState(false);
+  const [editingProduct, setEditingProduct] = React.useState<Product | null>(null);
 
   return (
     <>
@@ -78,7 +78,7 @@ export function ProductHeader({ product }: Props) {
         </div>
 
         {canUpdate && (
-          <Button variant="outline" size="sm" onClick={() => setSheetOpen(true)}>
+          <Button variant="outline" size="sm" onClick={() => setEditingProduct(product)}>
             Editar
           </Button>
         )}
@@ -86,9 +86,9 @@ export function ProductHeader({ product }: Props) {
 
       {canUpdate && (
         <UpdateProductSheet
-          open={sheetOpen}
-          onOpenChange={setSheetOpen}
-          product={product}
+          open={Boolean(editingProduct)}
+          onOpenChange={(open) => { if (!open) setEditingProduct(null); }}
+          product={editingProduct}
         />
       )}
     </>

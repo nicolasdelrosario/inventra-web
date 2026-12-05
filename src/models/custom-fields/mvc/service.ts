@@ -67,8 +67,8 @@ export abstract class CustomFieldsService {
     });
   }
 
-  static async getProductValues(productId: string, companyId: string) {
-    const rows = await db.select({ id: productCustomFieldValues.definitionId, type: productCustomFieldValues.fieldType, name: productCustomFieldDefinitions.name, text: productCustomFieldValues.textValue, number: productCustomFieldValues.numberValue, date: productCustomFieldValues.dateValue, boolean: productCustomFieldValues.booleanValue })
+  static async getProductValues(productId: string, companyId: string, queryDb: Pick<ValueTx, "select"> = db) {
+    const rows = await queryDb.select({ id: productCustomFieldValues.definitionId, type: productCustomFieldValues.fieldType, name: productCustomFieldDefinitions.name, text: productCustomFieldValues.textValue, number: productCustomFieldValues.numberValue, date: productCustomFieldValues.dateValue, boolean: productCustomFieldValues.booleanValue })
       .from(productCustomFieldValues).innerJoin(productCustomFieldDefinitions, and(eq(productCustomFieldValues.definitionId, productCustomFieldDefinitions.id), eq(productCustomFieldValues.companyId, productCustomFieldDefinitions.companyId))).where(and(eq(productCustomFieldValues.productId, productId), eq(productCustomFieldValues.companyId, companyId)));
     return rows.map((row) => ({ id: row.id, type: row.type, name: row.name, value: row.text ?? row.number ?? row.date ?? row.boolean }));
   }

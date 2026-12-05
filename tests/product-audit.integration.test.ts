@@ -237,12 +237,76 @@ test("product creation and audit event roll back together in PostgreSQL", {
       assert.deepEqual(await readStandard(), customized);
     });
 
+    await context.test("two saves of one revision apply a single catalog and audit change", async () => {
+      const original = { ...input, sku: `${marker}-revision`, maxStock: 100 };
+      const edited = await ProductsService.create(original, company.id, user.id);
+      const [definition] = await db.insert(schema.productCustomFieldDefinitions).values({
+        companyId: company.id, name: "Revision note", fieldType: "text",
+      }).returning();
+      assert.ok(definition);
+
+      const futureRevision = new Date(Date.now() + 60_000);
+      await client.query("update products set updated_at = $1 where id = $2", [futureRevision, edited.id]);
+      const expectedUpdatedAt = futureRevision.toISOString();
+      const competingEdits = [
+        { ...original, name: "Edit with a tag", minStock: 8, costPriceCents: 500, tagIds: [tag.id], customFieldValues: { [definition.id]: "first" }, expectedUpdatedAt },
+        { ...original, name: "Edit with a different cost", minStock: 14, costPriceCents: 900, tagIds: [], customFieldValues: { [definition.id]: "second" }, expectedUpdatedAt },
+      ];
+      const countBefore = await auditCount();
+      const results = await Promise.allSettled(competingEdits.map((data) => ProductsService.update(edited.id, data, company.id, user.id)));
+      const winnerIndex = results.findIndex(({ status }) => status === "fulfilled");
+      const winner = competingEdits[winnerIndex];
+      const rejected = results.find(({ status }) => status === "rejected");
+      assert.ok(winner && rejected?.status === "rejected");
+      assert.ok(rejected.reason instanceof ConflictError);
+      assert.equal(rejected.reason.code, "PRODUCT_REVISION_CONFLICT");
+
+      const saved = await ProductsService.getById(edited.id, company.id);
+      assert.deepEqual([saved.name, saved.minStock, saved.costPriceCents], [winner.name, winner.minStock, winner.costPriceCents]);
+      assert.deepEqual(saved.tags.map(({ id }) => id), winner.tagIds);
+      assert.equal(saved.customFieldValues.find(({ id }) => id === definition.id)?.value, winner.customFieldValues[definition.id]);
+      assert.ok(saved.updatedAt.getTime() > futureRevision.getTime());
+      const [savedVariant] = await ProductVariantsService.getOptionsByProduct(edited.id, company.id);
+      assert.equal(savedVariant?.costPriceCents, winner.costPriceCents);
+      assert.equal(await auditCount(), countBefore + 1);
+    });
+
+    await context.test("custom values can be edited independently while a stale value is rejected", async () => {
+      const original = { ...input, sku: `${marker}-field-revision` };
+      const edited = await ProductsService.create(original, company.id, user.id);
+      const [first, second] = await db.insert(schema.productCustomFieldDefinitions).values([
+        { companyId: company.id, name: "First field to compare", fieldType: "text" },
+        { companyId: company.id, name: "Second field to compare", fieldType: "number" },
+      ]).returning();
+      assert.ok(first && second);
+      const expectedUpdatedAt = edited.updatedAt.toISOString();
+      const change = { ...original, expectedUpdatedAt };
+      await ProductsService.update(edited.id, {
+        ...change, customFieldValues: { [first.id]: "saved" }, expectedCustomFieldValues: { [first.id]: null },
+      }, company.id, user.id);
+      const independent = await ProductsService.update(edited.id, {
+        ...change, customFieldValues: { [second.id]: 0 }, expectedCustomFieldValues: { [second.id]: null },
+      }, company.id, user.id);
+      assert.equal(independent.updatedAt.toISOString(), expectedUpdatedAt);
+
+      const countBefore = await auditCount();
+      await assert.rejects(ProductsService.update(edited.id, {
+        ...change, customFieldValues: { [first.id]: "stale" }, expectedCustomFieldValues: { [first.id.toUpperCase()]: null },
+      }, company.id, user.id), (error: unknown) => error instanceof ConflictError && error.code === "PRODUCT_REVISION_CONFLICT");
+      const saved = await ProductsService.getById(edited.id, company.id);
+      assert.deepEqual(Object.fromEntries(saved.customFieldValues.map(({ id, value }) => [id, value])), {
+        [first.id]: "saved", [second.id]: 0,
+      });
+      assert.equal(await auditCount(), countBefore);
+    });
+
   } finally {
     if (appDb) {
       await client.query("DROP TRIGGER IF EXISTS reject_product_audit ON audit_events");
       await client.query("DROP FUNCTION IF EXISTS reject_product_audit()");
       await client.query("DELETE FROM attachments WHERE company_id IN (SELECT id FROM companies WHERE name=$1)", [marker]);
       await client.query("DELETE FROM audit_events WHERE company_id IN (SELECT id FROM companies WHERE name LIKE $1)", [`${marker}%`]);
+      await client.query("DELETE FROM product_custom_field_values WHERE company_id IN (SELECT id FROM companies WHERE name=$1)", [marker]);
       await client.query("DELETE FROM companies WHERE name LIKE $1", [`${marker}%`]);
       await client.query("DELETE FROM users WHERE email=$1", [`${marker}@example.test`]);
       await appDb.$client.end();

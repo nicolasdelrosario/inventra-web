@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { toast } from "sonner";
@@ -15,11 +16,13 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
+import { Routes } from "@/core/routes";
 import { centsToSoles } from "@/lib/money";
 import { ProductForm } from "@/models/products/components/product-form";
 import { useProductForm } from "@/models/products/forms";
 import type { ProductsService } from "@/models/products/mvc/service";
 import { useUpdateProduct } from "@/models/products/queries";
+import { ProductRevisionConflictError } from "@/models/products/revision-conflict";
 
 type Products = Awaited<ReturnType<typeof ProductsService.getAll>>;
 type Product = Products["data"][number];
@@ -32,6 +35,9 @@ export function UpdateProductSheet({ product, ...props }: Props) {
   const [formReset, setFormReset] = React.useState(0);
   const { mutateAsync, isPending, error, reset: resetMutation } = useUpdateProduct();
   const router = useRouter();
+  const submitButton = React.useRef<HTMLButtonElement>(null);
+  const revisionConflict = error instanceof ProductRevisionConflictError;
+  const initialCustomFields = Object.fromEntries((product?.customFieldValues ?? []).map(({ id, value }) => [id, value]));
 
   const form = useProductForm({
     defaultValues: {
@@ -49,14 +55,18 @@ export function UpdateProductSheet({ product, ...props }: Props) {
       salePrice: product?.salePriceCents ? centsToSoles(product.salePriceCents).toFixed(2) : "",
       isActive: product?.isActive ?? true,
       tagIds: product?.tags.map((tag) => tag.id) ?? [],
-      customFieldValues: Object.fromEntries((product?.customFieldValues ?? []).map((field) => [field.id, field.value])),
+      customFieldValues: initialCustomFields,
     },
     onSubmit: async (data) => {
-      if (!product) return;
+      if (!product || isPending || revisionConflict) return;
       const updated = await mutateAsync({
         id: product.id,
         data: {
           ...data,
+          expectedUpdatedAt: product.updatedAt.toISOString(),
+          expectedCustomFieldValues: data.customFieldValues
+            ? Object.fromEntries(Object.keys(data.customFieldValues).map((id) => [id, initialCustomFields[id] ?? null]))
+            : undefined,
           tagIds: form.getFieldMeta("tagIds")?.isDirty ? data.tagIds : undefined,
           unitOfMeasureId: data.unitOfMeasureId === product.unitOfMeasureId ? undefined : data.unitOfMeasureId,
         },
@@ -75,6 +85,7 @@ export function UpdateProductSheet({ product, ...props }: Props) {
       if (!next) {
         form.reset();
         resetMutation();
+        if (revisionConflict) router.refresh();
       }
       props.onOpenChange?.(next);
     }}>
@@ -90,15 +101,37 @@ export function UpdateProductSheet({ product, ...props }: Props) {
           assignedTags={product?.tags}
           currentUnitName={product?.unitOfMeasureName}
           resetKey={`${product?.id ?? "none"}-${formReset}`}
-          submitError={error}
+          submitError={revisionConflict ? null : error}
         >
+          {revisionConflict && product && (
+            <div role="alert" className="grid min-w-0 gap-2 border-t pt-4 text-sm">
+              <p className="text-destructive">{error.message} Tus cambios siguen en el formulario.</p>
+              <Link
+                href={`${Routes.products.path}/${product.id}`}
+                target="_blank"
+                rel="noopener"
+                prefetch={false}
+                className="w-fit max-w-full wrap-anywhere text-action-text underline underline-offset-4"
+                ref={(link) => {
+                  if (link && link.ownerDocument.activeElement === submitButton.current) link.focus();
+                }}
+              >
+                Abrir versión guardada en otra pestaña
+              </Link>
+            </div>
+          )}
           <SheetFooter className="gap-2 pt-2 sm:space-x-0">
             <SheetClose asChild>
               <Button type="button" variant="outline" disabled={isPending}>
                 Cancelar
               </Button>
             </SheetClose>
-            <Button type="submit" disabled={isPending}>
+            <Button
+              ref={submitButton}
+              type="submit"
+              aria-disabled={isPending || revisionConflict || undefined}
+              className="aria-disabled:opacity-50"
+            >
               {isPending ? (
                 <span className="flex items-center gap-2">
                   <Spinner />

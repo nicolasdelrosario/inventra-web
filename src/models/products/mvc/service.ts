@@ -22,6 +22,7 @@ import { writeAuditEvent } from "@/models/audit/mvc/service";
 import { changedAuditFields } from "@/models/audit/redaction";
 import { CustomFieldsService } from "@/models/custom-fields/mvc/service";
 import { enforceDemoQuota } from "@/models/demo/quotas";
+import { ProductRevisionConflictError } from "@/models/products/revision-conflict";
 import {
   CreateProductSchema,
   GetProductsSchema,
@@ -531,9 +532,32 @@ export abstract class ProductsService {
     companyId: string,
     userId: string
   ) {
-    const { tagIds, customFieldValues, ...values } = data;
+    const { tagIds, customFieldValues, expectedUpdatedAt, expectedCustomFieldValues, ...values } = data;
 
     const updated = await db.transaction(async (tx) => {
+      const [before] = await tx
+        .select()
+        .from(products)
+        .where(and(eq(products.id, id), eq(products.companyId, companyId)))
+        .for("update");
+      if (!before) throw new ServiceError("Producto no encontrado");
+      if (expectedUpdatedAt !== undefined && expectedUpdatedAt !== before.updatedAt.toISOString()) {
+        throw new ProductRevisionConflictError();
+      }
+      if (customFieldValues && expectedCustomFieldValues) {
+        const entries = Object.entries(expectedCustomFieldValues);
+        const expected = new Map(entries.map(([id, value]) => [id.toLowerCase(), value]));
+        if (expected.size !== entries.length) throw new ServiceError("Envía un solo valor anterior por campo personalizado.");
+        const checked = Object.keys(customFieldValues).map((id) => id.toLowerCase()).filter((id) => expected.has(id));
+        if (checked.length) {
+          const fields = await CustomFieldsService.getProductValues(id, companyId, tx);
+          const current = new Map(fields.map(({ id, value }) => [id, value]));
+          if (checked.some((id) => (current.get(id) ?? null) !== expected.get(id))) {
+            throw new ProductRevisionConflictError();
+          }
+        }
+      }
+
       if (
         values.categoryId &&
         !(
@@ -550,12 +574,6 @@ export abstract class ProductsService {
         ).length
       )
         throw new ServiceError("Referencia no encontrada");
-      const [before] = await tx
-        .select()
-        .from(products)
-        .where(and(eq(products.id, id), eq(products.companyId, companyId)))
-        .for("update");
-      if (!before) throw new ServiceError("Producto no encontrado");
       if (values.unitOfMeasureId && values.unitOfMeasureId.toLowerCase() !== before.unitOfMeasureId)
         await requireActiveUnitForProduct(tx, companyId, values.unitOfMeasureId);
 
@@ -598,10 +616,27 @@ export abstract class ProductsService {
           );
       }
       const auditBefore = await this.auditSnapshot(tx, before);
+      const catalogChanged = (Object.keys(values) as (keyof typeof values)[]).some((field) => {
+        const value = values[field];
+        const normalized = typeof value === "string" && (field === "categoryId" || field === "unitOfMeasureId")
+          ? value.toLowerCase()
+          : value;
+        return normalized !== undefined && normalized !== before[field];
+      });
+      const nextTags = tagIds ?? [];
+      const previousTags = new Set(auditBefore.tagIds);
+      const tagsChanged = tagIds !== undefined && (
+        nextTags.length !== previousTags.size || nextTags.some((tagId) => !previousTags.has(tagId.toLowerCase()))
+      );
 
       const [product] = await tx
         .update(products)
-        .set(values)
+        .set({
+          ...values,
+          updatedAt: catalogChanged || tagsChanged
+            ? sql`greatest(clock_timestamp(), ${products.updatedAt} + interval '1 millisecond')`
+            : undefined,
+        })
         .where(and(eq(products.id, id), eq(products.companyId, companyId)))
         .returning()
         .catch((error: unknown) => rethrowCatalogWriteError(error, values.sku));

@@ -256,6 +256,8 @@ El selector permite buscar etiquetas activas y mantiene visibles las asignadas, 
 
 La edición conserva los campos personalizados que la persona dejó intactos. Si una definición se retiró durante la edición, la sección muestra el aviso junto al resto de los campos y permite quitar del borrador los valores afectados.
 
+Si otra persona guardó el producto durante la edición, la hoja conserva el borrador y ofrece abrir la ficha guardada en otra pestaña. El aviso queda junto a «Guardar» y el enlace recibe el foco cuando esa acción lo tenía.
+
 ### Lotes de una posición
 
 «Crear lote» reutiliza el producto, la variante y el almacén de la posición visible. La hoja identifica la variante con su SKU y solicita los datos del lote. La vista ofrece «Ver todos los lotes» para elegir otra posición.

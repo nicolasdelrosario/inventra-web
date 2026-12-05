@@ -9,6 +9,7 @@ import {
 } from "@/models/custom-fields/definition-conflict";
 import { useProductCustomFieldDefinitions } from "@/models/custom-fields/queries";
 import { refreshUnreadAlertCount } from "@/models/inventory-alerts/unread-count";
+import { ProductRevisionConflictError } from "@/models/products/revision-conflict";
 import {
   CreateProductSchema,
   ProductOptionsQuery,
@@ -79,6 +80,10 @@ export function useUpdateProduct() {
       const res = await api.v1.products({ id }).patch(data);
 
       if (res.error) {
+        const detail = typeof res.error === "object" && "value" in res.error ? res.error.value : undefined;
+        if (detail && typeof detail === "object" && "code" in detail && detail.code === ProductRevisionConflictError.code) {
+          throw new ProductRevisionConflictError();
+        }
         throw getCustomFieldDefinitionsChangedError(res.error) ?? new Error(
           getApiErrorMessage(res.error, "Error al actualizar producto")
         );

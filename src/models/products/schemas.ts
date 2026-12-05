@@ -150,7 +150,10 @@ const productFieldsSchema = z.object({
 });
 
 export const createProductSchema = productFieldsSchema.refine(hasValidStockRange, stockRangeError);
-export const updateProductSchema = createProductSchema;
+export const updateProductSchema = createProductSchema.safeExtend({
+  expectedUpdatedAt: z.iso.datetime({ precision: 3 }).optional(),
+  expectedCustomFieldValues: productCustomFieldValuesSchema,
+});
 
 export const productFormSchema = productFieldsSchema
   .omit({ costPriceCents: true, salePriceCents: true })
