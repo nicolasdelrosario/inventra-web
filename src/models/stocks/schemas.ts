@@ -121,6 +121,9 @@ export const retryableTransferStockSchema = transferStockSchema.safeExtend({
   idempotencyKey: z.uuid(),
 });
 
+export const stockTransferKeyHeader = "x-inventra-transfer-key";
+export const stockTransferMovementPrefix = "/api/v1/movements/";
+
 export const transferStockRequestSchema = transferStockSchema.safeExtend({
   idempotencyKey: retryableTransferStockSchema.shape.idempotencyKey.optional(),
 });

@@ -210,6 +210,10 @@ Las hojas de alta y edición etiquetan el nombre, la abreviación y el estado, y
 
 Al recuperar una recepción, el formulario muestra el saldo actualizado junto a la cantidad que se había ingresado. Si una partida ya está completa o se quedó sin lotes, la cantidad sigue visible y el aviso junto al campo indica cómo continuar. El envío se habilita al resolver las cantidades incompatibles.
 
+### Traslados de stock
+
+La hoja muestra el saldo consultado junto a la cantidad. Tras un rechazo confirmado conserva el borrador y señala el máximo actualizado. Si queda pendiente confirmar el resultado, presenta el mismo traslado para reintentar. Al cerrar, el foco vuelve a la acción de origen.
+
 ### Proveedores
 
 La cabecera de edición muestra el nombre del proveedor seleccionado. El estado «Inactivo» se indica junto al proveedor en la ficha del producto y en la hoja donde se editan el precio, el plazo y el SKU asociados.

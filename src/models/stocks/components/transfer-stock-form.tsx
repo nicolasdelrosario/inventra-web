@@ -50,14 +50,20 @@ export function TransferStockForm({ form, isPending, rejectedWarehouseId, onRese
   const {
     data: balance,
     isError,
+    isFetching,
     refetch,
   } = useStockBalance({
     productId,
     variantId,
     warehouseId: fromWarehouseId,
   });
-  const transferable = balance?.transferableQuantity ?? 0;
-  const exceedsBalance = Boolean(balance && quantity > transferable);
+  const currentBalance = isFetching || isError ? undefined : balance;
+  const transferable = currentBalance?.transferableQuantity ?? 0;
+  const quantityError = currentBalance && quantity > transferable
+    ? transferable === 0
+      ? "El almacén origen ya no tiene unidades disponibles para transferir."
+      : `Reduce la cantidad a ${transferable} ${transferable === 1 ? "unidad" : "unidades"} como máximo.`
+    : undefined;
   const inactiveDestination = warehouses?.some((warehouse) => warehouse.id === toWarehouseId && !warehouse.isActive);
   const destinationError = inactiveDestination || (rejectedWarehouseId && toWarehouseId === rejectedWarehouseId)
     ? inactiveWarehouseDestinationMessage
@@ -72,8 +78,8 @@ export function TransferStockForm({ form, isPending, rejectedWarehouseId, onRese
     !isError &&
     Number.isInteger(quantity) &&
     quantity > 0 &&
-    !exceedsBalance &&
-    !inactiveDestination &&
+    !quantityError &&
+    !destinationError &&
     transferable > 0 &&
     Boolean(toWarehouseId && toWarehouseId !== fromWarehouseId);
 
@@ -90,7 +96,7 @@ export function TransferStockForm({ form, isPending, rejectedWarehouseId, onRese
       onSubmit={(e) => {
         e.preventDefault();
         e.stopPropagation();
-        if (canSave) void form.handleSubmit();
+        if (canSave && !isPending) void form.handleSubmit();
       }}
       className="flex flex-col gap-4 overflow-y-auto px-4"
     >
@@ -240,18 +246,20 @@ export function TransferStockForm({ form, isPending, rejectedWarehouseId, onRese
             const hasError = field.state.meta.errors.length > 0;
 
             return (
-              <Field data-invalid={hasError || exceedsBalance}>
+              <Field data-invalid={hasError || Boolean(quantityError)}>
                 <FieldLabel htmlFor={`${fieldId}-quantity`}>
                   Cantidad a transferir
                 </FieldLabel>
                 <Input
                   id={`${fieldId}-quantity`}
-                  aria-describedby={`${fieldId}-balance`}
-                  aria-invalid={hasError || exceedsBalance}
+                  aria-describedby={hasError || quantityError
+                    ? `${fieldId}-balance ${fieldId}-quantity-error`
+                    : `${fieldId}-balance`}
+                  aria-invalid={hasError || Boolean(quantityError)}
                   type="number"
                   min={1}
-                  max={balance?.transferableQuantity}
-                  disabled={!hasOrigin || isError || transferable === 0}
+                  max={currentBalance?.transferableQuantity}
+                  disabled={!hasOrigin || isError || (!quantity && transferable === 0)}
                   value={field.state.value || ""}
                   onChange={(e) =>
                     field.handleChange(
@@ -265,8 +273,8 @@ export function TransferStockForm({ form, isPending, rejectedWarehouseId, onRese
                     ? "Selecciona el producto, la variante y el almacén origen."
                     : isError
                       ? "No se pudo consultar el saldo del almacén origen."
-                      : balance
-                        ? `Disponibles para transferir ${transferable} de ${balance.quantity} unidades${balance.hasLots ? " según los lotes vigentes" : ""}. Reservadas ${balance.reservedQuantity}.`
+                      : currentBalance
+                        ? `Disponibles para transferir ${transferable} de ${currentBalance.quantity} unidades${currentBalance.hasLots ? " según los lotes vigentes" : ""}. Reservadas ${currentBalance.reservedQuantity}.`
                         : "Consultando el saldo del almacén origen…"}
                 </FieldDescription>
                 {isError && (
@@ -280,7 +288,9 @@ export function TransferStockForm({ form, isPending, rejectedWarehouseId, onRese
                     Reintentar consulta
                   </Button>
                 )}
-                {hasError && <FieldError errors={field.state.meta.errors} />}
+                <FieldError id={`${fieldId}-quantity-error`} errors={field.state.meta.errors}>
+                  {quantityError}
+                </FieldError>
               </Field>
             );
           }}

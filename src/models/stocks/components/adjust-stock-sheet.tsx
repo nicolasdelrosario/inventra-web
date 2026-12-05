@@ -28,9 +28,10 @@ type Stock = Stocks["data"][number];
 
 type Props = React.ComponentPropsWithRef<typeof Sheet> & {
   stock: Stock | null;
+  triggerId: string;
 };
 
-export function AdjustStockSheet({ stock, ...props }: Props) {
+export function AdjustStockSheet({ stock, triggerId, ...props }: Props) {
   const { mutateAsync, isPending, error, reset } = useAdjustStock();
   const router = useRouter();
   const balanceConflict = error instanceof StockBalanceConflictError;
@@ -69,7 +70,15 @@ export function AdjustStockSheet({ stock, ...props }: Props) {
         props.onOpenChange?.(open);
       }}
     >
-      <SheetContent className="gap-6 data-[side=right]:w-full data-[side=right]:sm:max-w-md">
+      <SheetContent
+        className="gap-6 data-[side=right]:w-full data-[side=right]:sm:max-w-md"
+        onCloseAutoFocus={(event) => {
+          const trigger = document.getElementById(triggerId);
+          if (!trigger) return;
+          event.preventDefault();
+          trigger.focus();
+        }}
+      >
         <SheetHeader className="text-left">
           <SheetTitle>Ajustar stock</SheetTitle>
           <SheetDescription>

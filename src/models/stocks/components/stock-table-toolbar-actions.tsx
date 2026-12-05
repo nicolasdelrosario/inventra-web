@@ -34,11 +34,13 @@ export function StockTableToolbarActions({
       {canAdjust && (
         <>
           <AdjustStockSheet
+            triggerId="adjust-stock-trigger"
             open={showAdjustSheet}
             onOpenChange={setShowAdjustSheet}
             stock={null}
           />
           <Button
+            id="adjust-stock-trigger"
             variant="outline"
             size="sm"
             onClick={() => setShowAdjustSheet(true)}
@@ -51,12 +53,14 @@ export function StockTableToolbarActions({
       {canTransfer && (
         <>
           <TransferStockSheet
+            triggerId="transfer-stock-trigger"
             open={showTransferSheet}
             onOpenChange={setShowTransferSheet}
             storageKey={transferStorageKey}
             stock={null}
           />
           <Button
+            id="transfer-stock-trigger"
             variant="outline"
             size="sm"
             onClick={() => setShowTransferSheet(true)}

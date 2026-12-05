@@ -9,6 +9,8 @@ import {
   adjustStockSchema,
   stockBalanceResponseSchema,
   stockLocationSchema,
+  stockTransferKeyHeader,
+  stockTransferMovementPrefix,
   transferStockRequestSchema,
 } from "@/models/stocks/schemas";
 import { authPlugin } from "@/server/plugins/auth";
@@ -92,6 +94,9 @@ export const stocksController = new Elysia({
           message: ReasonPhrases.UNAUTHORIZED,
         });
 
+      if (ctx.body.idempotencyKey) {
+        ctx.set.headers[stockTransferKeyHeader] = ctx.body.idempotencyKey.toLowerCase();
+      }
       const movement = await StocksService.transfer(
         ctx.body,
         ctx.session.companyId,
@@ -99,7 +104,7 @@ export const stocksController = new Elysia({
       );
       return new Response(null, {
         status: StatusCodes.NO_CONTENT,
-        headers: { Location: `/api/v1/movements/${movement.id}` },
+        headers: { Location: stockTransferMovementPrefix + movement.id },
       });
     },
     {

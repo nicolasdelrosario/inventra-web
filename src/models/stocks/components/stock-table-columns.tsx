@@ -260,9 +260,10 @@ export function getStockTableColumns({
 
         const position = [productName, variantName, variantSku, warehouseName].filter(Boolean).join(", ");
         return (
-          <DropdownMenu>
+          <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
               <Button
+                id={`stock-actions-${id}`}
                 size="icon"
                 variant="ghost"
                 aria-label={position ? `Acciones de stock de ${position}` : "Acciones de stock"}

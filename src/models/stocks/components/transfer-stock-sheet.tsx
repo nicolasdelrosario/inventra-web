@@ -45,6 +45,7 @@ const pendingTransferEvent = "inventra:pending-transfer-changed";
 type Props = React.ComponentPropsWithRef<typeof Sheet> & {
   stock: Stock | null;
   storageKey: string;
+  triggerId: string;
 };
 
 function subscribeToPendingTransfer(onChange: () => void) {
@@ -52,7 +53,7 @@ function subscribeToPendingTransfer(onChange: () => void) {
   return () => window.removeEventListener(pendingTransferEvent, onChange);
 }
 
-export function TransferStockSheet({ stock, storageKey, ...props }: Props) {
+export function TransferStockSheet({ stock, storageKey, triggerId, ...props }: Props) {
   const { mutateAsync, isPending, error, reset, variables } =
     useTransferStock();
   const { can } = useRBACContext();
@@ -100,6 +101,7 @@ export function TransferStockSheet({ stock, storageKey, ...props }: Props) {
   const product = productOptions?.[0];
   const variant = variants?.find(({ id }) => id === pending?.variantId);
   const title = React.useRef<HTMLHeadingElement>(null);
+  const rejection = React.useRef<HTMLDivElement>(null);
   const rejectedWarehouseId =
     error instanceof InactiveWarehouseDestinationError
       ? variables?.toWarehouseId
@@ -109,6 +111,9 @@ export function TransferStockSheet({ stock, storageKey, ...props }: Props) {
   React.useLayoutEffect(() => {
     if (props.open && transfer) title.current?.focus();
   }, [props.open, transfer]);
+  React.useEffect(() => {
+    if (props.open && !transfer && error && !rejectedWarehouseId) rejection.current?.focus();
+  }, [props.open, transfer, error, rejectedWarehouseId]);
 
   function storePendingTransfer(values: RetryableTransferStock | null) {
     try {
@@ -168,11 +173,18 @@ export function TransferStockSheet({ stock, storageKey, ...props }: Props) {
     >
       <SheetContent
         className="gap-6 data-[side=right]:w-full data-[side=right]:sm:max-w-md"
+        showCloseButton={!transfer}
         onOpenAutoFocus={(event) => {
           if (pending && title.current) {
             event.preventDefault();
             title.current.focus();
           }
+        }}
+        onCloseAutoFocus={(event) => {
+          const trigger = document.getElementById(triggerId);
+          if (!trigger) return;
+          event.preventDefault();
+          trigger.focus();
         }}
       >
         <SheetHeader className="text-left">
@@ -276,7 +288,7 @@ export function TransferStockSheet({ stock, storageKey, ...props }: Props) {
           >
             {(canSubmit) => (
               <>
-                <FieldError className="wrap-anywhere">
+                <FieldError ref={rejection} tabIndex={-1} className="wrap-anywhere">
                   {rejectedWarehouseId ? undefined : error?.message}
                 </FieldError>
                 <SheetFooter className="gap-2 pt-2 sm:space-x-0">

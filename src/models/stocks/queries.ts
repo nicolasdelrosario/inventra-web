@@ -9,6 +9,8 @@ import {
   AdjustStockSchema,
   RetryableTransferStock,
   StockLocation,
+  stockTransferKeyHeader,
+  stockTransferMovementPrefix,
 } from "@/models/stocks/schemas";
 import { getInactiveWarehouseDestinationError } from "@/models/warehouses/destination-conflict";
 
@@ -79,11 +81,14 @@ export function useTransferStock() {
       if (!res?.response || res.response.status >= 500) {
         throw new TransferResultUnavailableError();
       }
+      const matchingKey =
+        res.response.headers.get(stockTransferKeyHeader) === data.idempotencyKey.toLowerCase();
 
       if (res.error) {
         const message = getApiErrorMessage(res.error, "Error al transferir stock");
         if (
-          ![400, 409, 422].includes(res.response.status) ||
+          !matchingKey ||
+          ![400, 409].includes(res.response.status) ||
           res.response.headers.get(WORKSPACE_HEADER) === WORKSPACE_CHANGED
         ) {
           throw new TransferResultUnavailableError(message);
@@ -93,7 +98,10 @@ export function useTransferStock() {
 
       const location = res.response.headers.get("location");
       const movement = idParamsSchema.safeParse({ id: location?.split("/").at(-1) }).data;
-      if (!movement) throw new TransferResultUnavailableError();
+      if (
+        !matchingKey || res.response.status !== 204 ||
+        !movement || location !== stockTransferMovementPrefix + movement.id
+      ) throw new TransferResultUnavailableError();
       return movement.id;
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["stocks"] }),
