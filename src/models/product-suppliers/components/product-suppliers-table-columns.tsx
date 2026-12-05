@@ -96,11 +96,11 @@ export function getProductSuppliersTableColumns({
       id: "leadTimeDays",
       accessorKey: "leadTimeDays",
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} label="Tiempo de entrega" />
+        <DataTableColumnHeader column={column} label="Tiempo de entrega (días)" />
       ),
       cell: ({ row }) => row.getValue("leadTimeDays") ?? "-",
       meta: {
-        label: "Tiempo de entrega",
+        label: "Tiempo de entrega (días)",
         variant: "text",
         icon: Truck,
       },
@@ -114,9 +114,9 @@ export function getProductSuppliersTableColumns({
         <DataTableColumnHeader column={column} label="Último precio" />
       ),
       cell: ({ row }) =>
-        row.original.lastPriceCents
-          ? formatSolesFromCents(row.original.lastPriceCents)
-          : "-",
+        row.original.lastPriceCents === null
+          ? "—"
+          : formatSolesFromCents(row.original.lastPriceCents),
       meta: {
         label: "Último precio",
         variant: "text",

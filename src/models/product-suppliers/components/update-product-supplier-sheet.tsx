@@ -15,12 +15,11 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
-import { centsToSoles, solesToCents } from "@/lib/money";
+import { centsToSoles } from "@/lib/money";
 import { ProductSupplierForm } from "@/models/product-suppliers/components/product-supplier-form";
-import { useUpdateProductSupplierForm } from "@/models/product-suppliers/forms";
+import { useProductSupplierForm } from "@/models/product-suppliers/forms";
 import type { ProductSuppliersService } from "@/models/product-suppliers/mvc/service";
 import { useUpdateProductSupplier } from "@/models/product-suppliers/queries";
-import { UpdateProductSupplierSchema } from "@/models/product-suppliers/schemas";
 
 type ProductSuppliers = Awaited<
   ReturnType<typeof ProductSuppliersService.getByProduct>
@@ -39,28 +38,19 @@ export function UpdateProductSupplierSheet({
 
   const router = useRouter();
 
-  const form = useUpdateProductSupplierForm({
+  const lastPriceCents = productSupplier?.lastPriceCents;
+  const form = useProductSupplierForm({
     defaultValues: {
       supplierId: productSupplier?.supplierId ?? "",
       supplierSku: productSupplier?.supplierSku ?? null,
-      leadTimeDays: productSupplier?.leadTimeDays ?? null,
-      lastPriceCents: productSupplier?.lastPriceCents
-        ? centsToSoles(productSupplier.lastPriceCents)
-        : 0,
+      leadTimeDays: String(productSupplier?.leadTimeDays ?? ""),
+      lastPrice: lastPriceCents == null ? "" : centsToSoles(lastPriceCents).toFixed(2),
     },
     onSubmit: async (data) => {
       if (!productSupplier) return;
 
-      const payload: UpdateProductSupplierSchema = {
-        ...data,
-        lastPriceCents:
-          data.lastPriceCents != null
-            ? solesToCents(data.lastPriceCents)
-            : null,
-      };
-
       await mutateAsync(
-        { productSupplierId: productSupplier.id, data: payload },
+        { productSupplierId: productSupplier.id, data },
         {
           onSuccess: () => {
             props.onOpenChange?.(false);
@@ -69,21 +59,21 @@ export function UpdateProductSupplierSheet({
           },
           onError: (err) => toast.error(err.message),
         }
-      );
+      ).catch(() => undefined);
     },
   });
 
   return (
     <Sheet {...props}>
-      <SheetContent className="flex flex-col gap-6 sm:max-w-md">
+      <SheetContent className="gap-2 data-[side=right]:w-full data-[side=right]:sm:max-w-md">
         <SheetHeader className="text-left">
           <SheetTitle>Editar proveedor</SheetTitle>
           <SheetDescription>
-            Actualiza los datos del proveedor para este producto
+            {productSupplier?.supplierName || "Datos del proveedor asociados al producto."}
           </SheetDescription>
         </SheetHeader>
         <ProductSupplierForm form={form} showSupplierSelect={false}>
-          <SheetFooter className="gap-2 pt-2 sm:space-x-0">
+          <SheetFooter className="shrink-0 flex-row justify-end border-t">
             <SheetClose asChild>
               <Button type="button" variant="outline" disabled={isPending}>
                 Cancelar

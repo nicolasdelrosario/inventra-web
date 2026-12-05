@@ -1,5 +1,7 @@
 "use client";
 
+import { useId } from "react";
+
 import {
   Field,
   FieldError,
@@ -15,6 +17,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { ProductSupplierForm } from "@/models/product-suppliers/forms";
+import { CatalogPriceField } from "@/models/products/components/catalog-price-field";
 import { useSuppliers } from "@/models/suppliers/queries";
 
 type Props = {
@@ -28,30 +31,41 @@ export function ProductSupplierForm({
   children,
   showSupplierSelect = true,
 }: Props) {
-  const { data: suppliers } = useSuppliers();
+  const formId = useId();
+  const { data: suppliers } = useSuppliers({ enabled: showSupplierSelect });
 
   return (
     <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        form.handleSubmit();
+      noValidate
+      onSubmit={async (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        const element = event.currentTarget;
+        await form.handleSubmit();
+        element.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
       }}
-      className="flex flex-col gap-4 overflow-y-auto px-4"
+      className="flex min-h-0 flex-1 flex-col"
     >
-      <FieldGroup>
+      <FieldGroup className="min-h-0 flex-1 overflow-y-auto px-4 pt-1 pb-4">
         {showSupplierSelect && (
           <form.Field name="supplierId">
             {(field) => {
               const hasError = field.state.meta.errors.length > 0;
+              const id = `${formId}-${field.name}`;
               return (
                 <Field data-invalid={hasError}>
-                  <FieldLabel>Proveedor</FieldLabel>
+                  <FieldLabel htmlFor={id}>Proveedor</FieldLabel>
                   <Select
+                    required
                     value={field.state.value ?? ""}
                     onValueChange={field.handleChange}
                   >
-                    <SelectTrigger onBlur={field.handleBlur}>
+                    <SelectTrigger
+                      id={id}
+                      aria-invalid={hasError || undefined}
+                      aria-describedby={hasError ? `${id}-error` : undefined}
+                      onBlur={field.handleBlur}
+                    >
                       <SelectValue placeholder="Selecciona un proveedor" />
                     </SelectTrigger>
                     <SelectContent>
@@ -62,7 +76,7 @@ export function ProductSupplierForm({
                       ))}
                     </SelectContent>
                   </Select>
-                  {hasError && <FieldError errors={field.state.meta.errors} />}
+                  {hasError && <FieldError id={`${id}-error`} errors={field.state.meta.errors} />}
                 </Field>
               );
             }}
@@ -70,67 +84,51 @@ export function ProductSupplierForm({
         )}
 
         <form.Field name="supplierSku">
-          {(field) => {
-            const hasError = field.state.meta.errors.length > 0;
-            return (
-              <Field data-invalid={hasError}>
-                <FieldLabel>SKU</FieldLabel>
-                <Input
-                  value={field.state.value ?? ""}
-                  onChange={(e) => field.handleChange(e.target.value)}
-                  onBlur={field.handleBlur}
-                  placeholder="SKU"
-                />
-                {hasError && <FieldError errors={field.state.meta.errors} />}
-              </Field>
-            );
-          }}
+          {(field) => (
+            <Field>
+              <FieldLabel htmlFor={`${formId}-${field.name}`}>SKU del proveedor</FieldLabel>
+              <Input
+                id={`${formId}-${field.name}`}
+                value={field.state.value ?? ""}
+                onChange={(event) => field.handleChange(event.target.value || null)}
+                onBlur={field.handleBlur}
+              />
+            </Field>
+          )}
         </form.Field>
 
         <form.Field name="leadTimeDays">
           {(field) => {
             const hasError = field.state.meta.errors.length > 0;
+            const id = `${formId}-${field.name}`;
             return (
               <Field data-invalid={hasError}>
-                <FieldLabel>Tiempo de entrega</FieldLabel>
+                <FieldLabel htmlFor={id}>Tiempo de entrega (días)</FieldLabel>
                 <Input
-                  type="number"
-                  value={field.state.value ?? ""}
-                  onChange={(e) =>
-                    field.handleChange(
-                      e.target.value === "" ? null : Number(e.target.value)
-                    )
-                  }
+                  id={id}
+                  inputMode="numeric"
+                  value={field.state.value}
+                  onChange={(event) => field.handleChange(event.target.value)}
                   onBlur={field.handleBlur}
-                  placeholder="0"
+                  aria-invalid={hasError || undefined}
+                  aria-describedby={hasError ? `${id}-error` : undefined}
                 />
-                {hasError && <FieldError errors={field.state.meta.errors} />}
+                {hasError && <FieldError id={`${id}-error`} errors={field.state.meta.errors} />}
               </Field>
             );
           }}
         </form.Field>
 
-        <form.Field name="lastPriceCents">
-          {(field) => {
-            const hasError = field.state.meta.errors.length > 0;
-            return (
-              <Field data-invalid={hasError}>
-                <FieldLabel>Último precio</FieldLabel>
-                <Input
-                  type="number"
-                  value={field.state.value ?? ""}
-                  onChange={(e) =>
-                    field.handleChange(
-                      e.target.value === "" ? null : Number(e.target.value)
-                    )
-                  }
-                  onBlur={field.handleBlur}
-                  placeholder="0"
-                />
-                {hasError && <FieldError errors={field.state.meta.errors} />}
-              </Field>
-            );
-          }}
+        <form.Field name="lastPrice">
+          {(field) => (
+            <CatalogPriceField
+              label="Último precio"
+              value={field.state.value}
+              onChange={field.handleChange}
+              onBlur={field.handleBlur}
+              errors={field.state.meta.errors}
+            />
+          )}
         </form.Field>
       </FieldGroup>
 

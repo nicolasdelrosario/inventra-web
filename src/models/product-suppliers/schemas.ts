@@ -6,6 +6,8 @@ import {
 import * as z from "zod";
 
 import { flagConfig } from "@/config/flag";
+import { CENTS_PER_SOL } from "@/core/constants";
+import { SOLES_AMOUNT_PATTERN, solesToCents } from "@/lib/money";
 import {
   getFiltersStateParser,
   getSortingStateParser,
@@ -37,9 +39,23 @@ export const {
   joinOperator: parseAsStringEnum(["and", "or"]).withDefault("and"),
 });
 
+const MAX_STORED_INTEGER = 2_147_483_647;
+const priceRangeError = "El precio debe estar entre S/ 0 y S/ 21,474,836.47.";
+const daysError = "Ingresa un plazo en días enteros desde 0 hasta 2,147,483,647.";
+const leadTimeDaysSchema = z.number({ error: daysError })
+  .int({ error: daysError })
+  .min(0, { error: daysError })
+  .max(MAX_STORED_INTEGER, { error: daysError })
+  .nullable();
+const lastPriceCentsSchema = z.number({ error: "Ingresa el precio en céntimos." })
+  .int({ error: "El precio debe expresarse en céntimos enteros." })
+  .min(0, { error: priceRangeError })
+  .max(MAX_STORED_INTEGER, { error: priceRangeError })
+  .nullable();
+
 export const createProductSupplierSchema = z.object({
   supplierId: z
-    .uuid({ error: "Proveedor inválido" })
+    .uuid({ error: "Selecciona un proveedor." })
     .meta({ description: "ID del proveedor" }),
 
   supplierSku: z
@@ -49,52 +65,37 @@ export const createProductSupplierSchema = z.object({
     .optional()
     .meta({ description: "Sku del proveedor" }),
 
-  leadTimeDays: z
-    .number()
-    .int()
-    .nonnegative()
-    .nullable()
-    .optional()
-    .meta({ description: "Tiempo de entrega en días" }),
-
-  lastPriceCents: z
-    .number()
-    .int()
-    .nonnegative()
-    .nullable()
-    .optional()
-    .meta({ description: "Último precio" }),
+  leadTimeDays: leadTimeDaysSchema.optional().meta({ description: "Tiempo de entrega en días" }),
+  lastPriceCents: lastPriceCentsSchema.optional().meta({ description: "Último precio en céntimos" }),
 });
 
-export const updateProductSupplierSchema = z.object({
-  supplierId: z.uuid().meta({ description: "ID del proveedor" }),
+export const updateProductSupplierSchema = createProductSupplierSchema;
 
-  supplierSku: z
-    .string()
-    .trim()
-    .nullable()
-    .optional()
-    .meta({ description: "Sku del proveedor" }),
-
-  leadTimeDays: z
-    .number()
-    .int()
-    .nonnegative()
-    .nullable()
-    .optional()
-    .meta({ description: "Tiempo de entrega en días" }),
-
-  lastPriceCents: z
-    .number()
-    .nonnegative()
-    .nullable()
-    .optional()
-    .meta({ description: "Último precio" }),
-});
+export const productSupplierFormSchema = createProductSupplierSchema
+  .omit({ leadTimeDays: true, lastPriceCents: true })
+  .extend({
+    leadTimeDays: z.string().trim()
+      .regex(/^\d*$/, { error: daysError })
+      .transform((value) => value === "" ? null : Number(value))
+      .pipe(leadTimeDaysSchema),
+    lastPrice: z.string().trim()
+      .refine((value) => value === "" || SOLES_AMOUNT_PATTERN.test(value), {
+        error: "Ingresa un precio en soles con hasta dos decimales.",
+        abort: true,
+      })
+      .refine((value) => Number(value.replace(",", ".")) <= MAX_STORED_INTEGER / CENTS_PER_SOL, {
+        error: priceRangeError,
+      })
+      .transform((value) => value === "" ? null : solesToCents(value))
+      .pipe(lastPriceCentsSchema),
+  })
+  .transform(({ lastPrice, ...values }) => ({ ...values, lastPriceCents: lastPrice }));
 
 export type GetProductSuppliersSchema = Awaited<
   ReturnType<typeof productSuppliersSearchParamsCache.parse>
 >;
+
+export type ProductSupplierFormValues = z.input<typeof productSupplierFormSchema>;
 
 export type CreateProductSupplierSchema = z.infer<
   typeof createProductSupplierSchema

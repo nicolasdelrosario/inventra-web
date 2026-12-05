@@ -2,57 +2,21 @@ import { useForm } from "@tanstack/react-form-nextjs";
 
 import {
   type CreateProductSupplierSchema,
-  createProductSupplierSchema,
-  type UpdateProductSupplierSchema,
-  updateProductSupplierSchema,
+  productSupplierFormSchema,
+  type ProductSupplierFormValues,
 } from "@/models/product-suppliers/schemas";
 
-type UseCreateProps = {
-  defaultValues: CreateProductSupplierSchema;
+type Props = {
+  defaultValues: ProductSupplierFormValues;
   onSubmit: (values: CreateProductSupplierSchema) => Promise<void>;
 };
 
-type UseUpdateProps = {
-  defaultValues: UpdateProductSupplierSchema;
-  onSubmit: (values: UpdateProductSupplierSchema) => Promise<void>;
-};
-
-export function useCreateProductSupplierForm(props: UseCreateProps) {
+export function useProductSupplierForm({ defaultValues, onSubmit }: Props) {
   return useForm({
-    defaultValues: props.defaultValues ?? {
-      supplierId: "",
-      supplierSku: null,
-      leadTimeDays: null,
-      lastPrice: null,
-    },
-
-    validators: { onSubmit: createProductSupplierSchema },
-
-    onSubmit: async ({ value }) => await props.onSubmit(value),
+    defaultValues,
+    validators: { onSubmit: productSupplierFormSchema },
+    onSubmit: async ({ value }) => onSubmit(productSupplierFormSchema.parse(value)),
   });
 }
 
-export function useUpdateProductSupplierForm(props: UseUpdateProps) {
-  return useForm({
-    defaultValues: props.defaultValues ?? {
-      supplierId: "",
-      supplierSku: null,
-      leadTimeDays: null,
-      lastPrice: null,
-    },
-
-    validators: { onSubmit: updateProductSupplierSchema },
-
-    onSubmit: async ({ value }) => await props.onSubmit(value),
-  });
-}
-
-export type CreateProductSupplierForm = ReturnType<
-  typeof useCreateProductSupplierForm
->;
-export type UpdateProductSupplierForm = ReturnType<
-  typeof useUpdateProductSupplierForm
->;
-export type ProductSupplierForm =
-  | CreateProductSupplierForm
-  | UpdateProductSupplierForm;
+export type ProductSupplierForm = ReturnType<typeof useProductSupplierForm>;

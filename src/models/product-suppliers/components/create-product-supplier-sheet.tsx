@@ -17,11 +17,9 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
-import { solesToCents } from "@/lib/money";
 import { ProductSupplierForm } from "@/models/product-suppliers/components/product-supplier-form";
-import { useCreateProductSupplierForm } from "@/models/product-suppliers/forms";
+import { useProductSupplierForm } from "@/models/product-suppliers/forms";
 import { useCreateProductSupplier } from "@/models/product-suppliers/queries";
-import { CreateProductSupplierSchema } from "@/models/product-suppliers/schemas";
 
 type Props = {
   productId: string;
@@ -33,27 +31,16 @@ export function CreateProductSupplierSheet({ productId }: Props) {
 
   const router = useRouter();
 
-  const form = useCreateProductSupplierForm({
+  const form = useProductSupplierForm({
     defaultValues: {
       supplierId: "",
       supplierSku: null,
-      leadTimeDays: null,
-      lastPriceCents: null,
+      leadTimeDays: "",
+      lastPrice: "",
     },
-    onSubmit: async (values) => {
-      const payload: CreateProductSupplierSchema = {
-        ...values,
-        lastPriceCents:
-          values.lastPriceCents != null
-            ? solesToCents(values.lastPriceCents)
-            : null,
-      };
-
+    onSubmit: async (data) => {
       await mutateAsync(
-        {
-          productId,
-          data: payload,
-        },
+        { productId, data },
         {
           onSuccess: () => {
             form.reset();
@@ -63,7 +50,7 @@ export function CreateProductSupplierSheet({ productId }: Props) {
           },
           onError: (err) => toast.error(err.message),
         }
-      );
+      ).catch(() => undefined);
     },
   });
 
@@ -75,15 +62,15 @@ export function CreateProductSupplierSheet({ productId }: Props) {
           Agregar proveedor
         </Button>
       </SheetTrigger>
-      <SheetContent className="flex flex-col gap-6 sm:max-w-md">
+      <SheetContent className="gap-2 data-[side=right]:w-full data-[side=right]:sm:max-w-md">
         <SheetHeader className="text-left">
           <SheetTitle>Agregar proveedor</SheetTitle>
           <SheetDescription>
-            Asocia un proveedor a este producto
+            El SKU, el plazo y el precio son opcionales.
           </SheetDescription>
         </SheetHeader>
         <ProductSupplierForm form={form} showSupplierSelect>
-          <SheetFooter className="gap-2 pt-2 sm:space-x-0">
+          <SheetFooter className="shrink-0 flex-row justify-end border-t">
             <SheetClose asChild>
               <Button type="button" variant="outline">
                 Cancelar
@@ -93,10 +80,10 @@ export function CreateProductSupplierSheet({ productId }: Props) {
               {isPending ? (
                 <span className="flex items-center gap-2">
                   <Spinner />
-                  Creando...
+                  Agregando…
                 </span>
               ) : (
-                <span>Crear</span>
+                <span>Agregar</span>
               )}
             </Button>
           </SheetFooter>
