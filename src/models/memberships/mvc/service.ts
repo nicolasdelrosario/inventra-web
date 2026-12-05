@@ -143,7 +143,10 @@ export abstract class MembershipsService {
   }
 
   static async getAll(companyId: string, input: GetMembersSchema) {
-    const filters = input.filters;
+    const advanced =
+      input.filterFlag === "advancedFilters" ||
+      input.filterFlag === "commandFilters";
+    const filters = advanced ? input.filters : [];
     if (
       filters.some(
         (filter) =>
@@ -161,9 +164,6 @@ export abstract class MembershipsService {
     ]);
     if (input.sort.some((sort) => !allowedSort.has(sort.id)))
       throw new ServiceError("Orden de miembros inválido");
-    const advanced =
-      input.filterFlag === "advancedFilters" ||
-      input.filterFlag === "commandFilters";
     const advancedConditions = filters
       .map((filter) => {
         if (membershipFilterColumns.has(filter.id)) {

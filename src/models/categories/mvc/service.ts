@@ -101,7 +101,7 @@ export abstract class CategoriesService {
 
     const advancedWhere = filterColumns({
       table: categories,
-      filters: input.filters,
+      filters: advancedTable ? input.filters : [],
       joinOperator: input.joinOperator,
       resolveFilter: (filter) =>
         filterEntityTags(

@@ -80,7 +80,7 @@ export abstract class LotsService {
 
     const advancedWhere = filterColumns({
       table: lots,
-      filters: input.filters,
+      filters: advancedTable ? input.filters : [],
       joinOperator: input.joinOperator,
       resolveFilter: (filter) => {
         if (filter.id === "manufactureDate" || filter.id === "expirationDate") {

@@ -125,7 +125,7 @@ export abstract class MovementsService {
 
     const advancedWhere = filterColumns({
       table: movements,
-      filters: input.filters,
+      filters: advancedTable ? input.filters : [],
       joinOperator: input.joinOperator,
       relatedColumns: {
         warehouseOriginName: warehouseOrigin.name,

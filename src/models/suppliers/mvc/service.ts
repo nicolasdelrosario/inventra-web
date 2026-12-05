@@ -50,7 +50,7 @@ export abstract class SuppliersService {
 
     const advancedWhere = filterColumns({
       table: suppliers,
-      filters: input.filters,
+      filters: advancedTable ? input.filters : [],
       joinOperator: input.joinOperator,
     });
 

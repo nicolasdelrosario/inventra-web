@@ -66,7 +66,7 @@ export abstract class UnitsOfMeasureService {
 
     const advancedWhere = filterColumns({
       table: unitsOfMeasure,
-      filters: input.filters,
+      filters: advancedTable ? input.filters : [],
       joinOperator: input.joinOperator,
     });
 

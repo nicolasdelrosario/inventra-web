@@ -92,7 +92,7 @@ export abstract class ProductOptionsService {
 
     const advancedWhere = filterColumns({
       table: productOptions,
-      filters: input.filters,
+      filters: advancedTable ? input.filters : [],
       joinOperator: input.joinOperator,
     });
 

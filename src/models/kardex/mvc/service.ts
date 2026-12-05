@@ -264,7 +264,7 @@ export abstract class KardexService {
 
     const advancedWhere = filterColumns({
       table: kardex,
-      filters: input.filters,
+      filters: advancedTable ? input.filters : [],
       joinOperator: input.joinOperator,
       relatedColumns: {
         movementReferenceNumber: movements.referenceNumber,

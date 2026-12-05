@@ -4,6 +4,7 @@ import test from "node:test";
 
 import type { PoolClient } from "pg";
 
+import type { GetProductsSchema } from "../src/models/products/schemas";
 import { prepareTestSchema } from "./helpers/postgres-schema";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
@@ -224,6 +225,25 @@ test(
         costPriceCents: "oops,",
       });
       await assert.rejects(ProductsService.getAll(invalid, a.id), /inválido/);
+      for (const rule of [
+        { id: "oldCatalogField", variant: "text", operator: "iLike", value: "Food" },
+        { id: "costPriceCents", variant: "range", operator: "isBetween", value: ["", "pendiente"] },
+      ]) {
+        const savedBasic: GetProductsSchema = await productsSearchParamsCache.parse({
+          sku: productA.sku,
+          filters: JSON.stringify([{ ...rule, filterId: "saved" }]),
+        });
+        const result = await ProductsService.getAll(savedBasic, a.id);
+        assert.deepEqual(result.data.map(({ id }) => id), [productA.id]);
+        assert.equal(result.pageCount, 1);
+        assert.deepEqual((await ProductsService.getAll(savedBasic, b.id)).data, []);
+        for (const filterFlag of ["advancedFilters", "commandFilters"] as const) {
+          await assert.rejects(
+            ProductsService.getAll({ ...savedBasic, filterFlag }, a.id),
+            /Campo de filtro no admitido|Valor numérico de filtro inválido/,
+          );
+        }
+      }
       for (const [operator, expected] of [["isEmpty", []], ["isNotEmpty", [productB.id]]] as const) {
         const cost = productsSearchParamsCache.parse({
           filterFlag: "advancedFilters",

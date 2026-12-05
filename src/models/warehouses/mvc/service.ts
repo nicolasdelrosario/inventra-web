@@ -71,7 +71,7 @@ export abstract class WarehousesService {
 
     const advancedWhere = filterColumns({
       table: warehouses,
-      filters: input.filters,
+      filters: advancedTable ? input.filters : [],
       joinOperator: input.joinOperator,
     });
 

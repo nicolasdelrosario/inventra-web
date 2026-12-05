@@ -51,7 +51,7 @@ export abstract class TagsService {
 
     const advancedWhere = filterColumns({
       table: tags,
-      filters: input.filters,
+      filters: advancedTable ? input.filters : [],
       joinOperator: input.joinOperator,
     });
 

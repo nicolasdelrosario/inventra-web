@@ -147,7 +147,7 @@ export abstract class ProductsService {
 
     const advancedWhere = filterColumns({
       table: products,
-      filters: input.filters,
+      filters: advancedTable ? input.filters : [],
       joinOperator: input.joinOperator,
       resolveFilter: (filter) =>
         filterEntityTags(filter, products.id, TagEntityType.PRODUCT, companyId),
