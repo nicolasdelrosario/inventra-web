@@ -60,6 +60,17 @@ export function getProductCustomFieldErrors(
   return errors;
 }
 
+type ProductCustomFieldValues = Record<string, string | number | boolean | null | undefined>;
+
+export function getChangedProductCustomFieldValues(
+  draft: ProductCustomFieldValues | undefined,
+  initial: ProductCustomFieldValues | undefined
+) {
+  return Object.fromEntries(Object.entries(draft ?? {}).filter(([id, value]) =>
+    value !== undefined && value !== (initial?.[id] ?? null)
+  ));
+}
+
 export function canChangeCustomFieldType(
   current: z.infer<typeof customFieldTypeSchema>,
   next: z.infer<typeof customFieldTypeSchema>

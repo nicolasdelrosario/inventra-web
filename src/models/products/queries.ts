@@ -4,6 +4,11 @@ import { createQuery } from "react-query-kit";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { api } from "@/lib/eden";
 import {
+  CustomFieldDefinitionsChangedError,
+  getCustomFieldDefinitionsChangedError,
+} from "@/models/custom-fields/definition-conflict";
+import { useProductCustomFieldDefinitions } from "@/models/custom-fields/queries";
+import {
   CreateProductSchema,
   ProductOptionsQuery,
   UpdateProductSchema,
@@ -41,12 +46,18 @@ export function useCreateProduct() {
       const res = await api.v1.products.post(data);
 
       if (res.error) {
-        throw new Error(getApiErrorMessage(res.error, "Error al crear producto"));
+        throw getCustomFieldDefinitionsChangedError(res.error) ??
+          new Error(getApiErrorMessage(res.error, "Error al crear producto"));
       }
 
       return res.data;
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["products"] }),
+    onError: (error) => {
+      if (error instanceof CustomFieldDefinitionsChangedError) {
+        return queryClient.invalidateQueries({ queryKey: useProductCustomFieldDefinitions.getKey() });
+      }
+    },
   });
 }
 
@@ -64,7 +75,7 @@ export function useUpdateProduct() {
       const res = await api.v1.products({ id }).patch(data);
 
       if (res.error) {
-        throw new Error(
+        throw getCustomFieldDefinitionsChangedError(res.error) ?? new Error(
           getApiErrorMessage(res.error, "Error al actualizar producto")
         );
       }
@@ -75,6 +86,11 @@ export function useUpdateProduct() {
       queryClient.invalidateQueries({ queryKey: ["products"] }),
       queryClient.invalidateQueries({ queryKey: ["product-variants"] }),
     ]),
+    onError: (error) => {
+      if (error instanceof CustomFieldDefinitionsChangedError) {
+        return queryClient.invalidateQueries({ queryKey: useProductCustomFieldDefinitions.getKey() });
+      }
+    },
   });
 }
 

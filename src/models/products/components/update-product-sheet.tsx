@@ -90,7 +90,7 @@ export function UpdateProductSheet({ product, ...props }: Props) {
           assignedTags={product?.tags}
           currentUnitName={product?.unitOfMeasureName}
           resetKey={`${product?.id ?? "none"}-${formReset}`}
-          submitError={error?.message}
+          submitError={error}
         >
           <SheetFooter className="gap-2 pt-2 sm:space-x-0">
             <SheetClose asChild>

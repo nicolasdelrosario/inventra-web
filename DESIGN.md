@@ -222,6 +222,10 @@ La cabecera de edición muestra el nombre del proveedor seleccionado. El estado 
 
 El selector permite buscar etiquetas activas y mantiene visibles las asignadas, con «Inactiva» cuando corresponde. Cada etiqueta asignada se puede quitar de forma explícita. En Configuración, la edición identifica la etiqueta y el diálogo de baja conserva la selección cuando hay una asignación vigente.
 
+### Campos personalizados
+
+La edición conserva los campos personalizados que la persona dejó intactos. Si una definición se retiró durante la edición, la sección muestra el aviso junto al resto de los campos y permite quitar del borrador los valores afectados.
+
 ### Filtros de alertas
 
 Alertas y Notificaciones comparten el selector de tipo y su botón «Filtrar». En Notificaciones, el conteo de «Sin leer» corresponde al tipo seleccionado y la campana cuenta los avisos de todos los tipos. La acción de lectura colectiva explicita su alcance cuando hay un filtro.

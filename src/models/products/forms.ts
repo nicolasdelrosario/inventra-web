@@ -1,5 +1,6 @@
 import { useForm } from "@tanstack/react-form-nextjs";
 
+import { getChangedProductCustomFieldValues } from "@/models/custom-fields/validation";
 import {
   type CreateProductSchema,
   productFormSchema,
@@ -15,7 +16,14 @@ export function useProductForm({ defaultValues, onSubmit }: Props) {
   return useForm({
     defaultValues,
     validators: { onSubmit: productFormSchema },
-    onSubmit: async ({ value }) => onSubmit(productFormSchema.parse(value)),
+    onSubmit: async ({ value }) => {
+      const data = productFormSchema.parse(value);
+      const changes = getChangedProductCustomFieldValues(data.customFieldValues, defaultValues.customFieldValues);
+      await onSubmit({
+        ...data,
+        customFieldValues: Object.keys(changes).length ? changes : undefined,
+      });
+    },
   });
 }
 

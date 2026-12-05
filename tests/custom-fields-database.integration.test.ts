@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import test from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
 
-import { ServiceError } from "../src/core/errors";
+import { CustomFieldDefinitionsChangedError } from "../src/models/custom-fields/definition-conflict";
 import { prepareTestSchema } from "./helpers/postgres-schema";
 
 const databaseUrl = process.env.TEST_CUSTOM_FIELDS_DATABASE_URL;
@@ -34,7 +34,7 @@ test("custom fields tenant, type, restrict and concurrent-delete constraints", {
     await first.query("insert into products (id,company_id,sku,name) values ($1,$2,'SKU-A','A'),($3,$4,'SKU-B','B'),($5,$2,'SKU-C','C')", [product, companyA, foreignProduct, companyB, secondProduct]);
     const defs = new Map<string, string>();
     for (const fieldType of ["text", "number", "date", "boolean"]) {
-      const id = randomUUID();
+      const id = "a" + randomUUID().slice(1);
       defs.set(fieldType, id);
       await first.query("insert into product_custom_field_definitions (id,company_id,name,field_type) values ($1,$2,$3,$4)", [id, companyA, fieldType, fieldType]);
       const columns: Record<string, [string, unknown]> = {
@@ -76,6 +76,17 @@ test("custom fields tenant, type, restrict and concurrent-delete constraints", {
     await db.transaction((tx) => CustomFieldsService.saveProductValues(tx, product, companyA, { [defs.get("number")!]: undefined }));
     assert.equal((await first.query("select count(*)::int as count from product_custom_field_values where product_id=$1", [product])).rows[0].count, 4);
     assert.equal((await first.query("select number_value from product_custom_field_values where definition_id=$1", [defs.get("number")])).rows[0].number_value, 0);
+    const numberId = defs.get("number")!;
+    await db.transaction((tx) => CustomFieldsService.saveProductValues(tx, product, companyA, { [numberId.toUpperCase()]: 23 }));
+    assert.equal((await CustomFieldsService.getProductValues(product, companyA)).find(({ id }) => id === numberId)?.value, 23);
+    await assert.rejects(db.transaction((tx) => CustomFieldsService.saveProductValues(tx, product, companyA, {
+      [numberId]: 12, [numberId.toUpperCase()]: 13,
+    })), /un solo valor/);
+    assert.equal((await CustomFieldsService.getProductValues(product, companyA)).find(({ id }) => id === numberId)?.value, 23);
+    await assert.rejects(
+      db.transaction((tx) => CustomFieldsService.saveProductValues(tx, foreignProduct, companyB, { [numberId]: 24 })),
+      CustomFieldDefinitionsChangedError
+    );
     await assert.rejects(db.transaction((tx) => CustomFieldsService.saveProductValues(tx, product, companyA, { [defs.get("number")!]: "not-a-number" })));
     await assert.rejects(CustomFieldsService.update(defs.get("text")!, { name: "text", type: "number" }, companyA));
     await assert.rejects(CustomFieldsService.delete(defs.get("text")!, companyA));
@@ -109,8 +120,8 @@ test("custom fields tenant, type, restrict and concurrent-delete constraints", {
     }
     await first.query("commit");
     const error = await outcome;
-    assert.ok(blocked, "saveProductValues must wait on the deleting definition FK");
-    assert.ok(error instanceof ServiceError && error.message.includes("vuelve a intentarlo"));
+    assert.ok(blocked, "saveProductValues must wait for the definition being deleted");
+    assert.ok(error instanceof CustomFieldDefinitionsChangedError);
     assert.equal((await first.query("select count(*)::int as count from product_custom_field_values where definition_id=$1", [raceDefinition])).rows[0].count, 0);
   } finally {
     try {

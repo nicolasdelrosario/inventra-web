@@ -1,6 +1,7 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 
 import { ServiceError } from "@/core/errors";
+import { CustomFieldDefinitionsChangedError } from "@/models/custom-fields/definition-conflict";
 import {
   canChangeCustomFieldType,
   canDeleteCustomField,
@@ -37,20 +38,23 @@ export abstract class CustomFieldsService {
   static async update(id: string, input: { name: string; type: FieldType }, companyId: string) {
     return db.transaction(async (tx) => {
       const [current] = await tx.select().from(productCustomFieldDefinitions)
-        .where(and(eq(productCustomFieldDefinitions.id, id), eq(productCustomFieldDefinitions.companyId, companyId)));
+        .where(and(eq(productCustomFieldDefinitions.id, id), eq(productCustomFieldDefinitions.companyId, companyId)))
+        .for("no key update");
       if (!current) throw new ServiceError("Campo personalizado no encontrado");
       if (!canChangeCustomFieldType(current.fieldType as FieldType, input.type))
         throw new ServiceError("No se puede cambiar el tipo del campo");
       const [updated] = await tx.update(productCustomFieldDefinitions).set({ name: input.name })
         .where(and(eq(productCustomFieldDefinitions.id, id), eq(productCustomFieldDefinitions.companyId, companyId))).returning();
-      return { ...updated!, type: updated!.fieldType };
+      if (!updated) throw new ServiceError("Campo personalizado no encontrado");
+      return { ...updated, type: updated.fieldType };
     });
   }
 
   static async delete(id: string, companyId: string) {
     return db.transaction(async (tx) => {
       const [field] = await tx.select().from(productCustomFieldDefinitions)
-        .where(and(eq(productCustomFieldDefinitions.id, id), eq(productCustomFieldDefinitions.companyId, companyId)));
+        .where(and(eq(productCustomFieldDefinitions.id, id), eq(productCustomFieldDefinitions.companyId, companyId)))
+        .for("update");
       if (!field) throw new ServiceError("Campo personalizado no encontrado");
       const [value] = await tx.select({ id: productCustomFieldValues.id }).from(productCustomFieldValues)
         .where(and(eq(productCustomFieldValues.companyId, companyId), eq(productCustomFieldValues.definitionId, id))).limit(1);
@@ -70,14 +74,20 @@ export abstract class CustomFieldsService {
   }
 
   static async saveProductValues(tx: ValueTx, productId: string, companyId: string, values?: Record<string, unknown>) {
-    if (!values) return;
-    const ids = Object.keys(values);
-    const definitions = ids.length ? await tx.select().from(productCustomFieldDefinitions)
-      .where(and(eq(productCustomFieldDefinitions.companyId, companyId), inArray(productCustomFieldDefinitions.id, ids))) : [];
-    if (definitions.length !== ids.length) throw new ServiceError("Campo personalizado no encontrado");
+    const changes = Object.entries(values ?? {}).filter(([, value]) => value !== undefined);
+    if (!changes.length) return;
+    const valuesById = new Map(changes.map(([id, value]) => [id.toLowerCase(), value]));
+    if (valuesById.size !== changes.length) throw new ServiceError("Envía un solo valor por campo personalizado.");
+    const definitions = await tx.select().from(productCustomFieldDefinitions)
+      .where(and(
+        eq(productCustomFieldDefinitions.companyId, companyId),
+        inArray(productCustomFieldDefinitions.id, [...valuesById.keys()])
+      ))
+      .orderBy(asc(productCustomFieldDefinitions.id))
+      .for("key share");
+    if (definitions.length !== changes.length) throw new CustomFieldDefinitionsChangedError();
     for (const definition of definitions) {
-      const value = values[definition.id];
-      if (value === undefined) continue;
+      const value = valuesById.get(definition.id);
       if (value === null) {
         await tx.delete(productCustomFieldValues).where(and(eq(productCustomFieldValues.companyId, companyId), eq(productCustomFieldValues.productId, productId), eq(productCustomFieldValues.definitionId, definition.id)));
         continue;

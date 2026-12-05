@@ -82,7 +82,7 @@ export function CreateProductSheet() {
             Completa los datos para crear un nuevo producto
           </SheetDescription>
         </SheetHeader>
-        <ProductForm form={form} isCreating resetKey={`create-${formReset}`} submitError={error?.message}>
+        <ProductForm form={form} isCreating resetKey={`create-${formReset}`} submitError={error}>
           <SheetFooter className="gap-2 pt-2 sm:space-x-0">
             <SheetClose asChild>
               <Button type="button" variant="outline">

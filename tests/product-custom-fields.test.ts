@@ -8,6 +8,7 @@ import {
   parseProductCustomFieldNumberDraft,
   ProductCustomFields,
 } from "../src/models/custom-fields/components/product-custom-fields";
+import { getChangedProductCustomFieldValues } from "../src/models/custom-fields/validation";
 
 test("number drafts preserve invalid and incremental text without producing NaN", () => {
   for (const draft of ["-", "abc", "1e"]) {
@@ -32,6 +33,20 @@ test("number draft component identity changes on product roundtrip and form rese
   );
 
   assert.deepEqual(innerKeys, keys);
+});
+
+test("product edits send only changed custom field values and explicit clears", () => {
+  const initial = { unchanged: "guardado", zero: 0, no: false, remove: "registrado", omit: 2 };
+  assert.deepEqual(getChangedProductCustomFieldValues({
+    ...initial,
+    remove: null,
+    omit: undefined,
+    newZero: 0,
+    newNo: false,
+    empty: "",
+    unused: null,
+  }, initial), { remove: null, newZero: 0, newNo: false, empty: "" });
+  assert.deepEqual(getChangedProductCustomFieldValues(undefined, initial), {});
 });
 
 test("definition management is outside the product submit form and uses its own permission", async () => {

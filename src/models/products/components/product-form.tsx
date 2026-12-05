@@ -3,6 +3,7 @@
 import * as React from "react";
 
 import { type AssignedTag, TagsSelector } from "@/app/(protected)/dashboard/components/tags-selector";
+import { Button } from "@/components/ui/button";
 import {
   Field,
   FieldDescription,
@@ -27,35 +28,48 @@ import { useRBACContext } from "@/models/auth/components/rbac-context";
 import { useCategories } from "@/models/categories/queries";
 import { CustomFieldDefinitions } from "@/models/custom-fields/components/custom-field-definitions";
 import { ProductCustomFields } from "@/models/custom-fields/components/product-custom-fields";
+import { CustomFieldDefinitionsChangedError } from "@/models/custom-fields/definition-conflict";
 import { useProductCustomFieldDefinitions } from "@/models/custom-fields/queries";
-import { getProductCustomFieldErrors } from "@/models/custom-fields/validation";
+import { getChangedProductCustomFieldValues, getProductCustomFieldErrors } from "@/models/custom-fields/validation";
 import { CatalogPriceField } from "@/models/products/components/catalog-price-field";
 import type { ProductForm } from "@/models/products/forms";
+import type { ProductFormValues } from "@/models/products/schemas";
 import { useUnitsOfMeasure } from "@/models/units-of-measure/queries";
 
 type Props = {
   form: ProductForm;
   children: React.ReactNode;
-  submitError?: string;
+  submitError?: Error | null;
   assignedTags?: AssignedTag[];
   currentUnitName?: string | null;
   isCreating?: boolean;
   resetKey: string | number;
 };
 
-export function ProductForm({ form, children, resetKey, submitError, assignedTags, currentUnitName, isCreating = false }: Props) {
+export function ProductForm({
+  form, children, resetKey, submitError, assignedTags, currentUnitName, isCreating = false,
+}: Props) {
   const { data: categories } = useCategories();
   const { data: units } = useUnitsOfMeasure();
-  const { data: definitions = [] } = useProductCustomFieldDefinitions();
+  const { data: definitions = [], isSuccess, isError, refetch } = useProductCustomFieldDefinitions();
   const { can } = useRBACContext();
   const formId = React.useId();
+  const showSubmitError = submitError && (
+    !(submitError instanceof CustomFieldDefinitionsChangedError) || (!isSuccess && !isError)
+  );
 
-  function removeCustomFieldValue(id: string) {
+  function removeCustomFieldValues(ids: string[]) {
     const previous = form.getFieldValue("customFieldValues");
-    if (!previous || !Object.hasOwn(previous, id)) return;
+    if (!previous) return;
     const values = { ...previous };
-    delete values[id];
+    for (const id of ids) delete values[id];
     form.setFieldValue("customFieldValues", values);
+  }
+
+  function unavailableFields(value: ProductFormValues["customFieldValues"]) {
+    if (!isSuccess) return [];
+    const changes = getChangedProductCustomFieldValues(value, form.options.defaultValues?.customFieldValues);
+    return Object.keys(changes).filter((id) => !definitions.some((definition) => definition.id === id));
   }
 
   const productForm = (
@@ -394,33 +408,64 @@ export function ProductForm({ form, children, resetKey, submitError, assignedTag
           )}
         </form.Field>
 
-        {definitions.length > 0 && (
-          <FieldSet className="min-w-0 border-t pt-3">
-            <FieldLegend>Campos personalizados</FieldLegend>
-            <form.Field
-              name="customFieldValues"
-              validators={{
-                onSubmit: ({ value }) => Object.values(getProductCustomFieldErrors(definitions, value))[0],
-              }}
-            >
-              {(field) => (
-                <ProductCustomFields
-                  resetKey={resetKey}
-                  definitions={definitions}
-                  values={field.state.value ?? {}}
-                  onChange={(id, value) => field.handleChange((previous) => ({
-                    ...previous,
-                    [id]: value ?? null,
-                  }))}
-                  errors={getProductCustomFieldErrors(definitions, field.state.value)}
-                />
-              )}
-            </form.Field>
-          </FieldSet>
-        )}
+        <form.Field
+          name="customFieldValues"
+          validators={{
+            onSubmit: ({ value }) => unavailableFields(value).length
+              ? "Quita los valores de los campos retirados para continuar."
+              : Object.values(getProductCustomFieldErrors(definitions, value))[0],
+          }}
+        >
+          {(field) => {
+            const unavailable = unavailableFields(field.state.value);
+            if (!definitions.length && !unavailable.length && !isError) return null;
+            return (
+              <FieldSet className="min-w-0 border-t pt-3">
+                <FieldLegend>Campos personalizados</FieldLegend>
+                <div className="grid min-w-0 gap-3">
+                  <ProductCustomFields
+                    resetKey={resetKey}
+                    definitions={definitions}
+                    values={field.state.value ?? {}}
+                    onChange={(id, value) => field.handleChange((previous) => ({
+                      ...previous,
+                      [id]: value ?? null,
+                    }))}
+                    errors={getProductCustomFieldErrors(definitions, field.state.value)}
+                  />
+                  {isError && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <FieldError>No se pudieron cargar los campos personalizados.</FieldError>
+                      <Button type="button" variant="outline" size="sm" onClick={() => void refetch()}>
+                        Reintentar
+                      </Button>
+                    </div>
+                  )}
+                  {unavailable.length > 0 && (
+                    <div className="grid gap-2 rounded-lg border p-3">
+                      <FieldError>El borrador incluye valores de campos que ya no están disponibles.</FieldError>
+                      <Button
+                        className="justify-self-start"
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={(event) => {
+                          removeCustomFieldValues(unavailable);
+                          event.currentTarget.closest("form")?.querySelector<HTMLButtonElement>('button[type="submit"]')?.focus();
+                        }}
+                      >
+                        Quitar valores de campos retirados
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              </FieldSet>
+            );
+          }}
+        </form.Field>
       </FieldGroup>
 
-      {submitError && <FieldError>{submitError}</FieldError>}
+      {showSubmitError && <FieldError>{submitError.message}</FieldError>}
       {children}
     </form>
   );
@@ -428,7 +473,7 @@ export function ProductForm({ form, children, resetKey, submitError, assignedTag
   return (
     <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-4">
       {can(Permission.MANAGE_CUSTOM_FIELDS) && (
-        <CustomFieldDefinitions onRemove={removeCustomFieldValue} />
+        <CustomFieldDefinitions onRemove={(id) => removeCustomFieldValues([id])} />
       )}
       {productForm}
     </div>
