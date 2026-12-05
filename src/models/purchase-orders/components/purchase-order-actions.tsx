@@ -149,16 +149,16 @@ export function PurchaseOrderActions({
   const showReceiptForm =
     hasReceivePermission && Boolean(pendingReceipt || (canBeginReceipt && warehouse));
   useEffect(() => {
-    if (receiptError) receiptErrorRef.current?.scrollIntoView({ block: "nearest" });
+    if (receiptError) receiptErrorRef.current?.focus();
   }, [receiptError, showReceiptForm]);
   useEffect(() => {
     if (confirmedMovementId) receiptStatusRef.current?.focus();
   }, [confirmedMovementId]);
 
   const pendingItems = items
-    .filter((item) => item.receivedQuantity < item.orderedQuantity)
+    .filter((item) => item.receivedQuantity < item.orderedQuantity || receiptDraft[item.id])
     .map((item) => {
-      const remaining = item.orderedQuantity - item.receivedQuantity;
+      const remaining = Math.max(0, item.orderedQuantity - item.receivedQuantity);
       const availableLots = item.productHasLots
         ? lots.filter(
             (lot) =>
@@ -166,8 +166,13 @@ export function PurchaseOrderActions({
               lot.variantId === item.variantId
           )
         : [];
+      let unavailableReason: string | null = null;
+      if (!remaining) unavailableReason = "Esta partida ya está completa.";
+      else if (!item.variantId) unavailableReason = "Esta partida no tiene una variante asignada.";
+      else if (item.productHasLots && !availableLots.length)
+        unavailableReason = "Aún no hay lotes para esta variante en el almacén de destino.";
       const allocations = (
-        receiptDraft[item.id] ?? [{ id: item.id, quantity: "", lotId: "" }]
+        receiptDraft[item.id] ?? (unavailableReason ? [] : [{ id: item.id, quantity: "", lotId: "" }])
       ).map((row) =>
         row.lotId && !availableLots.some(({ id }) => id === row.lotId)
           ? { ...row, lotId: "" }
@@ -177,15 +182,12 @@ export function PurchaseOrderActions({
         (total, row) => total + Math.max(0, Number(row.quantity)),
         0
       );
-      return { item, remaining, availableLots, allocations, allocated };
+      return { item, remaining, availableLots, allocations, allocated, unavailableReason };
     });
-  const eligibleItems = pendingItems.filter(
-    ({ item, availableLots }) =>
-      !item.productHasLots || availableLots.length > 0
-  );
-  const overLimit = eligibleItems.some(
-    ({ allocated, remaining }) => allocated > remaining
-  );
+  const canSubmitNewReceipt = pendingItems.some(({ unavailableReason }) => !unavailableReason) &&
+    pendingItems.every(({ allocated, remaining, unavailableReason }) =>
+      allocated <= remaining && (!unavailableReason || allocated === 0)
+    );
 
   function storePendingReceipt(receipt: PendingReceipt | null) {
     setReceiptOverride(receipt);
@@ -229,13 +231,13 @@ export function PurchaseOrderActions({
 
   async function submitReceipt(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (storedReceipt === undefined || submittingReceipt.current) return;
+    if (storedReceipt === undefined || isRefreshing || submittingReceipt.current) return;
 
     let data = pendingReceipt;
     if (!data) {
-      if (overLimit) return;
+      if (!canSubmitNewReceipt) return;
       if (
-        eligibleItems.some(
+        pendingItems.some(
           ({ item, allocations }) =>
             item.productHasLots &&
             allocations.some((row) => Number(row.quantity) > 0 && !row.lotId)
@@ -244,7 +246,7 @@ export function PurchaseOrderActions({
         setReceiptError("Selecciona un lote para cada cantidad recibida.");
         return;
       }
-      const receivedItems = eligibleItems.flatMap(({ item, allocations }) =>
+      const receivedItems = pendingItems.flatMap(({ item, allocations }) =>
         allocations
           .filter((row) => Number(row.quantity) > 0)
           .map((row) => ({
@@ -281,7 +283,7 @@ export function PurchaseOrderActions({
       storePendingReceipt(null);
       setReceiptDraft({});
       setConfirmedMovementId(movementId);
-      router.refresh();
+      startRefresh(() => router.refresh());
     } catch (error) {
       if (!(error instanceof PurchaseReceiptValidationError)) {
         setReceiptError(error instanceof Error ? error.message : "No se pudo confirmar la recepción");
@@ -301,7 +303,7 @@ export function PurchaseOrderActions({
           }
           setReceiptDraft(restoredDraft);
         }
-        router.refresh();
+        startRefresh(() => router.refresh());
       }
     } finally {
       submittingReceipt.current = false;
@@ -467,7 +469,7 @@ export function PurchaseOrderActions({
                 key={line.item.id}
                 {...line}
                 canReadLots={canReadLots}
-                lotPosition={warehouse && line.item.variantId ? {
+                lotPosition={line.remaining > 0 && warehouse && line.item.variantId ? {
                   productId: line.item.productId,
                   productName: line.item.productName,
                   variantId: line.item.variantId,
@@ -475,7 +477,7 @@ export function PurchaseOrderActions({
                   warehouseId: warehouse.id,
                   warehouseName: warehouse.name,
                 } : undefined}
-                disabled={storedReceipt === undefined || isPending}
+                disabled={storedReceipt === undefined || isPending || isRefreshing}
                 onChange={(allocations) => {
                   setReceiptError(null);
                   setReceiptDraft((current) => ({
@@ -486,26 +488,29 @@ export function PurchaseOrderActions({
               />
             ))
           )}
-          <FieldError ref={receiptErrorRef} className="scroll-my-20 text-sm wrap-anywhere">{receiptError}</FieldError>
+          <FieldError ref={receiptErrorRef} tabIndex={-1} className="scroll-my-20 text-sm wrap-anywhere">{receiptError}</FieldError>
           <Button
             type="submit"
             className="sm:justify-self-start"
             disabled={
               storedReceipt === undefined ||
               isPending ||
-              (!pendingReceipt && (!eligibleItems.length || overLimit))
+              isRefreshing ||
+              (!pendingReceipt && !canSubmitNewReceipt)
             }
           >
             {isPending
               ? "Confirmando…"
-              : pendingReceipt
-                ? "Reintentar recepción"
-                : "Registrar recepción"}
+              : isRefreshing
+                ? "Actualizando orden…"
+                : pendingReceipt
+                  ? "Reintentar recepción"
+                  : "Registrar recepción"}
           </Button>
         </form>
       )}
       {!showReceiptForm && hasReceivePermission && receiptError && (
-        <FieldError ref={receiptErrorRef} className="scroll-my-20 text-sm wrap-anywhere">{receiptError}</FieldError>
+        <FieldError ref={receiptErrorRef} tabIndex={-1} className="scroll-my-20 text-sm wrap-anywhere">{receiptError}</FieldError>
       )}
     </div>
   );

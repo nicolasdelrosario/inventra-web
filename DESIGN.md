@@ -206,6 +206,10 @@ El selector de padre presenta las opciones válidas y permite dejar una categor�
 
 Las hojas de alta y edición etiquetan el nombre, la abreviación y el estado, y mantienen las acciones visibles en móvil. Si alguna unidad seleccionada está asignada, el diálogo de eliminación conserva la selección e indica que puede desactivarse desde Editar. En el producto se muestra el nombre de la unidad anterior cuando ya no está disponible para nuevas asignaciones.
 
+### Recepción de órdenes de compra
+
+Al recuperar una recepción, el formulario muestra el saldo actualizado junto a la cantidad que se había ingresado. Si una partida ya está completa o se quedó sin lotes, la cantidad sigue visible y el aviso junto al campo indica cómo continuar. El envío se habilita al resolver las cantidades incompatibles.
+
 ### Filtros de alertas
 
 Alertas y Notificaciones comparten el selector de tipo y su botón «Filtrar». En Notificaciones, el conteo de «Sin leer» corresponde al tipo seleccionado y la campana cuenta los avisos de todos los tipos. La acción de lectura colectiva explicita su alcance cuando hay un filtro.

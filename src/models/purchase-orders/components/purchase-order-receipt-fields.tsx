@@ -46,6 +46,7 @@ type Props = {
   allocated: number;
   allocations: ReceiptAllocation[];
   availableLots: ReceiptLotOption[];
+  unavailableReason: string | null;
   canReadLots: boolean;
   lotPosition?: LotPosition;
   disabled: boolean;
@@ -58,6 +59,7 @@ export function PurchaseOrderReceiptFields({
   allocated,
   allocations,
   availableLots,
+  unavailableReason,
   canReadLots,
   lotPosition,
   disabled,
@@ -66,7 +68,12 @@ export function PurchaseOrderReceiptFields({
   const allocationToFocus = useRef<string | null>(null);
   const labelId = `receipt-item-${item.id}`;
   const limitId = `receipt-limit-${item.id}`;
-  const overLimit = allocated > remaining;
+  const correction = unavailableReason && allocated > 0
+    ? `${unavailableReason} Deja la cantidad en cero para continuar con las demás partidas.`
+    : allocated > remaining
+      ? "Reduce el total para que no supere la cantidad pendiente."
+      : null;
+  const showLotPicker = item.productHasLots && !unavailableReason;
   const chosenLots = new Set(allocations.map(({ lotId }) => lotId));
   const hasSeveralRows = allocations.length > 1;
   const viewLots = canReadLots && availableLots.length === 0 && (
@@ -123,20 +130,21 @@ export function PurchaseOrderReceiptFields({
               {allocated === 1 ? "unidad indicada" : "unidades indicadas"}
             </p>
           )}
-          {item.productHasLots && (lotPosition ? (
+          {item.productHasLots && lotPosition && (
             <IfAllowed permission={Permission.CREATE_BATCH} fallback={viewLots}>
               <div className="mt-2">
                 <CreateLotSheet position={lotPosition} disabled={disabled} />
               </div>
             </IfAllowed>
-          ) : viewLots)}
+          )}
         </div>
-        {item.productHasLots && !availableLots.length ? (
-          <FieldDescription>
-            Aún no hay lotes para esta variante en el almacén de destino.
-          </FieldDescription>
+        {unavailableReason && !allocations.length ? (
+          <FieldDescription>{unavailableReason}</FieldDescription>
         ) : (
           <div className="@container/receipt-fields grid min-w-0 gap-3">
+            {unavailableReason && !correction && (
+              <FieldDescription>{unavailableReason}</FieldDescription>
+            )}
             {allocations.map((row, index) => {
               const selectedLot = availableLots.find(({ id }) => id === row.lotId);
               const expiration = selectedLot ? formatLotExpiration(selectedLot) : "";
@@ -162,9 +170,9 @@ export function PurchaseOrderReceiptFields({
                       }}
                       id={`receipt-quantity-${row.id}`}
                       aria-describedby={
-                        overLimit ? `${labelId} ${limitId}` : labelId
+                        correction ? `${labelId} ${limitId}` : labelId
                       }
-                      aria-invalid={overLimit || undefined}
+                      aria-invalid={Boolean(correction) || undefined}
                       type="number"
                       min="0"
                       max={remaining}
@@ -179,7 +187,7 @@ export function PurchaseOrderReceiptFields({
                       }
                     />
                   </Field>
-                  {item.productHasLots && (
+                  {showLotPicker && (
                     <Field className="min-w-0">
                       <FieldLabel htmlFor={`receipt-lot-${row.id}`}>
                         Lote
@@ -189,7 +197,6 @@ export function PurchaseOrderReceiptFields({
                       </FieldLabel>
                       <Select
                         value={row.lotId}
-                        required={Number(row.quantity) > 0}
                         disabled={disabled}
                         onValueChange={(lotId) =>
                           updateAllocation(row.id, { lotId })
@@ -242,12 +249,8 @@ export function PurchaseOrderReceiptFields({
                 </div>
               );
             })}
-            {overLimit && (
-              <FieldError id={limitId}>
-                Reduce el total para que no supere la cantidad pendiente.
-              </FieldError>
-            )}
-            {availableLots.length > 1 && remaining > 1 && (
+            <FieldError id={limitId}>{correction}</FieldError>
+            {showLotPicker && availableLots.length > 1 && remaining > 1 && (
               <Button
                 type="button"
                 variant="outline"

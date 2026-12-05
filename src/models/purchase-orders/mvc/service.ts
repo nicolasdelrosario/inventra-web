@@ -548,7 +548,7 @@ export abstract class PurchaseOrdersService {
         items: data.items.map((requested) => {
           const line = orderItems.get(requested.purchaseOrderItemId.toLowerCase())!;
           if (!line.variantId)
-            throw new ServiceError("Producto o variante no encontrado");
+            throw new ConflictError("Una partida de la recepción no tiene una variante asignada.");
           return {
             productId: line.productId,
             variantId: line.variantId,

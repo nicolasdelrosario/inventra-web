@@ -1049,6 +1049,48 @@ test(
         assert.equal((await history()).receipts.length, 1);
         assert.deepEqual(await balance(), [{ quantity: maximum }]);
       });
+
+      await context.test("a historical line without a variant rejects the receipt and permits a correction", async () => {
+        const item = { productId, variantId, orderedQuantity: 2, unitCostCents: 500 };
+        const order = await PurchaseOrdersService.create({
+          supplierId: replacement.id, warehouseId, items: [item, item],
+        }, companyId, userId);
+        await PurchaseOrdersService.send(order.id, companyId, order.updatedAt.toISOString());
+        const [valid, historical] = (await PurchaseOrdersService.get(order.id, companyId)).items;
+        assert.ok(valid && historical);
+        await db.update(schema.purchaseOrderItems).set({ variantId: null })
+          .where(eq(schema.purchaseOrderItems.id, historical.id));
+
+        const inventory = () => Promise.all([
+          db.select({ quantity: schema.stock.quantity }).from(schema.stock)
+            .where(and(eq(schema.stock.variantId, variantId), eq(schema.stock.warehouseId, warehouseId))),
+          db.select({ quantity: schema.lots.currentQuantity }).from(schema.lots)
+            .where(eq(schema.lots.id, lot.id)),
+          db.select({ id: schema.kardex.id }).from(schema.kardex).where(eq(schema.kardex.variantId, variantId)),
+        ]);
+        const before = await inventory();
+        const validReceiptLine = { purchaseOrderItemId: valid.id, quantity: 1, lotId: lot.id };
+        await assert.rejects(PurchaseOrdersService.receive(order.id, {
+          idempotencyKey: `historical-${marker}`,
+          items: [validReceiptLine, { purchaseOrderItemId: historical.id, quantity: 1, lotId: null }],
+        }, companyId, userId), (error: unknown) =>
+          error instanceof ConflictError && /no tiene una variante asignada/.test(error.message));
+        assert.deepEqual(await inventory(), before);
+        const unchanged = await PurchaseOrdersService.get(order.id, companyId);
+        assert.equal(unchanged.status, PurchaseOrderStatus.SENT);
+        assert.ok(unchanged.items.every(({ receivedQuantity }) => receivedQuantity === 0));
+        assert.deepEqual((await PurchaseOrdersService.getReceiptHistory(order.id, companyId, 1, historyOptions)).receipts, []);
+
+        const result = await PurchaseOrdersService.receive(order.id, {
+          idempotencyKey: `historical-corrected-${marker}`,
+          items: [validReceiptLine],
+        }, companyId, userId);
+        assert.equal(result.replayed, false);
+        const corrected = await PurchaseOrdersService.get(order.id, companyId);
+        assert.equal(corrected.status, PurchaseOrderStatus.PARTIAL);
+        assert.equal(corrected.items.find(({ id }) => id === valid.id)?.receivedQuantity, 1);
+        assert.equal(corrected.items.find(({ id }) => id === historical.id)?.receivedQuantity, 0);
+      });
     } finally {
       await integrationDb?.$client.end();
       await client.end();
