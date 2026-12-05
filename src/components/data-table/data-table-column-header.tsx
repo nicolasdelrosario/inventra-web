@@ -48,14 +48,14 @@ export function DataTableColumnHeader<TData, TValue>({
         {label}
         {column.getCanSort() &&
           (column.getIsSorted() === "desc" ? (
-            <ChevronDown />
+            <ChevronDown aria-hidden="true" />
           ) : column.getIsSorted() === "asc" ? (
-            <ChevronUp />
+            <ChevronUp aria-hidden="true" />
           ) : (
-            <ChevronsUpDown />
+            <ChevronsUpDown aria-hidden="true" />
           ))}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-28">
+      <DropdownMenuContent align="start" className="w-40">
         {column.getCanSort() && (
           <>
             <DropdownMenuCheckboxItem
@@ -64,7 +64,7 @@ export function DataTableColumnHeader<TData, TValue>({
               onClick={() => column.toggleSorting(false)}
             >
               <ChevronUp />
-              Asc
+              Ascendente
             </DropdownMenuCheckboxItem>
             <DropdownMenuCheckboxItem
               className="relative pr-8 pl-2 [&_svg]:text-muted-foreground [&>span:first-child]:right-2 [&>span:first-child]:left-auto"
@@ -72,7 +72,7 @@ export function DataTableColumnHeader<TData, TValue>({
               onClick={() => column.toggleSorting(true)}
             >
               <ChevronDown />
-              Desc
+              Descendente
             </DropdownMenuCheckboxItem>
             {column.getIsSorted() && (
               <DropdownMenuItem

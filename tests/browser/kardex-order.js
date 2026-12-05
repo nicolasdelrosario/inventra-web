@@ -53,7 +53,7 @@ async (page) => {
   await waitForOrder(newer, older);
   await sequence.scrollIntoViewIfNeeded();
   await sequence.press("Enter");
-  await page.getByRole("menuitemcheckbox", { name: "Desc", exact: true, checked: true }).waitFor();
+  await page.getByRole("menuitemcheckbox", { name: "Descendente", exact: true, checked: true }).waitFor();
   await page.keyboard.press("Escape");
 
   async function selectOrder(column, id, direction) {
@@ -63,10 +63,10 @@ async (page) => {
     await page.waitForURL((url) => {
       const sort = JSON.parse(url.searchParams.get("sort") ?? "[]");
       return url.searchParams.get("kardexProductId") === productId && sort.length === 1 &&
-        sort[0].id === id && sort[0].desc === (direction === "Desc");
+        sort[0].id === id && sort[0].desc === (direction === "Descendente");
     });
   }
-  await selectOrder(date, "createdAt", "Asc");
+  await selectOrder(date, "createdAt", "Ascendente");
   await waitForOrder(older, newer);
   await page.getByRole("button", { name: "Exportar", exact: true }).press("Enter");
   const download = page.waitForEvent("download");
@@ -79,7 +79,7 @@ async (page) => {
     throw new Error("El CSV perdió el ámbito del producto o el orden por fecha.");
   }
 
-  await selectOrder(sequence, "sequence", "Asc");
+  await selectOrder(sequence, "sequence", "Ascendente");
   await waitForOrder(newer, older);
   return "Secuencia por posición, fecha, alcance de producto y orden del CSV verificados.";
 }

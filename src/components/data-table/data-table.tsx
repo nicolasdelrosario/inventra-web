@@ -1,5 +1,6 @@
 import { flexRender, type Table as TanstackTable } from "@tanstack/react-table";
 import type * as React from "react";
+import { useId } from "react";
 
 import { DataTableExportProvider } from "@/components/data-table/data-table-export-provider";
 import { DataTablePagination } from "@/components/data-table/data-table-pagination";
@@ -56,6 +57,13 @@ export function DataTable<TData>({
   className,
   ...props
 }: DataTableProps<TData>) {
+  const sortDescriptionId = useId();
+  const sorting = table.getState().sorting.filter(({ id }) => table.getColumn(id)?.getCanSort());
+  const primarySort = sorting[0];
+  const sortDescription = sorting.map(({ id, desc }) => {
+    const columnLabel = table.getColumn(id)?.columnDef.meta?.label ?? id;
+    return `${columnLabel} en orden ${desc ? "descendente" : "ascendente"}`;
+  });
   const pageCount = table.getPageCount();
   const pageUnavailable = pageCount > 0 && table.getState().pagination.pageIndex >= pageCount;
   const rows = table.getRowModel().rows;
@@ -76,7 +84,12 @@ export function DataTable<TData>({
         className="relative min-w-0 overflow-hidden rounded-md border outline-offset-2 outline-ring has-[>[data-slot=table-container]:focus-visible]:outline-2"
         onFocus={revealFocusedControl}
       >
-        <Table aria-label={label} scrollLabel={rows.length ? label : undefined}>
+        <p className="sr-only" id={sortDescriptionId} role="status">
+          {sortDescription.length
+            ? `Orden por ${sortDescription.join(", luego por ")}.`
+            : "Sin criterios de orden seleccionados."}
+        </p>
+        <Table aria-label={label} aria-describedby={sortDescriptionId} scrollLabel={rows.length ? label : undefined}>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
               <TableRow key={headerGroup.id}>
@@ -85,6 +98,11 @@ export function DataTable<TData>({
                     key={header.id}
                     colSpan={header.colSpan}
                     data-pinned={header.column.getIsPinned() || undefined}
+                    aria-sort={
+                      !header.isPlaceholder && primarySort?.id === header.column.id
+                        ? primarySort.desc ? "descending" : "ascending"
+                        : undefined
+                    }
                     style={{
                       ...getColumnPinningStyle({ column: header.column }),
                     }}

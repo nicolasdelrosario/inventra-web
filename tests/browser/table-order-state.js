@@ -34,8 +34,18 @@ async (page) => {
   const total = row.getByRole("cell").nth(columnIndex);
   const currency = new Intl.NumberFormat("es-PE", { style: "currency", currency: "PEN" });
   await total.getByText(currency.format(10), { exact: true }).waitFor();
+  if (await header.getAttribute("aria-sort") !== "descending") {
+    throw new Error("La cabecera no anuncia el orden descendente guardado en la URL");
+  }
+  const orderDescription = () => table.evaluate(element => {
+    const description = document.getElementById(element.getAttribute("aria-describedby"));
+    return description?.textContent?.trim();
+  });
+  if (await orderDescription() !== "Orden por Costo total aplicado en orden descendente.") {
+    throw new Error("La descripción de la tabla no refleja el orden guardado");
+  }
   await header.getByRole("button").click();
-  if (await page.getByRole("menuitemcheckbox", { name: "Desc", exact: true }).getAttribute("aria-checked") !== "true") {
+  if (await page.getByRole("menuitemcheckbox", { name: "Descendente", exact: true }).getAttribute("aria-checked") !== "true") {
     throw new Error("La cabecera no recuperó el orden descendente de la URL");
   }
   await page.keyboard.press("Escape");
@@ -64,8 +74,30 @@ async (page) => {
   if (values.join(",") !== '"1000","900","100"') throw new Error("El CSV perdió el orden guardado");
 
   await header.getByRole("button").click();
-  await page.getByRole("menuitemcheckbox", { name: "Asc", exact: true }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Ascendente", exact: true }).click();
   await page.waitForURL(value => !value.searchParams.get("page") || value.searchParams.get("page") === "1");
   await total.getByText(currency.format(1), { exact: true }).waitFor();
-  return "Orden guardado, reinicio de página, selección y CSV verificados";
+  if (await header.getAttribute("aria-sort") !== "ascending" ||
+      await orderDescription() !== "Orden por Costo total aplicado en orden ascendente.") {
+    throw new Error("La dirección anunciada no cambió con el orden");
+  }
+
+  url.searchParams.set("sort", JSON.stringify([
+    { id: "appliedTotalCostCents", desc: true },
+    { id: "appliedUnitCostCents", desc: false },
+  ]));
+  await page.goto(url.href);
+  const multipleDescription = "Orden por Costo total aplicado en orden descendente, luego por Costo unitario aplicado en orden ascendente.";
+  if (await orderDescription() !== multipleDescription ||
+      await table.locator("thead [aria-sort]").count() !== 1) {
+    throw new Error("La tabla no distingue la prioridad de los criterios");
+  }
+  await header.getByRole("button").press("Enter");
+  await page.getByRole("menuitemcheckbox", { name: "Ocultar", exact: true }).press("Enter");
+  await header.waitFor({ state: "hidden" });
+  if (await orderDescription() !== multipleDescription ||
+      await table.locator("thead [aria-sort]").count() !== 0) {
+    throw new Error("Ocultar el criterio principal cambió el orden anunciado");
+  }
+  return "Orden anunciado, prioridad, selección y CSV verificados";
 }

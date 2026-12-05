@@ -210,7 +210,9 @@ En Control de stock, Lotes y Kardex, el filtro de producto muestra nombre y SKU 
 
 Las acciones se agrupan encima de los resultados y pasan a otra línea si el ancho lo requiere. La barra acompaña el desplazamiento por la tabla. «Limpiar selección» y Escape desmarcan todas las filas, incluidas las de otras páginas. La descarga contiene solo las filas seleccionadas visibles y conserva sus marcas.
 
-La fila seleccionada usa un fondo atenuado continuo, incluso en las celdas fijadas. La cabecera de orden refleja la dirección recuperada desde la URL.
+La fila seleccionada usa un fondo atenuado continuo, incluso en las celdas fijadas.
+
+La cabecera refleja la dirección de orden recuperada desde la URL. El menú usa «Ascendente» y «Descendente». La descripción accesible de la tabla anuncia todos los criterios en el orden en que se aplican.
 
 Las columnas fijas conservan un fondo opaco. Al recorrer una tabla con teclado, el desplazamiento horizontal mantiene visible el control enfocado junto a esas columnas.
 
