@@ -4,6 +4,7 @@ import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import test from "node:test";
 
 import { asc, count, eq } from "drizzle-orm";
+import { SignJWT } from "jose";
 
 import { MovementReason, MovementType, UserRole } from "../src/core/constants";
 
@@ -476,14 +477,19 @@ test(
         import("elysia"),
         import("../src/models/demo/mvc/controller"),
       ]);
-      const endpointIp = randomDemoIp();
-      const response = await new Elysia().use(demoController).handle(
-        new Request("http://localhost/demo/start", {
+      const endpointIp = new URL(`http://[${randomDemoIp()}]`).hostname.slice(1, -1);
+      const endpoint = new Elysia().use(demoController);
+      const startDemo = (sessionToken?: string) =>
+        endpoint.handle(new Request("http://localhost/demo/start", {
           method: "POST",
-          headers: { "x-demo-client-ip": endpointIp },
-        })
-      );
+          headers: {
+            "x-demo-client-ip": endpointIp,
+            ...(sessionToken ? { cookie: `session=${sessionToken}` } : {}),
+          },
+        }));
+      const response = await startDemo();
       assert.equal(response.status, 200);
+      const started = await response.json();
       const cookie = response.headers.get("set-cookie");
       assert.match(cookie ?? "", /HttpOnly/i);
       assert.match(cookie ?? "", /Max-Age=7200/i);
@@ -492,9 +498,53 @@ test(
       assert.ok(token);
       const claims = JSON.parse(
         Buffer.from(token!.split(".")[1]!, "base64url").toString("utf8")
-      ) as { exp: number };
+      ) as { exp: number; companyId: string };
       assert.ok(claims.exp > Math.floor(Date.now() / 1000) + 7000);
       assert.ok(claims.exp <= Math.floor(Date.now() / 1000) + 7200);
+
+      const spacesBeforeRetry = await countSpaces();
+      const retry = await startDemo(token);
+      assert.equal(retry.status, 200);
+      assert.deepEqual(await retry.json(), started);
+      assert.equal(retry.headers.get("set-cookie"), null);
+      assert.deepEqual(await countSpaces(), spacesBeforeRetry);
+      const rateCount = () => db
+        .select({ count: count() })
+        .from(rateEvents)
+        .where(eq(rateEvents.ipHash, ipHash(endpointIp)));
+      assert.deepEqual(await rateCount(), [{ count: 1 }]);
+
+      const [account] = await db.insert(schema.users).values({
+        name: "Cuenta de prueba",
+        paternalLastName: "Integración",
+        maternalLastName: "Demo",
+        email: `regular-${marker}@example.test`,
+        password: "unused-integration-password",
+      }).returning();
+      assert.ok(account);
+      const accountToken = await new SignJWT({
+        userId: account.id,
+        email: account.email,
+        name: account.name,
+        sessionVersion: 0,
+      })
+        .setProtectedHeader({ alg: "HS256" })
+        .setExpirationTime("1h")
+        .sign(new TextEncoder().encode(process.env.JWT_SECRET));
+      const blocked = await startDemo(accountToken);
+      assert.equal(blocked.status, 400);
+      assert.equal(blocked.headers.get("set-cookie"), null);
+      assert.deepEqual(await rateCount(), [{ count: 1 }]);
+
+      await db.update(schema.demoSpaces)
+        .set({ expiresAt: new Date(Date.now() - 1000) })
+        .where(eq(schema.demoSpaces.companyId, claims.companyId));
+      const restarted = await startDemo(token);
+      assert.equal(restarted.status, 200);
+      const restartedToken = restarted.headers.get("set-cookie")?.match(/session=([^;]+)/)?.[1];
+      assert.ok(restartedToken);
+      assert.notEqual(restartedToken, token);
+      assert.deepEqual(await rateCount(), [{ count: 2 }]);
     } finally {
       if (integrationDb) await integrationDb.$client.end();
       await client.end();

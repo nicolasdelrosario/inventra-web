@@ -16,7 +16,8 @@ export default async function Page() {
     getSession(),
     headers(),
   ]);
-  if (session?.isDemo) redirect(Routes.dashboard.path);
+  if (session)
+    redirect(session.companyId ? Routes.dashboard.path : Routes.selectWorkspace.path);
   const available = Boolean(trustedClientIp({ headers: requestHeaders }));
 
   return (

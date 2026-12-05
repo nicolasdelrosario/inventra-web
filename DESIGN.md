@@ -121,6 +121,8 @@ Las cinco rutas comparten marca, espaciado y marco neutral. Recuperación y rest
 
 La demo presenta una acción principal de 44 px de alto y explica la duración del espacio de práctica. Si la solicitud no puede iniciar una demo, conserva acceso a inicio de sesión y contacto como alternativas visibles. El mensaje de cuota indica cuánto esperar para reintentar.
 
+En el inicio de sesión, «Probar la demo» es una acción secundaria para visitantes que pueden iniciar un espacio temporal. En la demo, el aviso de la cabecera muestra la fecha y hora de vencimiento en Lima.
+
 ### Dashboard y navegación operativa
 
 El área protegida conserva una navegación lateral con marca y empresa activa, ruta visible en la cabecera y menú móvil desplegable. El resumen usa un título claro, métricas reales en columnas separadas por reglas finas y una sección de alertas; en móvil las métricas pasan a dos columnas. La composición es plana y prioriza lectura y acciones operativas sobre decoración.

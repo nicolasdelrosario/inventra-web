@@ -3,6 +3,7 @@ import { SidebarApp } from "@/app/(protected)/dashboard/components/layout/sideba
 import { RBACProvider } from "@/components/providers/rbac-provider";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { verifySession } from "@/lib/dal";
+import { formatDateTime } from "@/lib/format";
 import { workspaceSessionKey } from "@/lib/workspace-session";
 import { WorkspaceSessionNotice } from "@/models/auth/components/workspace-session-notice";
 import { AuthService } from "@/models/auth/mvc/service";
@@ -15,6 +16,9 @@ type Props = {
 export default async function DashboardLayout({ children }: Props) {
   const session = await verifySession();
   const workspace = workspaceSessionKey(session);
+  const demoExpiresAt = session.isDemo && session.demoExpiresAt !== undefined
+    ? new Date(session.demoExpiresAt)
+    : undefined;
 
   const [member, companies] = await Promise.all([
     MembershipsService.getById(session.companyId, session.userId),
@@ -32,13 +36,16 @@ export default async function DashboardLayout({ children }: Props) {
           >
             <AppHeader />
             {workspace && <WorkspaceSessionNotice expected={workspace} />}
-            {session.isDemo && (
+            {demoExpiresAt && (
               <div
                 role="status"
                 className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-center text-sm text-amber-950 dark:border-amber-900 dark:bg-amber-950/50 dark:text-amber-100"
               >
-                Estás en una demo temporal. Los datos son ficticios y este
-                espacio se eliminará automáticamente al vencer.
+                Estás en una demo temporal. Vence el{" "}
+                <time dateTime={demoExpiresAt.toISOString()}>
+                  {formatDateTime(demoExpiresAt)}
+                </time>{" "}
+                (hora de Lima). Los datos ficticios se eliminarán al vencer.
               </div>
             )}
             <div className="flex-1">{children}</div>

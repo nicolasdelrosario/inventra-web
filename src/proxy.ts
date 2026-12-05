@@ -131,7 +131,8 @@ export function proxy(request: NextRequest) {
     return next();
 
   if (isPublic) {
-    if (pathname === Routes.login.path) return next();
+    if (pathname === Routes.login.path || pathname === Routes.demo.path)
+      return next();
     return NextResponse.redirect(new URL(Routes.dashboard.path, request.url));
   }
 

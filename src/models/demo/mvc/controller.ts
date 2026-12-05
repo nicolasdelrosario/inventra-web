@@ -21,8 +21,15 @@ export const demoController = new Elysia({
   .post(
     "/start",
     async (ctx) => {
-      if (ctx.session && !ctx.session.isDemo)
-        throw new ServiceError("Cierra tu sesión para iniciar la demostración");
+      if (ctx.session) {
+        if (!ctx.session.isDemo || ctx.session.demoExpiresAt === undefined)
+          throw new ServiceError("Cierra tu sesión para iniciar la demostración");
+
+        return {
+          demo: true,
+          expiresAt: new Date(ctx.session.demoExpiresAt).toISOString(),
+        };
+      }
 
       const created = await DemoService.create(trustedClientIp(ctx.request));
       const token = await ctx.jwt.sign({

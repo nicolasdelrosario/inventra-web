@@ -4,7 +4,7 @@ import test from "node:test";
 import { SignJWT } from "jose";
 import { NextRequest } from "next/server";
 
-test("login remains reachable when the browser carries a session token", async () => {
+test("login and demo reach the server when the browser carries an unresolved token", async () => {
   Object.assign(process.env, {
     NODE_ENV: "test",
     DATABASE_URL: "postgres://localhost/unused",
@@ -22,13 +22,13 @@ test("login remains reachable when the browser carries a session token", async (
     .setProtectedHeader({ alg: "HS256" })
     .setExpirationTime("1h")
     .sign(new TextEncoder().encode("proxy-test-secret"));
-  const request = new NextRequest("http://localhost/iniciar-sesion", {
-    headers: { cookie: `session=${token}` },
-  });
-  const response = proxy(request);
-
-  assert.equal(response.status, 200);
-  assert.equal(response.headers.get("location"), null);
+  for (const path of ["/iniciar-sesion", "/demo"]) {
+    const response = proxy(new NextRequest(`http://localhost${path}`, {
+      headers: { cookie: `session=${token}` },
+    }));
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("location"), null);
+  }
 });
 
 test("legal pages remain public for visitors and authenticated users", async () => {
