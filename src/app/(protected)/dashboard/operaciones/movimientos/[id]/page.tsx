@@ -101,15 +101,17 @@ async function MovementItemsTableWrapper({ params, searchParams }: Props) {
   const session = await verifySession(Permission.READ_MOVEMENT);
   const search = movementItemsSearchParamsCache.parse(await searchParams);
   const validFilters = getValidFilters(search.filters);
+  const canReadKardex = hasPermission(session.role, Permission.READ_KARDEX);
 
   const promises = Promise.all([
     MovementItemsService.getByMovement(
       movementId,
       { ...search, filters: validFilters },
-      session.companyId
+      session.companyId,
+      canReadKardex
     ),
     MovementItemsService.getFilterOptions(movementId, session.companyId),
   ]);
 
-  return <MovementItemsTable promises={promises} movementId={movementId} />;
+  return <MovementItemsTable promises={promises} movementId={movementId} canReadKardex={canReadKardex} />;
 }

@@ -631,8 +631,9 @@ export abstract class MovementsService {
     }
 
     for (const item of items) {
-      const unitCostCents =
-        item.unitCostCents != null ? solesToCents(item.unitCostCents) : 0;
+      const capturedUnitCostCents =
+        item.unitCostCents != null ? solesToCents(item.unitCostCents) : null;
+      const unitCostCents = capturedUnitCostCents ?? 0;
 
       const [movementItem] = await tx
         .insert(movementItems)
@@ -643,7 +644,7 @@ export abstract class MovementsService {
           variantId: item.variantId,
           lotId: item.lotId,
           quantity: item.quantity,
-          unitCostCents,
+          unitCostCents: capturedUnitCostCents,
         })
         .returning();
 

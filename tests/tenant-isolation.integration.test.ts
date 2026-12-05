@@ -806,6 +806,35 @@ test(
         ]),
         [[100, 100, 100], [100, 100, 100]]
       );
+      const { and, eq, sql } = await import("drizzle-orm");
+      const costQuery = movementItemsSearchParamsCache.parse({});
+      const [valuedTransfer, capturedTransfer, foreignTransfer] = await Promise.all([
+        MovementItemsService.getByMovement(costTransfer.id, costQuery, companyA.id, true),
+        MovementItemsService.getByMovement(costTransfer.id, costQuery, companyA.id),
+        MovementItemsService.getByMovement(costTransfer.id, costQuery, companyB.id, true),
+      ]);
+      assert.deepEqual(valuedTransfer.data.map((row) =>
+        [row.unitCostCents, row.appliedUnitCostCents, row.appliedTotalCostCents]), [[150, 100, 100]]);
+      assert.deepEqual(capturedTransfer.data.map((row) =>
+        [row.unitCostCents, row.appliedUnitCostCents, row.appliedTotalCostCents]), [[150, null, null]]);
+      assert.deepEqual(foreignTransfer.data, []);
+
+      const [originCost] = await db.select().from(schema.kardex).where(and(
+        eq(schema.kardex.movementId, costTransfer.id),
+        eq(schema.kardex.warehouseId, warehouseA.id)
+      ));
+      assert.ok(originCost);
+      const [duplicate] = await db.insert(schema.kardex)
+        .values({ ...originCost, id: undefined, sequence: null })
+        .returning({ id: schema.kardex.id });
+      assert.ok(duplicate);
+      try {
+        const ambiguous = await MovementItemsService.getByMovement(costTransfer.id, costQuery, companyA.id, true);
+        assert.deepEqual(ambiguous.data.map((row) =>
+          [row.unitCostCents, row.appliedUnitCostCents, row.appliedTotalCostCents]), [[150, null, null]]);
+      } finally {
+        await db.delete(schema.kardex).where(eq(schema.kardex.id, duplicate.id));
+      }
       await db.update(schema.stock).set({ quantity: 4 }).where(
         (await import("drizzle-orm")).eq(schema.stock.productId, costProduct!.id)
       );
@@ -1031,7 +1060,6 @@ test(
         items: [{ productId: adjustRaceProduct.id, variantId: adjustRaceVariant.id, quantity }],
       });
       await MovementsService.create(raceEntry(5), companyA.id, userA.id);
-      const { eq, sql } = await import("drizzle-orm");
       let racingAdjustment: ReturnType<typeof StocksService.adjust> | undefined;
       const [racingMovement] = await Promise.allSettled([db.transaction(async (tx) => {
         const { rows: [backend] } = await tx.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`);
@@ -1599,6 +1627,10 @@ test(
         assert.equal(row.unitCostCents, Number(unitCost));
       }
       assert.equal(wideTransferRows.reduce((value, row) => value + BigInt(row.balanceValueCents), BigInt(0)), totalCost);
+      const wideTransferItems = await MovementItemsService.getByMovement(wideTransfer.id, movementItemsQuery, companyA.id, true);
+      assert.deepEqual(wideTransferItems.data.map((row) =>
+        [row.unitCostCents, row.appliedUnitCostCents, row.appliedTotalCostCents]),
+      [[null, Number(unitCost), transferCost.toString()]]);
 
       const wideExit = await MovementsService.create(createMovementSchema.parse({
         type: MovementType.EXIT,
@@ -1609,6 +1641,19 @@ test(
       const [wideExitRow] = await KardexService.getMovementHistory(wideExit.id, companyA.id);
       assert.equal(wideExitRow?.totalCostCents, Number(unitCost));
       assert.equal(wideExitRow?.balanceValueCents, (transferCost - unitCost).toString());
+
+      const mixedCostEntry = await MovementsService.create(createMovementSchema.parse({
+        type: MovementType.ENTRY,
+        reason: MovementReason.PURCHASE,
+        warehouseDestinationId: warehouseA2.id,
+        items: [9, 10, 0, undefined].map(unitCostCents => ({ ...item, quantity: 1, unitCostCents })),
+      }), companyA.id, userA.id);
+      const byAppliedTotal = movementItemsSearchParamsCache.parse({
+        sort: JSON.stringify([{ id: "appliedTotalCostCents", desc: true }]),
+      });
+      const { data: sortedCosts } = await MovementItemsService.getByMovement(mixedCostEntry.id, byAppliedTotal, companyA.id, true);
+      assert.deepEqual(sortedCosts.map((row) => row.appliedTotalCostCents), [1000, 900, 0, 0]);
+      assert.deepEqual(new Set(sortedCosts.slice(2).map((row) => row.unitCostCents)), new Set([0, null]));
     } finally {
       await integrationDb?.$client.end();
       await client.end();

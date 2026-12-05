@@ -85,7 +85,7 @@ test("all-results export projects the data columns of each listing", () => {
     options: getProductOptionsTableColumns(editable),
     variants: getProductVariantsTableColumns(editable),
     productSuppliers: getProductSuppliersTableColumns(editable),
-    movementItems: getMovementItemsTableColumns({ products: [], lots: [] }),
+    movementItems: getMovementItemsTableColumns({ products: [], lots: [] }, true),
   } satisfies Record<ExportResource, unknown>;
 
   for (const resource of Object.keys(listings) as ExportResource[]) {

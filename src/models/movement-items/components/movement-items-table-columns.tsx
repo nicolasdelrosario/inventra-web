@@ -15,10 +15,33 @@ type MovementItems = Awaited<
 type MovementItem = MovementItems["data"][number];
 type FilterOptions = Awaited<ReturnType<typeof MovementItemsService.getFilterOptions>>;
 
+function renderCost(value: number | string | null) {
+  return value == null
+    ? <span className="text-muted-foreground"><span aria-hidden="true">—</span><span className="sr-only">Sin importe</span></span>
+    : <span className="tabular-nums">{formatSolesFromCents(value)}</span>;
+}
+
 export function getMovementItemsTableColumns({
   products,
   lots,
-}: FilterOptions): ColumnDef<MovementItem>[] {
+}: FilterOptions, canReadKardex: boolean): ColumnDef<MovementItem>[] {
+  const appliedCostColumns: ColumnDef<MovementItem>[] = canReadKardex ? [
+    {
+      accessorKey: "appliedUnitCostCents",
+      header: ({ column }) => <DataTableColumnHeader column={column} label="Costo unitario aplicado" />,
+      cell: ({ row }) => renderCost(row.original.appliedUnitCostCents),
+      meta: { label: "Costo unitario aplicado" },
+      enableColumnFilter: false,
+    },
+    {
+      accessorKey: "appliedTotalCostCents",
+      header: ({ column }) => <DataTableColumnHeader column={column} label="Costo total aplicado" />,
+      cell: ({ row }) => renderCost(row.original.appliedTotalCostCents),
+      meta: { label: "Costo total aplicado" },
+      enableColumnFilter: false,
+    },
+  ] : [];
+
   return [
     {
       id: "select",
@@ -133,19 +156,11 @@ export function getMovementItemsTableColumns({
       id: "unitCostCents",
       accessorKey: "unitCostCents",
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} label="Costo unitario" />
+        <DataTableColumnHeader column={column} label="Costo unitario de partida" />
       ),
-      cell: ({ row }) => {
-        const value = row.original.unitCostCents;
-        return value !== null ? (
-          <span>{formatSolesFromCents(value)}</span>
-        ) : (
-          <span className="text-muted-foreground">—</span>
-        );
-      },
+      cell: ({ row }) => renderCost(row.original.unitCostCents),
       meta: {
-        label: "Costo unitario",
-        variant: "text",
+        label: "Costo unitario de partida",
       },
       enableColumnFilter: false,
     },
@@ -164,5 +179,6 @@ export function getMovementItemsTableColumns({
       },
       enableColumnFilter: true,
     },
+    ...appliedCostColumns,
   ];
 }

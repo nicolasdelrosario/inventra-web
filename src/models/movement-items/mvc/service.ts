@@ -6,20 +6,24 @@ import {
   eq,
   getTableColumns,
   inArray,
+  sql,
 } from "drizzle-orm";
 import type { PgSelect } from "drizzle-orm/pg-core";
 
+import { MovementType } from "@/core/constants";
 import { filterColumns } from "@/lib/filter-columns";
 import { filterDateColumn } from "@/lib/filter-date-column";
 import { GetMovementItemsSchema } from "@/models/movement-items/schemas";
 import { db } from "@/server/db";
 import {
+  kardex,
   lots,
   movementItems,
   movements,
   products,
   productVariants,
 } from "@/server/db/schema";
+import { decodeIntegerTotal } from "@/server/db/utils";
 
 const itemColumns = getTableColumns(movementItems);
 const itemFields = {
@@ -80,6 +84,34 @@ function movementItemScope(movementId: string, companyId: string) {
   );
 }
 
+function selectAppliedCosts() {
+  const isEntry = eq(movements.type, MovementType.ENTRY);
+  const warehouseId = sql`case when ${isEntry} then ${movements.warehouseDestinationId} else ${movements.warehouseOriginId} end`;
+  const entryQuantity = sql`case when ${isEntry} then ${movementItems.quantity} else 0 end`;
+  const exitQuantity = sql`case when ${isEntry} then 0 else ${movementItems.quantity} end`;
+
+  return db.select({
+    unitCostCents: sql<number>`max(${kardex.unitCostCents})`.as("applied_unit_cost"),
+    totalCostCents: sql`max(${kardex.totalCostCents})`.as("applied_total_cost"),
+  })
+    .from(kardex)
+    .where(and(
+      eq(kardex.companyId, movementItems.companyId),
+      eq(kardex.movementItemId, movementItems.id),
+      eq(kardex.movementId, movements.id),
+      eq(kardex.productId, movementItems.productId),
+      eq(kardex.variantId, movementItems.variantId),
+      eq(kardex.warehouseId, warehouseId),
+      eq(kardex.type, movements.type),
+      eq(kardex.reason, movements.reason),
+      eq(kardex.entryQuantity, entryQuantity),
+      eq(kardex.exitQuantity, exitQuantity),
+      sql`${kardex.lotId} is not distinct from ${movementItems.lotId}`
+    ))
+    .having(sql`count(*) = 1`)
+    .as("applied_costs");
+}
+
 export abstract class MovementItemsService {
   static async getAllByMovement(movementId: string, companyId: string) {
     return joinMovementItems(
@@ -132,7 +164,8 @@ export abstract class MovementItemsService {
   static async getByMovement(
     movementId: string,
     input: GetMovementItemsSchema,
-    companyId: string
+    companyId: string,
+    includeAppliedCosts = false
   ) {
     const offset = (input.page - 1) * input.perPage;
 
@@ -174,15 +207,22 @@ export abstract class MovementItemsService {
           )
     );
 
+    const applied = includeAppliedCosts ? selectAppliedCosts() : null;
+    const sortableColumns = {
+      ...itemColumns,
+      ...sortableRelations,
+      ...(applied && {
+        appliedUnitCostCents: applied.unitCostCents,
+        appliedTotalCostCents: applied.totalCostCents,
+      }),
+    };
     const orderBy =
       input.sort.length > 0
         ? input.sort
             .map((item) => {
-              const column = Object.hasOwn(sortableRelations, item.id)
-                ? sortableRelations[item.id as keyof typeof sortableRelations]
-                : Object.hasOwn(itemColumns, item.id)
-                  ? itemColumns[item.id]
-                  : undefined;
+              const column = Object.hasOwn(sortableColumns, item.id)
+                ? sortableColumns[item.id as keyof typeof sortableColumns]
+                : undefined;
 
               if (!column) return null;
 
@@ -191,8 +231,17 @@ export abstract class MovementItemsService {
             .filter((v) => v !== null)
         : [desc(movementItems.createdAt)];
 
+    const items = joinMovementItems(db.select({
+      ...itemFields,
+      appliedUnitCostCents: applied ? sql<number | null>`${applied.unitCostCents}` : sql<null>`null`,
+      appliedTotalCostCents: applied
+        ? sql`${applied.totalCostCents}::text`.mapWith(decodeIntegerTotal).as("display_total_cost")
+        : sql<null>`null`,
+    }).from(movementItems).$dynamic());
+    if (applied) items.leftJoinLateral(applied, sql`true`);
+
     const [data, [total]] = await Promise.all([
-      joinMovementItems(db.select(itemFields).from(movementItems).$dynamic())
+      items
         .where(where)
         .orderBy(...orderBy, asc(movementItems.id))
         .limit(input.perPage)

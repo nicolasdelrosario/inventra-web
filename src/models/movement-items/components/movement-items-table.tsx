@@ -25,15 +25,16 @@ type Props = {
   promises: Promise<[MovementItems, FilterOptions]>;
   queryKeys?: Partial<QueryKeys>;
   movementId: string;
+  canReadKardex: boolean;
 };
 
-export function MovementItemsTable({ promises, queryKeys, movementId }: Props) {
+export function MovementItemsTable({ promises, queryKeys, movementId, canReadKardex }: Props) {
   const { enableAdvancedFilter, filterFlag } = useFeatureFlags();
   const [{ data, pageCount }, options] = use(promises);
 
   const columns = useMemo(
-    () => getMovementItemsTableColumns(options),
-    [options]
+    () => getMovementItemsTableColumns(options, canReadKardex),
+    [options, canReadKardex]
   );
 
   const { table, shallow, debounceMs, throttleMs } = useDataTable({

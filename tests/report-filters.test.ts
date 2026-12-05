@@ -485,6 +485,8 @@ test(
           sequence: 1,
           exitQuantity: 4,
           balanceQuantity: 0,
+          unitCostCents: 925,
+          totalCostCents: BigInt(3700),
         },
         {
           companyId: a.id,
@@ -499,6 +501,8 @@ test(
           sequence: 1,
           entryQuantity: 4,
           balanceQuantity: 4,
+          unitCostCents: 925,
+          totalCostCents: BigInt(3700),
         },
       ]);
       const transferDateFilter = {
@@ -1353,6 +1357,19 @@ test(
         assert.ok(!viewerMovementHtml.includes(lotKardex));
         assert.equal(movementExport.status, 200);
         assert.equal(await movementExport.text(), expectedTransferCsv);
+        const costDetailUrl = `${origin}/dashboard/operaciones/movimientos/${transfer.id}`;
+        const [adminCostPage, viewerCostPage] = await Promise.all([
+          fetch(costDetailUrl, { headers: auth }),
+          fetch(costDetailUrl, { headers: viewerAuth }),
+        ]);
+        assert.equal(adminCostPage.status, 200);
+        const adminCostHtml = await adminCostPage.text();
+        assert.match(adminCostHtml, /Costo total aplicado/);
+        assert.match(adminCostHtml, /S\/\s37\.00/);
+        assert.equal(viewerCostPage.status, 200);
+        const viewerCostHtml = await viewerCostPage.text();
+        assert.match(viewerCostHtml, /Costo unitario de partida/);
+        assert.doesNotMatch(viewerCostHtml, /Costo total aplicado|S\/\s37\.00/);
 
         const [sameNameVariant] = await db.insert(schema.productVariants).values({
           companyId: a.id, productId: productA!.id, name: variantA.name, sku: `same-name-${marker}`,

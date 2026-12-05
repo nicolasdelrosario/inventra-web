@@ -10,6 +10,7 @@ import {
   projectExportRow,
 } from "@/lib/export";
 import { Permission } from "@/lib/rbac/permissions";
+import { hasPermission } from "@/lib/rbac/roles";
 import { WORKSPACE_CHANGED_MESSAGE, workspaceSessionKey } from "@/lib/workspace-session";
 import { CategoriesService } from "@/models/categories/mvc/service";
 import { categoriesSearchParamsCache } from "@/models/categories/schemas";
@@ -175,10 +176,11 @@ const exports = {
     list: (
       input: Parameters<typeof MovementItemsService.getByMovement>[1],
       companyId: string,
-      movementId?: string
+      movementId?: string,
+      includeAppliedCosts = false
     ) =>
       movementId
-        ? MovementItemsService.getByMovement(movementId, input, companyId)
+        ? MovementItemsService.getByMovement(movementId, input, companyId, includeAppliedCosts)
         : Promise.resolve({ data: [] }),
   },
 } satisfies Record<ExportResource, unknown>;
@@ -227,7 +229,12 @@ export async function getAllExportRows(
     perPage: EXPORT_ROW_LIMIT + 1,
     filters: getValidFilters(parsedInput.filters),
   };
-  const result = await config.list(input as never, session.companyId, scopeId);
+  const result = await config.list(
+    input as never,
+    session.companyId,
+    scopeId,
+    resource === "movementItems" && hasPermission(session.role, Permission.READ_KARDEX)
+  );
   const { rows, truncated, limit } = limitExportRows(
     result.data as Record<string, unknown>[]
   );
