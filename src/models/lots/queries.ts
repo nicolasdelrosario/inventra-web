@@ -3,6 +3,7 @@ import { createQuery } from "react-query-kit";
 
 import { getApiErrorMessage } from "@/lib/api-error";
 import { api } from "@/lib/eden";
+import { refreshUnreadAlertCount } from "@/models/inventory-alerts/unread-count";
 import { CreateLotSchema, UpdateLotSchema } from "@/models/lots/schemas";
 
 export const useLots = createQuery({
@@ -45,7 +46,10 @@ export function useUpdateLot() {
 
       return res.data;
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["lots"] }),
+    onSuccess: (_lot, { data }) => {
+      if (data.expirationDate !== undefined) void refreshUnreadAlertCount(queryClient);
+      return queryClient.invalidateQueries({ queryKey: ["lots"] });
+    },
   });
 }
 

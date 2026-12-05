@@ -159,6 +159,16 @@ El sistema SHALL mostrar a los usuarios con acceso a Notificaciones un contador 
 - **WHEN** una persona carece de acceso a Notificaciones
 - **THEN** la cabecera SHALL omitir la campana y el servidor SHALL denegar el conteo y la lectura en conjunto
 
+#### Scenario: Consultar el contador con condiciones actualizadas
+
+- **WHEN** una persona autorizada consulta el contador de la cabecera
+- **THEN** el servicio SHALL reconciliar las condiciones de su empresa y contar las alertas activas sin leer del usuario dentro de la misma transacción. Un aviso resuelto SHALL quedar fuera del conteo y uno reactivado SHALL recuperar su estado sin leer.
+
+#### Scenario: Guardar un cambio que afecta las alertas
+
+- **WHEN** la interfaz confirma un movimiento, ajuste, transferencia, recepción o un cambio de producto o vencimiento que pueda afectar las condiciones
+- **THEN** la campana SHALL consultar el contador actualizado desde la misma pantalla para las personas autorizadas. La confirmación de inventario SHALL ser independiente del resultado de esa consulta.
+
 ### Requirement: Lectura acotada durante la reconciliación
 
 La reconciliación SHALL recuperar de PostgreSQL los productos por debajo de su mínimo global y los lotes con saldo que estén vencidos o dentro de la ventana de vencimiento. SHALL leer los antecedentes activos y aquellos cuya condición reaparece en la empresa activa.

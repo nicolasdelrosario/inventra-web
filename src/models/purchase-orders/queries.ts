@@ -6,6 +6,7 @@ import { getApiErrorMessage } from "@/lib/api-error";
 import { api } from "@/lib/eden";
 import { idParamsSchema } from "@/lib/schemas";
 import { WORKSPACE_CHANGED, WORKSPACE_HEADER } from "@/lib/workspace-session";
+import { refreshUnreadAlertCount } from "@/models/inventory-alerts/unread-count";
 import { PurchaseOrderCreationUnconfirmedError, PurchaseOrderDraftConflictError } from "@/models/purchase-orders/errors";
 import {
   purchaseOrderCreateKeyHeader,
@@ -130,6 +131,8 @@ const receiptResultSchema = z.object({
 const receiptUnconfirmedMessage = "No se pudo confirmar la recepción";
 
 export function useReceivePurchaseOrder() {
+  const queryClient = useQueryClient();
+
   return usePurchaseOrderMutation(
     async ({ id, data }: { id: string; data: ReceivePurchaseOrderSchema }) => {
       const response = await api.v1["purchase-orders"]({ id }).receive.post(data).catch(() => null);
@@ -164,6 +167,7 @@ export function useReceivePurchaseOrder() {
       ) {
         throw new Error(receiptUnconfirmedMessage);
       }
+      void refreshUnreadAlertCount(queryClient);
       return confirmation.movementId;
     }
   );

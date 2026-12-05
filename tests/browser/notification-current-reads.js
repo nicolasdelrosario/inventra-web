@@ -51,4 +51,4 @@ async (page) => {
   const incomingRow = list.getByRole("listitem").filter({ hasText: incoming.name });
   await incomingRow.getByText("Leída", { exact: true }).waitFor();
   assert(await outdatedRow.count() === 0, "El aviso resuelto regresó al listado.");
-};
+}

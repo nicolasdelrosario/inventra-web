@@ -11,8 +11,7 @@ import { Routes } from "@/core/routes";
 import { Permission } from "@/lib/rbac/permissions";
 import { workspaceFetch } from "@/lib/workspace-session";
 import { useRBACContext } from "@/models/auth/components/rbac-context";
-
-const unreadAlertsKey = ["inventory-alerts", "unread-count"];
+import { refreshUnreadAlertCount, unreadAlertsKey } from "@/models/inventory-alerts/unread-count";
 
 type AlertReadFocus = {
   button: HTMLButtonElement;
@@ -43,10 +42,7 @@ export function RefreshUnreadAlerts({ children }: { children: ReactNode }) {
       (alertLink ?? request.fallback)?.focus();
     }
 
-    const filters = { queryKey: unreadAlertsKey };
-    void queryClient.cancelQueries(filters).then(() =>
-      queryClient.invalidateQueries(filters)
-    );
+    void refreshUnreadAlertCount(queryClient);
   }, [queryClient, children]);
 
   return (

@@ -5,6 +5,7 @@ import { getApiErrorMessage } from "@/lib/api-error";
 import { api } from "@/lib/eden";
 import { idParamsSchema } from "@/lib/schemas";
 import { WORKSPACE_CHANGED, WORKSPACE_HEADER } from "@/lib/workspace-session";
+import { refreshUnreadAlertCount } from "@/models/inventory-alerts/unread-count";
 import {
   type CreateMovementSchema,
   inactiveMovementCatalogCode,
@@ -116,6 +117,7 @@ export function useCreateMovement() {
       queryClient.invalidateQueries({ queryKey: ["movements"] });
       queryClient.invalidateQueries({ queryKey: ["stocks"] });
       queryClient.invalidateQueries({ queryKey: ["lots"] });
+      void refreshUnreadAlertCount(queryClient);
     },
     onError: () => {
       void queryClient.invalidateQueries({ queryKey: ["warehouses"] });

@@ -8,6 +8,7 @@ import {
   getCustomFieldDefinitionsChangedError,
 } from "@/models/custom-fields/definition-conflict";
 import { useProductCustomFieldDefinitions } from "@/models/custom-fields/queries";
+import { refreshUnreadAlertCount } from "@/models/inventory-alerts/unread-count";
 import {
   CreateProductSchema,
   ProductOptionsQuery,
@@ -52,7 +53,10 @@ export function useCreateProduct() {
 
       return res.data;
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["products"] }),
+    onSuccess: () => {
+      void refreshUnreadAlertCount(queryClient);
+      return queryClient.invalidateQueries({ queryKey: ["products"] });
+    },
     onError: (error) => {
       if (error instanceof CustomFieldDefinitionsChangedError) {
         return queryClient.invalidateQueries({ queryKey: useProductCustomFieldDefinitions.getKey() });
@@ -82,10 +86,13 @@ export function useUpdateProduct() {
 
       return res.data;
     },
-    onSuccess: () => Promise.all([
-      queryClient.invalidateQueries({ queryKey: ["products"] }),
-      queryClient.invalidateQueries({ queryKey: ["product-variants"] }),
-    ]),
+    onSuccess: () => {
+      void refreshUnreadAlertCount(queryClient);
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["products"] }),
+        queryClient.invalidateQueries({ queryKey: ["product-variants"] }),
+      ]);
+    },
     onError: (error) => {
       if (error instanceof CustomFieldDefinitionsChangedError) {
         return queryClient.invalidateQueries({ queryKey: useProductCustomFieldDefinitions.getKey() });
@@ -106,6 +113,7 @@ export function useDeleteProducts() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["products"] });
+      void refreshUnreadAlertCount(queryClient);
     },
   });
 }

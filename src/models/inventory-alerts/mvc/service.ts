@@ -212,14 +212,17 @@ export abstract class InventoryAlertsService {
   }
 
   static async getUnreadCount(companyId: string, userId: string) {
-    const [result] = await db
-      .select({ unreadCount: count() })
-      .from(inventoryAlerts)
-      .innerJoin(products, alertProduct(companyId))
-      .leftJoin(inventoryAlertReads, alertReadByUser(companyId, userId))
-      .where(and(activeInCompany(companyId), isNull(inventoryAlertReads.id)));
+    return db.transaction(async (tx) => {
+      await this.reconcileInTransaction(tx, companyId);
+      const [result] = await tx
+        .select({ unreadCount: count() })
+        .from(inventoryAlerts)
+        .innerJoin(products, alertProduct(companyId))
+        .leftJoin(inventoryAlertReads, alertReadByUser(companyId, userId))
+        .where(and(activeInCompany(companyId), isNull(inventoryAlertReads.id)));
 
-    return result?.unreadCount ?? 0;
+      return result?.unreadCount ?? 0;
+    });
   }
 
   private static selectActiveAlerts<Fields extends SelectedFields>(

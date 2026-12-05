@@ -338,8 +338,10 @@ test(
         .orderBy(schema.inventoryAlerts.id);
       const initialVersions = await alertVersions();
       await Promise.all(
-        Array.from({ length: 4 }, () =>
-          InventoryAlertsService.list(company.id, users[0]!.id)
+        Array.from({ length: 4 }, (_, index) =>
+          index % 2 === 0
+            ? InventoryAlertsService.list(company.id, users[0]!.id)
+            : unreadCount(company.id)
         )
       );
       assert.deepEqual(await alertVersions(), initialVersions);
@@ -619,6 +621,29 @@ test(
           [],
           "the collective action did not mark the resolved notice"
         );
+      });
+
+      await t.test("the unread count alone reconciles a resolved and recurring stock condition", async () => {
+        const readerId = users[1]!.id;
+        const conditions = () => db.select({
+          active: schema.inventoryAlerts.isActive,
+          triggeredAt: schema.inventoryAlerts.lastTriggeredAt,
+        }).from(schema.inventoryAlerts).where(eq(schema.inventoryAlerts.id, lowStockAlert.id));
+        const [previous] = await conditions();
+        assert.ok(previous?.active);
+        assert.equal(await unreadCount(company.id, readerId), 0);
+
+        await db.update(schema.stock).set({ quantity: 4 }).where(eq(schema.stock.id, stockRows[0]!.id));
+        assert.equal(await unreadCount(company.id, readerId), 0);
+        assert.deepEqual(await conditions(), [{ ...previous, active: false }]);
+
+        await db.update(schema.stock).set({ quantity: 3 }).where(eq(schema.stock.id, stockRows[0]!.id));
+        assert.equal(await unreadCount(company.id, readerId), 1);
+        const [reactivated] = await conditions();
+        assert.ok(reactivated?.active && reactivated.triggeredAt > previous.triggeredAt);
+        assert.equal(await unreadCount(company.id), 2);
+        assert.equal(await unreadCount(otherCompany.id), otherTenantAlerts.length);
+        assert.deepEqual(await conditions(), [reactivated]);
       });
     } finally {
       await integrationDb?.$client.end();

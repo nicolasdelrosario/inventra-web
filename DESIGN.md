@@ -274,6 +274,8 @@ Alertas y Notificaciones comparten el selector de tipo y su botón «Filtrar». 
 
 La confirmación colectiva se refiere a las alertas activas al guardar. Si un aviso visible ya se resolvió, Notificaciones anuncia el cambio y actualiza la lista y el contador.
 
+La campana actualiza el conteo tras confirmar cambios de inventario o vencimiento que afectan las alertas. La confirmación de la operación aparece de forma independiente.
+
 ### Filtros de reportes
 
 El tipo de reporte y sus filtros comparten una sola acción «Ver reporte». Los campos se apilan en pantallas estrechas. Las fechas muestran la zona UTC y aparecen al elegir Movimientos. Los resultados y el enlace CSV corresponden a la última consulta aplicada.

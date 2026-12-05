@@ -4,6 +4,7 @@ import { getApiErrorMessage } from "@/lib/api-error";
 import { api } from "@/lib/eden";
 import { idParamsSchema } from "@/lib/schemas";
 import { WORKSPACE_CHANGED, WORKSPACE_HEADER } from "@/lib/workspace-session";
+import { refreshUnreadAlertCount } from "@/models/inventory-alerts/unread-count";
 import { getStockBalanceConflictError } from "@/models/stocks/balance-conflict";
 import {
   RetryableAdjustStock,
@@ -82,7 +83,10 @@ export function useAdjustStock() {
         throw new StockAdjustmentUnconfirmedError();
       }
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["stocks"] }),
+    onSuccess: () => {
+      void refreshUnreadAlertCount(queryClient);
+      return queryClient.invalidateQueries({ queryKey: ["stocks"] });
+    },
     onError: (error, location) => {
       if (error instanceof StockAdjustmentUnconfirmedError) return;
       return queryClient.invalidateQueries({ queryKey: stockBalanceKey(location) });
@@ -128,7 +132,10 @@ export function useTransferStock() {
       ) throw new TransferResultUnavailableError();
       return movement.id;
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["stocks"] }),
+    onSuccess: () => {
+      void refreshUnreadAlertCount(queryClient);
+      return queryClient.invalidateQueries({ queryKey: ["stocks"] });
+    },
     onError: (_error, { productId, variantId, fromWarehouseId }) => {
       void queryClient.invalidateQueries({ queryKey: ["warehouses"] });
       return queryClient.invalidateQueries({
