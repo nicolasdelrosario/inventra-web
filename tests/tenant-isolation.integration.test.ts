@@ -1482,6 +1482,24 @@ test(
         items: [{ productId: lotProduct.id, variantId: otherVariant.id, lotId: otherVariantLot.id, quantity: 1 }],
       }), companyA.id, userA.id);
       const skuScope = { kardexProductId: lotProduct.id, perPage: "1" };
+      const positionHistory = (await KardexService.getProductHistory(lotProduct.id, companyA.id))
+        .filter(({ variantId, warehouseId }) => variantId === lotVariant.id && warehouseId === warehouseA.id);
+      assert.ok(positionHistory.length > 1);
+      for (const filterFlag of [undefined, "advancedFilters", "commandFilters"]) {
+        const query: Parameters<typeof KardexService.getAll>[0] = kardexSearchParamsCache.parse({
+          stockId: lotStock!.id, filterFlag, perPage: "1",
+        });
+        const first = await KardexService.getAll(query, companyA.id);
+        assert.equal(first.pageCount, positionHistory.length);
+        assert.deepEqual(first.data.map(({ id }) => id), [positionHistory[0]!.id]);
+        const second = await KardexService.getAll({ ...query, page: 2 }, companyA.id);
+        assert.deepEqual(second.data.map(({ id }) => id), [positionHistory[1]!.id]);
+        assert.deepEqual(await KardexService.getAll(query, companyB.id), { data: [], pageCount: 0 });
+      }
+      for (const stockId of ["invalid", randomUUID()]) {
+        const query = kardexSearchParamsCache.parse({ stockId, filterFlag: "advancedFilters" });
+        assert.deepEqual(await KardexService.getAll(query, companyA.id), { data: [], pageCount: 0 });
+      }
       const stockSkuScope = { stockProductId: lotProduct.id, perPage: "1" };
       const skuFilter = { id: "variantSku", value: "%", variant: "text", operator: "iLike", filterId: "sku" };
       for (const params of [

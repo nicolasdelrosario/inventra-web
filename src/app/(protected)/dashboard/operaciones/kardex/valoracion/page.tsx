@@ -94,11 +94,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
                   {issue.productId && issue.variantId && issue.warehouseId && (
                     <Button asChild variant="outline" size="sm">
                       <Link
-                        href={{ pathname: Routes.kardex.path, query: {
-                          kardexProductId: issue.productId,
-                          variantId: issue.variantId,
-                          warehouseId: issue.warehouseId,
-                        } }}
+                        href={{ pathname: Routes.kardex.path, query: { stockId: issue.stockId } }}
                         aria-describedby={`posicion-${issue.stockId}`}
                         prefetch={false}
                       >

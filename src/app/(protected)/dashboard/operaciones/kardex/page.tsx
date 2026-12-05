@@ -70,6 +70,7 @@ async function KardexTableToggle({ searchParams }: Props) {
     ? await ProductsService.getNameById(search.kardexProductId, session.companyId)
     : undefined;
   const scopes = [
+    search.stockId !== null ? "posición de stock" : null,
     search.kardexProductId !== null ? (scopedProduct ? `producto ${scopedProduct}` : "producto") : null,
     search.lotId.length > 0 ? "lote" : null,
     search.movementId.length > 0 ? "movimiento" : null,

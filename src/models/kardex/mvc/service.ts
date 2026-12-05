@@ -4,6 +4,7 @@ import {
   count,
   desc,
   eq,
+  exists,
   getTableColumns,
   ilike,
   inArray,
@@ -229,6 +230,7 @@ export abstract class KardexService {
   static async getAll(input: GetKardexSchema, companyId: string) {
     const scopedIds = [...input.lotId, ...input.movementId];
     if (input.kardexProductId !== null) scopedIds.push(input.kardexProductId);
+    if (input.stockId !== null) scopedIds.push(input.stockId);
     if (scopedIds.some((id) => !idParamsSchema.safeParse({ id }).success)) {
       return { data: [], pageCount: 0 };
     }
@@ -239,6 +241,15 @@ export abstract class KardexService {
     const scope = and(
       eq(kardex.companyId, companyId),
       input.kardexProductId !== null ? eq(products.id, input.kardexProductId) : undefined,
+      input.stockId !== null ? exists(
+        db.select({ id: stock.id }).from(stock).where(and(
+          eq(stock.id, input.stockId),
+          eq(stock.companyId, companyId),
+          eq(stock.productId, products.id),
+          eq(stock.variantId, productVariants.id),
+          eq(stock.warehouseId, warehouses.id)
+        ))
+      ) : undefined,
       input.lotId.length > 0
         ? and(inArray(lots.id, input.lotId), eq(lots.warehouseId, kardex.warehouseId))
         : undefined,

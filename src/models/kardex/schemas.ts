@@ -39,6 +39,7 @@ export const kardexSearchParamsCache = createSearchParamsCache({
   productId: parseAsArrayOf(parseAsString).withDefault([]),
 
   kardexProductId: parseAsString,
+  stockId: parseAsString,
 
   variantId: parseAsArrayOf(parseAsString).withDefault([]),
 

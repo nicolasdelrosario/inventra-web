@@ -147,6 +147,8 @@ El detalle de partidas distingue el costo unitario guardado del costo unitario y
 
 Kardex identifica «Secuencia por posición» como el orden inicial. «Fecha» ordena por la fecha registrada del asiento. Los asientos históricos sin secuencia conservan su indicación en la tabla.
 
+El historial abierto desde el diagnóstico identifica el alcance «posición de stock» junto a la acción para volver al Kardex general.
+
 ## Elevation & Depth
 
 El sistema es principalmente plano: bordes y cambios tonales estructuran secciones. La muestra de inventario del hero es una excepción con sombra amplia teñida de morado; no generalizar esa elevación al resto de paneles.
