@@ -1172,6 +1172,8 @@ test(
       assert.deepEqual(invalidValue.valuationIssues, { invalidPositions: true, costOrHistory: false });
       const invalidIssues = (await KardexService.getValuationIssues(b.id, 1)).issues;
       assert.equal(invalidIssues.length, invalidStock.length);
+      assert.deepEqual((await KardexService.getValuationIssues(b.id, 1, "referencias")).issues, invalidIssues);
+      assert.deepEqual(await KardexService.getValuationIssues(b.id, 1, "costos-y-saldos"), { issues: [], hasNext: false });
       const identifiers = [
         [productB!.id, valuedVariants[0]!.id, null],
         [productB!.id, null, warehouseB.id],
@@ -1286,8 +1288,11 @@ test(
         assert.match(dashboardHtml, />Valoración incompleta</);
         assert.match(dashboardHtml, /Hay existencias con costo desconocido o con diferencias en el saldo de Kardex\./);
         const diagnosisPath = "/dashboard/operaciones/kardex/valoracion";
-        assert.ok(dashboardHtml.includes(`href="${diagnosisPath}"`));
-        const diagnosis = await fetch(`${origin}${diagnosisPath}`, { headers: auth });
+        const balancesPath = `${diagnosisPath}?motivo=costos-y-saldos`;
+        const referencesPath = `${diagnosisPath}?motivo=referencias`;
+        assert.ok(dashboardHtml.includes(`href="${balancesPath}"`));
+        assert.ok(!dashboardHtml.includes(`href="${referencesPath}"`));
+        const diagnosis = await fetch(`${origin}${balancesPath}`, { headers: auth });
         assert.equal(diagnosis.status, 200);
         const diagnosisHtml = await diagnosis.text();
         assert.ok(diagnosisHtml.includes(`href="/dashboard/almacenes/stock?stockId=${stockA.id}"`));
@@ -1296,16 +1301,23 @@ test(
         assert.ok(!diagnosisHtml.includes(productB!.name));
         const valuationToken = await signSession(user, b.id, movementConstants.UserRole.ADMIN);
         const valuationAuth = { cookie: `session=${valuationToken}` };
-        const [reviewDashboard, reviewDiagnosis] = await Promise.all([
+        const [reviewDashboard, reviewDiagnosis, emptyDiagnosis] = await Promise.all([
           fetch(`${origin}/dashboard`, { headers: valuationAuth }),
-          fetch(`${origin}${diagnosisPath}`, { headers: valuationAuth }),
+          fetch(`${origin}${referencesPath}`, { headers: valuationAuth }),
+          fetch(`${origin}${balancesPath}`, { headers: valuationAuth }),
         ]);
         assert.equal(reviewDashboard.status, 200);
         assert.equal(reviewDiagnosis.status, 200);
+        assert.equal(emptyDiagnosis.status, 200);
+        const emptyDiagnosisHtml = await emptyDiagnosis.text();
+        assert.match(emptyDiagnosisHtml, />No hay posiciones pendientes por este motivo\.</);
+        assert.match(emptyDiagnosisHtml, />Todos los motivos<\/a>/);
         const reviewDashboardHtml = await reviewDashboard.text();
         assert.match(reviewDashboardHtml, />Valoración incompleta</);
         assert.match(reviewDashboardHtml, /referencias de producto, variante o almacén que requieren revisión/);
         assert.doesNotMatch(reviewDashboardHtml, /Hay existencias con costo desconocido/);
+        assert.ok(reviewDashboardHtml.includes(`href="${referencesPath}"`));
+        assert.ok(!reviewDashboardHtml.includes(`href="${balancesPath}"`));
         const reviewDiagnosisHtml = await reviewDiagnosis.text();
         assert.match(reviewDiagnosisHtml, /Las referencias de esta posición de inventario requieren revisión/);
         assert.match(reviewDiagnosisHtml, />Pendiente de validar<\/dd>/);
@@ -1507,7 +1519,7 @@ test(
         const searchedForeign = await productOptions(productB!.sku);
         assert.equal(searchedForeign.status, 200);
         assert.deepEqual(await searchedForeign.json(), []);
-        const viewerDiagnosis = await fetch(`${origin}${diagnosisPath}`, { headers: viewerAuth, redirect: "manual" });
+        const viewerDiagnosis = await fetch(`${origin}${balancesPath}`, { headers: viewerAuth, redirect: "manual" });
         const deniedDiagnosisHtml = await viewerDiagnosis.text();
         if (viewerDiagnosis.status === 307) {
           assert.equal(viewerDiagnosis.headers.get("location"), "/dashboard/acceso-restringido");
@@ -1515,10 +1527,10 @@ test(
           assert.equal(viewerDiagnosis.status, 200);
           assert.match(deniedDiagnosisHtml, /<meta\b(?=[^>]*http-equiv="refresh")[^>]*content="1;url=\/dashboard\/acceso-restringido"/);
         }
-        assert.doesNotMatch(deniedDiagnosisHtml, /aria-label="Posiciones por revisar"/);
+        assert.doesNotMatch(deniedDiagnosisHtml, /aria-label="Posiciones por revisar/);
         assert.ok(!deniedDiagnosisHtml.includes(`posicion-${stockA.id}`));
         const viewerSummary = await fetch(`${origin}/dashboard`, { headers: viewerAuth }).then((response) => response.text());
-        assert.ok(!viewerSummary.includes(`href="${diagnosisPath}"`));
+        assert.ok(!viewerSummary.includes(`href="${balancesPath}"`));
         assert.ok(viewerSummary.includes(`href="${lowStockReportPath}"`));
 
         for (const key of ["productId", "warehouseId"] as const) {

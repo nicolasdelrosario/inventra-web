@@ -9,6 +9,7 @@ import {
   ilike,
   inArray,
   isNotNull,
+  ne,
   sql,
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -18,7 +19,7 @@ import { filterColumns, literalContainsPattern } from "@/lib/filter-columns";
 import { filterDateColumn } from "@/lib/filter-date-column";
 import { filterReferenceIds } from "@/lib/reference-filters";
 import { idParamsSchema } from "@/lib/schemas";
-import { type GetKardexSchema, kardexDefaultSort } from "@/models/kardex/schemas";
+import { type GetKardexSchema, kardexDefaultSort, type ValuationIssueScope } from "@/models/kardex/schemas";
 import {
   getMovementCostCents,
   getWeightedAverageUnitCostCents,
@@ -71,9 +72,14 @@ const responsibleMembership = alias(
 );
 
 export abstract class KardexService {
-  static async getValuationIssues(companyId: string, page: number) {
+  static async getValuationIssues(companyId: string, page: number, scope: ValuationIssueScope | null = null) {
     const pageSize = 20;
     const positions = selectValuationPositions(companyId).as("valuation_positions");
+    const condition = scope === "referencias"
+      ? eq(positions.issue, "invalid_position")
+      : scope === "costos-y-saldos"
+        ? ne(positions.issue, "invalid_position")
+        : isNotNull(positions.issue);
     const rows = await db
       .select({
         stockId: positions.stockId,
@@ -91,7 +97,7 @@ export abstract class KardexService {
         issue: sql<ValuationIssue>`${positions.issue}`,
       })
       .from(positions)
-      .where(isNotNull(positions.issue))
+      .where(condition)
       .orderBy(asc(positions.productName), asc(positions.variantSku), asc(positions.warehouseName), asc(positions.stockId))
       .limit(pageSize + 1)
       .offset((page - 1) * pageSize);

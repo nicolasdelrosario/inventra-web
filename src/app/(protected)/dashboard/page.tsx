@@ -101,9 +101,22 @@ export default async function Page() {
                 )}
               </div>
               {hasPermission(session.role, Permission.READ_KARDEX) && (
-                <Button asChild variant="outline" size="sm">
-                  <Link href={Routes.kardexValuation.path} prefetch={false}>Revisar valoración</Link>
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  {metrics.valuationIssues?.invalidPositions && (
+                    <Button asChild variant="outline" size="sm">
+                      <Link href={`${Routes.kardexValuation.path}?motivo=referencias`} prefetch={false}>
+                        Revisar referencias
+                      </Link>
+                    </Button>
+                  )}
+                  {metrics.valuationIssues?.costOrHistory && (
+                    <Button asChild variant="outline" size="sm">
+                      <Link href={`${Routes.kardexValuation.path}?motivo=costos-y-saldos`} prefetch={false}>
+                        Revisar costos y saldos
+                      </Link>
+                    </Button>
+                  )}
+                </div>
               )}
             </div>
           )}

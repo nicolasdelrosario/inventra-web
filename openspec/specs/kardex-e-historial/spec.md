@@ -314,3 +314,17 @@ Cuando una página solicitada queda fuera de rango, la interfaz SHALL ofrecer la
 
 - **WHEN** se solicita un número de página inválido para los listados o un tamaño fuera del intervalo de 1 a 100 filas
 - **THEN** la API MUST devolver 400 sin ejecutar el diagnóstico
+
+### Requirement: Motivos del diagnóstico de valoración
+
+El diagnóstico SHALL mostrar todas las posiciones pendientes o limitarse a referencias inconsistentes o a costos y saldos. La consulta MUST aplicar el motivo antes de ordenar y paginar y mantener el permiso de lectura de Kardex y la empresa activa.
+
+#### Scenario: Navegar dentro de un motivo
+
+- **WHEN** una persona elige un motivo desde el resumen o el diagnóstico
+- **THEN** la lista SHALL identificar el motivo activo y la paginación SHALL conservarlo y enfocar los resultados
+
+#### Scenario: Consultar un motivo sin coincidencias
+
+- **WHEN** se solicita un motivo sin posiciones pendientes
+- **THEN** la pantalla SHALL ofrecer el estado vacío para ese motivo y permitir consultar todos los motivos

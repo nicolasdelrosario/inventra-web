@@ -451,3 +451,12 @@ Cada posición con saldo positivo evaluada para la valoración interna MUST pert
 
 - **WHEN** una posición positiva vincula una referencia ajena o una variante de otro producto, aunque tenga un asiento coincidente
 - **THEN** el Resumen SHALL mostrar «Valoración incompleta» y explicar que hay referencias por revisar. MUST omitir el total monetario hasta que quede respaldado.
+
+### Requirement: Acceso al diagnóstico desde el motivo de valoración incompleta
+
+La valoración incompleta SHALL enlazar cada grupo de causas presente al diagnóstico filtrado para quienes tengan permiso de lectura de Kardex.
+
+#### Scenario: El resumen detecta referencias y saldos por revisar
+
+- **WHEN** una persona autorizada consulta una valoración incompleta por referencias y por costos o saldos
+- **THEN** cada enlace SHALL abrir el grupo correspondiente de posiciones de la empresa activa

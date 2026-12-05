@@ -143,6 +143,8 @@ Stock bajo identifica la cantidad física y el mínimo global del producto. El t
 
 La valoración interna presenta el importe con sus decimales exactos. Cuando no se puede calcular, muestra «Valoración incompleta» e indica si hay referencias de inventario, costos o saldos de Kardex que requieren revisión.
 
+Cada aviso de valoración abre las posiciones del motivo correspondiente para quien puede consultar Kardex. El diagnóstico permite ver todos los motivos y conserva el filtro al paginar.
+
 El detalle de partidas distingue el costo unitario guardado del costo unitario y total aplicados. Los importes de Kardex se muestran con su permiso de lectura y los costos ausentes se representan con un guion.
 
 Kardex identifica «Secuencia por posición» como el orden inicial. «Fecha» ordena por la fecha registrada del asiento. Los asientos históricos sin secuencia conservan su indicación en la tabla.

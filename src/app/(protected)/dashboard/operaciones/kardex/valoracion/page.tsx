@@ -9,10 +9,15 @@ import { parseAsTablePage } from "@/lib/parsers";
 import { Permission } from "@/lib/rbac/permissions";
 import { hasPermission } from "@/lib/rbac/roles";
 import { KardexService } from "@/models/kardex/mvc/service";
+import { parseValuationIssueScope, type ValuationIssueScope,valuationIssueScopes } from "@/models/kardex/schemas";
 import type { ValuationIssue } from "@/models/kardex/valuation-positions";
 import type { SearchParams } from "@/types";
 
 const quantities = new Intl.NumberFormat(DEFAULT_LOCALE);
+const scopeLabels: Record<ValuationIssueScope, string> = {
+  referencias: "Referencias",
+  "costos-y-saldos": "Costos y saldos",
+};
 const reasons: Record<ValuationIssue, string> = {
   invalid_position: "Las referencias de esta posición de inventario requieren revisión.",
   missing_history: "Falta un asiento con secuencia para esta posición.",
@@ -23,12 +28,18 @@ const reasons: Record<ValuationIssue, string> = {
 
 export default async function Page({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const session = await verifySession(Permission.READ_KARDEX);
-  const page = parseAsTablePage.parseServerSide((await searchParams).page);
-  const { issues, hasNext } = await KardexService.getValuationIssues(session.companyId, page);
+  const search = await searchParams;
+  const page = parseAsTablePage.parseServerSide(search.page);
+  const scope = parseValuationIssueScope.parseServerSide(search.motivo);
+  const { issues, hasNext } = await KardexService.getValuationIssues(session.companyId, page, scope);
   const canReadStock = hasPermission(session.role, Permission.READ_STOCK);
-  const pageHref = (targetPage: number) => targetPage === 1
-    ? Routes.kardexValuation.path
-    : `${Routes.kardexValuation.path}?page=${targetPage}`;
+  const pageHref = (targetPage: number, targetScope = scope) => {
+    const params = new URLSearchParams();
+    if (targetScope) params.set("motivo", targetScope);
+    if (targetPage > 1) params.set("page", String(targetPage));
+    const query = params.toString();
+    return `${Routes.kardexValuation.path}${query ? `?${query}` : ""}`;
+  };
 
   return (
     <Shell className="min-w-0 px-4 pt-8 sm:px-6 sm:pt-10">
@@ -45,8 +56,24 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
           </Button>
         </header>
 
+        <nav aria-label="Motivos de valoración" className="flex flex-wrap gap-2">
+          {[null, ...valuationIssueScopes].map((candidate) => (
+            <Button key={candidate ?? "todos"} asChild variant={scope === candidate ? "secondary" : "outline"} size="sm">
+              <Link href={pageHref(1, candidate)} aria-current={scope === candidate ? "page" : undefined} prefetch={false}>
+                {candidate ? scopeLabels[candidate] : "Todos los motivos"}
+              </Link>
+            </Button>
+          ))}
+        </nav>
+
         {issues.length > 0 ? (
-          <ul role="list" aria-label="Posiciones por revisar" className="divide-y border-y">
+          <ul
+            id="resultados-valoracion"
+            role="list"
+            tabIndex={-1}
+            aria-label={scope ? `Posiciones por revisar · ${scopeLabels[scope]}` : "Posiciones por revisar"}
+            className="scroll-mt-20 divide-y rounded-sm border-y focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+          >
             {issues.map((issue) => (
               <li key={issue.stockId} className="grid min-w-0 items-start gap-3 py-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto]">
                 <div id={`posicion-${issue.stockId}`} className="min-w-0 wrap-anywhere">
@@ -107,11 +134,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
             ))}
           </ul>
         ) : (
-          <div className="grid justify-items-start gap-3 border-y py-5 text-sm text-muted-foreground">
-            <p>{page > 1 ? "No hay posiciones en esta página." : "Las existencias tienen una valoración respaldada."}</p>
+          <div id="resultados-valoracion" tabIndex={-1} className="grid scroll-mt-20 justify-items-start gap-3 rounded-sm border-y py-5 text-sm text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
+            <p role="status">{page > 1 ? "No hay posiciones en esta página." : scope ? "No hay posiciones pendientes por este motivo." : "Las existencias tienen una valoración respaldada."}</p>
             {page > 1 && (
               <Button asChild size="sm" variant="outline">
-                <Link href={pageHref(1)}>Volver a la primera página</Link>
+                <Link href={`${pageHref(1)}#resultados-valoracion`}>Volver a la primera página</Link>
               </Button>
             )}
           </div>
@@ -121,13 +148,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
           <nav aria-label="Paginación del diagnóstico" className="flex flex-wrap items-center gap-2">
             {page > 1 && (
               <Button asChild size="sm" variant="outline">
-                <Link href={pageHref(page - 1)} prefetch={false}>Anterior</Link>
+                <Link href={`${pageHref(page - 1)}#resultados-valoracion`} prefetch={false}>Anterior</Link>
               </Button>
             )}
             <span className="px-1 text-sm text-muted-foreground" aria-current="page">Página {page}</span>
             {hasNext && (
               <Button asChild size="sm" variant="outline">
-                <Link href={pageHref(page + 1)} prefetch={false}>Siguiente</Link>
+                <Link href={`${pageHref(page + 1)}#resultados-valoracion`} prefetch={false}>Siguiente</Link>
               </Button>
             )}
           </nav>

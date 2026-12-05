@@ -17,6 +17,10 @@ import { type Kardex } from "@/server/db/schema";
 
 export const kardexDefaultSort = [{ id: "sequence" as const, desc: true }];
 
+export const valuationIssueScopes = ["referencias", "costos-y-saldos"] as const;
+export type ValuationIssueScope = (typeof valuationIssueScopes)[number];
+export const parseValuationIssueScope = parseAsStringEnum<ValuationIssueScope>([...valuationIssueScopes]);
+
 export const kardexSearchParamsCache = createSearchParamsCache({
   filterFlag: parseAsStringEnum(
     flagConfig.featureFlags.map((flag) => flag.value)
