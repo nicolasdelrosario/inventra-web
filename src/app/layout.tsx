@@ -12,6 +12,9 @@ import { cn } from "@/lib/utils";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
 
+const vercelEnvironment = process.env.NEXT_PUBLIC_VERCEL_ENV;
+const isVercelDeployment = vercelEnvironment === "preview" || vercelEnvironment === "production";
+
 const fontMono = Geist_Mono({
   subsets: ["latin"],
   variable: "--font-mono",
@@ -97,8 +100,12 @@ export default function RootLayout({ children }: Props) {
         <MotionConfig reducedMotion="user">
           <Providers>{children}</Providers>
         </MotionConfig>
-        <Analytics />
-        <SpeedInsights />
+        {isVercelDeployment && (
+          <>
+            <Analytics />
+            <SpeedInsights />
+          </>
+        )}
       </body>
     </html>
   );
