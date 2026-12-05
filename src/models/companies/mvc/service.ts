@@ -1,16 +1,17 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { UserRole } from "@/core/constants";
-import { ServiceError } from "@/core/errors";
+import { ConflictError, ServiceError } from "@/core/errors";
 import { writeAuditEvent } from "@/models/audit/mvc/service";
 import { changedAuditFields } from "@/models/audit/redaction";
 import {
   createCompanySchema,
+  ONBOARDING_COMPANY_AVAILABLE,
   updateCompanySchema,
 } from "@/models/companies/schemas";
 import { db } from "@/server/db";
-import { companies, memberships } from "@/server/db/schema";
+import { companies, memberships, users } from "@/server/db/schema";
 
 export abstract class CompaniesService {
   static async getById(companyId: string) {
@@ -27,9 +28,33 @@ export abstract class CompaniesService {
 
   static async create(
     userId: string,
-    data: z.infer<typeof createCompanySchema>
+    data: z.infer<typeof createCompanySchema>,
+    options?: { firstCompany: true }
   ) {
     return db.transaction(async (tx) => {
+      if (options?.firstCompany) {
+        const [account] = await tx
+          .select({ id: users.id })
+          .from(users)
+          .where(and(eq(users.id, userId), eq(users.isActive, true)))
+          .for("update");
+        if (!account) throw new ServiceError("La cuenta no está activa");
+
+        const [membership] = await tx
+          .select({ id: memberships.id })
+          .from(memberships)
+          .innerJoin(companies, eq(companies.id, memberships.companyId))
+          .where(and(
+            eq(memberships.userId, userId),
+            eq(memberships.isActive, true),
+            eq(companies.isActive, true)
+          ))
+          .limit(1);
+        if (membership) {
+          throw new ConflictError("Ya tienes una empresa disponible.", ONBOARDING_COMPANY_AVAILABLE);
+        }
+      }
+
       if (data.ruc) {
         const [existing] = await tx
           .select({ id: companies.id })

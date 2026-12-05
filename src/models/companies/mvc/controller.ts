@@ -40,6 +40,28 @@ export const companiesController = new Elysia({
   )
 
   .post(
+    "/onboarding",
+    async (ctx) => {
+      if (!ctx.session) {
+        return ctx.status(StatusCodes.UNAUTHORIZED, {
+          message: ReasonPhrases.UNAUTHORIZED,
+        });
+      }
+
+      const company = await CompaniesService.create(
+        ctx.session.userId,
+        ctx.body,
+        { firstCompany: true }
+      );
+      return ctx.status(StatusCodes.CREATED, company);
+    },
+    {
+      body: createCompanySchema,
+      detail: { summary: "Crear la primera empresa de una cuenta" },
+    }
+  )
+
+  .post(
     "/",
     async (ctx) => {
       if (!ctx.session) {

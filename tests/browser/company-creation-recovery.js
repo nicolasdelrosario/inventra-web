@@ -5,7 +5,9 @@ async (page) => {
   if (!["127.0.0.1", "localhost"].includes(entry.hostname) || entry.pathname !== "/crear-empresa") {
     throw new Error("Abre el alta local con una cuenta sintética sin empresas.");
   }
-  const reload = entry.searchParams.get("escenario") === "recarga";
+  const scenario = entry.searchParams.get("escenario");
+  const reload = scenario === "recarga";
+  const lostResponse = scenario === "respuesta-perdida";
   const api = entry.origin + "/api/v1/";
   const assert = (condition, message) => { if (!condition) throw new Error(message); };
   const getCompanies = async () => {
@@ -19,22 +21,31 @@ async (page) => {
   let activationAttempts = 0;
   let releaseActivation;
   const activationPending = new Promise(resolve => { releaseActivation = resolve; });
-  const creationEndpoint = url => url.origin === entry.origin && /^\/api\/v1\/companies\/?$/.test(url.pathname);
+  const creationEndpoint = api + "companies/onboarding";
   const activationEndpoint = api + "auth/switch-company";
   const create = async route => {
     creationAttempts++;
     if (creationAttempts === 1) {
+      if (lostResponse) {
+        const response = await route.fetch();
+        assert(response.status() === 201, "El servicio no guardó la empresa de prueba.");
+        return route.abort("failed");
+      }
       return route.fulfill({ status: 400, json: { message: "Los datos requieren una corrección." } });
     }
     return route.continue();
   };
   const activate = async route => {
     activationAttempts++;
-    if (activationAttempts === 1) {
+    if (!lostResponse && activationAttempts === 1) {
       return route.fulfill({ status: 503, json: { message: "La activación está temporalmente indisponible." } });
     }
-    if (!reload) await activationPending;
+    if (!reload && !lostResponse) await activationPending;
     return route.continue();
+  };
+  const selectCompany = async () => {
+    await page.waitForURL(url => url.pathname === "/seleccionar-empresa");
+    await page.getByRole("button", { name: new RegExp(companyName) }).press("Enter");
   };
   await page.setViewportSize({ width: 320, height: 820 });
   await page.route(creationEndpoint, create);
@@ -47,6 +58,20 @@ async (page) => {
     await name.fill(companyName);
     await country.fill("PE");
     await submit.press("Enter");
+    if (lostResponse) {
+      await page.getByRole("alert").filter({ hasText: "No se pudo confirmar la creación." }).waitFor();
+      assert(await name.inputValue() === companyName && await country.inputValue() === "PE", "La desconexión borró el formulario.");
+      const [created, ...others] = await getCompanies();
+      assert(created?.companyName === companyName && others.length === 0 && activationAttempts === 0, "La primera solicitud debe guardar solo una empresa.");
+      await submit.press("Enter");
+      await selectCompany();
+      await page.getByRole("heading", { name: "Resumen", exact: true }).waitFor();
+      const session = await page.request.get(api + "auth/me");
+      assert(session.ok() && (await session.json()).companyId === created.companyId, "El reintento no recuperó la empresa guardada.");
+      assert(creationAttempts === 2 && activationAttempts === 1 && (await getCompanies()).length === 1, "La recuperación repitió el alta.");
+      return;
+    }
+
     await page.getByRole("alert").filter({ hasText: "Los datos requieren una corrección." }).waitFor();
     assert(await name.inputValue() === companyName && await country.inputValue() === "PE", "El rechazo del alta borró el formulario.");
     assert((await getCompanies()).length === 0 && activationAttempts === 0, "Se activó una empresa antes de guardarla.");
@@ -64,8 +89,7 @@ async (page) => {
 
     if (reload) {
       await page.reload();
-      await page.waitForURL(url => url.pathname === "/seleccionar-empresa");
-      await page.getByRole("button", { name: new RegExp(companyName) }).press("Enter");
+      await selectCompany();
     } else {
       const retry = page.getByRole("button", { name: "Reintentar activación", exact: true });
       const selector = page.getByRole("link", { name: "Ir a mis empresas", exact: true });

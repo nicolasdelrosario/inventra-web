@@ -121,6 +121,8 @@ Las cinco rutas comparten marca, espaciado y marco neutral. Recuperación y rest
 
 Al guardar la primera empresa, la confirmación muestra su nombre. Si falla la activación, «Reintentar activación» conserva el foco durante el intento e «Ir a mis empresas» abre el selector.
 
+Si se interrumpe la creación, el formulario conserva los datos y permite reintentar. Si la empresa ya está disponible, el reintento abre el selector.
+
 La demo presenta una acción principal de 44 px de alto y explica la duración del espacio de práctica. Si la solicitud no puede iniciar una demo, conserva acceso a inicio de sesión y contacto como alternativas visibles. El mensaje de cuota indica cuánto esperar para reintentar.
 
 En el inicio de sesión, «Probar la demo» es una acción secundaria para visitantes que pueden iniciar un espacio temporal. En la demo, el aviso de la cabecera muestra la fecha y hora de vencimiento en Lima.

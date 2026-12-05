@@ -957,6 +957,28 @@ test(
         ).status,
         403
       );
+      const firstCompanyName = `Primera empresa ${marker}`;
+      const createFirstCompany = () => request("/companies/onboarding", {
+        method: "POST",
+        headers: { cookie: onboardingCookie, "content-type": "application/json" },
+        body: JSON.stringify({ name: firstCompanyName, country: "PE" }),
+      });
+      const attempts = await Promise.all([createFirstCompany(), createFirstCompany()]);
+      assert.deepEqual(attempts.map(({ status }) => status).sort(), [201, 409]);
+      const existing = await attempts.find(({ status }) => status === 409)!.json();
+      assert.equal(existing.code, "ONBOARDING_COMPANY_AVAILABLE");
+      const firstCompany = await attempts.find(({ status }) => status === 201)!.json();
+      const accountCompanies = await request("/auth/my-companies", {
+        headers: { cookie: onboardingCookie },
+      });
+      assert.deepEqual((await accountCompanies.json()).map(({ companyId }: { companyId: string }) => companyId), [firstCompany.id]);
+      assert.equal((await client.query("select id from companies where name = $1", [firstCompanyName])).rowCount, 1);
+      const creationAudit = await client.query(
+        "select entity_type from audit_events where company_id = $1 and actor_id = $2 and action = 'create' order by entity_type",
+        [firstCompany.id, noCompany[0]!.id]
+      );
+      assert.deepEqual(creationAudit.rows.map(({ entity_type }) => entity_type), ["companies", "memberships"]);
+
       await db
         .update(users)
         .set({ isActive: false })

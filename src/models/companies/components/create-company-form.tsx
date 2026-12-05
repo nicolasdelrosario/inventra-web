@@ -18,14 +18,15 @@ import { Routes } from "@/core/routes";
 import { cn } from "@/lib/utils";
 import { useSwitchCompany } from "@/models/auth/queries";
 import { useCreateCompanyForm } from "@/models/companies/forms";
-import { useCreateCompany } from "@/models/companies/queries";
+import { useCreateFirstCompany } from "@/models/companies/queries";
 import { CreateCompanySchema } from "@/models/companies/schemas";
 
 export function CreateCompanyForm({
   className,
   ...props
 }: React.ComponentProps<"form">) {
-  const { mutateAsync, isPending, error, data: company } = useCreateCompany();
+  const { mutateAsync, isPending, error, data: company } = useCreateFirstCompany();
+  const isSubmitting = isPending || company === null;
   const { mutate: activateCompany, error: activationError } = useSwitchCompany();
   const confirmation = useRef<HTMLHeadingElement>(null);
 
@@ -46,7 +47,8 @@ export function CreateCompanyForm({
     onSubmit: async (values: CreateCompanySchema) => {
       try {
         const created = await mutateAsync(values);
-        activateCompany(created.id);
+        if (created) activateCompany(created.id);
+        else window.location.replace(Routes.selectWorkspace.path);
       } catch {
         // La mutación expone el error junto al botón de creación.
       }
@@ -102,7 +104,7 @@ export function CreateCompanyForm({
       onSubmit={(e) => {
         e.preventDefault();
         e.stopPropagation();
-        if (!isPending) void form.handleSubmit();
+        if (!isSubmitting) void form.handleSubmit();
       }}
       className={cn("flex flex-col gap-6", className)}
       {...props}
@@ -279,15 +281,15 @@ export function CreateCompanyForm({
           <Button
             type="submit"
             form="create-company-form"
-            aria-disabled={isPending}
+            aria-disabled={isSubmitting}
             aria-describedby={error ? "company-creation-error" : undefined}
             className="w-full aria-disabled:opacity-50"
             size="lg"
           >
-            {isPending ? (
+            {isSubmitting ? (
               <span className="flex items-center gap-2">
                 <Spinner aria-hidden="true" />
-                Creando…
+                {company === null ? "Abriendo tus empresas…" : "Creando…"}
               </span>
             ) : (
               <span>Crear</span>

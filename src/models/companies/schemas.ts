@@ -1,5 +1,7 @@
 import z from "zod";
 
+export const ONBOARDING_COMPANY_AVAILABLE = "ONBOARDING_COMPANY_AVAILABLE";
+
 export const createCompanySchema = z.object({
   name: z
     .string()
