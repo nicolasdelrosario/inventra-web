@@ -8,6 +8,7 @@ import {
   eq,
   getTableColumns,
   gte,
+  ilike,
   inArray,
   lte,
   sql,
@@ -16,7 +17,7 @@ import {
 
 import { MovementReason, MovementType } from "@/core/constants";
 import { ConflictError, ServiceError } from "@/core/errors";
-import { filterColumns, parseNumericFilter } from "@/lib/filter-columns";
+import { filterColumns, literalContainsPattern, parseNumericFilter } from "@/lib/filter-columns";
 import { idParamsSchema } from "@/lib/schemas";
 import { writeAuditEvent } from "@/models/audit/mvc/service";
 import { lockDemoSpace } from "@/models/demo/quotas";
@@ -154,10 +155,12 @@ export abstract class StocksService {
 
     const offset = (input.page - 1) * input.perPage;
     const available = selectTransferableQuantity().as("available");
+    const variantSku = input.variantSku.trim();
     const relatedColumns = {
       productName: products.name,
       productSku: products.sku,
       variantName: productVariants.name,
+      variantSku: productVariants.sku,
       warehouseName: warehouses.name,
     };
 
@@ -175,6 +178,7 @@ export abstract class StocksService {
           filters: input.filters,
           joinOperator: input.joinOperator,
           relatedColumns,
+          literalTextColumns: ["variantSku"],
         }))
       : and(
           scope,
@@ -190,6 +194,8 @@ export abstract class StocksService {
           input.variantId.length > 0
             ? inArray(stock.variantId, input.variantId)
             : undefined,
+
+          variantSku ? ilike(productVariants.sku, literalContainsPattern(variantSku)) : undefined,
 
           input.quantity.length > 0
             ? and(

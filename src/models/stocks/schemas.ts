@@ -33,6 +33,7 @@ export const stockSearchParamsCache = createSearchParamsCache({
   reservedQuantity: parseAsArrayOf(parseAsString).withDefault([]),
   productId: parseAsArrayOf(parseAsString).withDefault([]),
   variantId: parseAsArrayOf(parseAsString).withDefault([]),
+  variantSku: parseAsString.withDefault(""),
   warehouseId: parseAsArrayOf(parseAsString).withDefault([]),
   filters: getFiltersStateParser().withDefault([]),
   joinOperator: parseAsStringEnum(["and", "or"]).withDefault("and"),

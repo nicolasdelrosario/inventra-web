@@ -8,13 +8,12 @@ import {
   ilike,
   inArray,
   isNotNull,
-  notIlike,
   sql,
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import { ServiceError } from "@/core/errors";
-import { filterColumns } from "@/lib/filter-columns";
+import { filterColumns, literalContainsPattern } from "@/lib/filter-columns";
 import { filterDateColumn } from "@/lib/filter-date-column";
 import { idParamsSchema } from "@/lib/schemas";
 import { GetKardexSchema } from "@/models/kardex/schemas";
@@ -68,10 +67,6 @@ const responsibleMembership = alias(
   memberships,
   "kardex_responsible_membership"
 );
-
-function skuSearchPattern(value: string) {
-  return `%${value.trim().replace(/[\\%_]/g, "\\$&")}%`;
-}
 
 export abstract class KardexService {
   static async getValuationIssues(companyId: string, page: number) {
@@ -277,14 +272,7 @@ export abstract class KardexService {
         responsibleUserName: users.name,
         responsibleUserLastName: users.paternalLastName,
       },
-      resolveFilter: ({ id, variant, operator, value }) => {
-        if (String(id) !== "variantSku" || variant !== "text" || typeof value !== "string") {
-          return undefined;
-        }
-        if (operator === "iLike") return ilike(productVariants.sku, skuSearchPattern(value));
-        if (operator === "notILike") return notIlike(productVariants.sku, skuSearchPattern(value));
-        return undefined;
-      },
+      literalTextColumns: ["variantSku"],
     });
 
     const where = advancedTable
@@ -306,7 +294,7 @@ export abstract class KardexService {
             ? inArray(kardex.variantId, input.variantId)
             : undefined,
 
-          variantSku ? ilike(productVariants.sku, skuSearchPattern(variantSku)) : undefined,
+          variantSku ? ilike(productVariants.sku, literalContainsPattern(variantSku)) : undefined,
 
           input.warehouseId.length > 0
             ? inArray(kardex.warehouseId, input.warehouseId)

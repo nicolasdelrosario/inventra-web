@@ -109,7 +109,7 @@ export function getStockTableColumns({
       id: "productSku",
       accessorKey: "productSku",
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} label="SKU" />
+        <DataTableColumnHeader column={column} label="SKU de producto" />
       ),
       cell: ({ row }) => (
         <span className="font-mono text-sm">
@@ -117,7 +117,7 @@ export function getStockTableColumns({
         </span>
       ),
       meta: {
-        label: "SKU",
+        label: "SKU de producto",
         icon: Hash,
       },
       enableColumnFilter: false,
@@ -138,6 +138,26 @@ export function getStockTableColumns({
         icon: Box,
       },
       enableColumnFilter: false,
+    },
+
+    {
+      id: "variantSku",
+      accessorKey: "variantSku",
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} label="SKU de variante" />
+      ),
+      cell: ({ row }) => (
+        <span className="block max-w-40 font-mono text-sm whitespace-normal wrap-anywhere">
+          {row.original.variantSku ?? "—"}
+        </span>
+      ),
+      meta: {
+        label: "SKU de variante",
+        placeholder: "Buscar por SKU de variante...",
+        variant: "text",
+        icon: Hash,
+      },
+      enableColumnFilter: true,
     },
 
     {
@@ -234,11 +254,11 @@ export function getStockTableColumns({
     {
       id: "actions",
       cell: ({ row }) => {
-        const { id, hasLots, productName, variantName, warehouseName } = row.original;
+        const { id, hasLots, productName, variantName, variantSku, warehouseName } = row.original;
         const canOpenLots = canReadLots && hasLots;
         if (!canAdjust && !canTransfer && !canOpenLots) return null;
 
-        const position = [productName, variantName, warehouseName].filter(Boolean).join(", ");
+        const position = [productName, variantName, variantSku, warehouseName].filter(Boolean).join(", ");
         return (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

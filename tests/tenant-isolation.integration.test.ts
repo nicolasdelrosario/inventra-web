@@ -1272,6 +1272,7 @@ test(
         items: [{ productId: lotProduct.id, variantId: otherVariant.id, lotId: otherVariantLot.id, quantity: 1 }],
       }), companyA.id, userA.id);
       const skuScope = { kardexProductId: lotProduct.id, perPage: "1" };
+      const stockSkuScope = { stockProductId: lotProduct.id, perPage: "1" };
       const skuFilter = { id: "variantSku", value: "%", variant: "text", operator: "iLike", filterId: "sku" };
       for (const params of [
         { variantSku: " % " },
@@ -1284,7 +1285,23 @@ test(
         assert.deepEqual(result.data.map(({ movementId, variantSku }) => ({ movementId, variantSku })), [
           { movementId: otherVariantEntry.id, variantSku: otherVariant.sku },
         ]);
+        const stockMatches = await StocksService.getAll(stockSearchParamsCache.parse({
+          ...stockSkuScope, ...params,
+        }), companyA.id);
+        assert.equal(stockMatches.pageCount, 1);
+        assert.deepEqual(stockMatches.data.map(({ variantSku, warehouseId }) => ({ variantSku, warehouseId })), [
+          { variantSku: otherVariant.sku, warehouseId: warehouseA.id },
+        ]);
       }
+      const sameName = await StocksService.getAll(stockSearchParamsCache.parse({
+        stockProductId: lotProduct.id, warehouseId: warehouseA.id,
+      }), companyA.id);
+      assert.deepEqual(new Set(sameName.data.map(({ variantName }) => variantName)), new Set([lotVariant.name]));
+      assert.deepEqual(new Set(sameName.data.map(({ variantSku }) => variantSku)), new Set([lotVariant.sku, otherVariant.sku]));
+      const excludedPosition = stockSearchParamsCache.parse({
+        stockId: lotStock!.id, variantSku: otherVariant.sku,
+      });
+      assert.deepEqual(await StocksService.getAll(excludedPosition, companyA.id), { data: [], pageCount: 0 });
       const excludeSku = kardexSearchParamsCache.parse({
         ...skuScope,
         perPage: "100",
@@ -1445,6 +1462,9 @@ test(
       )).data;
       assert.equal(legacyStock?.id, crossStock.id);
       assert.equal(legacyStock?.available, 0);
+      assert.equal(legacyStock?.variantSku, null);
+      const foreignStockSku = stockSearchParamsCache.parse({ variantSku: variantB.sku });
+      assert.deepEqual(await StocksService.getAll(foreignStockSku, companyA.id), { data: [], pageCount: 0 });
       assert.deepEqual(await StocksService.getProductBalance(productB.id, companyA.id), {
         quantity: 0, reservedQuantity: 0, transferableQuantity: 0,
       });

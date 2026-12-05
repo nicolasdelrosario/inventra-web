@@ -20,7 +20,7 @@ const exportColumns = {
   suppliers: ["name", "contact", "ruc", "email", "phone", "address", "isActive", "createdAt"],
   warehouses: ["name", "department", "province", "district", "responsibleUserId", "isActive", "createdAt"],
   stocks: [
-    "productId", "productSku", "variantName", "warehouseId", "quantity", "reservedQuantity",
+    "productId", "productSku", "variantName", "variantSku", "warehouseId", "quantity", "reservedQuantity",
     "available", "updatedAt",
   ],
   lots: [

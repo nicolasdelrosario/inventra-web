@@ -11,8 +11,9 @@ export const reportLabels = {
 export const reportColumnLabels = {
   warehouse: "Almacén",
   product: "Producto",
-  sku: "SKU",
+  sku: "SKU de producto",
   variant: "Variante",
+  variantSku: "SKU de variante",
   quantity: "Cantidad",
   reservedQuantity: "Reservado",
   available: "Transferible",
@@ -31,12 +32,12 @@ export const reportColumnLabels = {
 const warehouseColumns = ["warehouse", "product", "sku", "variant", "quantity"] as const;
 
 export const reportColumns = {
-  stock: [...warehouseColumns, "reservedQuantity", "available"],
-  warehouse: warehouseColumns,
-  category: ["category", "product", "sku", "variant", "quantity"],
+  stock: [...warehouseColumns, "reservedQuantity", "available", "variantSku"],
+  warehouse: [...warehouseColumns, "variantSku"],
+  category: ["category", "product", "sku", "variant", "quantity", "variantSku"],
   "low-stock": ["productId", "product", "sku", "minStock", "quantity"],
   movements: [
     "date", "type", "reason", "reference", "product", "sku", "variant", "warehouse",
-    "direction", "quantity", "origin", "destination",
+    "direction", "quantity", "origin", "destination", "variantSku",
   ],
 } as const satisfies Record<ReportFilters["report"], readonly (keyof typeof reportColumnLabels)[]>;

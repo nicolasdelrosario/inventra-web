@@ -44,7 +44,7 @@ function renderReportCell(
       return (
         <Link
           href={{ pathname: Routes.stock.path, query: stockId ? { stockId } : { stockProductId: productId } }}
-          aria-label={stockId ? `Ver stock de ${value}, ${row.variant}, ${row.warehouse}` : `Ver stock de ${value}`}
+          aria-label={stockId ? `Ver stock de ${value}, ${row.variant}, ${row.variantSku}, ${row.warehouse}` : `Ver stock de ${value}`}
           className={reportLinkClass}
           prefetch={false}
         >
@@ -64,6 +64,17 @@ function renderReportCell(
       >
         {reference || "Ver movimiento"}
       </Link>
+    );
+  }
+  if (column === "variant" && typeof row.variantSku === "string") {
+    return (
+      <div className="grid max-w-48 gap-0.5 whitespace-normal wrap-anywhere">
+        <span>{String(value ?? "—")}</span>
+        <span className="font-mono text-xs text-muted-foreground">
+          <span className="sr-only">SKU de variante </span>
+          {row.variantSku}
+        </span>
+      </div>
     );
   }
   if (column === "date" && value instanceof Date)
@@ -104,7 +115,9 @@ export default async function ReportsPage({ searchParams }: Props) {
     : unavailableWarehouse ? "warehouseId"
     : undefined;
   const result = filters && !error ? await getReportPage(session.companyId, filters, page) : null;
-  const columns = reportColumns[report].filter((column) => column !== "productId");
+  const columns = reportColumns[report].filter(
+    (column) => column !== "productId" && column !== "variantSku"
+  );
   const exportQuery = new URLSearchParams(
     Object.entries(filters ?? {}).filter((entry): entry is [string, string] =>
       Boolean(entry[1])

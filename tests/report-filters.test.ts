@@ -304,6 +304,7 @@ test(
       const stockRows = stockResult.rows;
       assert.deepEqual(stockRows.map((row) => row.quantity).sort(), [1, 2]);
       assert.deepEqual(stockRows.map((row) => row.stockId), [stockA.id, stockOther.id]);
+      assert.deepEqual(stockRows.map((row) => row.variantSku), [variantA.sku, variantA.sku]);
       assert.equal(stockResult.truncated, false);
       assert.deepEqual(
         await getDashboardMetrics(a.id, {
@@ -363,12 +364,11 @@ test(
       assert.equal(warehouseRows.length, 2);
       assert.deepEqual(warehouseRows.map((row) => row.quantity).sort(), [1, 2]);
       assert.ok(warehouseRows.every((row) => !("available" in row)));
-      assert.deepEqual(
-        (await getReportRows(a.id, { report: "category" })).rows.map(
-          (row) => row.quantity
-        ),
-        [3]
-      );
+      assert.ok(warehouseRows.every((row) => row.variantSku === variantA.sku));
+      const categoryRows = (await getReportRows(a.id, { report: "category" })).rows;
+      assert.deepEqual(categoryRows.map(({ quantity, variantSku }) => ({ quantity, variantSku })), [
+        { quantity: 3, variantSku: variantA.sku },
+      ]);
       assert.deepEqual(
         (await getReportRows(a.id, { report: "low-stock" })).rows,
         [
@@ -413,11 +413,12 @@ test(
         "quantity",
         "reservedQuantity",
         "available",
+        "variantSku",
       ]);
       assert.equal(
         csv,
         buildCSV(headers, [
-          [warehouseA.name, productA!.name, productA!.sku, variantA.name, 2, 1, 1],
+          [warehouseA.name, productA!.name, productA!.sku, variantA.name, 2, 1, 1, variantA.sku],
           [
             warehouseOther.name,
             productA!.name,
@@ -426,6 +427,7 @@ test(
             1,
             0,
             0,
+            variantA.sku,
           ],
         ])
       );
@@ -659,6 +661,7 @@ test(
         "quantity",
         "origin",
         "destination",
+        "variantSku",
       ]);
       const expectedTransferCsv = buildCSV(movementHeaders, [
         [
@@ -674,6 +677,7 @@ test(
           4,
           warehouseA.name,
           warehouseOther.name,
+          variantA.sku,
         ],
       ]);
       const transferRecord = transferDestination.rows[0] as Record<
@@ -1085,7 +1089,7 @@ test(
           /<a(?=[^>]*\shref="\/dashboard\/reportes\/export\?)(?=[^>]*\sdownload="")[^>]*>Exportar CSV<\/a>/
         );
         assert.equal(largeReportExport.status, 200);
-        assert.match(await largeReportExport.text(), /,"4000000000"$/m);
+        assert.ok((await largeReportExport.text()).includes(`,"4000000000","${largeVariant.sku}"`));
 
         const pagedParams = new URLSearchParams(overLimitFilters);
         const fetchReportPage = async (page: number) => {
@@ -1160,7 +1164,7 @@ test(
         assert.equal(emptyExport.status, 200);
         assert.equal(
           await emptyExport.text(),
-          '"date","type","reason","reference","product","sku","variant","warehouse","direction","quantity","origin","destination"'
+          '"date","type","reason","reference","product","sku","variant","warehouse","direction","quantity","origin","destination","variantSku"'
         );
         const [viewer] = await db
           .insert(schema.users)
@@ -1278,6 +1282,8 @@ test(
           assert.equal(exportResponse.status, 200);
           assert.ok(pageText.includes(productA!.name));
           assert.ok(csvText.includes(productA!.name));
+          assert.ok(pageText.includes(`>${variantA.sku}</span>`));
+          assert.ok(csvText.includes(variantA.sku));
           assert.match(pageText, />Cantidad física<\/th>/);
           assert.match(pageText, />Reservado<\/th>/);
           assert.match(pageText, />Transferible<\/th>/);
@@ -1304,6 +1310,21 @@ test(
         assert.ok((await movementPage.text()).includes(`href="/dashboard/operaciones/movimientos/${transfer.id}"`));
         assert.equal(movementExport.status, 200);
         assert.equal(await movementExport.text(), expectedTransferCsv);
+
+        const [sameNameVariant] = await db.insert(schema.productVariants).values({
+          companyId: a.id, productId: productA!.id, name: variantA.name, sku: `same-name-${marker}`,
+        }).returning();
+        assert.ok(sameNameVariant);
+        await db.insert(schema.stock).values({
+          companyId: a.id, productId: productA!.id, variantId: sameNameVariant.id,
+          warehouseId: warehouseA.id, quantity: 0,
+        });
+        const sameNameRows = await getReportRows(a.id, {
+          report: "category", productId: productA!.id, warehouseId: warehouseA.id,
+        });
+        assert.deepEqual(new Set(sameNameRows.rows.map(({ variant }) => variant)), new Set([variantA.name]));
+        assert.deepEqual(new Set(sameNameRows.rows.map(({ variantSku }) => variantSku)),
+          new Set([variantA.sku, sameNameVariant.sku]));
       } finally {
         if (server) {
           server.kill("SIGTERM");

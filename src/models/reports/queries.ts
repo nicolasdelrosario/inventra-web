@@ -32,6 +32,7 @@ type MovementReportRow = {
   product: string;
   sku: string;
   variant: string;
+  variantSku: string;
   warehouse: string;
   direction: string;
   quantity: number;
@@ -138,6 +139,7 @@ async function selectReportRows(
         product: products.name,
         sku: products.sku,
         variant: productVariants.name,
+        variantSku: productVariants.sku,
         warehouse: warehouses.name,
         direction,
         quantity: sql<number>`CASE WHEN ${kardex.entryQuantity} > 0 THEN ${kardex.entryQuantity} ELSE ${kardex.exitQuantity} END`,
@@ -216,6 +218,7 @@ async function selectReportRows(
   );
   const variantColumns = {
     variant: productVariants.name,
+    variantSku: productVariants.sku,
   };
 
   const isStockReport = filters.report === "stock";
@@ -314,7 +317,8 @@ async function selectReportRows(
         products.name,
         products.sku,
         productVariants.id,
-        productVariants.name
+        productVariants.name,
+        productVariants.sku
       )
       .orderBy(
         asc(categories.name),

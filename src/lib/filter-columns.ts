@@ -38,18 +38,24 @@ export function parseNumericFilter(
   return isPriceColumn ? solesToCents(number) : number;
 }
 
+export function literalContainsPattern(value: string): string {
+  return `%${value.trim().replace(/[\\%_]/g, "\\$&")}%`;
+}
+
 export function filterColumns<T extends Table>({
   table,
   filters,
   joinOperator,
   resolveFilter,
   relatedColumns,
+  literalTextColumns,
 }: {
   table: T;
   filters: ExtendedColumnFilter<T>[];
   joinOperator: JoinOperator;
   resolveFilter?: (filter: ExtendedColumnFilter<T>) => SQL | null | undefined;
   relatedColumns?: Record<string, AnyColumn>;
+  literalTextColumns?: readonly string[];
 }): SQL | undefined {
   const joinFn = joinOperator === "and" ? and : or;
 
@@ -69,14 +75,13 @@ export function filterColumns<T extends Table>({
 
     switch (filter.operator) {
       case "iLike":
-        return filter.variant === "text" && typeof filter.value === "string"
-          ? ilike(column, `%${filter.value}%`)
-          : undefined;
-
-      case "notILike":
-        return filter.variant === "text" && typeof filter.value === "string"
-          ? notIlike(column, `%${filter.value}%`)
-          : undefined;
+      case "notILike": {
+        if (filter.variant !== "text" || typeof filter.value !== "string") return undefined;
+        const pattern = literalTextColumns?.includes(filter.id)
+          ? literalContainsPattern(filter.value)
+          : `%${filter.value}%`;
+        return filter.operator === "iLike" ? ilike(column, pattern) : notIlike(column, pattern);
+      }
 
       case "eq":
         if (
