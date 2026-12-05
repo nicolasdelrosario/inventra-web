@@ -186,6 +186,8 @@ Cuando hay columnas fuera de vista, el marco muestra una indicación breve encim
 
 El formulario explica el alcance del mínimo y el significado de cero junto a cada campo. La ficha muestra «Alerta desactivada» para un mínimo de cero y «Sin configurar» para un máximo de cero. Un rango incoherente se corrige en el campo «Stock máximo».
 
+Al editar un producto simple, la ayuda indica cuándo se actualizan los valores compartidos con «Estándar» y dónde editar los valores propios.
+
 ### Filtros de alertas
 
 Alertas y Notificaciones comparten el selector de tipo y su botón «Filtrar». En Notificaciones, el conteo de «Sin leer» corresponde al tipo seleccionado y la campana cuenta los avisos de todos los tipos. La acción de lectura colectiva explicita su alcance cuando hay un filtro.

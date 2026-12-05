@@ -7,7 +7,7 @@ const databaseUrl = process.env.TEST_PRODUCT_AUDIT_DATABASE_URL;
 
 test("product creation and audit event roll back together in PostgreSQL", {
   skip: !databaseUrl ? "Set TEST_PRODUCT_AUDIT_DATABASE_URL to an empty disposable loopback PostgreSQL database" : false,
-}, async () => {
+}, async (context) => {
   const url = new URL(databaseUrl!);
   assert.ok(["127.0.0.1", "localhost", "::1"].includes(url.hostname));
   assert.equal(url.pathname, "/product_audit_test");
@@ -192,6 +192,50 @@ test("product creation and audit event roll back together in PostgreSQL", {
       { action: "update", actor_id: user.id },
       { action: "update", actor_id: user.id },
     ]);
+
+    await context.test("simple products update only shared standard variant fields atomically", async () => {
+      const original = { ...input, sku: `${marker}-shared` };
+      const simple = await ProductsService.create(original, company.id, user.id);
+      const variantsForProduct = () => ProductVariantsService.getOptionsByProduct(simple.id, company.id);
+      const [standard] = await variantsForProduct();
+      assert.ok(standard);
+
+      const revision = { ...original, sku: `${marker}-shared-new`, costPriceCents: 900, salePriceCents: 1200 };
+      await ProductsService.update(simple.id, revision, company.id, user.id);
+      const readStandard = async () => (await variantsForProduct()).find(({ id }) => id === standard.id);
+      assert.deepEqual(
+        (await variantsForProduct()).map(({ id, sku, costPriceCents, salePriceCents }) => ({
+          id, sku, costPriceCents, salePriceCents,
+        })),
+        [{ id: standard.id, sku: revision.sku, costPriceCents: 900, salePriceCents: 1200 }]
+      );
+
+      const countBeforeCollision = await auditCount();
+      await assert.rejects(
+        ProductsService.update(simple.id, { ...revision, sku: variant.sku, costPriceCents: 950 }, company.id, user.id),
+        (error) => error instanceof ConflictError && error.message.includes(variant.sku)
+      );
+      assert.equal(await auditCount(), countBeforeCollision);
+      const savedAfterCollision = (await client.query(
+        "select sku, cost_price_cents from products where id=$1", [simple.id]
+      )).rows[0];
+      assert.deepEqual(savedAfterCollision, { sku: revision.sku, cost_price_cents: 900 });
+      assert.equal((await readStandard())?.costPriceCents, 900);
+
+      await ProductVariantsService.update(standard.id, {
+        sku: revision.sku, name: standard.name, isActive: true, optionValueIds: [],
+        costPriceCents: 900, salePriceCents: 1250,
+      }, company.id);
+      const revisedAgain = { ...revision, costPriceCents: 975, salePriceCents: 1500 };
+      await ProductsService.update(simple.id, revisedAgain, company.id, user.id);
+      const customized = await readStandard();
+      assert.equal(customized?.costPriceCents, 975);
+      assert.equal(customized?.salePriceCents, 1250);
+
+      await ProductVariantsService.create(simple.id, { ...variant, sku: `${marker}-additional` }, company.id);
+      await ProductsService.update(simple.id, { ...revisedAgain, costPriceCents: 1100 }, company.id, user.id);
+      assert.deepEqual(await readStandard(), customized);
+    });
 
   } finally {
     if (appDb) {

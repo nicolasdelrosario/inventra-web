@@ -71,7 +71,10 @@ export function useUpdateProduct() {
 
       return res.data;
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["products"] }),
+    onSuccess: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["products"] }),
+      queryClient.invalidateQueries({ queryKey: ["product-variants"] }),
+    ]),
   });
 }
 

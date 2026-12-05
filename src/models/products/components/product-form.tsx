@@ -326,9 +326,11 @@ export function ProductForm({ form, children, resetKey, submitError, isCreating 
               <div className="space-y-0.5">
                 <FieldLabel htmlFor={`${formId}-${field.name}`}>Tiene variantes</FieldLabel>
                 <FieldDescription id={`${formId}-${field.name}-help`}>
-                  {isCreating && !field.state.value
-                    ? "Se creará una variante Estándar con el SKU y los precios de este producto."
-                    : "El producto maneja tallas, colores u otras variantes."}
+                  {field.state.value
+                    ? "El producto maneja tallas, colores u otras variantes."
+                    : isCreating
+                      ? "Se creará una variante Estándar con el SKU y los precios de este producto."
+                      : "Si Estándar es la única variante sin opciones, sus valores compartidos se actualizan aquí. Revisa los valores propios en Variantes."}
                 </FieldDescription>
               </div>
               <Switch

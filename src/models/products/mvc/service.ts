@@ -43,6 +43,7 @@ import {
   taggings,
   tags,
   unitsOfMeasure,
+  variantValues,
 } from "@/server/db/schema";
 import { isForeignKeyViolation } from "@/server/db/utils";
 
@@ -52,6 +53,7 @@ type MatchedVariant = Pick<
   "id" | "name" | "sku" | "isActive"
 >;
 type ProductTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+const STANDARD_VARIANT_NAME = "Estándar";
 
 export abstract class ProductsService {
   static async get(companyId: string) {
@@ -537,7 +539,7 @@ export abstract class ProductsService {
           .values({
             companyId,
             productId: product.id,
-            name: "Estándar",
+            name: STANDARD_VARIANT_NAME,
             sku: product.sku,
             costPriceCents: product.costPriceCents,
             salePriceCents: product.salePriceCents,
@@ -708,6 +710,7 @@ export abstract class ProductsService {
         .catch((error: unknown) => rethrowCatalogWriteError(error, values.sku));
 
       if (!product) throw new ServiceError("Producto no encontrado");
+      await this.updateSharedStandardVariant(tx, before, product);
       await CustomFieldsService.saveProductValues(
         tx,
         id,
@@ -755,6 +758,49 @@ export abstract class ProductsService {
     });
 
     return updated;
+  }
+
+  private static async updateSharedStandardVariant(
+    tx: ProductTransaction,
+    before: Product,
+    product: Product
+  ) {
+    if (before.hasVariants || product.hasVariants || (
+      before.sku === product.sku &&
+      before.costPriceCents === product.costPriceCents &&
+      before.salePriceCents === product.salePriceCents
+    )) return;
+
+    const hasOptions = exists(tx.select({ id: variantValues.id })
+      .from(variantValues)
+      .where(eq(variantValues.variantId, productVariants.id)));
+    const [variant, other] = await tx
+      .select({
+        id: productVariants.id,
+        name: productVariants.name,
+        sku: productVariants.sku,
+        costPriceCents: productVariants.costPriceCents,
+        salePriceCents: productVariants.salePriceCents,
+        hasOptions,
+      })
+      .from(productVariants)
+      .where(and(eq(productVariants.companyId, product.companyId), eq(productVariants.productId, product.id)))
+      .orderBy(asc(productVariants.id))
+      .limit(2)
+      .for("update");
+    if (!variant || other || variant.name !== STANDARD_VARIANT_NAME || variant.hasOptions) return;
+
+    const sku = variant.sku === before.sku ? product.sku : variant.sku;
+    const costPriceCents = variant.costPriceCents === before.costPriceCents
+      ? product.costPriceCents : variant.costPriceCents;
+    const salePriceCents = variant.salePriceCents === before.salePriceCents
+      ? product.salePriceCents : variant.salePriceCents;
+    if (sku === variant.sku && costPriceCents === variant.costPriceCents && salePriceCents === variant.salePriceCents) return;
+
+    await tx.update(productVariants)
+      .set({ sku, costPriceCents, salePriceCents, updatedAt: new Date() })
+      .where(and(eq(productVariants.id, variant.id), eq(productVariants.companyId, product.companyId)))
+      .catch((error: unknown) => rethrowCatalogWriteError(error, sku));
   }
 
   static async delete(id: string, companyId: string, userId: string) {
