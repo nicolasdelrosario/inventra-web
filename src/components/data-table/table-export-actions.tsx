@@ -69,7 +69,11 @@ export function TableExportActions<TData>({
           `Exportación limitada a ${result.limit} filas; el resultado fue truncado.`
         );
       else
-        toast.success(`Se exportaron ${result.rows.length} filas filtradas.`);
+        toast.success(
+          result.rows.length === 1
+            ? "Se exportó 1 fila filtrada."
+            : `Se exportaron ${result.rows.length} filas filtradas.`
+        );
     } catch {
       toast.error("No se pudo exportar el resultado filtrado.");
     } finally {

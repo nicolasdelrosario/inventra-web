@@ -134,6 +134,23 @@ test("lot exports distinguish variant SKUs without exposing variant IDs", () => 
   assert.equal("variantId" in lot, false);
 });
 
+test("Kardex export identifies the variant and preserves exact amounts", () => {
+  const entry = projectExportRow("kardex", {
+    variantId: "internal-variant",
+    variantSku: "BOT-750-A",
+    productName: "Botella reutilizable",
+    warehouseName: "Central",
+    totalCostCents: "9007199254740997",
+    sequence: 3,
+  });
+  assert.equal(entry.variantSku, "BOT-750-A");
+  assert.equal(entry.productId, "Botella reutilizable");
+  assert.equal(entry.warehouseId, "Central");
+  assert.equal(entry.totalCostCents, "9007199254740997");
+  assert.equal(entry.sequence, 3);
+  assert.equal("variantId" in entry, false);
+});
+
 test("all-results export matches computed table column values", () => {
   assert.equal(
     getExportValue("products", { costPriceCents: 125 }, "costPriceCents"),

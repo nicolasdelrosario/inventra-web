@@ -1185,10 +1185,7 @@ test(
       await assert.rejects(LotsService.delete(destinationLot.id, companyA.id), /saldo o historial/);
       const lotHistory = await db.select().from(schema.kardex).where((await import("drizzle-orm")).and(
         (await import("drizzle-orm")).eq(schema.kardex.productId, lotProduct.id),
-        (await import("drizzle-orm")).eq(schema.kardex.movementId, (await db.select({ id: schema.movements.id }).from(schema.movements).where((await import("drizzle-orm")).and(
-          (await import("drizzle-orm")).eq(schema.movements.companyId, companyA.id),
-          (await import("drizzle-orm")).eq(schema.movements.type, MovementType.TRANSFER),
-        ))).at(-1)!.id),
+        (await import("drizzle-orm")).eq(schema.kardex.movementId, lastLotTransfer.id),
       ));
       assert.ok(lotHistory.some((row) => row.warehouseId === warehouseA.id && row.lotId === metadataLot.id));
       assert.ok(lotHistory.some((row) => row.warehouseId === warehouseA2.id && row.lotId === destinationLot.id));
@@ -1235,7 +1232,7 @@ test(
       assert.equal((await KardexService.getAll(referenceSort, companyA.id)).data[0]?.movementDetailId, lastLotTransfer.id);
 
       const [otherVariant] = await db.insert(schema.productVariants).values({
-        name: lotVariant.name, sku: `alt-${marker}`, companyId: companyA.id, productId: lotProduct.id,
+        name: lotVariant.name, sku: `alt-${marker}%`, companyId: companyA.id, productId: lotProduct.id,
       }).returning();
       assert.ok(otherVariant);
       const otherVariantLot = await LotsService.create(createLotSchema.parse({
@@ -1252,6 +1249,38 @@ test(
       assert.deepEqual(secondLot.data.map(({ variantLabel }) => variantLabel), [`${lotVariant.name} (${lotVariant.sku})`]);
       const emptyHistory = kardexSearchParamsCache.parse({ lotId: otherVariantLot.id });
       assert.deepEqual(await KardexService.getAll(emptyHistory, companyA.id), { data: [], pageCount: 0 });
+      const otherVariantEntry = await MovementsService.create(createMovementSchema.parse({
+        type: MovementType.ENTRY,
+        reason: MovementReason.PURCHASE,
+        warehouseDestinationId: warehouseA.id,
+        items: [{ productId: lotProduct.id, variantId: otherVariant.id, lotId: otherVariantLot.id, quantity: 1 }],
+      }), companyA.id, userA.id);
+      const skuScope = { kardexProductId: lotProduct.id, perPage: "1" };
+      const skuFilter = { id: "variantSku", value: "%", variant: "text", operator: "iLike", filterId: "sku" };
+      for (const params of [
+        { variantSku: " % " },
+        { variantSku: otherVariant.sku.toUpperCase() },
+        { filterFlag: "advancedFilters", filters: JSON.stringify([skuFilter]) },
+        { filterFlag: "commandFilters", filters: JSON.stringify([skuFilter]) },
+      ]) {
+        const result = await KardexService.getAll(kardexSearchParamsCache.parse({ ...skuScope, ...params }), companyA.id);
+        assert.equal(result.pageCount, 1);
+        assert.deepEqual(result.data.map(({ movementId, variantSku }) => ({ movementId, variantSku })), [
+          { movementId: otherVariantEntry.id, variantSku: otherVariant.sku },
+        ]);
+      }
+      const excludeSku = kardexSearchParamsCache.parse({
+        ...skuScope,
+        perPage: "100",
+        filterFlag: "advancedFilters",
+        filters: JSON.stringify([{ ...skuFilter, operator: "notILike" }]),
+      });
+      const otherSkus = await KardexService.getAll(excludeSku, companyA.id);
+      assert.deepEqual(new Set(otherSkus.data.map(({ variantSku }) => variantSku)), new Set([lotVariant.sku]));
+      const skuSort = kardexSearchParamsCache.parse({
+        ...skuScope, sort: JSON.stringify([{ id: "variantSku", desc: false }]),
+      });
+      assert.equal((await KardexService.getAll(skuSort, companyA.id)).data[0]?.variantSku, otherVariant.sku);
 
       await assert.rejects(LotsService.delete(metadataLot.id, companyA.id), /saldo o historial/);
       const spareLot = await LotsService.create(createLotSchema.parse({
@@ -1400,7 +1429,11 @@ test(
         quantity: 0, reservedQuantity: 0, transferableQuantity: 0,
       });
       const kardexQuery = await kardexSearchParamsCache.parse({});
-      assert.equal((await KardexService.getAll(kardexQuery, companyA.id)).data.some((entry) => entry.id === kardexB.id), false);
+      const tenantHistory = await KardexService.getAll({ ...kardexQuery, perPage: 100 }, companyA.id);
+      assert.equal(tenantHistory.data.some((entry) => entry.id === kardexB.id), false);
+      assert.equal(tenantHistory.data.find(({ id }) => id === crossKardex.id)?.variantSku, null);
+      const foreignSku = kardexSearchParamsCache.parse({ variantSku: variantB.sku });
+      assert.deepEqual(await KardexService.getAll(foreignSku, companyA.id), { data: [], pageCount: 0 });
       for (const kardexProductId of [productB.id, "not-a-product-id", randomUUID()]) {
         const scopedHistory = kardexSearchParamsCache.parse({ kardexProductId, filterFlag: "advancedFilters" });
         assert.deepEqual(await KardexService.getAll(scopedHistory, companyA.id), { data: [], pageCount: 0 });

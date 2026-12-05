@@ -205,15 +205,7 @@ export function getKardexTableColumns({
       ),
 
       cell: ({ row }) => (
-        <div className="flex flex-col">
-          <span className="font-medium">{row.original.productName}</span>
-
-          {row.original.variantName && (
-            <span className="text-xs text-muted-foreground">
-              {row.original.variantName}
-            </span>
-          )}
-        </div>
+        <span className="font-medium">{row.original.productName ?? "—"}</span>
       ),
 
       meta: {
@@ -228,6 +220,32 @@ export function getKardexTableColumns({
         icon: Package,
       },
 
+      enableColumnFilter: true,
+    },
+
+    {
+      id: "variantSku",
+      accessorKey: "variantSku",
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} label="SKU de variante" />
+      ),
+      cell: ({ row }) => {
+        const { variantSku, variantName } = row.original;
+        return (
+          <div className="grid max-w-48 gap-0.5 whitespace-normal wrap-anywhere">
+            <span className="font-mono text-sm">{variantSku ?? "—"}</span>
+            {variantName && variantName !== variantSku && (
+              <span className="text-xs text-muted-foreground">{variantName}</span>
+            )}
+          </div>
+        );
+      },
+      meta: {
+        label: "SKU de variante",
+        placeholder: "Buscar por SKU de variante...",
+        variant: "text",
+        icon: Hash,
+      },
       enableColumnFilter: true,
     },
 

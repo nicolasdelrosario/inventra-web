@@ -8,6 +8,7 @@ import {
   ilike,
   inArray,
   isNotNull,
+  notIlike,
   sql,
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -67,6 +68,10 @@ const responsibleMembership = alias(
   memberships,
   "kardex_responsible_membership"
 );
+
+function skuSearchPattern(value: string) {
+  return `%${value.trim().replace(/[\\%_]/g, "\\$&")}%`;
+}
 
 export abstract class KardexService {
   static async getValuationIssues(companyId: string, page: number) {
@@ -241,6 +246,7 @@ export abstract class KardexService {
 
     const offset = (input.page - 1) * input.perPage;
     const reference = input.movementReferenceNumber.trim();
+    const variantSku = input.variantSku.trim();
     const scope = and(
       eq(kardex.companyId, companyId),
       input.kardexProductId !== null ? eq(products.id, input.kardexProductId) : undefined,
@@ -265,10 +271,19 @@ export abstract class KardexService {
         movementNotes: movements.notes,
         productName: products.name,
         variantName: productVariants.name,
+        variantSku: productVariants.sku,
         warehouseName: warehouses.name,
         lotNumber: lots.lotNumber,
         responsibleUserName: users.name,
         responsibleUserLastName: users.paternalLastName,
+      },
+      resolveFilter: ({ id, variant, operator, value }) => {
+        if (String(id) !== "variantSku" || variant !== "text" || typeof value !== "string") {
+          return undefined;
+        }
+        if (operator === "iLike") return ilike(productVariants.sku, skuSearchPattern(value));
+        if (operator === "notILike") return notIlike(productVariants.sku, skuSearchPattern(value));
+        return undefined;
       },
     });
 
@@ -291,6 +306,8 @@ export abstract class KardexService {
             ? inArray(kardex.variantId, input.variantId)
             : undefined,
 
+          variantSku ? ilike(productVariants.sku, skuSearchPattern(variantSku)) : undefined,
+
           input.warehouseId.length > 0
             ? inArray(kardex.warehouseId, input.warehouseId)
             : undefined,
@@ -305,6 +322,7 @@ export abstract class KardexService {
     const columns = {
       ...getTableColumns(kardex),
       productId: products.name,
+      variantSku: productVariants.sku,
       warehouseId: warehouses.name,
       lotNumber: lots.lotNumber,
       movementReferenceNumber: movements.referenceNumber,
@@ -347,6 +365,7 @@ export abstract class KardexService {
 
           productName: products.name,
           variantName: productVariants.name,
+          variantSku: productVariants.sku,
 
           warehouseName: warehouses.name,
 
@@ -375,7 +394,7 @@ export abstract class KardexService {
           and(
             eq(kardex.variantId, productVariants.id),
             eq(productVariants.companyId, companyId),
-            eq(productVariants.productId, kardex.productId)
+            eq(productVariants.productId, products.id)
           )
         )
         .leftJoin(
@@ -431,7 +450,7 @@ export abstract class KardexService {
           and(
             eq(kardex.variantId, productVariants.id),
             eq(productVariants.companyId, companyId),
-            eq(productVariants.productId, kardex.productId)
+            eq(productVariants.productId, products.id)
           )
         )
         .leftJoin(

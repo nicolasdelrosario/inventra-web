@@ -51,7 +51,7 @@ El sistema MUST distinguir la exportación de la página actual, todos los resul
 
 #### Scenario: Exportar resultados filtrados
 - **WHEN** se solicita exportar todos los resultados filtrados
-- **THEN** el archivo MUST incluir todas las coincidencias autorizadas, dentro de límites de tamaño declarados, y el nombre del archivo MUST identificar los resultados
+- **THEN** el archivo MUST incluir todas las coincidencias autorizadas, dentro de límites de tamaño declarados, y el nombre del archivo MUST identificar los resultados. Si la descarga se completa sin truncamiento, el aviso SHALL indicar la cantidad de filas con el singular o plural que corresponda.
 
 #### Scenario: Exportar selección
 - **WHEN** se solicita exportar filas seleccionadas
