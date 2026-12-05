@@ -1121,6 +1121,7 @@ test(
         assert.equal(initialCsv.status, 200);
         assert.equal(laterCsv.status, 200);
         assert.equal(laterCsv.headers.get("X-Export-Truncated"), "true");
+        assert.equal(laterCsv.headers.get("Cache-Control"), "private, no-store");
         const laterCsvText = await laterCsv.text();
         assert.equal(laterCsvText.split("\n").length, 1001);
         assert.equal(laterCsvText, await initialCsv.text());

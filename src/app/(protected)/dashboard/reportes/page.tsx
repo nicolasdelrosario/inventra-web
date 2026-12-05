@@ -12,13 +12,13 @@ import {
 } from "@/core/constants";
 import { Routes } from "@/core/routes";
 import { verifySession } from "@/lib/dal";
-import { EXPORT_ROW_LIMIT } from "@/lib/export";
 import { formatDate } from "@/lib/format";
 import { parseAsTablePage } from "@/lib/parsers";
 import { Permission } from "@/lib/rbac/permissions";
 import { hasPermission } from "@/lib/rbac/roles";
 import { idParamsSchema } from "@/lib/schemas";
 import { reportColumnLabels, reportColumns, reportLabels } from "@/models/reports/columns";
+import { ReportExportLink } from "@/models/reports/components/report-export-link";
 import { ReportFiltersForm } from "@/models/reports/components/report-filters-form";
 import { getReportFilterOptions, getReportPage } from "@/models/reports/queries";
 import { readReportFilterParams, reportFiltersSchema, reportTypeSchema } from "@/models/reports/schemas";
@@ -150,7 +150,7 @@ export default async function ReportsPage({ searchParams }: Props) {
 
         {result && (
           <section aria-labelledby="report-result" className="grid min-w-0 gap-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 id="report-result" className="scroll-mt-20 text-xl font-semibold tracking-tight">{reportLabels[report]}</h2>
                 {result.rows.length > 0 && (
@@ -162,16 +162,7 @@ export default async function ReportsPage({ searchParams }: Props) {
                 )}
               </div>
               {hasPermission(session.role, Permission.EXPORT_REPORTS) && (
-                <div className="grid min-w-0 justify-items-start gap-1 sm:justify-items-end">
-                  <Button asChild size="sm" variant="outline">
-                    <a href={`${Routes.reports.path}/export?${downloadQuery}`} aria-describedby="report-export-scope" download>
-                      Exportar CSV
-                    </a>
-                  </Button>
-                  <p id="report-export-scope" className="text-xs text-muted-foreground">
-                    Desde la primera fila, hasta {quantities.format(EXPORT_ROW_LIMIT)} resultados filtrados.
-                  </p>
-                </div>
+                <ReportExportLink key={exportQuery} href={`${Routes.reports.path}/export?${downloadQuery}`} />
               )}
             </div>
             {report === "stock" && (

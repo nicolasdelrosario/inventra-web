@@ -47,6 +47,7 @@ export async function GET(request: NextRequest) {
   );
   return new NextResponse(csv, {
     headers: {
+      "Cache-Control": "private, no-store",
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition": `attachment; filename="${parsed.data.report}${truncated ? `-truncado-a-${limit}` : ""}.csv"`,
       "X-Export-Truncated": String(truncated),
