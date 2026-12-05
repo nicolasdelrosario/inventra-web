@@ -64,8 +64,8 @@ export function ProductInfoCard({ product, stock, canReadKardex }: Props) {
           label="Precio de venta"
           value={formatSolesFromCents(product.salePriceCents)}
         />
-        <InfoRow label="Stock mínimo" value={product.minStock} />
-        <InfoRow label="Stock máximo" value={product.maxStock} />
+        <InfoRow label="Stock mínimo" value={product.minStock === 0 ? "Alerta desactivada" : quantities.format(product.minStock)} />
+        <InfoRow label="Stock máximo" value={product.maxStock === 0 ? "Sin configurar" : quantities.format(product.maxStock)} />
       </Card>
 
       {product.customFieldValues.length > 0 && (

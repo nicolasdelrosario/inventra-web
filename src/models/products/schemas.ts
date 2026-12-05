@@ -7,6 +7,7 @@ import {
 import * as z from "zod";
 
 import { flagConfig } from "@/config/flag";
+import { DEFAULT_LOCALE, MAX_INVENTORY_QUANTITY } from "@/core/constants";
 import {
   getFiltersStateParser,
   getSortingStateParser,
@@ -17,8 +18,21 @@ import { productCustomFieldValuesSchema } from "@/models/custom-fields/schemas";
 import { catalogPriceCentsSchema, catalogPriceInSolesSchema } from "@/models/products/price-schemas";
 import { type Product } from "@/server/db/schema";
 
-const maxInteger = 2_147_483_647;
-const stockThresholdSchema = z.number().int().min(0).max(maxInteger);
+const stockThresholdSchema = z.number({ error: "Ingresa una cantidad válida." })
+  .int({ error: "Ingresa unidades enteras." })
+  .min(0, { error: "La cantidad no puede ser negativa." })
+  .max(MAX_INVENTORY_QUANTITY, {
+    error: `La cantidad no puede superar ${MAX_INVENTORY_QUANTITY.toLocaleString(DEFAULT_LOCALE)} unidades.`,
+  });
+
+function hasValidStockRange({ minStock, maxStock }: { minStock: number; maxStock: number }) {
+  return maxStock === 0 || maxStock >= minStock;
+}
+
+const stockRangeError = {
+  path: ["maxStock"],
+  error: "El stock máximo debe ser igual o mayor que el mínimo.",
+};
 
 export const productOptionsQuerySchema = z.object({
   id: z.uuid().optional(),
@@ -58,7 +72,7 @@ export const productsSearchParamsCache = createSearchParamsCache({
   joinOperator: parseAsStringEnum(["and", "or"]).withDefault("and"),
 });
 
-export const createProductSchema = z.object({
+const productFieldsSchema = z.object({
   customFieldValues: productCustomFieldValuesSchema.optional(),
   name: z.string().trim().min(1, { error: "Nombre es requerido" }).meta({
     description: "Nombre del producto",
@@ -102,13 +116,12 @@ export const createProductSchema = z.object({
 
   minStock: stockThresholdSchema
     .meta({
-      description: "Stock mínimo del producto",
+      description: "Stock mínimo global del producto. Cero desactiva la alerta de stock bajo.",
     }),
 
   maxStock: stockThresholdSchema
-    .positive({ error: "Stock máximo debe ser mayor a 0" })
     .meta({
-      description: "Stock máximo del producto",
+      description: "Stock máximo de referencia. Cero indica que está sin configurar.",
     }),
 
   costPriceCents: catalogPriceCentsSchema
@@ -136,14 +149,16 @@ export const createProductSchema = z.object({
   }),
 });
 
+export const createProductSchema = productFieldsSchema.refine(hasValidStockRange, stockRangeError);
 export const updateProductSchema = createProductSchema;
 
-export const productFormSchema = createProductSchema
+export const productFormSchema = productFieldsSchema
   .omit({ costPriceCents: true, salePriceCents: true })
   .extend({
     costPrice: catalogPriceInSolesSchema,
     salePrice: catalogPriceInSolesSchema,
   })
+  .refine(hasValidStockRange, stockRangeError)
   .transform(({ costPrice, salePrice, ...values }) => ({
     ...values,
     costPriceCents: costPrice,

@@ -21,6 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { MAX_INVENTORY_QUANTITY } from "@/core/constants";
 import { Permission } from "@/lib/rbac/permissions";
 import { useRBACContext } from "@/models/auth/components/rbac-context";
 import { useCategories } from "@/models/categories/queries";
@@ -186,8 +187,11 @@ export function ProductForm({ form, children, resetKey, submitError, isCreating 
                 <Input
                   id={id}
                   aria-invalid={hasError || undefined}
-                  aria-describedby={hasError ? `${id}-error` : undefined}
+                  aria-describedby={hasError ? `${id}-error ${id}-help` : `${id}-help`}
                   type="number"
+                  min={0}
+                  max={MAX_INVENTORY_QUANTITY}
+                  step={1}
                   value={field.state.value}
                   onChange={(e) =>
                     field.handleChange(
@@ -196,6 +200,9 @@ export function ProductForm({ form, children, resetKey, submitError, isCreating 
                   }
                   onBlur={field.handleBlur}
                 />
+                <FieldDescription id={`${id}-help`}>
+                  Alerta cuando el saldo físico de todas las variantes y almacenes baja de este valor. Usa 0 para desactivarla.
+                </FieldDescription>
                 {hasError && <FieldError id={`${id}-error`} errors={field.state.meta.errors} />}
               </Field>
             );
@@ -212,8 +219,11 @@ export function ProductForm({ form, children, resetKey, submitError, isCreating 
                 <Input
                   id={id}
                   aria-invalid={hasError || undefined}
-                  aria-describedby={hasError ? `${id}-error` : undefined}
+                  aria-describedby={hasError ? `${id}-error ${id}-help` : `${id}-help`}
                   type="number"
+                  min={0}
+                  max={MAX_INVENTORY_QUANTITY}
+                  step={1}
                   value={field.state.value}
                   onChange={(e) =>
                     field.handleChange(
@@ -222,6 +232,9 @@ export function ProductForm({ form, children, resetKey, submitError, isCreating 
                   }
                   onBlur={field.handleBlur}
                 />
+                <FieldDescription id={`${id}-help`}>
+                  Referencia para planificar existencias. Usa 0 para dejarlo sin configurar.
+                </FieldDescription>
                 {hasError && <FieldError id={`${id}-error`} errors={field.state.meta.errors} />}
               </Field>
             );

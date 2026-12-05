@@ -44,6 +44,21 @@ test("product price and stock schemas enforce PostgreSQL integer bounds", () => 
   }
 });
 
+test("product thresholds allow an unset maximum and reject an inverted configured range", () => {
+  for (const [schema, fields] of [
+    [createProductSchema, product],
+    [updateProductSchema, product],
+    [productFormSchema, { ...product, costPrice: "1.00", salePrice: "2.00" }],
+  ] as const) {
+    assert.equal(schema.parse({ ...fields, minStock: 5, maxStock: 0 }).maxStock, 0);
+    assert.equal(schema.parse({ ...fields, minStock: 5, maxStock: 5 }).maxStock, 5);
+
+    const result = schema.safeParse({ ...fields, minStock: 5, maxStock: 4 });
+    assert.equal(result.success, false);
+    assert.deepEqual(result.error.issues[0]?.path, ["maxStock"]);
+  }
+});
+
 test("variant prices are positive integer cents within PostgreSQL integer bounds", () => {
   for (const schema of [createProductVariantSchema, updateProductVariantSchema]) {
     assert.equal(schema.safeParse({ ...variant, salePriceCents: 2_147_483_647 }).success, true);

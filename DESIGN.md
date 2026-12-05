@@ -182,6 +182,10 @@ La fila seleccionada usa un fondo atenuado continuo, incluso en las celdas fijad
 
 Cuando hay columnas fuera de vista, el marco muestra una indicación breve encima de la tabla. El contenedor tiene un nombre accesible y el indicador de foco rodea el marco para que el contenido desplazable no lo tape. Las flechas recorren las columnas y Tab continúa hacia los controles de la tabla. Si todas las columnas caben, se omiten la indicación y la parada de foco.
 
+### Niveles de stock del producto
+
+El formulario explica el alcance del mínimo y el significado de cero junto a cada campo. La ficha muestra «Alerta desactivada» para un mínimo de cero y «Sin configurar» para un máximo de cero. Un rango incoherente se corrige en el campo «Stock máximo».
+
 ### Filtros de alertas
 
 Alertas y Notificaciones comparten el selector de tipo y su botón «Filtrar». En Notificaciones, el conteo de «Sin leer» corresponde al tipo seleccionado y la campana cuenta los avisos de todos los tipos. La acción de lectura colectiva explicita su alcance cuando hay un filtro.
