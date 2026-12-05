@@ -193,6 +193,7 @@ export default async function PurchaseOrderDetailPage({
               id: order.id,
               updatedAt: order.updatedAt.toISOString(),
               supplierId: order.supplierId,
+              supplierName: order.supplierName,
               warehouseId: order.warehouseId ?? "",
               warehouseName: order.warehouseName,
               expectedDate: order.expectedDate,

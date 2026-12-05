@@ -33,6 +33,7 @@ type Props = {
   order?: Omit<PurchaseOrderFormValues, "items"> & {
     id: string;
     updatedAt: string;
+    supplierName?: string;
     warehouseName?: string;
     items: (PurchaseOrderFormValues["items"][number] & {
       productName: string;
@@ -118,16 +119,14 @@ export function PurchaseOrderForm({ options, order, listSearch, draftActions }: 
   const inactiveVariantIds = new Set(order?.items
     .filter(({ catalogActive }) => !catalogActive)
     .map(({ variantId }) => variantId));
-  const activeSupplierId = options.suppliers.some(
-    (supplier) => supplier.id === supplierId
-  )
-    ? supplierId
-    : "";
+  const activeSupplierId = options.suppliers.some(({ id }) => id === supplierId) ? supplierId : "";
+  const invalidSupplier = Boolean(supplierId && !activeSupplierId);
   const supplierHelp = !options.suppliers.length
     ? "Activa un proveedor para poder guardar la orden."
-    : order && !activeSupplierId
-      ? "El proveedor asignado está inactivo. Selecciona un proveedor activo."
+    : invalidSupplier
+      ? "Selecciona un proveedor activo para guardar la orden."
       : null;
+  const supplierFieldId = `${formId}-supplier`;
   const unlistedWarehouse =
     order?.warehouseId &&
     !options.warehouses.some(({ id }) => id === order.warehouseId);
@@ -270,21 +269,25 @@ export function PurchaseOrderForm({ options, order, listSearch, draftActions }: 
     >
       {order && <h2 ref={editorTitle} tabIndex={-1} className="scroll-mt-24 font-semibold">Editar borrador</h2>}
       <div className="grid gap-1 text-sm">
-        <label htmlFor="purchase-order-supplier">Proveedor</label>
+        <label htmlFor={supplierFieldId}>Proveedor</label>
         <select
-          id="purchase-order-supplier"
+          id={supplierFieldId}
           required
-          value={activeSupplierId}
+          value={supplierId === order?.supplierId ? supplierId : activeSupplierId}
           disabled={fieldsLocked}
-          aria-describedby={
-            supplierHelp ? "purchase-order-supplier-help" : undefined
-          }
+          aria-invalid={invalidSupplier || undefined}
+          aria-describedby={supplierHelp ? `${supplierFieldId}-help` : undefined}
           onChange={(event) => setSupplierId(event.target.value)}
           className="h-9 min-w-0 rounded-md border bg-background px-2"
         >
           <option value="" disabled>
             Selecciona un proveedor activo
           </option>
+          {order && supplierId === order.supplierId && invalidSupplier && (
+            <option value={order.supplierId} disabled>
+              {order.supplierName ? `${order.supplierName} · Inactivo` : "Proveedor no disponible"}
+            </option>
+          )}
           {options.suppliers.map((supplier) => (
             <option key={supplier.id} value={supplier.id}>
               {supplier.name}
@@ -293,8 +296,8 @@ export function PurchaseOrderForm({ options, order, listSearch, draftActions }: 
         </select>
         {supplierHelp && (
           <span
-            id="purchase-order-supplier-help"
-            className="text-sm text-muted-foreground"
+            id={`${supplierFieldId}-help`}
+            className={invalidSupplier ? "text-destructive" : "text-muted-foreground"}
           >
             {supplierHelp}
           </span>

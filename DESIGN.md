@@ -298,6 +298,8 @@ Cuando el alta de un borrador queda pendiente de confirmación, el formulario co
 
 En el detalle de un borrador, los cambios locales se resuelven junto a «Guardar borrador» y «Descartar cambios». El envío y la cancelación se habilitan cuando el formulario coincide con la versión guardada que se muestra. Descartar devuelve el foco a «Editar borrador».
 
+Si el proveedor asignado se desactiva, el selector conserva su nombre con la indicación «Inactivo» y muestra cómo corregir el campo. Descartar una sustitución devuelve al selector el proveedor del borrador guardado.
+
 Si no se confirma el envío o la cancelación, el detalle actualiza el estado de la orden. Cuando sigue en borrador, el aviso junto a las acciones recibe el foco y permite revisar el estado antes de volver a intentarlo.
 
 ### Filtros de alertas

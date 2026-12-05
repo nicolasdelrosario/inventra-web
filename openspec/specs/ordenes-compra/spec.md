@@ -162,7 +162,7 @@ El servidor SHALL exigir un proveedor activo de la empresa al crear, editar o en
 
 #### Scenario: Sustituir un proveedor inactivo
 - **WHEN** una persona edita un borrador cuyo proveedor fue desactivado
-- **THEN** la hoja SHALL mostrar la condición y permitir guardar tras elegir un proveedor activo de la empresa.
+- **THEN** el selector SHALL mostrar el nombre guardado, si está disponible, y señalar el campo como inválido. El formulario SHALL permitir guardar tras elegir un proveedor activo de la empresa. Si la persona descarta la sustitución, el selector SHALL volver a mostrar la referencia guardada.
 
 #### Scenario: Desactivar después del envío
 - **WHEN** el proveedor de una orden enviada se desactiva
