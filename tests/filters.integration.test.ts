@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
+
+import { prepareTestSchema } from "./helpers/postgres-schema";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 
@@ -29,32 +30,7 @@ test(
     await client.connect();
     let integrationDb: { $client: { end: () => Promise<void> } } | undefined;
     try {
-      const tables = await client.query(
-        "select table_name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'"
-      );
-      if (tables.rowCount === 0) {
-        const ddl = execFileSync(
-          "./node_modules/.bin/drizzle-kit",
-          [
-            "export",
-            "--dialect",
-            "postgresql",
-            "--schema",
-            "./src/server/db/schema.ts",
-          ],
-          {
-            encoding: "utf8",
-            env: { ...process.env, DATABASE_URL: databaseUrl },
-          }
-        );
-        await client.query(ddl);
-      } else {
-        assert.ok(
-          tables.rows.some(
-            (row: { table_name: string }) => row.table_name === "taggings"
-          )
-        );
-      }
+      await prepareTestSchema(client, databaseUrl!, ["taggings"]);
       const [
         { db },
         schema,

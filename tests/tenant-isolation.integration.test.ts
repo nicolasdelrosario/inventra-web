@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
+
+import { getUniqueViolationConstraint } from "../src/server/db/utils";
+import { prepareTestSchema } from "./helpers/postgres-schema";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 
@@ -30,28 +32,13 @@ test(
     await client.connect();
     let integrationDb: { $client: { end: () => Promise<void> } } | undefined;
     try {
-      const tables = await client.query(
-        "select table_name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'"
+      await prepareTestSchema(client, databaseUrl!, [
+        "users", "companies", "memberships", "products", "stock", "kardex",
+      ]);
+      const sessionVersion = await client.query(
+        "select 1 from information_schema.columns where table_schema = 'public' and table_name = 'users' and column_name = 'session_version'"
       );
-      if (tables.rowCount === 0) {
-        const schema = execFileSync(
-          "./node_modules/.bin/drizzle-kit",
-          ["export", "--dialect", "postgresql", "--schema", "./src/server/db/schema.ts"],
-          { encoding: "utf8", env: { ...process.env, DATABASE_URL: databaseUrl } }
-        );
-        await client.query(schema);
-      } else {
-        const names = new Set(tables.rows.map((row: { table_name: string }) => row.table_name));
-        assert.ok(
-          names.has("users") && names.has("companies") && names.has("memberships") &&
-          names.has("products") && names.has("stock") && names.has("kardex"),
-          "Existing database is not an application schema; refusing to continue"
-        );
-        const sessionVersion = await client.query(
-          "select 1 from information_schema.columns where table_schema = 'public' and table_name = 'users' and column_name = 'session_version'"
-        );
-        assert.equal(sessionVersion.rowCount, 1, "Existing application schema is missing session_version");
-      }
+      assert.equal(sessionVersion.rowCount, 1, "Application schema is missing session_version");
 
       const [
         { db },
@@ -911,7 +898,7 @@ test(
       assert.equal(decreaseEntry?.balanceQuantity, 8);
       const afterDeltaMovements = await countCompanyMovements();
       const afterDeltaKardex = await countCompanyKardex();
-      const [sequenceBeforeRollback] = await db.select({ sequence: schema.stock.kardexSequence })
+      const [positionBeforeRollback] = await db.select({ id: schema.stock.id, sequence: schema.stock.kardexSequence })
         .from(schema.stock)
         .where((await import("drizzle-orm")).and(
           (await import("drizzle-orm")).eq(schema.stock.productId, productA.id),
@@ -933,30 +920,24 @@ test(
       const movementItemCount = (await db.select().from(schema.movementItems).where(
         (await import("drizzle-orm")).eq(schema.movementItems.companyId, companyA.id)
       )).length;
-      await client.query(`
-        CREATE FUNCTION reject_kardex_for_test() RETURNS trigger LANGUAGE plpgsql AS $$
-        BEGIN RAISE EXCEPTION 'injected kardex failure'; END;
-        $$;
-        CREATE TRIGGER reject_kardex_for_test BEFORE INSERT ON kardex
-        FOR EACH ROW EXECUTE FUNCTION reject_kardex_for_test();
-      `);
+      assert.ok(positionBeforeRollback && positionBeforeRollback.sequence > 0);
+      const stockPosition = (await import("drizzle-orm")).eq(schema.stock.id, positionBeforeRollback.id);
+      // A stale stock sequence makes the next Kardex insert collide with the last recorded entry.
+      const conflictingSequence = positionBeforeRollback.sequence - 1;
+      await db.update(schema.stock).set({ kardexSequence: conflictingSequence }).where(stockPosition);
       try {
         await assert.rejects(
           StocksService.adjust(adjustInput(9), companyA.id, userA.id),
-          /Failed query: insert into "kardex"/
+          (error) => getUniqueViolationConstraint(error) === "kardex_inventory_sequence_unique_idx"
         );
+        const [rolledBack] = await db.select({
+          quantity: schema.stock.quantity,
+          sequence: schema.stock.kardexSequence,
+        }).from(schema.stock).where(stockPosition);
+        assert.deepEqual(rolledBack, { quantity: 8, sequence: conflictingSequence });
       } finally {
-        await client.query("DROP TRIGGER reject_kardex_for_test ON kardex");
-        await client.query("DROP FUNCTION reject_kardex_for_test()");
+        await db.update(schema.stock).set({ kardexSequence: positionBeforeRollback.sequence }).where(stockPosition);
       }
-      assert.equal(await stockQuantity(warehouseA.id), 8);
-      const [sequenceAfterRollback] = await db.select({ sequence: schema.stock.kardexSequence })
-        .from(schema.stock)
-        .where((await import("drizzle-orm")).and(
-          (await import("drizzle-orm")).eq(schema.stock.productId, productA.id),
-          (await import("drizzle-orm")).eq(schema.stock.warehouseId, warehouseA.id),
-        ));
-      assert.equal(sequenceAfterRollback?.sequence, sequenceBeforeRollback?.sequence);
       assert.equal(await countCompanyMovements(), afterDeltaMovements);
       assert.equal(await countCompanyKardex(), afterDeltaKardex);
       assert.equal((await db.select().from(schema.movementItems).where(
