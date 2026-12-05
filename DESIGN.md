@@ -188,6 +188,8 @@ El aviso se mantiene centrado dentro del ancho visible de la tabla. Los filtros 
 
 Los selectores de filtros muestran «No disponible» si una selección guardada ya no figura entre sus opciones. El control sigue activo y expone su acción de limpieza.
 
+En filtros avanzados, una condición ocupa una fila cuando hay espacio. En un panel estrecho, el campo y el operador se apilan sobre el valor y las acciones. La lista se desplaza verticalmente y mantiene visibles «Añadir filtro» y «Quitar filtros».
+
 En Control de stock, Lotes y Kardex, el filtro de producto muestra nombre y SKU y permite buscar por ambos. Los filtros de almacén en estos listados y en Movimientos incluyen los almacenes inactivos para consultar el historial.
 
 ### Selección de filas

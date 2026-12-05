@@ -285,6 +285,7 @@ function DataTableSortItem({
   const fieldListboxId = `${sortItemId}-field-listbox`;
   const fieldTriggerId = `${sortItemId}-field-trigger`;
   const directionListboxId = `${sortItemId}-direction-listbox`;
+  const fieldLabel = columnLabels.get(sort.id) ?? sort.id;
 
   const [showFieldSelector, setShowFieldSelector] = React.useState(false);
   const [showDirectionSelector, setShowDirectionSelector] =
@@ -329,7 +330,7 @@ function DataTableSortItem({
               size="sm"
               className="w-44 justify-between rounded font-normal"
             >
-              <span className="truncate">{columnLabels.get(sort.id)}</span>
+              <span className="truncate">{fieldLabel}</span>
               <ChevronsUpDown className="opacity-50" />
             </Button>
           </PopoverTrigger>
@@ -383,6 +384,7 @@ function DataTableSortItem({
           </SelectContent>
         </Select>
         <Button
+          aria-label={`Quitar orden por ${fieldLabel}`}
           aria-controls={sortItemId}
           variant="outline"
           size="icon"
@@ -393,6 +395,7 @@ function DataTableSortItem({
         </Button>
         <SortableItemHandle asChild>
           <Button
+            aria-label={`Reordenar prioridad de ${fieldLabel}`}
             variant="outline"
             size="icon"
             className="size-8 shrink-0 rounded"

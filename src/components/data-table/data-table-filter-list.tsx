@@ -73,6 +73,7 @@ const DEBOUNCE_MS = 300;
 const THROTTLE_MS = 50;
 const FILTER_SHORTCUT_KEY = "f";
 const REMOVE_FILTER_SHORTCUTS = ["backspace", "delete"];
+const JOIN_OPERATOR_LABELS = { and: "Y", or: "O" } satisfies Record<JoinOperator, string>;
 
 interface DataTableFilterListProps<TData> extends React.ComponentProps<
   typeof PopoverContent
@@ -213,10 +214,14 @@ export function DataTableFilterList<TData>({
         <PopoverContent
           aria-describedby={descriptionId}
           aria-labelledby={labelId}
-          className="flex w-full max-w-(--radix-popover-content-available-width) flex-col gap-3.5 p-4 sm:min-w-95"
+          className={cn(
+            "@container flex max-h-(--radix-popover-content-available-height) w-96 max-w-(--radix-popover-content-available-width) flex-col gap-3.5 p-4",
+            filters.length > 0 && "w-184"
+          )}
           {...props}
+          collisionPadding={8}
         >
-          <div className="flex flex-col gap-1">
+          <div className="flex shrink-0 flex-col gap-1">
             <h4 id={labelId} className="leading-none font-medium">
               {filters.length > 0
                 ? "Filtros aplicados"
@@ -238,7 +243,7 @@ export function DataTableFilterList<TData>({
             <SortableContent asChild>
               <div
                 role="list"
-                className="flex max-h-75 flex-col gap-2 overflow-y-auto p-1"
+                className="flex max-h-75 min-h-0 flex-col gap-2 overflow-y-auto overscroll-contain p-1"
               >
                 {filters.map((filter, index) => (
                   <DataTableFilterItem<TData>
@@ -256,7 +261,7 @@ export function DataTableFilterList<TData>({
               </div>
             </SortableContent>
           ) : null}
-          <div className="flex w-full items-center gap-2">
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
             <Button
               size="sm"
               className="rounded"
@@ -279,14 +284,7 @@ export function DataTableFilterList<TData>({
         </PopoverContent>
       </Popover>
       <SortableOverlay>
-        <div className="flex items-center gap-2">
-          <div className="h-8 min-w-18 rounded-sm bg-primary/10" />
-          <div className="h-8 w-32 rounded-sm bg-primary/10" />
-          <div className="h-8 w-32 rounded-sm bg-primary/10" />
-          <div className="h-8 min-w-36 flex-1 rounded-sm bg-primary/10" />
-          <div className="size-8 shrink-0 rounded-sm bg-primary/10" />
-          <div className="size-8 shrink-0 rounded-sm bg-primary/10" />
-        </div>
+        <div className="size-full rounded-md border border-primary/40 bg-primary/10" />
       </SortableOverlay>
     </Sortable>
   );
@@ -328,6 +326,7 @@ function DataTableFilterItem<TData>({
   const inputId = `${filterItemId}-input`;
 
   const columnMeta = column?.columnDef.meta;
+  const fieldLabel = columnMeta?.label ?? filter.id;
   const filterOperators = getFilterOperators(filter.variant);
 
   const onItemKeyDown = React.useCallback(
@@ -365,12 +364,12 @@ function DataTableFilterItem<TData>({
         role="listitem"
         id={filterItemId}
         tabIndex={-1}
-        className="flex items-center gap-2"
+        className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 border-b pb-2 last:border-b-0 last:pb-0 @min-[36rem]:grid-cols-[4.25rem_9rem_9.5rem_minmax(0,1fr)_auto_auto] @min-[36rem]:border-b-0 @min-[36rem]:pb-0"
         onKeyDown={onItemKeyDown}
       >
-        <div className="min-w-18 text-center">
+        <div className="col-span-full text-sm text-muted-foreground @min-[36rem]:col-auto">
           {index === 0 ? (
-            <span className="text-sm text-muted-foreground">Where</span>
+            "Condición"
           ) : index === 1 ? (
             <Select
               value={joinOperator}
@@ -380,26 +379,24 @@ function DataTableFilterItem<TData>({
                 aria-label="Seleccionar operador de unión"
                 aria-controls={joinOperatorListboxId}
                 size="sm"
-                className="rounded lowercase"
+                className="rounded"
               >
-                <SelectValue placeholder={joinOperator} />
+                <SelectValue />
               </SelectTrigger>
               <SelectContent
                 id={joinOperatorListboxId}
                 position="popper"
-                className="min-w-(--radix-select-trigger-width) lowercase"
+                className="min-w-(--radix-select-trigger-width)"
               >
                 {dataTableConfig.joinOperators.map((joinOperator) => (
                   <SelectItem key={joinOperator} value={joinOperator}>
-                    {joinOperator}
+                    {JOIN_OPERATOR_LABELS[joinOperator]}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           ) : (
-            <span className="text-sm text-muted-foreground">
-              {joinOperator}
-            </span>
+            JOIN_OPERATOR_LABELS[joinOperator]
           )}
         </div>
         <Popover open={showFieldSelector} onOpenChange={setShowFieldSelector}>
@@ -408,12 +405,9 @@ function DataTableFilterItem<TData>({
               aria-controls={fieldListboxId}
               variant="outline"
               size="sm"
-              className="w-32 justify-between rounded font-normal"
+              className="col-span-full w-full min-w-0 justify-between rounded font-normal @min-[36rem]:col-auto"
             >
-              <span className="truncate">
-                {columns.find((column) => column.id === filter.id)?.columnDef
-                  .meta?.label ?? "Selecciona un campo"}
-              </span>
+              <span className="truncate">{fieldLabel}</span>
               <ChevronsUpDown className="opacity-50" />
             </Button>
           </PopoverTrigger>
@@ -472,11 +466,12 @@ function DataTableFilterItem<TData>({
           }
         >
           <SelectTrigger
+            aria-label={`Operador de ${fieldLabel}`}
             aria-controls={operatorListboxId}
             size="sm"
-            className="w-32 rounded lowercase"
+            className="col-span-full w-full min-w-0 rounded lowercase @min-[36rem]:col-auto"
           >
-            <div className="truncate">
+            <div className="min-w-0 truncate">
               <SelectValue placeholder={filter.operator} />
             </div>
           </SelectTrigger>
@@ -492,7 +487,7 @@ function DataTableFilterItem<TData>({
             ))}
           </SelectContent>
         </Select>
-        <div className="max-w-60 min-w-36 flex-1">
+        <div className="min-w-0">
           {onFilterInputRender({
             filter,
             inputId,
@@ -504,16 +499,22 @@ function DataTableFilterItem<TData>({
           })}
         </div>
         <Button
+          aria-label={`Quitar filtro de ${fieldLabel}`}
           aria-controls={filterItemId}
           variant="outline"
-          size="icon"
-          className="size-8 rounded"
+          size="icon-sm"
+          className="rounded"
           onClick={() => onFilterRemove(filter.filterId)}
         >
           <Trash2 />
         </Button>
         <SortableItemHandle asChild>
-          <Button variant="outline" size="icon" className="size-8 rounded">
+          <Button
+            aria-label={`Reordenar filtro de ${fieldLabel}`}
+            variant="outline"
+            size="icon-sm"
+            className="rounded"
+          >
             <GripVertical />
           </Button>
         </SortableItemHandle>
@@ -551,7 +552,7 @@ function onFilterInputRender<TData>({
           filter.operator === "isEmpty" ? "esta vacío" : "no está vacío"
         }`}
         aria-live="polite"
-        className="h-8 w-full rounded border bg-transparent dark:bg-input/30"
+        className="h-7 w-full rounded border bg-transparent dark:bg-input/30"
       />
     );
   }
@@ -570,6 +571,7 @@ function onFilterInputRender<TData>({
             column={column}
             inputId={inputId}
             onFilterUpdate={onFilterUpdate}
+            className="[&_[data-slot='range-min']]:h-7 [&_[data-slot='range-max']]:h-7"
           />
         );
       }
@@ -585,7 +587,7 @@ function onFilterInputRender<TData>({
           aria-describedby={`${inputId}-description`}
           inputMode={isNumber ? "numeric" : undefined}
           placeholder={columnMeta?.placeholder ?? "Escribe un valor..."}
-          className="h-8 w-full rounded"
+          className="h-7 w-full rounded"
           defaultValue={
             typeof filter.value === "string" ? filter.value : undefined
           }
@@ -669,10 +671,8 @@ function onFilterInputRender<TData>({
               <FacetedBadgeList
                 id={`${inputId}-selection`}
                 options={columnMeta?.options}
-                placeholder={
-                  columnMeta?.placeholder ??
-                  `Selecciona ${multiple ? "una o más opciones..." : "una opción..."}`
-                }
+                max={1}
+                placeholder={columnMeta?.placeholder ?? "Seleccionar opciones"}
               />
             </Button>
           </FacetedTrigger>

@@ -157,9 +157,9 @@ function FacetedBadgeList(props: FacetedBadgeListProps) {
     return (
       <div
         {...badgeListProps}
-        className="flex w-full items-center gap-1 text-muted-foreground"
+        className="flex w-full min-w-0 items-center gap-1 text-muted-foreground"
       >
-        {placeholder}
+        <span className="truncate">{placeholder}</span>
         <ChevronsUpDown className="ml-auto size-4 shrink-0 opacity-50" />
       </div>
     );
@@ -184,7 +184,7 @@ function FacetedBadgeList(props: FacetedBadgeListProps) {
           <Badge
             key={option.value}
             variant="secondary"
-            className={cn("rounded-sm px-1 font-normal", badgeClassName)}
+            className={cn("max-w-full rounded-sm px-1 font-normal", badgeClassName)}
           >
             <span className="truncate">{option.label}</span>
           </Badge>
