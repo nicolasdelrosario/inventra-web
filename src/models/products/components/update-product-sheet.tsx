@@ -99,6 +99,7 @@ export function UpdateProductSheet({ product, ...props }: Props) {
         <ProductForm
           form={form}
           assignedTags={product?.tags}
+          currentCategoryName={product?.categoryName}
           currentUnitName={product?.unitOfMeasureName}
           resetKey={`${product?.id ?? "none"}-${formReset}`}
           submitError={revisionConflict ? null : error}

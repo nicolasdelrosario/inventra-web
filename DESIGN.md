@@ -274,6 +274,8 @@ La edición conserva los campos personalizados que la persona dejó intactos. Si
 
 Las hojas de edición de producto y variante usan todo el ancho en móvil. Si otra persona guarda durante la edición, la hoja conserva el borrador y ofrece abrir los datos guardados en otra pestaña. En la edición de variante, el enlace abre la sección «Variantes». El aviso queda junto a «Guardar» y el enlace recibe el foco cuando esa acción lo tenía.
 
+En el formulario de producto, Categoría y Unidad de medida muestran su estado de carga por separado. Si falla una consulta, el selector conserva la referencia guardada y ofrece reintentar sin cerrar la hoja.
+
 ### Opciones de variantes
 
 Al crear o editar una variante, las hojas muestran el estado de carga de las opciones junto a sus selectores. Si falla la consulta, «Reintentar carga de opciones» conserva lo escrito y permite volver a la selección sin cerrar la hoja.

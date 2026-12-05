@@ -41,16 +41,20 @@ type Props = {
   children: React.ReactNode;
   submitError?: Error | null;
   assignedTags?: AssignedTag[];
+  currentCategoryName?: string | null;
   currentUnitName?: string | null;
   isCreating?: boolean;
   resetKey: string | number;
 };
 
 export function ProductForm({
-  form, children, resetKey, submitError, assignedTags, currentUnitName, isCreating = false,
+  form, children, resetKey, submitError, assignedTags, currentCategoryName, currentUnitName,
+  isCreating = false,
 }: Props) {
-  const { data: categories } = useCategories();
-  const { data: units } = useUnitsOfMeasure();
+  const categories = useCategories();
+  const units = useUnitsOfMeasure();
+  const categoryField = React.useRef<HTMLDivElement>(null);
+  const unitField = React.useRef<HTMLDivElement>(null);
   const { data: definitions = [], isSuccess, isError, refetch } = useProductCustomFieldDefinitions();
   const { can } = useRBACContext();
   const formId = React.useId();
@@ -260,27 +264,37 @@ export function ProductForm({
         <form.Field name="categoryId">
           {(field) => {
             const hasError = field.state.meta.errors.length > 0;
+            const id = `${formId}-category`;
+            const current = field.state.value;
+            const unavailable = current && !categories.data?.some((category) => category.id === current);
             return (
-              <Field data-invalid={hasError}>
-                <FieldLabel>Categoría</FieldLabel>
+              <Field ref={categoryField} tabIndex={-1} aria-labelledby={`${id}-label`} data-invalid={hasError}>
+                <FieldLabel id={`${id}-label`} htmlFor={id}>Categoría</FieldLabel>
                 <Select
-                  value={field.state.value ?? "none"}
+                  value={current ?? "none"}
+                  disabled={categories.data === undefined || categories.isError}
                   onValueChange={(v) =>
                     field.handleChange(v === "none" ? null : v)
                   }
                 >
-                  <SelectTrigger onBlur={field.handleBlur}>
-                    <SelectValue placeholder="Sin categoría" />
+                  <SelectTrigger id={id} onBlur={field.handleBlur}>
+                    <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="none">Sin categoría</SelectItem>
-                    {categories?.map((cat) => (
+                    {unavailable && (
+                      <SelectItem value={current} disabled>
+                        {currentCategoryName ?? "Categoría asignada"}{categories.data && " (no disponible)"}
+                      </SelectItem>
+                    )}
+                    {categories.data?.map((cat) => (
                       <SelectItem key={cat.id} value={cat.id}>
                         {cat.name}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
+                <ReferenceQueryFeedback query={categories} resource="categorías" field={categoryField} />
                 {hasError && <FieldError errors={field.state.meta.errors} />}
               </Field>
             );
@@ -292,12 +306,13 @@ export function ProductForm({
             const hasError = field.state.meta.errors.length > 0;
             const id = `${formId}-unit`;
             const current = field.state.value;
-            const unavailable = current && !units?.some((unit) => unit.id === current);
+            const unavailable = current && !units.data?.some((unit) => unit.id === current);
             return (
-              <Field data-invalid={hasError}>
-                <FieldLabel htmlFor={id}>Unidad de medida</FieldLabel>
+              <Field ref={unitField} tabIndex={-1} aria-labelledby={`${id}-label`} data-invalid={hasError}>
+                <FieldLabel id={`${id}-label`} htmlFor={id}>Unidad de medida</FieldLabel>
                 <Select
                   value={current ?? "none"}
+                  disabled={units.data === undefined || units.isError}
                   onValueChange={(v) =>
                     field.handleChange(v === "none" ? null : v)
                   }
@@ -309,16 +324,17 @@ export function ProductForm({
                     <SelectItem value="none">Sin unidad de medida</SelectItem>
                     {unavailable && (
                       <SelectItem value={current} disabled>
-                        {currentUnitName ?? "Unidad de medida"}{units && " (no disponible)"}
+                        {currentUnitName ?? "Unidad de medida asignada"}{units.data && " (no disponible)"}
                       </SelectItem>
                     )}
-                    {units?.map((unit) => (
+                    {units.data?.map((unit) => (
                       <SelectItem key={unit.id} value={unit.id}>
                         {unit.name}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
+                <ReferenceQueryFeedback query={units} resource="unidades de medida" field={unitField} />
                 {hasError && <FieldError errors={field.state.meta.errors} />}
               </Field>
             );
@@ -477,5 +493,39 @@ export function ProductForm({
       )}
       {productForm}
     </div>
+  );
+}
+
+function ReferenceQueryFeedback({
+  query, resource, field,
+}: {
+  query: { data: unknown; isError: boolean; isFetching: boolean; refetch: () => Promise<unknown> };
+  resource: "categorías" | "unidades de medida";
+  field: React.RefObject<HTMLDivElement | null>;
+}) {
+  if (query.isError && !query.isFetching) {
+    return (
+      <div className="space-y-2">
+        <FieldError>No se pudieron cargar las {resource}.</FieldError>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            field.current?.focus();
+            void query.refetch();
+          }}
+        >
+          Reintentar carga de {resource}
+        </Button>
+      </div>
+    );
+  }
+  if (query.data !== undefined && !query.isError) return null;
+
+  return (
+    <p role="status" className="text-sm text-muted-foreground">
+      Cargando {resource}…
+    </p>
   );
 }
