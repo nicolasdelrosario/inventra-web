@@ -1359,20 +1359,29 @@ test(
           assert.equal(response.status, 200);
           return response.text();
         };
-        const tableBody = (html: string) => html.match(/<tbody[^>]*>([\s\S]*?)<\/tbody>/)?.[1] ?? "";
+        const reportRows = (html: string) => {
+          assert.match(html, /<table\b[^>]*\baria-labelledby="report-result"/);
+          // React can send data rows in later fragments outside the initial tbody.
+          return Array.from(html.matchAll(/<tr\b[^>]*data-slot="table-row"[^>]*>[\s\S]*?<\/tr>/g), ([row]) => row)
+            .filter((row) => /<td\b[^>]*data-slot="table-cell"/.test(row));
+        };
         const firstReportPage = await fetchReportPage(1);
-        assert.equal((tableBody(firstReportPage).match(/<tr[\s>]/g) ?? []).length, 25);
+        const firstRows = reportRows(firstReportPage);
+        assert.equal(firstRows.length, 25);
         assert.match(firstReportPage, /Filas 1–25/);
         assert.match(firstReportPage, /movementType=entry&amp;page=2#report-result/);
-        assert.match(tableBody(firstReportPage), />1001<\/td>/);
-        assert.doesNotMatch(tableBody(firstReportPage), />976<\/td>/);
+        assert.match(firstRows.join(""), />1001<\/td>/);
+        assert.doesNotMatch(firstRows.join(""), />976<\/td>/);
         const secondReportPage = await fetchReportPage(2);
+        const secondRows = reportRows(secondReportPage);
+        assert.equal(secondRows.length, 25);
         assert.match(secondReportPage, /Filas 26–50/);
-        assert.match(tableBody(secondReportPage), />976<\/td>/);
-        assert.doesNotMatch(tableBody(secondReportPage), />1001<\/td>/);
+        assert.match(secondRows.join(""), />976<\/td>/);
+        assert.doesNotMatch(secondRows.join(""), />1001<\/td>/);
         const tailReportPage = await fetchReportPage(41);
-        assert.equal((tableBody(tailReportPage).match(/<tr[\s>]/g) ?? []).length, 1);
-        assert.match(tableBody(tailReportPage), />1<\/td>/);
+        const tailRows = reportRows(tailReportPage);
+        assert.equal(tailRows.length, 1);
+        assert.match(tailRows[0]!, />1<\/td>/);
         assert.match(await fetchReportPage(42), /Volver a la primera página/);
 
         const paginatedExport = `${origin}/dashboard/reportes/export?${pagedParams}`;
@@ -1395,7 +1404,7 @@ test(
         ]);
         assert.equal(exitPage.status, 200);
         assert.equal(exitExport.status, 200);
-        const exitTable = tableBody(await exitPage.text());
+        const exitTable = reportRows(await exitPage.text()).join("");
         const exitCsv = await exitExport.text();
         for (const result of [exitTable, exitCsv]) {
           assert.ok(result.includes(`before-end-${marker}`));
@@ -1499,8 +1508,15 @@ test(
         assert.equal(searchedForeign.status, 200);
         assert.deepEqual(await searchedForeign.json(), []);
         const viewerDiagnosis = await fetch(`${origin}${diagnosisPath}`, { headers: viewerAuth, redirect: "manual" });
-        assert.equal(viewerDiagnosis.status, 307);
-        assert.equal(viewerDiagnosis.headers.get("location"), "/dashboard/acceso-restringido");
+        const deniedDiagnosisHtml = await viewerDiagnosis.text();
+        if (viewerDiagnosis.status === 307) {
+          assert.equal(viewerDiagnosis.headers.get("location"), "/dashboard/acceso-restringido");
+        } else {
+          assert.equal(viewerDiagnosis.status, 200);
+          assert.match(deniedDiagnosisHtml, /<meta\b(?=[^>]*http-equiv="refresh")[^>]*content="1;url=\/dashboard\/acceso-restringido"/);
+        }
+        assert.doesNotMatch(deniedDiagnosisHtml, /aria-label="Posiciones por revisar"/);
+        assert.ok(!deniedDiagnosisHtml.includes(`posicion-${stockA.id}`));
         const viewerSummary = await fetch(`${origin}/dashboard`, { headers: viewerAuth }).then((response) => response.text());
         assert.ok(!viewerSummary.includes(`href="${diagnosisPath}"`));
         assert.ok(viewerSummary.includes(`href="${lowStockReportPath}"`));
