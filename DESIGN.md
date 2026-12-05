@@ -176,6 +176,8 @@ Los avisos aparecen debajo de la cabecera en pantallas estrechas y en la esquina
 
 Un fallo inesperado usa el mismo margen de la página, un encabezado anunciado y una acción «Reintentar». La consulta vuelve a cargar en la dirección actual y la navegación sigue disponible cuando el fallo se limita al contenido.
 
+Un enlace a un registro no disponible conserva la cabecera y la navegación del panel. El contenido usa el margen de la ficha, un encabezado que identifica el tipo de registro, una instrucción breve y una acción para volver al listado correspondiente.
+
 ### Cards / Containers
 
 - **Portada:** secciones amplias delimitadas por bordes; capacidades se presentan como artículos con regla superior y numeración, no como cuadrícula uniforme de tarjetas.

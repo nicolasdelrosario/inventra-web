@@ -16,6 +16,7 @@ import { formatSolesFromCents } from "@/lib/money";
 import { parseAsTablePage } from "@/lib/parsers";
 import { Permission } from "@/lib/rbac/permissions";
 import { hasPermission } from "@/lib/rbac/roles";
+import { idParamsSchema } from "@/lib/schemas";
 import { EntityAttachments } from "@/models/attachments/components/entity-attachments";
 import { PurchaseOrderActions } from "@/models/purchase-orders/components/purchase-order-actions";
 import { PurchaseOrderForm } from "@/models/purchase-orders/components/purchase-order-form";
@@ -35,11 +36,14 @@ export default async function PurchaseOrderDetailPage({
   params,
   searchParams,
 }: Props) {
-  const [{ id }, search, session] = await Promise.all([
+  const [pathParams, search, session] = await Promise.all([
     params,
     searchParams,
     verifySession(Permission.READ_ORDER),
   ]);
+  const parsed = idParamsSchema.safeParse(pathParams);
+  if (!parsed.success) notFound();
+  const { id } = parsed.data;
   const canReceive = hasPermission(session.role, Permission.RECEIVE_ORDER);
   const canReadLots = hasPermission(session.role, Permission.READ_BATCH);
   const canReadMovements = hasPermission(session.role, Permission.READ_MOVEMENT);

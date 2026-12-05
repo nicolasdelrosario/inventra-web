@@ -41,6 +41,7 @@ export default async function Page(props: Props) {
   const { companyId, role } = await verifySession(Permission.READ_PRODUCT);
   const params = idParamsSchema.safeParse(await props.params);
   if (!params.success) notFound();
+  if ((await ProductsService.getNameById(params.data.id, companyId)) === undefined) notFound();
   const scoped = scopeLegacyProductDetailParams(await props.searchParams);
   if (scoped) {
     const query = new URLSearchParams();
