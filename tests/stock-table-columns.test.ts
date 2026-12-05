@@ -31,4 +31,6 @@ test("stock actions remain available with only lot read permission", () => {
   assert.ok(columns.some(({ id }) => id === "actions"));
   const withoutLotAccess = getStockTableColumns({ ...props, canReadLots: false });
   assert.ok(!withoutLotAccess.some(({ id }) => id === "actions"));
+  const historyOnly = getStockTableColumns({ ...props, canReadLots: false, canReadKardex: true });
+  assert.ok(historyOnly.some(({ id }) => id === "actions"));
 });

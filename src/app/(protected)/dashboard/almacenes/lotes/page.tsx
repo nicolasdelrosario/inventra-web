@@ -55,6 +55,7 @@ async function LotsTableToggle({ searchParams }: Props) {
   const search = lotsSearchParamsCache.parse(await searchParams);
   const validFilters = getValidFilters(search.filters);
   const session = await verifySession(Permission.READ_BATCH);
+  const canReadKardex = hasPermission(session.role, Permission.READ_KARDEX);
 
   const promises = Promise.all([
     LotsService.getAll({ ...search, filters: validFilters }, session.companyId),
@@ -103,6 +104,13 @@ async function LotsTableToggle({ searchParams }: Props) {
                 </Link>
               </Button>
             )}
+            {canReadKardex && stockPosition?.productName && stockPosition.variantName && stockPosition.warehouseName && (
+              <Button asChild size="sm" variant="ghost">
+                <Link href={{ pathname: Routes.kardex.path, query: { stockId: stockPosition.id } }} prefetch={false}>
+                  Ver en Kardex
+                </Link>
+              </Button>
+            )}
             <Button asChild size="sm" variant="outline">
               <Link href={Routes.batches.path}>Ver todos los lotes</Link>
             </Button>
@@ -113,7 +121,7 @@ async function LotsTableToggle({ searchParams }: Props) {
         promises={promises}
         canCreate={canCreate}
         createPosition={createPosition}
-        canReadKardex={hasPermission(session.role, Permission.READ_KARDEX)}
+        canReadKardex={canReadKardex}
         canUpdate={hasPermission(session.role, Permission.UPDATE_BATCH)}
         canDelete={hasPermission(session.role, Permission.DELETE_BATCH)}
       />

@@ -31,6 +31,7 @@ type Props = {
   promises: Promise<[Stocks, Products, Warehouses]>;
   canAdjust: boolean;
   canReadLots: boolean;
+  canReadKardex: boolean;
   canTransfer: boolean;
   adjustmentStorageKey: string;
   transferStorageKey: string;
@@ -40,6 +41,7 @@ type Props = {
 export function StockTable({
   canAdjust,
   canReadLots,
+  canReadKardex,
   canTransfer,
   adjustmentStorageKey,
   transferStorageKey,
@@ -58,10 +60,11 @@ export function StockTable({
         warehouses,
         canAdjust,
         canReadLots,
+        canReadKardex,
         canTransfer,
         setRowAction,
       }),
-    [canAdjust, canReadLots, canTransfer, products, warehouses]
+    [canAdjust, canReadLots, canReadKardex, canTransfer, products, warehouses]
   );
 
   const { table, shallow, debounceMs, throttleMs } = useDataTable({

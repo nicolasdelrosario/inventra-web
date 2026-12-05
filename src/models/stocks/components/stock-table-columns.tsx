@@ -6,6 +6,7 @@ import {
   Box,
   Ellipsis,
   Hash,
+  History,
   Package,
   SlidersHorizontal,
   Warehouse,
@@ -46,6 +47,7 @@ type Props = {
   warehouses: Warehouses;
   canAdjust: boolean;
   canReadLots: boolean;
+  canReadKardex?: boolean;
   canTransfer: boolean;
   setRowAction: React.Dispatch<React.SetStateAction<StockRowAction | null>>;
 };
@@ -55,6 +57,7 @@ export function getStockTableColumns({
   warehouses = [],
   canAdjust,
   canReadLots,
+  canReadKardex = false,
   canTransfer,
   setRowAction,
 }: Props): ColumnDef<Stock>[] {
@@ -256,7 +259,8 @@ export function getStockTableColumns({
       cell: ({ row }) => {
         const { id, hasLots, productName, variantName, variantSku, warehouseName } = row.original;
         const canOpenLots = canReadLots && hasLots;
-        if (!canAdjust && !canTransfer && !canOpenLots) return null;
+        const canOpenHistory = canReadKardex && productName !== null && variantName !== null && warehouseName !== null;
+        if (!canAdjust && !canTransfer && !canOpenLots && !canOpenHistory) return null;
 
         const position = [productName, variantName, variantSku, warehouseName].filter(Boolean).join(", ");
         return (
@@ -280,7 +284,15 @@ export function getStockTableColumns({
                   </Link>
                 </DropdownMenuItem>
               )}
-              {canOpenLots && (canAdjust || canTransfer) && <DropdownMenuSeparator />}
+              {canOpenHistory && (
+                <DropdownMenuItem asChild>
+                  <Link href={{ pathname: Routes.kardex.path, query: { stockId: id } }} prefetch={false}>
+                    <History className="mr-2 size-4" />
+                    Ver en Kardex
+                  </Link>
+                </DropdownMenuItem>
+              )}
+              {(canOpenLots || canOpenHistory) && (canAdjust || canTransfer) && <DropdownMenuSeparator />}
               {canAdjust && (
                 <DropdownMenuItem
                   onSelect={() => setRowAction({ row, variant: "adjust" })}
@@ -306,7 +318,7 @@ export function getStockTableColumns({
     },
   ];
 
-  return canAdjust || canReadLots || canTransfer
+  return canAdjust || canReadLots || canReadKardex || canTransfer
     ? columns
     : columns.filter((column) => column.id !== "actions");
 }

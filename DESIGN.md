@@ -149,6 +149,8 @@ Kardex identifica «Secuencia por posición» como el orden inicial. «Fecha» o
 
 El historial abierto desde el diagnóstico identifica el alcance «posición de stock» junto a la acción para volver al Kardex general.
 
+«Ver en Kardex» abre ese mismo historial desde la fila de Control de stock y desde el encabezado de los lotes de la posición.
+
 ## Elevation & Depth
 
 El sistema es principalmente plano: bordes y cambios tonales estructuran secciones. La muestra de inventario del hero es una excepción con sombra amplia teñida de morado; no generalizar esa elevación al resto de paneles.
