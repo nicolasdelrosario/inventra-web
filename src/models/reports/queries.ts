@@ -1,7 +1,8 @@
-import { and, asc, desc, eq, gt, gte, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, lt, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import { EXPORT_ROW_LIMIT, limitExportRows } from "@/lib/export";
+import { selectLowStockProducts } from "@/models/inventory-alerts/queries";
 import { ProductsService } from "@/models/products/mvc/service";
 import type { ReportFilters } from "@/models/reports/schemas";
 import { selectTransferableQuantity } from "@/models/stocks/availability";
@@ -345,29 +346,7 @@ async function selectReportRows(
       )
       .limit(limit)
       .offset(offset);
-  return db
-    .select({
-      productId: products.id,
-      product: products.name,
-      sku: products.sku,
-      minStock: products.minStock,
-      quantity,
-    })
-    .from(products)
-    .leftJoin(
-      stock,
-      and(eq(stock.productId, products.id), eq(stock.companyId, companyId))
-    )
-    .where(
-      and(
-        eq(products.companyId, companyId),
-        eq(products.isActive, true),
-        productFilter,
-        gt(products.minStock, 0)
-      )
-    )
-    .groupBy(products.id, products.name, products.sku, products.minStock)
-    .having(sql`coalesce(sum(${stock.quantity}), 0) < ${products.minStock}`)
+  return selectLowStockProducts(companyId, { productId: filters.productId })
     .orderBy(asc(products.name), asc(products.id))
     .limit(limit)
     .offset(offset);

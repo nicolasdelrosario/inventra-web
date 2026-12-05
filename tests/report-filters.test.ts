@@ -371,8 +371,9 @@ test(
       assert.deepEqual(categoryRows.map(({ quantity, variantSku }) => ({ quantity, variantSku })), [
         { quantity: 3, variantSku: variantA.sku },
       ]);
+      const lowStockRows = (await getReportRows(a.id, { report: "low-stock" })).rows;
       assert.deepEqual(
-        (await getReportRows(a.id, { report: "low-stock" })).rows,
+        lowStockRows,
         [
           {
             productId: productA!.id,
@@ -382,6 +383,14 @@ test(
             quantity: 3,
           },
         ]
+      );
+      assert.deepEqual(
+        (await getReportRows(a.id, { report: "low-stock", ...base })).rows,
+        lowStockRows
+      );
+      assert.deepEqual(
+        (await getReportRows(a.id, { report: "low-stock", productId: inactiveProduct.id })).rows,
+        []
       );
       assert.deepEqual(
         (
@@ -1100,16 +1109,11 @@ test(
         const valuedHtml = await valuedDashboard.text();
         assert.match(valuedHtml, /138,350,580,423,972,618\.27/);
         assert.doesNotMatch(dashboardHtml, /138,350,580,423,972,618\.27/);
-        for (const metric of [
-          "Productos (total)",
-          "Almacenes (total)",
-          "Alertas activas",
-          "Productos con stock bajo",
-        ])
-          assert.ok(
-            dashboardHtml.includes(metric),
-            `Missing dashboard metric: ${metric}`
-          );
+        assert.match(dashboardHtml, /href="\/dashboard\/inventario\/productos"[^>]*>Productos \(total\)<\/a>/);
+        assert.match(dashboardHtml, /href="\/dashboard\/almacenes\/mis-almacenes"[^>]*>Almacenes \(total\)<\/a>/);
+        assert.match(dashboardHtml, /href="\/dashboard\/alertas"[^>]*>Alertas activas<\/a>/);
+        const lowStockReportPath = "/dashboard/reportes?report=low-stock#report-result";
+        assert.match(dashboardHtml, /href="\/dashboard\/reportes\?report=low-stock#report-result"[^>]*>Productos con stock bajo<\/a>/);
         const reportUrl = `${origin}/dashboard/reportes?report=stock`;
         const exportUrl = `${origin}/dashboard/reportes/export?report=stock`;
         const largeReportParams = new URLSearchParams(largeQuery);
@@ -1222,11 +1226,16 @@ test(
         ]);
         const viewerToken = await signSession(viewer, a.id, movementConstants.UserRole.VIEWER);
         const clerkToken = await signSession(viewer, b.id, movementConstants.UserRole.CLERK);
-        const clerkDashboard = await fetch(`${origin}/dashboard`, {
-          headers: { cookie: `session=${clerkToken}` },
-        });
+        const clerkAuth = { cookie: `session=${clerkToken}` };
+        const clerkDashboard = await fetch(`${origin}/dashboard`, { headers: clerkAuth });
         assert.equal(clerkDashboard.status, 200);
-        assert.doesNotMatch(await clerkDashboard.text(), /Valoración interna|138,350,580,423,972,618\.27/);
+        const clerkHtml = await clerkDashboard.text();
+        assert.doesNotMatch(clerkHtml, /Valoración interna|138,350,580,423,972,618\.27/);
+        assert.ok(!clerkHtml.includes(`href="${lowStockReportPath}"`));
+        assert.match(clerkHtml, /href="\/dashboard\/alertas\?tipo=stock_low"[^>]*>Productos con stock bajo<\/a>/);
+        const clerkLowStock = await fetch(`${origin}/dashboard/alertas?tipo=stock_low`, { headers: clerkAuth });
+        assert.equal(clerkLowStock.status, 200);
+        assert.match(await clerkLowStock.text(), /<option value="stock_low" selected="">Stock bajo<\/option>/);
         const viewerPage = await fetch(reportUrl, {
           headers: { cookie: `session=${viewerToken}` },
           redirect: "manual",
@@ -1261,6 +1270,7 @@ test(
         assert.equal(viewerDiagnosis.headers.get("location"), "/dashboard/acceso-restringido");
         const viewerSummary = await fetch(`${origin}/dashboard`, { headers: viewerAuth }).then((response) => response.text());
         assert.ok(!viewerSummary.includes(`href="${diagnosisPath}"`));
+        assert.ok(viewerSummary.includes(`href="${lowStockReportPath}"`));
 
         for (const key of ["productId", "warehouseId"] as const) {
           const foreignId: string =

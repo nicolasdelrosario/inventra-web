@@ -8,20 +8,23 @@ import {
 import { lotCalendarDay } from "@/models/lots/calendar";
 import { db } from "@/server/db";
 import { lots, products, stock } from "@/server/db/schema";
+import { decodeIntegerTotal } from "@/server/db/utils";
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type QueryExecutor = Pick<Transaction, "select">;
 
 export function selectLowStockProducts(
   companyId: string,
-  queryDb: QueryExecutor = db
+  { queryDb = db, productId }: { queryDb?: QueryExecutor; productId?: string } = {}
 ) {
   const quantity = sql`coalesce(sum(${stock.quantity}), 0)`;
   return queryDb
     .select({
       productId: products.id,
-      quantity: quantity.mapWith(Number),
+      product: products.name,
+      sku: products.sku,
       minStock: products.minStock,
+      quantity: sql`${quantity}::text`.mapWith(decodeIntegerTotal),
     })
     .from(products)
     .leftJoin(
@@ -32,10 +35,11 @@ export function selectLowStockProducts(
       and(
         eq(products.companyId, companyId),
         eq(products.isActive, true),
-        gt(products.minStock, 0)
+        gt(products.minStock, 0),
+        productId ? eq(products.id, productId) : undefined
       )
     )
-    .groupBy(products.id, products.minStock)
+    .groupBy(products.id, products.name, products.sku, products.minStock)
     .having(sql`${quantity} < ${products.minStock}`);
 }
 
@@ -49,7 +53,7 @@ export async function getInventoryAlertConditions(
   const expiryLimit = new Date(dateInLima);
   expiryLimit.setUTCDate(expiryLimit.getUTCDate() + EXPIRY_WINDOW_DAYS + 1);
 
-  const lowStock = await selectLowStockProducts(companyId, queryDb);
+  const lowStock = await selectLowStockProducts(companyId, { queryDb });
   const lotsWithStock = await queryDb
     .select({
       lotId: lots.id,
@@ -76,7 +80,7 @@ export async function getInventoryAlertConditions(
       type: "stock_low" as const,
       productId: row.productId,
       lotId: null,
-      quantity: row.quantity,
+      quantity: Number(row.quantity),
       minStock: row.minStock,
     })),
     ...lotsWithStock.flatMap((lot) => {

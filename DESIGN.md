@@ -125,6 +125,8 @@ La demo presenta una acción principal de 44 px de alto y explica la duración d
 
 El área protegida conserva una navegación lateral con marca y empresa activa, ruta visible en la cabecera y menú móvil desplegable. El resumen usa un título claro, métricas reales en columnas separadas por reglas finas y una sección de alertas; en móvil las métricas pasan a dos columnas. La composición es plana y prioriza lectura y acciones operativas sobre decoración.
 
+Las métricas alinean sus cifras por fila y usan el formato numérico de la aplicación. Cuando hay una vista de origen autorizada, el nombre de la métrica es un enlace subrayado con una zona de activación que cubre la métrica y un contorno visible con teclado.
+
 La valoración interna presenta el importe con sus decimales exactos. Cuando faltan datos para calcularlo, muestra «Valoración incompleta» y explica qué información de costo o Kardex falta.
 
 El detalle de partidas distingue el costo unitario guardado del costo unitario y total aplicados. Los importes de Kardex se muestran con su permiso de lectura y los costos ausentes se representan con un guion.

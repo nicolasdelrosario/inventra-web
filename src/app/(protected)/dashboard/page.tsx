@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
+import { DEFAULT_LOCALE } from "@/core/constants";
 import { Routes } from "@/core/routes";
 import { verifySession } from "@/lib/dal";
 import { formatSolesFromCents } from "@/lib/money";
@@ -11,8 +12,11 @@ import { getDashboardMetrics } from "@/models/dashboard/queries";
 import { InventoryAlertList } from "@/models/inventory-alerts/components/inventory-alert-list";
 import { InventoryAlertsService } from "@/models/inventory-alerts/mvc/service";
 
+const quantityFormat = new Intl.NumberFormat(DEFAULT_LOCALE);
+
 export default async function Page() {
   const session = await verifySession();
+  const canViewReports = hasPermission(session.role, Permission.VIEW_REPORTS);
   const visible = {
     products: hasPermission(session.role, Permission.READ_PRODUCT),
     warehouses: hasPermission(session.role, Permission.READ_WAREHOUSE),
@@ -24,7 +28,7 @@ export default async function Page() {
     stockByWarehouse:
       hasPermission(session.role, Permission.READ_STOCK) &&
       hasPermission(session.role, Permission.READ_WAREHOUSE),
-    valuation: hasPermission(session.role, Permission.VIEW_REPORTS),
+    valuation: canViewReports,
   };
   const [metrics, alertSummary] = await Promise.all([
     getDashboardMetrics(session.companyId, visible),
@@ -32,28 +36,42 @@ export default async function Page() {
       ? InventoryAlertsService.getDashboardSummary(session.companyId, session.userId)
       : undefined,
   ]);
+  const lowStockHref = canViewReports
+    ? `${Routes.reports.path}?report=low-stock#report-result`
+    : visible.alerts
+      ? `${Routes.alerts.path}?tipo=stock_low`
+      : undefined;
   const cards = [
-    ["Productos (total)", metrics.products],
-    ["Almacenes (total)", metrics.warehouses],
-    ["Alertas activas", alertSummary?.total],
-    ["Productos con stock bajo", metrics.lowStock],
-  ].filter((card): card is [string, number] => card[1] !== undefined);
+    { label: "Productos (total)", value: metrics.products, href: Routes.products.path },
+    { label: "Almacenes (total)", value: metrics.warehouses, href: Routes.warehouses.path },
+    { label: "Alertas activas", value: alertSummary?.total, href: Routes.alerts.path },
+    { label: "Productos con stock bajo", value: metrics.lowStock, href: lowStockHref },
+  ];
   return (
     <div className="mx-auto grid w-full max-w-6xl gap-8 px-4 py-8 sm:px-6 sm:py-10">
       <header className="border-b pb-7">
         <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Resumen</h1>
-        <p className="mt-2 text-muted-foreground">
-          Resumen del inventario de tu empresa.
-        </p>
       </header>
       <section
         aria-label="Métricas de inventario"
         className="grid grid-cols-2 gap-x-5 gap-y-7 lg:grid-cols-4"
       >
-        {cards.map(([label, value]) => (
-          <article key={label} className="border-t pt-4">
-            <h2 className="text-sm text-muted-foreground">{label}</h2>
-            <p className="mt-3 text-3xl font-semibold tabular-nums tracking-tight">{value}</p>
+        {cards.map(({ label, value, href }) => value !== undefined && (
+          <article key={label} className="relative flex min-w-0 flex-col justify-between gap-3 border-t pt-4">
+            <h2 className="text-sm text-muted-foreground">
+              {href ? (
+                <Link
+                  href={href}
+                  prefetch={false}
+                  className="text-action-text underline underline-offset-4 after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:rounded-sm focus-visible:after:outline-2 focus-visible:after:outline-offset-4 focus-visible:after:outline-ring"
+                >
+                  {label}
+                </Link>
+              ) : label}
+            </h2>
+            <p className="text-3xl font-semibold tracking-tight wrap-anywhere tabular-nums">
+              {quantityFormat.format(value)}
+            </p>
           </article>
         ))}
       </section>
@@ -98,7 +116,7 @@ export default async function Page() {
               Alertas recientes
             </h2>
             <Button asChild variant="outline">
-              <Link href="/dashboard/alertas">Ver todas las alertas</Link>
+              <Link href={Routes.alerts.path} prefetch={false}>Ver todas las alertas</Link>
             </Button>
           </div>
           <InventoryAlertList alerts={alertSummary.alerts} />
