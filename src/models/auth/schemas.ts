@@ -1,6 +1,11 @@
 import { z } from "zod";
 
-import { authSessionSchema } from "@/core/session";
+import { authSessionSchema, sessionSchema } from "@/core/session";
+
+export const loginConfirmationSchema = z.object({
+  user: sessionSchema.pick({ userId: true, email: true }),
+  companiesCount: z.int().nonnegative(),
+});
 
 export const companySwitchConfirmationSchema = authSessionSchema.pick({
   companyId: true,

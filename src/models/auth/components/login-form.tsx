@@ -2,7 +2,7 @@
 
 import { motion, type Variants } from "framer-motion";
 import Link from "next/link";
-import { useSyncExternalStore } from "react";
+import { useId, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
 import { TypographyMuted } from "@/components/typography";
@@ -33,7 +33,9 @@ export function LoginForm({
   ...props
 }: React.ComponentProps<"form"> & { defaultValues?: Partial<LoginSchema>; returnTo?: string }) {
   const hydrated = useSyncExternalStore(noopSubscribe, () => true, () => false);
-  const { mutateAsync, isPending, error } = useLogin(returnTo);
+  const { mutateAsync, isPending, isSuccess, error } = useLogin(returnTo);
+  const busy = isPending || isSuccess;
+  const errorId = useId();
 
   const form = useLoginForm({
     defaultValues: {
@@ -60,7 +62,7 @@ export function LoginForm({
       onSubmit={(e) => {
         e.preventDefault();
         e.stopPropagation();
-        form.handleSubmit();
+        if (hydrated && !busy && !form.state.isSubmitting) void form.handleSubmit();
       }}
       className={cn("flex flex-col gap-7", className)}
     >
@@ -93,7 +95,7 @@ export function LoginForm({
                     value={field.state.value}
                     onChange={(e) => field.handleChange(e.target.value)}
                     onBlur={field.handleBlur}
-                    disabled={isPending}
+                    readOnly={busy}
                     aria-invalid={hasError}
                     placeholder="admin@inventra.com"
                     autoComplete="email"
@@ -132,7 +134,7 @@ export function LoginForm({
                     value={field.state.value}
                     onChange={(e) => field.handleChange(e.target.value)}
                     onBlur={field.handleBlur}
-                    disabled={isPending}
+                    readOnly={busy}
                     type="password"
                     aria-invalid={hasError}
                     placeholder="••••••••"
@@ -146,16 +148,18 @@ export function LoginForm({
           </form.Field>
         </motion.div>
 
-        <FieldError>{error?.message}</FieldError>
+        <FieldError id={errorId}>{error?.message}</FieldError>
         <motion.div variants={fieldVariants} className="pt-1">
           <Button
-            disabled={!hydrated || isPending}
+            disabled={!hydrated}
+            aria-disabled={busy || undefined}
+            aria-describedby={error ? errorId : undefined}
             type="submit"
             form="login-form"
-            className="w-full"
+            className="w-full aria-disabled:opacity-50"
             size="lg"
           >
-            {isPending ? (
+            {busy ? (
               <span className="flex items-center gap-2">
                 <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" />
                 Ingresando…

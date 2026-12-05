@@ -7,19 +7,29 @@ import { Routes } from "@/core/routes";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { api } from "@/lib/eden";
 import { announceSessionChange, readAuthenticatedSession } from "@/lib/workspace-session";
-import { companySwitchConfirmationSchema, type LoginSchema } from "@/models/auth/schemas";
+import { companySwitchConfirmationSchema, loginConfirmationSchema, type LoginSchema } from "@/models/auth/schemas";
 
 export function useLogin(returnTo?: string) {
   const router = useRouter();
 
   return useMutation({
     mutationFn: async (data: LoginSchema) => {
-      const res = await api.v1.auth.login.post(data);
+      const unconfirmed = "No se pudo confirmar el inicio de sesión. Inténtalo de nuevo.";
+      const res = await api.v1.auth.login.post(data).catch(() => null);
+      if (!res || res.status >= 500) throw new Error(unconfirmed);
+      if (res.error) throw new Error(getApiErrorMessage(res.error, "Credenciales inválidas"));
 
-      if (res.error)
-        throw new Error(res.error.value?.message ?? "Credenciales inválidas");
-
-      return res.data;
+      const confirmation = loginConfirmationSchema.safeParse(res.data).data;
+      if (res.status !== 200 || !confirmation) throw new Error(unconfirmed);
+      const session = await readAuthenticatedSession().catch(() => null);
+      const singleCompany = confirmation.companiesCount === 1;
+      if (!session || session.userId !== confirmation.user.userId ||
+        session.email.toLowerCase() !== data.email.trim().toLowerCase() ||
+        session.email !== confirmation.user.email ||
+        Boolean(session.companyId) !== singleCompany || Boolean(session.role) !== singleCompany) {
+        throw new Error(unconfirmed);
+      }
+      return confirmation;
     },
     onSuccess: (data) => {
       announceSessionChange();

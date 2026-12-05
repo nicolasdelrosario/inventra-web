@@ -26,7 +26,38 @@ async (page) => {
 
   await page.unroute(nextAssets);
   await page.reload();
+  await email.fill('usuario@example.invalid');
+  await password.fill('contraseña-ficticia');
   const apiLogin = '**/api/v1/auth/login';
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
+  let unconfirmedRequests = 0;
+  await page.route(apiLogin, async (route) => {
+    unconfirmedRequests++;
+    await held;
+    return route.fulfill({ json: { user: { userId: 'synthetic-user', email: 'usuario@example.invalid' }, companiesCount: 1 } });
+  });
+  try {
+    const attempt = page.waitForResponse(response => response.url().endsWith('/api/v1/auth/login'));
+    await submit.press('Enter');
+    const busy = page.getByRole('button', { name: 'Ingresando…', exact: true });
+    await busy.waitFor();
+    const retainedFocus = await busy.isDisabled() && await busy.evaluate(button => document.activeElement === button);
+    await page.keyboard.press('Enter');
+    release();
+    await attempt;
+    if (!retainedFocus) throw new Error('El inicio de sesión pierde el foco durante el envío');
+    const error = page.getByRole('alert').filter({ hasText: 'No se pudo confirmar el inicio de sesión.' });
+    await error.waitFor();
+    if (unconfirmedRequests !== 1 || page.url() !== loginUrl || !await password.inputValue() ||
+      await submit.getAttribute('aria-describedby') !== await error.getAttribute('id') ||
+      !await submit.evaluate(button => document.activeElement === button)) {
+      throw new Error('Una respuesta sin sesión altera el formulario o impide reintentar');
+    }
+  } finally {
+    release();
+    await page.unroute(apiLogin);
+  }
   const message = 'Credenciales inválidas';
   const methods = [];
   await page.route(apiLogin, (route) => {

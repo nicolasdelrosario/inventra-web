@@ -121,6 +121,8 @@ Las cinco rutas comparten marca, espaciado y marco neutral. Recuperación y rest
 
 Los formularios de contraseña conservan el foco mientras esperan. El restablecimiento distingue los datos por corregir de las interrupciones temporales y vacía la contraseña cuando el servidor confirma el cambio.
 
+El acceso mantiene los campos y el foco si la sesión no se puede confirmar. Después de confirmar la cuenta y su contexto de empresa, abre el destino correspondiente.
+
 Al guardar la primera empresa, la confirmación muestra su nombre. Si falla la activación, «Reintentar activación» conserva el foco durante el intento e «Ir a mis empresas» abre el selector.
 
 Si se interrumpe la creación, el formulario conserva los datos y permite reintentar. Si la empresa ya está disponible, el reintento abre el selector.
