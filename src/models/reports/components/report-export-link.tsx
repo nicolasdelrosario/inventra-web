@@ -7,7 +7,12 @@ import { DEFAULT_LOCALE } from "@/core/constants";
 import { downloadBlob } from "@/lib/download";
 import { EXPORT_ROW_LIMIT } from "@/lib/export";
 import { cn } from "@/lib/utils";
-import { readWorkspaceSessionKey, WORKSPACE_CHANGED_MESSAGE } from "@/lib/workspace-session";
+import {
+  confirmWorkspaceSession,
+  readWorkspaceSessionKey,
+  SESSION_CHANGE_EVENT,
+  WORKSPACE_CHANGED_MESSAGE,
+} from "@/lib/workspace-session";
 
 const rowLimit = new Intl.NumberFormat(DEFAULT_LOCALE).format(EXPORT_ROW_LIMIT);
 const messages = {
@@ -39,7 +44,8 @@ export function ReportExportLink({ href }: { href: string }) {
       const response = await fetch(href, { cache: "no-store", redirect: "error" });
       const isCSV = response.ok && response.headers.get("Content-Type")?.startsWith("text/csv");
       const blob = isCSV ? await response.blob() : null;
-      if (response.status === 409 || workspace !== readWorkspaceSessionKey()) {
+      if (response.status === 409 || (blob && !(await confirmWorkspaceSession(workspace)))) {
+        window.dispatchEvent(new Event(SESSION_CHANGE_EVENT));
         setStatus("workspaceChanged");
         return;
       }

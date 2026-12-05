@@ -33,7 +33,7 @@ test("table controls keep compact sizes without responsive minimum heights", () 
   }
 
   assert.match(toolbar, /<Button variant="outline" size="sm">[\s\S]*?Filtros/);
-  assert.match(exportActions, /<Button variant="outline" size="sm">[\s\S]*?Exportar/);
+  assert.match(exportActions, /<Button variant="outline" size="sm"[^>]*>[\s\S]*?Exportar/);
   assert.match(pagination, /className="h-8 w-18 data-size:h-8"/);
   assert.equal((pagination.match(/className="(?:hidden )?size-8(?: lg:flex)?"/g) ?? []).length, 4);
 });

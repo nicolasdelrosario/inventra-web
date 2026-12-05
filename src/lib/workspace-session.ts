@@ -1,4 +1,4 @@
-import type { Session } from "@/core/session";
+import { type Session, sessionSchema } from "@/core/session";
 
 export const WORKSPACE_HEADER = "x-inventra-workspace";
 export const WORKSPACE_CHANGED = "WORKSPACE_CHANGED";
@@ -15,6 +15,20 @@ export function readWorkspaceSessionKey() {
   if (typeof document === "undefined") return undefined;
   return document.querySelector<HTMLElement>("[data-workspace-session]")
     ?.dataset.workspaceSession;
+}
+
+export async function readAuthenticatedSession(signal?: AbortSignal): Promise<Session | null> {
+  const response = await fetch("/api/v1/auth/me", { cache: "no-store", signal });
+  if (response.status === 401) return null;
+  if (!response.ok) throw new Error("No se pudo comprobar la sesión.");
+  return sessionSchema.parse(await response.json());
+}
+
+export async function confirmWorkspaceSession(expected: string | undefined) {
+  if (!expected || readWorkspaceSessionKey() !== expected) return false;
+
+  const session = await readAuthenticatedSession();
+  return workspaceSessionKey(session) === expected && readWorkspaceSessionKey() === expected;
 }
 
 export function announceSessionChange() {

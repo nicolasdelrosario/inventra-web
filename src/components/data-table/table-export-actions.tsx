@@ -12,6 +12,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Spinner } from "@/components/ui/spinner";
 import {
   downloadCSV,
   EXPORT_ROW_LIMIT,
@@ -19,7 +20,12 @@ import {
   exportTableToCSV,
 } from "@/lib/export";
 import { getAllExportRows } from "@/lib/export-action";
-import { readWorkspaceSessionKey } from "@/lib/workspace-session";
+import {
+  confirmWorkspaceSession,
+  readWorkspaceSessionKey,
+  SESSION_CHANGE_EVENT,
+  WORKSPACE_CHANGED_MESSAGE,
+} from "@/lib/workspace-session";
 
 export function TableExportActions<TData>({
   table,
@@ -35,6 +41,8 @@ export function TableExportActions<TData>({
   excludeColumns?: string[];
 }) {
   const [loading, setLoading] = React.useState(false);
+  const [open, setOpen] = React.useState(false);
+  const pending = React.useRef(false);
   const selectedCount = table.getFilteredSelectedRowModel().rows.length;
   const fields = table
     .getAllLeafColumns()
@@ -42,6 +50,9 @@ export function TableExportActions<TData>({
     .filter((id) => !excludeColumns.includes(id));
 
   const exportAll = async () => {
+    if (pending.current) return;
+    pending.current = true;
+    const workspace = readWorkspaceSessionKey();
     setLoading(true);
     try {
       const search = new URLSearchParams(window.location.search);
@@ -52,12 +63,14 @@ export function TableExportActions<TData>({
           if (!tableKeys.has(key)) search.delete(key);
         }
       }
-      const result = await getAllExportRows(
-        resource,
-        search.toString(),
-        scopeId,
-        readWorkspaceSessionKey()
-      );
+      const result = workspace
+        ? await getAllExportRows(resource, search.toString(), scopeId, workspace)
+        : null;
+      if (!result || "workspaceChanged" in result || !(await confirmWorkspaceSession(workspace))) {
+        window.dispatchEvent(new Event(SESSION_CHANGE_EVENT));
+        toast.warning(WORKSPACE_CHANGED_MESSAGE);
+        return;
+      }
       const suffix = result.truncated ? `-truncados-a-${result.limit}` : "";
       downloadCSV(
         `${filename}-resultados${suffix}`,
@@ -77,15 +90,22 @@ export function TableExportActions<TData>({
     } catch {
       toast.error("No se pudo exportar el resultado filtrado.");
     } finally {
+      pending.current = false;
       setLoading(false);
     }
   };
 
   return (
-    <DropdownMenu>
+    <DropdownMenu
+      open={open}
+      onOpenChange={(next) => {
+        if (!next || !pending.current) setOpen(next);
+      }}
+    >
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm">
-          <Download className="size-4" /> Exportar
+        <Button variant="outline" size="sm" aria-disabled={loading || undefined} aria-busy={loading || undefined}>
+          {loading ? <Spinner aria-hidden="true" /> : <Download className="size-4" aria-hidden="true" />}
+          {loading ? "Preparando CSV…" : "Exportar"}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" aria-label="Alcance de exportación">

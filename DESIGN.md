@@ -182,6 +182,8 @@ El tipo de reporte y sus filtros comparten una sola acción «Ver reporte». Los
 
 En el reporte de movimientos, el número de lote aparece debajo del almacén y enlaza a su Kardex cuando la persona tiene permiso de lectura. El detalle de partidas presenta el SKU junto al nombre de variante.
 
+En las tablas, el botón «Exportar» muestra «Preparando CSV…» mientras se prepara la descarga completa. El control conserva el foco y vuelve a estar disponible al terminar.
+
 ### FAQ
 
 - Acordeón de filas separadas por bordes; cada pregunta es un botón de ancho completo con `aria-expanded` y panel asociado.

@@ -11,7 +11,7 @@ import {
 } from "@/lib/export";
 import { Permission } from "@/lib/rbac/permissions";
 import { hasPermission } from "@/lib/rbac/roles";
-import { WORKSPACE_CHANGED_MESSAGE, workspaceSessionKey } from "@/lib/workspace-session";
+import { workspaceSessionKey } from "@/lib/workspace-session";
 import { CategoriesService } from "@/models/categories/mvc/service";
 import { categoriesSearchParamsCache } from "@/models/categories/schemas";
 import { KardexService } from "@/models/kardex/mvc/service";
@@ -194,7 +194,7 @@ export async function getAllExportRows(
   rows: Record<string, unknown>[];
   truncated: boolean;
   limit: number;
-}> {
+} | { workspaceChanged: true }> {
   if (typeof resource !== "string" || !Object.hasOwn(exports, resource))
     throw new Error("Exportación no admitida");
   if (typeof query !== "string" || query.length > 8192)
@@ -211,7 +211,7 @@ export async function getAllExportRows(
   const config = exports[resource];
   const session = await verifySession(config.permission);
   if (expectedWorkspace !== undefined && expectedWorkspace !== workspaceSessionKey(session)) {
-    throw new Error(WORKSPACE_CHANGED_MESSAGE);
+    return { workspaceChanged: true };
   }
   if (resource === "options" || resource === "variants") {
     await verifySession(Permission.READ_PRODUCT);

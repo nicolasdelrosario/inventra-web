@@ -12,8 +12,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Routes } from "@/core/routes";
-import { sessionSchema } from "@/core/session";
 import {
+  readAuthenticatedSession,
   SESSION_CHANGE_EVENT,
   workspaceSessionKey,
 } from "@/lib/workspace-session";
@@ -30,24 +30,15 @@ export function WorkspaceSessionNotice({ expected }: { expected: string }) {
       request = controller;
 
       try {
-        const response = await fetch("/api/v1/auth/me", {
-          cache: "no-store",
-          signal: controller.signal,
-        });
+        const current = await readAuthenticatedSession(controller.signal);
         if (controller.signal.aborted) return;
-        if (response.status === 401) {
+        if (!current) {
           setDestination(Routes.login.path);
           return;
         }
-        if (!response.ok) return;
-        const current = sessionSchema.safeParse(await response.json());
-        if (
-          !controller.signal.aborted &&
-          current.success &&
-          workspaceSessionKey(current.data) !== expected
-        ) {
+        if (workspaceSessionKey(current) !== expected) {
           setDestination(
-            current.data.companyId
+            current.companyId
               ? Routes.dashboard.path
               : Routes.selectWorkspace.path
           );

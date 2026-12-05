@@ -326,3 +326,8 @@ Al activar la exportación, la página SHALL indicar el progreso y el resultado 
 
 - **WHEN** la solicitud de descarga falla
 - **THEN** la página SHALL informar el problema y dejar disponible el enlace para reintentar.
+
+#### Scenario: La sesión cambia durante la preparación del reporte
+
+- **WHEN** se activa la descarga interactiva de un reporte y otra pestaña cambia la sesión antes de recibir el archivo
+- **THEN** la interfaz MUST comprobar el contexto vigente antes de entregar el CSV, omitir la descarga e informar del cambio si la sesión, la empresa o el rol difieren
