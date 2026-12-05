@@ -24,7 +24,7 @@ async (page) => {
   const order = await api("/purchase-orders", { method: "POST", data: input });
   const path = "/purchase-orders/" + order.id;
   const endpoint = address.origin + "/api/v1" + path;
-  const detail = address.origin + "/dashboard/operaciones/ordenes/" + order.id;
+  const detail = address.origin + "/dashboard/operaciones/ordenes/" + order.id + "?q=PO&status=draft&page=2";
   const editing = await page.context().newPage();
   const confirming = await page.context().newPage();
   let latest;
@@ -85,6 +85,9 @@ async (page) => {
     await conflict(page).getByRole("link", { name: "Abrir versión guardada en otra pestaña", exact: true }).click();
     latest = await newTab;
     await quantity(latest).waitFor();
+    if (new URL(latest.url()).search !== new URL(detail).search) {
+      throw new Error("La versión guardada perdió los filtros o la página del listado");
+    }
     if (await quantity(latest).inputValue() !== "13" || await notes(latest).inputValue() !== "Cambio guardado 13") {
       throw new Error("La versión guardada perdió el último cambio");
     }

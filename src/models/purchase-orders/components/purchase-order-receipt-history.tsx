@@ -3,10 +3,13 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Routes } from "@/core/routes";
 import { formatDateTime } from "@/lib/format";
+import { purchaseOrdersHref } from "@/models/purchase-orders/links";
 import type { PurchaseOrdersService } from "@/models/purchase-orders/mvc/service";
+import type { PurchaseOrdersSearchParams } from "@/models/purchase-orders/schemas";
 
 type Props = {
   orderId: string;
+  listSearch: PurchaseOrdersSearchParams;
   page: number;
   history: Awaited<ReturnType<typeof PurchaseOrdersService.getReceiptHistory>>;
   items: { id: string; productName: string; variantName: string | null }[];
@@ -14,6 +17,7 @@ type Props = {
 
 export function PurchaseOrderReceiptHistory({
   orderId,
+  listSearch,
   page,
   history,
   items,
@@ -21,7 +25,7 @@ export function PurchaseOrderReceiptHistory({
   const orderItems = new Map(items.map((item) => [item.id, item]));
   const { receipts, hasNext } = history;
   const pageHref = (target: number) =>
-    `${Routes.purchaseOrders.path}/${orderId}${target > 1 ? `?recepciones=${target}` : ""}#recepciones`;
+    `${purchaseOrdersHref(listSearch, `${Routes.purchaseOrders.path}/${orderId}`, target)}#recepciones`;
 
   return (
     <section

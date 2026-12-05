@@ -57,6 +57,7 @@ type Item = Pick<
 
 type Props = {
   id: string;
+  orderHref: string;
   updatedAt: string;
   status: PurchaseOrderStatus;
   supplierActive: boolean;
@@ -88,6 +89,7 @@ function parseStoredReceipt(value: string | null | undefined) {
 
 export function PurchaseOrderActions({
   id,
+  orderHref,
   updatedAt,
   status,
   supplierActive,
@@ -368,7 +370,7 @@ export function PurchaseOrderActions({
           )}
         </div>
       )}
-      {isDraft && draftConflict && <PurchaseOrderDraftConflict id={id} />}
+      {isDraft && draftConflict && <PurchaseOrderDraftConflict href={orderHref} />}
       {isDraft && canSend && !supplierActive && (
         <p className="text-sm text-muted-foreground">
           El proveedor debe estar activo para registrar el envío.

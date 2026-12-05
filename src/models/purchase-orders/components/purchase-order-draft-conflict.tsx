@@ -1,9 +1,8 @@
 import Link from "next/link";
 
-import { Routes } from "@/core/routes";
 import { PurchaseOrderDraftConflictError } from "@/models/purchase-orders/errors";
 
-export function PurchaseOrderDraftConflict({ id, hasLocalEdits }: { id: string; hasLocalEdits?: boolean }) {
+export function PurchaseOrderDraftConflict({ href, hasLocalEdits }: { href: string; hasLocalEdits?: boolean }) {
   return (
     <div role="alert" className="grid gap-1 text-sm">
       <p className="text-destructive">
@@ -11,7 +10,7 @@ export function PurchaseOrderDraftConflict({ id, hasLocalEdits }: { id: string; 
         {hasLocalEdits && " Tus cambios siguen en el formulario."}
       </p>
       <Link
-        href={`${Routes.purchaseOrders.path}/${id}`}
+        href={href}
         target="_blank"
         rel="noopener"
         prefetch={false}

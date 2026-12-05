@@ -1,3 +1,4 @@
+import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -8,6 +9,7 @@ import {
   PurchaseOrderStatus,
 } from "@/core/constants";
 import { ServiceError } from "@/core/errors";
+import { Routes } from "@/core/routes";
 import { verifySession } from "@/lib/dal";
 import { formatDate } from "@/lib/format";
 import { formatSolesFromCents } from "@/lib/money";
@@ -18,12 +20,15 @@ import { EntityAttachments } from "@/models/attachments/components/entity-attach
 import { PurchaseOrderActions } from "@/models/purchase-orders/components/purchase-order-actions";
 import { PurchaseOrderForm } from "@/models/purchase-orders/components/purchase-order-form";
 import { PurchaseOrderReceiptHistory } from "@/models/purchase-orders/components/purchase-order-receipt-history";
+import { purchaseOrdersBackHref, purchaseOrdersHref } from "@/models/purchase-orders/links";
 import { PurchaseOrdersService } from "@/models/purchase-orders/mvc/service";
+import { purchaseOrdersSearchParamsCache } from "@/models/purchase-orders/schemas";
 import { SupplierLink } from "@/models/suppliers/components/supplier-link";
+import type { SearchParams } from "@/types";
 
 type Props = {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ recepciones?: string | string[] }>;
+  searchParams: Promise<SearchParams>;
 };
 
 export default async function PurchaseOrderDetailPage({
@@ -53,9 +58,10 @@ export default async function PurchaseOrderDetailPage({
   const canReadLots = hasPermission(session.role, Permission.READ_BATCH);
   const canReadMovements = hasPermission(session.role, Permission.READ_MOVEMENT);
   const canReadSupplier = hasPermission(session.role, Permission.READ_SUPPLIER);
-  const receiptPage = parseAsTablePage.parseServerSide(
-    (await searchParams).recepciones
-  );
+  const search = await searchParams;
+  const listSearch = purchaseOrdersSearchParamsCache.parse(search);
+  const orderHref = purchaseOrdersHref(listSearch, `${Routes.purchaseOrders.path}/${order.id}`);
+  const receiptPage = parseAsTablePage.parseServerSide(search.recepciones);
   const receiptStorageKey = `inventra:receipt:${session.companyId}:${session.userId}:${id}`;
   const [options, lots, history] = await Promise.all([
     canEdit
@@ -78,7 +84,9 @@ export default async function PurchaseOrderDetailPage({
         <header className="flex flex-wrap items-start justify-between gap-4 border-b pb-7">
           <div>
             <Button asChild size="sm" variant="link" className="mb-2 px-0">
-              <Link href="/dashboard/operaciones/ordenes">← Órdenes</Link>
+              <Link href={purchaseOrdersBackHref(listSearch)}>
+                <ArrowLeft /> Órdenes de compra
+              </Link>
             </Button>
             <h1 className="break-words text-3xl font-semibold tracking-tight tabular-nums sm:text-4xl">
               {order.number}
@@ -164,6 +172,7 @@ export default async function PurchaseOrderDetailPage({
         {canEdit && options && (
           <PurchaseOrderForm
             options={options}
+            listSearch={listSearch}
             order={{
               id: order.id,
               updatedAt: order.updatedAt.toISOString(),
@@ -189,6 +198,7 @@ export default async function PurchaseOrderDetailPage({
         <PurchaseOrderActions
           key={receiptStorageKey}
           id={order.id}
+          orderHref={orderHref}
           updatedAt={order.updatedAt.toISOString()}
           status={order.status}
           supplierActive={order.supplierActive}
@@ -207,6 +217,7 @@ export default async function PurchaseOrderDetailPage({
         {history && (
           <PurchaseOrderReceiptHistory
             orderId={id}
+            listSearch={listSearch}
             page={receiptPage}
             history={history}
             items={order.items}

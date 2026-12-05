@@ -15,27 +15,16 @@ import { verifySession } from "@/lib/dal";
 import { formatDate } from "@/lib/format";
 import { Permission } from "@/lib/rbac/permissions";
 import { hasPermission } from "@/lib/rbac/roles";
+import { purchaseOrdersBackHref, purchaseOrdersHref } from "@/models/purchase-orders/links";
 import { PurchaseOrdersService } from "@/models/purchase-orders/mvc/service";
 import {
   PURCHASE_ORDER_SEARCH_MAX_LENGTH,
-  type PurchaseOrdersSearchParams,
   purchaseOrdersSearchParamsCache,
 } from "@/models/purchase-orders/schemas";
 
 type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
-
-function ordersHref({ q, status, page }: PurchaseOrdersSearchParams) {
-  const params = new URLSearchParams();
-  if (q) params.set("q", q);
-  if (status) params.set("status", status);
-  if (page > 1) params.set("page", String(page));
-  const query = params.toString();
-  return query
-    ? `${Routes.purchaseOrders.path}?${query}`
-    : Routes.purchaseOrders.path;
-}
 
 export default async function PurchaseOrdersPage({ searchParams }: Props) {
   const session = await verifySession(Permission.READ_ORDER);
@@ -47,7 +36,7 @@ export default async function PurchaseOrdersPage({ searchParams }: Props) {
   );
   const canCreate = hasPermission(session.role, Permission.CREATE_ORDER);
   const hasFilters = Boolean(q || status);
-  const firstPageHref = ordersHref({ ...search, page: 1 });
+  const firstPageHref = purchaseOrdersBackHref({ ...search, page: 1 });
 
   return (
     <Shell className="min-w-0 px-4 pt-8 sm:px-6 sm:pt-10">
@@ -59,7 +48,7 @@ export default async function PurchaseOrdersPage({ searchParams }: Props) {
           {canCreate && (
             <Button asChild size="sm">
               <Link
-                href={`${Routes.purchaseOrders.path}/nueva`}
+                href={purchaseOrdersHref(search, `${Routes.purchaseOrders.path}/nueva`)}
                 prefetch={false}
               >
                 <Plus /> Nueva orden
@@ -125,7 +114,7 @@ export default async function PurchaseOrdersPage({ searchParams }: Props) {
             {orders.map((order) => (
               <li key={order.id}>
                 <Link
-                  href={`${Routes.purchaseOrders.path}/${order.id}`}
+                  href={purchaseOrdersHref(search, `${Routes.purchaseOrders.path}/${order.id}`)}
                   prefetch={false}
                   className="group grid min-w-0 gap-2 px-2 py-3 text-sm transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
                 >
@@ -157,7 +146,7 @@ export default async function PurchaseOrdersPage({ searchParams }: Props) {
             ))}
           </ul>
         ) : (
-          <div className="grid justify-items-start gap-3 border-y py-6">
+          <div id="ordenes" className="grid scroll-mt-16 justify-items-start gap-3 border-y py-6">
             <p role="status" className="text-sm text-muted-foreground">
               {page > 1
                 ? "No hay órdenes en esta página."
@@ -181,7 +170,7 @@ export default async function PurchaseOrdersPage({ searchParams }: Props) {
             {page > 1 && (
               <Button asChild variant="outline" size="sm">
                 <Link
-                  href={`${ordersHref({ ...search, page: page - 1 })}#ordenes`}
+                  href={`${purchaseOrdersHref({ ...search, page: page - 1 })}#ordenes`}
                   prefetch={false}
                 >
                   Anterior
@@ -197,7 +186,7 @@ export default async function PurchaseOrdersPage({ searchParams }: Props) {
             {hasNext && (
               <Button asChild variant="outline" size="sm">
                 <Link
-                  href={`${ordersHref({ ...search, page: page + 1 })}#ordenes`}
+                  href={`${purchaseOrdersHref({ ...search, page: page + 1 })}#ordenes`}
                   prefetch={false}
                 >
                   Siguiente

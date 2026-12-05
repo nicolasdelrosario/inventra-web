@@ -17,14 +17,17 @@ import type {
   PurchaseOrderFormOptions,
   PurchaseOrderFormValues,
 } from "@/models/purchase-orders/forms";
+import { purchaseOrdersHref } from "@/models/purchase-orders/links";
 import {
   useCreatePurchaseOrder,
   useUpdatePurchaseOrder,
 } from "@/models/purchase-orders/queries";
+import type { PurchaseOrdersSearchParams } from "@/models/purchase-orders/schemas";
 import { InactiveWarehouseDestinationError, inactiveWarehouseDestinationMessage } from "@/models/warehouses/destination-conflict";
 
 type Props = {
   options: PurchaseOrderFormOptions;
+  listSearch: PurchaseOrdersSearchParams;
   order?: Omit<PurchaseOrderFormValues, "items"> & {
     id: string;
     updatedAt: string;
@@ -53,7 +56,7 @@ const emptyLine: Omit<LineDraft, "id"> = {
   cost: "",
 };
 
-export function PurchaseOrderForm({ options, order }: Props) {
+export function PurchaseOrderForm({ options, order, listSearch }: Props) {
   const formId = useId();
   const warehouseInput = useRef<HTMLSelectElement>(null);
   const nextLineId = useRef(order?.items.length ?? 1);
@@ -172,7 +175,7 @@ export function PurchaseOrderForm({ options, order }: Props) {
         router.refresh();
       } else {
         const created = await createOrder.mutateAsync(data);
-        router.push(`${Routes.purchaseOrders.path}/${created.id}`);
+        router.push(purchaseOrdersHref(listSearch, `${Routes.purchaseOrders.path}/${created.id}`));
       }
       toast.success(order ? "Orden actualizada" : "Orden creada");
     } catch (error) {
@@ -392,7 +395,12 @@ export function PurchaseOrderForm({ options, order }: Props) {
         />
       </label>
       <FieldError className="text-sm">{error}</FieldError>
-      {draftConflict && order && <PurchaseOrderDraftConflict id={order.id} hasLocalEdits />}
+      {draftConflict && order && (
+        <PurchaseOrderDraftConflict
+          href={purchaseOrdersHref(listSearch, `${Routes.purchaseOrders.path}/${order.id}`)}
+          hasLocalEdits
+        />
+      )}
       <Button
         type="submit"
         disabled={
