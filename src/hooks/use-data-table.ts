@@ -26,6 +26,7 @@ import {
 } from "nuqs";
 import * as React from "react";
 
+import { getLeafColumnDefinitions } from "@/lib/data-table";
 import {
   getSortingStateParser,
   parseAsTablePage,
@@ -119,37 +120,32 @@ export function useDataTable<TData>(props: UseDataTableProps<TData>) {
   const [columnVisibility, setColumnVisibility] =
     React.useState<VisibilityState>(initialState?.columnVisibility ?? {});
 
-  const columnIds = React.useMemo(() => {
-    return new Set(
-      columns.map((column) => column.id).filter(Boolean) as string[]
-    );
-  }, [columns]);
-
-  const filterableColumns = React.useMemo(() => {
-    if (enableAdvancedFilter) return [];
-
-    return columns.filter((column) => column.enableColumnFilter);
-  }, [columns, enableAdvancedFilter]);
+  const leaves = React.useMemo(() => getLeafColumnDefinitions(columns), [columns]);
+  const columnIds = React.useMemo(() => new Set(leaves.map(({ id }) => id)), [leaves]);
 
   const filterParsers = React.useMemo(() => {
-    return filterableColumns.reduce<
+    if (enableAdvancedFilter) return {};
+
+    return leaves.reduce<
       Record<string, SingleParser<string> | SingleParser<string[]>>
-    >((acc, column) => {
+    >((acc, { id, column }) => {
+      if (!column.enableColumnFilter) return acc;
+
       if (
         column.meta?.options ||
         column.meta?.variant === "range" ||
         column.meta?.variant === "dateRange"
       ) {
-        acc[column.id ?? ""] = parseAsArrayOf(
+        acc[id] = parseAsArrayOf(
           parseAsString,
           ARRAY_SEPARATOR
         );
       } else {
-        acc[column.id ?? ""] = parseAsString;
+        acc[id] = parseAsString;
       }
       return acc;
     }, {});
-  }, [filterableColumns]);
+  }, [leaves, enableAdvancedFilter]);
 
   const [query, setQuery] = useQueryStates(
     {

@@ -67,13 +67,13 @@ export function DataTable<TData>({
               rows.map((row) => (
                 <TableRow
                   key={row.id}
-                  data-state={row.getIsSelected() && "seleccionados"}
+                  data-state={row.getIsSelected() ? "selected" : undefined}
                 >
                   {row.getVisibleCells().map((cell) => (
                     <TableCell
                       key={cell.id}
                       style={{
-                        ...getColumnPinningStyle({ column: cell.column }),
+                      ...getColumnPinningStyle({ column: cell.column, selected: row.getIsSelected() }),
                       }}
                     >
                       {flexRender(

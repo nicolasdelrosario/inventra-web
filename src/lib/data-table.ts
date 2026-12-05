@@ -1,4 +1,4 @@
-import type { Column } from "@tanstack/react-table";
+import type { Column, ColumnDef } from "@tanstack/react-table";
 
 import { dataTableConfig } from "@/config/data-table";
 import type {
@@ -7,12 +7,32 @@ import type {
   FilterVariant,
 } from "@/types/data-table";
 
+export function getLeafColumnDefinitions<TData>(
+  columns: ColumnDef<TData>[]
+): { id: string; column: ColumnDef<TData> }[] {
+  return columns.flatMap((column) => {
+    if ("columns" in column && column.columns?.length) {
+      return getLeafColumnDefinitions(column.columns);
+    }
+
+    // Las claves con puntos se convierten igual que en TanStack Table.
+    const accessorId = "accessorKey" in column && typeof column.accessorKey === "string"
+      ? column.accessorKey.replaceAll(".", "_")
+      : undefined;
+    const id = column.id ?? (accessorId || undefined) ??
+      (typeof column.header === "string" ? column.header : undefined);
+    return id ? [{ id, column }] : [];
+  });
+}
+
 export function getColumnPinningStyle<TData>({
   column,
   withBorder = false,
+  selected = false,
 }: {
   column: Column<TData>;
   withBorder?: boolean;
+  selected?: boolean;
 }): React.CSSProperties {
   const isPinned = column.getIsPinned();
   const isLastLeftPinnedColumn =
@@ -32,7 +52,7 @@ export function getColumnPinningStyle<TData>({
     right: isPinned === "right" ? `${column.getAfter("right")}px` : undefined,
     opacity: isPinned ? 0.97 : 1,
     position: isPinned ? "sticky" : "relative",
-    background: isPinned ? "var(--background)" : "var(--background)",
+    background: isPinned ? (selected ? "var(--muted)" : "var(--background)") : undefined,
     width: column.getSize(),
     zIndex: isPinned ? 1 : undefined,
   };

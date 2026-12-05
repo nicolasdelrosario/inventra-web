@@ -172,6 +172,8 @@ Un fallo inesperado usa el mismo margen de la página, un encabezado anunciado y
 
 El aviso se mantiene centrado dentro del ancho visible de la tabla. Los filtros y las acciones disponibles quedan a la vista. El pie se muestra cuando hay páginas y el contador aparece al seleccionar filas visibles.
 
+La fila seleccionada usa un fondo atenuado continuo, incluso en las celdas fijadas. La cabecera de orden refleja la dirección recuperada desde la URL.
+
 ### Tablas anchas
 
 Cuando hay columnas fuera de vista, el marco muestra una indicación breve encima de la tabla. El contenedor tiene un nombre accesible y el indicador de foco rodea el marco para que el contenido desplazable no lo tape. Las flechas recorren las columnas y Tab continúa hacia los controles de la tabla. Si todas las columnas caben, se omiten la indicación y la parada de foco.

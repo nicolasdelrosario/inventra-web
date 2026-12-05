@@ -170,6 +170,11 @@ Los listados con paginación por número MUST interpretar página y tamaño como
 - **WHEN** los registros permanecen iguales y varios comparten los valores de los campos de ordenación
 - **THEN** el listado MUST usar un desempate estable para que cada coincidencia aparezca una vez al recorrer las páginas
 
+#### Scenario: Restaurar orden de una columna con identificador derivado
+
+- **WHEN** se abre un enlace cuyo orden válido usa una columna identificada mediante su definición de acceso
+- **THEN** la cabecera y el menú SHALL mostrar la dirección activa. La tabla y su CSV MUST conservar el mismo orden solicitado.
+
 ### Requirement: Intervalos de fecha relativos a hoy
 
 Los filtros avanzados de fecha MUST permitir aplicar un intervalo con una cantidad entera y una unidad. El período MUST comenzar en el día actual de `America/Lima` desplazado por esa cantidad de períodos, y abarcar un día, siete días o treinta días según la unidad. La tabla y el CSV MUST aplicar los mismos límites de fecha, incluido el inicio y excluido el fin.
@@ -242,6 +247,11 @@ Las tablas SHALL mostrar un aviso accesible cuando la consulta devuelve cero res
 
 - **WHEN** permanecen resultados después de una eliminación, pero la página solicitada deja de existir
 - **THEN** se ofrece acceso directo a la última página disponible sin quitar los filtros
+
+#### Scenario: Reconocer visualmente la fila seleccionada
+
+- **WHEN** la persona marca una casilla de selección de una fila visible
+- **THEN** la fila SHALL mostrar el resaltado compartido de selección mientras su casilla siga marcada
 
 ### Requirement: Modo de filtros del listado de stock
 
