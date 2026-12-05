@@ -5,7 +5,7 @@ import { errorHandler } from "@/app/api/[[...slugs]]/error-handler";
 import { Permission } from "@/lib/rbac/permissions";
 import { idParamsSchema } from "@/lib/schemas";
 import { MovementReferenceInUseError, MovementsService } from "@/models/movements/mvc/service";
-import { createMovementSchema, movementLotOptionsSchema } from "@/models/movements/schemas";
+import { createMovementRequestSchema, movementLotOptionsSchema } from "@/models/movements/schemas";
 import { authPlugin } from "@/server/plugins/auth";
 
 export const movementsController = new Elysia({
@@ -106,7 +106,7 @@ export const movementsController = new Elysia({
     },
     {
       requirePermission: Permission.CREATE_MOVEMENT,
-      body: createMovementSchema,
+      body: createMovementRequestSchema,
       detail: {
         summary: "Crear movimiento",
         description: "Crea un nuevo movimiento de inventario.",

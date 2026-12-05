@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import {
   and,
   asc,
@@ -24,6 +26,7 @@ import { lotCalendarDay } from "@/models/lots/calendar";
 import { MovementItemsService } from "@/models/movement-items/mvc/service";
 import { allocateLots } from "@/models/movements/lot-allocation";
 import {
+  type CreateMovementRequest,
   type CreateMovementSchema,
   createMovementSchema,
   type GetMovementsSchema,
@@ -36,6 +39,7 @@ import {
   lots,
   memberships,
   movementItems,
+  movementRequests,
   movements,
   products,
   productVariants,
@@ -290,13 +294,51 @@ export abstract class MovementsService {
   }
 
   static async create(
-    data: CreateMovementSchema,
+    input: CreateMovementRequest,
     companyId: string,
     userId: string
   ) {
-    return db.transaction((tx) =>
-      this.createInTransaction(tx, data, companyId, userId)
-    );
+    const { idempotencyKey, ...data } = input;
+    if (!idempotencyKey) {
+      return db.transaction((tx) => this.createInTransaction(tx, data, companyId, userId));
+    }
+
+    const payloadHash = createHash("sha256").update(JSON.stringify(data)).digest("hex");
+    const lockKey = `movement-request:${companyId}:${userId}:${idempotencyKey}`;
+    return db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`);
+      const [existing] = await tx
+        .select({ movement: movements, payloadHash: movementRequests.payloadHash })
+        .from(movementRequests)
+        .innerJoin(movements, and(
+          eq(movements.companyId, movementRequests.companyId),
+          eq(movements.id, movementRequests.movementId)
+        ))
+        .where(and(
+          eq(movementRequests.companyId, companyId),
+          eq(movementRequests.actorUserId, userId),
+          eq(movementRequests.idempotencyKey, idempotencyKey)
+        ));
+      if (existing) {
+        if (existing.payloadHash !== payloadHash) {
+          throw new ConflictError(
+            "Esta solicitud ya se usó para registrar un movimiento con otros datos.",
+            "MOVEMENT_KEY_REUSED"
+          );
+        }
+        return existing.movement;
+      }
+
+      const movement = await this.createInTransaction(tx, data, companyId, userId);
+      await tx.insert(movementRequests).values({
+        actorUserId: userId,
+        companyId,
+        idempotencyKey,
+        movementId: movement.id,
+        payloadHash,
+      });
+      return movement;
+    });
   }
 
   /** Internal only: callers must validate session, permissions, and tenant; derived effects do not require CREATE_MOVEMENT. */

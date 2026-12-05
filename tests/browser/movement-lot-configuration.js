@@ -28,6 +28,7 @@ async (page) => {
       hasLots = false;
       return route.fulfill({ status: 400, json: { message: "El producto ya no se gestiona por lotes. Revisa la partida." } });
     }
+    if (requests.length === 2) return route.abort("failed");
     return route.fulfill({ status: 201, json: { id: productId } });
   });
 
@@ -52,15 +53,31 @@ async (page) => {
     await sheet.getByRole("combobox", { name: "Lote", exact: true }).waitFor({ state: "hidden" });
     if (await quantity.inputValue() !== "2") throw new Error("Se perdió la cantidad editada");
     await submit.click();
-    await sheet.waitFor({ state: "hidden" });
+    const pending = page.getByRole("dialog", { name: "Confirmar movimiento", exact: true });
+    await pending.getByRole("alert").filter({ hasText: "No se pudo confirmar el movimiento" }).waitFor();
+    await page.reload();
+    await page.getByRole("button", { name: "Movimiento pendiente", exact: true }).click();
+    await pending.getByText("Entrada · 1 partida", { exact: true }).waitFor();
+    await pending.getByRole("button", { name: "Reintentar el mismo movimiento", exact: true }).press("Enter");
+    const receipt = page.getByRole("dialog", { name: "Movimiento registrado", exact: true });
+    const link = receipt.getByRole("link", { name: "Ver movimiento", exact: true });
+    if (await link.getAttribute("href") !== address.pathname + "/" + productId) {
+      throw new Error("La confirmación enlaza otro movimiento");
+    }
+    await receipt.getByRole("button", { name: "Cerrar", exact: true }).click();
+    await page.getByRole("button", { name: "Nuevo movimiento", exact: true }).waitFor();
 
-    if (requests.length !== 2 || requests[0].items[0].lotId !== lotId ||
-        requests[1].items[0].lotId !== null || requests[1].items[0].quantity !== 2) {
+    if (requests.length !== 3 || requests[0].items[0].lotId !== lotId ||
+        requests[1].items[0].lotId !== null || requests[1].items[0].quantity !== 2 ||
+        !requests[1].idempotencyKey || requests[0].idempotencyKey === requests[1].idempotencyKey) {
       throw new Error("La entrada corregida aún contiene el lote anterior o perdió la cantidad");
+    }
+    if (JSON.stringify(requests[1]) !== JSON.stringify(requests[2])) {
+      throw new Error("El reintento cambió los datos o la clave del movimiento");
     }
   } finally {
     await page.unroute(fixtureRoute);
     await page.unroute(endpoint);
   }
-  return "Se puede registrar la entrada al desactivar el seguimiento mientras la hoja está abierta";
+  return "Corrección de lotes, reintento tras recarga y confirmación del movimiento verificados";
 }

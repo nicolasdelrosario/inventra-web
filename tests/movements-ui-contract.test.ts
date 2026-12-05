@@ -55,5 +55,5 @@ test("movement creation action is gated by CREATE_MOVEMENT", async () => {
     table,
     /MovementsTableToolbarActions[^>]*canCreate=\{canCreate\}/
   );
-  assert.match(toolbar, /\{canCreate\s*&&\s*<CreateMovementSheet\s*\/>\}/);
+  assert.match(toolbar, /\{canCreate\s*&&\s*<CreateMovementSheet[^>]*\/>\}/);
 });

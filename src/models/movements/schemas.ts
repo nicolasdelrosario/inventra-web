@@ -133,6 +133,17 @@ export type GetMovementsSchema = Awaited<
 
 export type CreateMovementSchema = z.infer<typeof createMovementSchema>;
 
+export const retryableMovementSchema = createMovementSchema.safeExtend({
+  idempotencyKey: z.uuid().toLowerCase(),
+});
+
+export const createMovementRequestSchema = createMovementSchema.safeExtend({
+  idempotencyKey: retryableMovementSchema.shape.idempotencyKey.optional(),
+});
+
+export type RetryableMovement = z.infer<typeof retryableMovementSchema>;
+export type CreateMovementRequest = z.infer<typeof createMovementRequestSchema>;
+
 export const movementLotOptionsSchema = stockLocationSchema.extend({
   type: z.enum(MovementType),
 });

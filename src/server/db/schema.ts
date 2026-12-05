@@ -12,6 +12,7 @@ import {
   jsonb,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -908,6 +909,31 @@ export const movements = pgTable(
 
 export type Movement = typeof movements.$inferSelect;
 export type NewMovement = typeof movements.$inferInsert;
+
+export const movementRequests = pgTable(
+  "movement_requests",
+  {
+    actorUserId: uuid("actor_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    companyId: uuid("company_id").notNull(),
+    idempotencyKey: uuid("idempotency_key").notNull(),
+    movementId: uuid("movement_id").notNull(),
+    payloadHash: text("payload_hash").notNull(),
+  },
+  (t) => [
+    primaryKey({
+      name: "movement_requests_pkey",
+      columns: [t.actorUserId, t.companyId, t.idempotencyKey],
+    }),
+    unique("movement_requests_movement_unique").on(t.companyId, t.movementId),
+    foreignKey({
+      name: "movement_requests_movement_tenant_fk",
+      columns: [t.companyId, t.movementId],
+      foreignColumns: [movements.companyId, movements.id],
+    }).onDelete("cascade"),
+  ]
+);
 
 export const movementItems = pgTable(
   "movement_items",

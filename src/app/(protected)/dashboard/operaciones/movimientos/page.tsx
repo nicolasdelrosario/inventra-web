@@ -60,8 +60,10 @@ async function MovementsTableToggle({ searchParams }: Props) {
 
   return (
     <MovementsTable
+      key={`${session.companyId}:${session.userId}`}
       promises={promises}
       canCreate={hasPermission(session.role, Permission.CREATE_MOVEMENT)}
+      movementStorageKey={`inventra:movement:${session.companyId}:${session.userId}`}
     />
   );
 }

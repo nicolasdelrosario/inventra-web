@@ -526,6 +526,7 @@ test(
 
       const variantOptionsPath = "/purchase-orders/variant-options";
       assert.equal((await request(variantOptionsPath)).status, 401);
+      const roleCookies = new Map<string, string>();
       for (const role of Object.values(UserRole)) {
         const [member] = await db.insert(users).values({
           name: "Role test",
@@ -543,6 +544,7 @@ test(
         });
         assert.equal(roleLogin.status, 200);
         const roleCookie = roleLogin.headers.get("set-cookie")!.split(";")[0]!;
+        roleCookies.set(role, roleCookie);
         const variantOptions = await request(variantOptionsPath, { headers: { cookie: roleCookie } });
         assert.equal(variantOptions.status, role === UserRole.VIEWER ? 403 : 200);
         if (role === UserRole.VIEWER) {
@@ -620,19 +622,34 @@ test(
         assert.ok(source && destination);
         const headers = { cookie: adminCookie, "content-type": "application/json" };
         const position = { productId: product.id, variantId: variant.id };
-        const post = (path: string, body: object) => request(path, {
-          method: "POST", headers,
+        const post = (path: string, body: object, cookie = adminCookie) => request(path, {
+          method: "POST", headers: { ...headers, cookie },
           body: JSON.stringify(body),
         });
         const sourceLots = await db.insert(lots).values(["A", "B"].map((label) => ({
           ...position, companyId: company.id, warehouseId: source.id, lotNumber: `Transfer ${marker} ${label}`,
           initialQuantity: 0, currentQuantity: 0,
         }))).returning();
-        const initial = await post("/movements", {
+        const entry = {
           type: "entry", reason: "purchase", warehouseDestinationId: source.id,
           items: sourceLots.map(({ id }) => ({ ...position, lotId: id, quantity: 4 })),
-        });
+          idempotencyKey: randomUUID(),
+        };
+        const [initial, repeatedEntry] = await Promise.all([
+          post("/movements", entry),
+          post("/movements", entry),
+        ]);
         assert.equal(initial.status, 201);
+        assert.equal(repeatedEntry.status, 201);
+        const initialMovement = await initial.json();
+        assert.deepEqual(await repeatedEntry.json(), initialMovement);
+        const changedEntry = await post("/movements", { ...entry, notes: "Datos distintos" });
+        assert.equal(changedEntry.status, 409);
+        assert.equal((await changedEntry.json()).code, "MOVEMENT_KEY_REUSED");
+        const viewer = roleCookies.get(UserRole.VIEWER);
+        const clerk = roleCookies.get(UserRole.CLERK);
+        assert.ok(viewer && clerk);
+        assert.equal((await post("/movements", entry, viewer)).status, 403);
         const transferData = { ...position, fromWarehouseId: source.id, toWarehouseId: destination.id, quantity: 5 };
         const idempotencyKey = randomUUID();
         const keyedData = { ...transferData, idempotencyKey };
@@ -679,6 +696,27 @@ test(
         assert.equal(legacy.status, 204);
         assert.match(legacy.headers.get("location") ?? "", /^\/api\/v1\/movements\//);
         assert.notEqual(legacy.headers.get("location"), location);
+
+        const exit = {
+          type: "exit", reason: "sale", warehouseOriginId: destination.id,
+          items: [{ ...position, quantity: 5 }],
+          idempotencyKey: randomUUID(),
+        };
+        const rejectedExit = await post("/movements", { ...exit, items: [{ ...position, quantity: 7 }] });
+        assert.equal(rejectedExit.status, 400);
+        const firstExit = await post("/movements", exit);
+        assert.equal(firstExit.status, 201);
+        assert.equal((await balance(destination.id)).transferableQuantity, 1);
+        const repeatedExit = await post("/movements", exit);
+        assert.equal(repeatedExit.status, 201);
+        assert.deepEqual(await repeatedExit.json(), await firstExit.json());
+        assert.equal((await balance(destination.id)).transferableQuantity, 1);
+
+        const clerkEntry = await post("/movements", {
+          ...entry, items: [{ ...position, lotId: sourceLots[0]!.id, quantity: 1 }],
+        }, clerk);
+        assert.equal(clerkEntry.status, 201);
+        assert.notEqual((await clerkEntry.json()).id, initialMovement.id);
       }
       const { SignJWT } = await import("jose");
       const legacyToken = await new SignJWT({
