@@ -1,5 +1,13 @@
 import { z } from "zod";
 
+import { authSessionSchema } from "@/core/session";
+
+export const companySwitchConfirmationSchema = authSessionSchema.pick({
+  companyId: true,
+  userId: true,
+  role: true,
+});
+
 export const loginSchema = z.object({
   email: z
     .email({ error: "Email inválido" })

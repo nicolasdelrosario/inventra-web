@@ -2,6 +2,7 @@
 
 import { Building2, ChevronRight } from "lucide-react";
 import Link from "next/link";
+import { useId } from "react";
 
 import { TypographySmall } from "@/components/typography";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -26,11 +27,12 @@ export function SelectCompanyList({ companies, activeCompanyId }: Props) {
     variables: switchingCompanyId,
   } = useSwitchCompany();
   const switching = isPending || isSuccess;
+  const errorId = useId();
 
   return (
     <div className="flex flex-col gap-2">
       {error && (
-        <p className="mb-1 text-sm text-destructive" role="alert">
+        <p id={errorId} className="mb-1 text-sm text-destructive" role="alert">
           {error.message}
         </p>
       )}
@@ -41,12 +43,16 @@ export function SelectCompanyList({ companies, activeCompanyId }: Props) {
         return (
           <Button
             key={company.companyId}
-            onClick={() => switchCompany(company.companyId)}
-            disabled={isActive || switching}
+            onClick={() => {
+              if (!switching && !isActive) switchCompany(company.companyId);
+            }}
+            disabled={isActive || (switching && !isSwitching)}
             aria-current={isActive ? "true" : undefined}
             aria-busy={isSwitching}
+            aria-disabled={isSwitching || undefined}
+            aria-describedby={error && switchingCompanyId === company.companyId ? errorId : undefined}
             variant="outline"
-            className="h-auto justify-start gap-3 p-4 text-left whitespace-normal aria-current:bg-muted aria-current:opacity-100"
+            className="h-auto justify-start gap-3 p-4 text-left whitespace-normal aria-current:bg-muted aria-current:opacity-100 aria-disabled:opacity-50"
           >
             <Avatar size="lg" className="rounded-md after:rounded-md">
               <AvatarImage

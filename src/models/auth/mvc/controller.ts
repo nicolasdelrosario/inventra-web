@@ -96,6 +96,7 @@ export const authController = new Elysia({
       return ctx.status(StatusCodes.OK, {
         companyId: result.companyId,
         role: result.role,
+        userId: result.userId,
       });
     },
     {

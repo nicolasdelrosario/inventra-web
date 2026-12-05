@@ -939,6 +939,11 @@ test(
         "https://localhost"
       );
       assert.equal(allowedSwitch.status, 200, "can select an active membership");
+      assert.deepEqual(await allowedSwitch.json(), {
+        companyId: otherCompany.id,
+        role: UserRole.VIEWER,
+        userId: viewer.id,
+      });
       assert.match(allowedSwitch.headers.get("set-cookie") ?? "", /;\s*Secure\b/i);
       await db.update(users).set({ isActive: false }).where(
         (await import("drizzle-orm")).eq(users.id, viewer.id)

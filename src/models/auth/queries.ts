@@ -6,8 +6,8 @@ import { useRouter } from "next/navigation";
 import { Routes } from "@/core/routes";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { api } from "@/lib/eden";
-import { announceSessionChange } from "@/lib/workspace-session";
-import { LoginSchema } from "@/models/auth/schemas";
+import { announceSessionChange, readAuthenticatedSession } from "@/lib/workspace-session";
+import { companySwitchConfirmationSchema, type LoginSchema } from "@/models/auth/schemas";
 
 export function useLogin(returnTo?: string) {
   const router = useRouter();
@@ -45,6 +45,9 @@ export function useLogout(invitationToken?: string) {
       const response = await api.v1.auth.logout.post();
 
       if (response.error) throw response.error;
+      if (response.status !== 204 || await readAuthenticatedSession() !== null) {
+        throw new Error("No se pudo confirmar el cierre de sesión.");
+      }
     },
     onSuccess: () => {
       queryClient.clear();
@@ -72,7 +75,13 @@ export function useSwitchCompany() {
         );
       }
 
-      return res.data;
+      const unconfirmed = "No se pudo confirmar el cambio de empresa. Puedes volver a intentarlo.";
+      const confirmed = companySwitchConfirmationSchema.safeParse(res.data).data;
+      if (res.status !== 200 || confirmed?.companyId !== companyId) throw new Error(unconfirmed);
+      const session = await readAuthenticatedSession().catch(() => null);
+      if (!session || session.companyId !== companyId || session.userId !== confirmed.userId || session.role !== confirmed.role) {
+        throw new Error(unconfirmed);
+      }
     },
     onSuccess: () => {
       queryClient.clear();
