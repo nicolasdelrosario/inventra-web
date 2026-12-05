@@ -12,6 +12,18 @@ import {
 } from "@/models/companies/schemas";
 import { db } from "@/server/db";
 import { companies, memberships, users } from "@/server/db/schema";
+import { getUniqueViolationConstraint } from "@/server/db/utils";
+
+function handleCompanyWriteError(error: unknown): never {
+  const constraint = getUniqueViolationConstraint(error);
+  if (constraint === "companies_ruc_unique") {
+    throw new ServiceError("Ya existe una empresa con ese RUC");
+  }
+  if (constraint === "companies_email_unique") {
+    throw new ServiceError("Ese correo de contacto ya está en uso.");
+  }
+  throw error;
+}
 
 export abstract class CompaniesService {
   static async getById(companyId: string) {
@@ -55,19 +67,6 @@ export abstract class CompaniesService {
         }
       }
 
-      if (data.ruc) {
-        const [existing] = await tx
-          .select({ id: companies.id })
-          .from(companies)
-          .where(eq(companies.ruc, data.ruc))
-          .limit(1);
-
-        if (existing)
-          throw new ServiceError("Ya existe una empresa con ese RUC", {
-            cause: { ruc: data.ruc },
-          });
-      }
-
       const [company] = await tx.insert(companies).values(data).returning();
 
       if (!company) throw new ServiceError("Error al crear la empresa");
@@ -105,7 +104,7 @@ export abstract class CompaniesService {
       });
 
       return company;
-    });
+    }).catch(handleCompanyWriteError);
   }
 
   static async update(
@@ -137,7 +136,7 @@ export abstract class CompaniesService {
         after: { ...company, changedFields: changedAuditFields("companies", before, company) },
       });
       return [company];
-    });
+    }).catch(handleCompanyWriteError);
 
     if (!updated) throw new ServiceError("Empresa no encontrada");
 

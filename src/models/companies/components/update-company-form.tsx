@@ -26,38 +26,36 @@ import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { useUpdateCompanyForm } from "@/models/companies/forms";
-import { CompaniesService } from "@/models/companies/mvc/service";
+import type { CompaniesService } from "@/models/companies/mvc/service";
 import { useUpdateCompany } from "@/models/companies/queries";
+import type { CreateCompanySchema } from "@/models/companies/schemas";
 
 type Company = Awaited<ReturnType<typeof CompaniesService.getById>>;
+type CompanyFields = Omit<CreateCompanySchema, "logoUrl">;
 
 type Props = {
   company: Company;
 };
 
+function companyFormValues({ name, description, country, ruc, industry, email }: CompanyFields) {
+  return { name, description, country, ruc, industry, email };
+}
+
 export function UpdateCompanyForm({ company }: Props) {
-  const { mutateAsync, isPending } = useUpdateCompany();
+  const { mutateAsync, isPending, error, reset } = useUpdateCompany();
   const router = useRouter();
 
   const form = useUpdateCompanyForm({
-    defaultValues: {
-      name: company?.name ?? "",
-      description: company?.description ?? null,
-      logoUrl: company?.logoUrl ?? null,
-      country: company?.country ?? "",
-      ruc: company?.ruc ?? null,
-      industry: company?.industry ?? null,
-      email: company?.email ?? null,
-    },
-
+    defaultValues: companyFormValues(company),
     onSubmit: async (values) => {
-      await mutateAsync(values, {
-        onSuccess: () => {
-          router.refresh();
-          toast.success("Empresa actualizada");
-        },
-        onError: (err) => toast.error(err.message),
-      });
+      try {
+        const saved = await mutateAsync(values);
+        form.reset(companyFormValues(saved));
+        router.refresh();
+        toast.success("Empresa actualizada");
+      } catch {
+        // La mutación conserva el error junto a la acción de guardar.
+      }
     },
   });
 
@@ -91,10 +89,14 @@ export function UpdateCompanyForm({ company }: Props) {
         <Separator />
 
         <form
+          noValidate
+          onChange={() => {
+            if (error) reset();
+          }}
           onSubmit={(e) => {
             e.preventDefault();
             e.stopPropagation();
-            form.handleSubmit();
+            if (isFormDirty && !isPending) void form.handleSubmit();
           }}
           className="space-y-6"
         >
@@ -113,13 +115,14 @@ export function UpdateCompanyForm({ company }: Props) {
                       value={field.state.value}
                       onChange={(e) => field.handleChange(e.target.value)}
                       onBlur={field.handleBlur}
-                      disabled={isPending}
+                      readOnly={isPending}
                       aria-invalid={hasError}
+                      aria-describedby={hasError ? "company-name-error" : undefined}
                       placeholder="Nombre"
                     />
 
                     {hasError && (
-                      <FieldError errors={field.state.meta.errors} />
+                      <FieldError id="company-name-error" errors={field.state.meta.errors} />
                     )}
                   </Field>
                 );
@@ -140,13 +143,14 @@ export function UpdateCompanyForm({ company }: Props) {
                       value={field.state.value ?? ""}
                       onChange={(e) => field.handleChange(e.target.value)}
                       onBlur={field.handleBlur}
-                      disabled={isPending}
+                      readOnly={isPending}
                       aria-invalid={hasError}
+                      aria-describedby={hasError ? "company-country-error" : undefined}
                       placeholder="País"
                     />
 
                     {hasError && (
-                      <FieldError errors={field.state.meta.errors} />
+                      <FieldError id="company-country-error" errors={field.state.meta.errors} />
                     )}
                   </Field>
                 );
@@ -164,16 +168,18 @@ export function UpdateCompanyForm({ company }: Props) {
                     <Input
                       id="company-ruc"
                       name={field.name}
+                      inputMode="numeric"
                       value={field.state.value ?? ""}
                       onChange={(e) => field.handleChange(e.target.value)}
                       onBlur={field.handleBlur}
-                      disabled={isPending}
+                      readOnly={isPending}
                       aria-invalid={hasError}
+                      aria-describedby={hasError ? "company-ruc-error" : undefined}
                       placeholder="RUC"
                     />
 
                     {hasError && (
-                      <FieldError errors={field.state.meta.errors} />
+                      <FieldError id="company-ruc-error" errors={field.state.meta.errors} />
                     )}
                   </Field>
                 );
@@ -196,7 +202,7 @@ export function UpdateCompanyForm({ company }: Props) {
                       value={field.state.value ?? ""}
                       onChange={(e) => field.handleChange(e.target.value)}
                       onBlur={field.handleBlur}
-                      disabled={isPending}
+                      readOnly={isPending}
                       aria-invalid={hasError}
                       placeholder="Industria"
                     />
@@ -215,21 +221,22 @@ export function UpdateCompanyForm({ company }: Props) {
 
                 return (
                   <Field data-invalid={hasError}>
-                    <FieldLabel htmlFor="company-email">Email</FieldLabel>
+                    <FieldLabel htmlFor="company-email">Correo de contacto</FieldLabel>
 
                     <Input
                       id="company-email"
                       name={field.name}
+                      type="email"
                       value={field.state.value ?? ""}
                       onChange={(e) => field.handleChange(e.target.value)}
                       onBlur={field.handleBlur}
-                      disabled={isPending}
+                      readOnly={isPending}
                       aria-invalid={hasError}
-                      placeholder="Email"
+                      aria-describedby={hasError ? "company-email-error" : undefined}
                     />
 
                     {hasError && (
-                      <FieldError errors={field.state.meta.errors} />
+                      <FieldError id="company-email-error" errors={field.state.meta.errors} />
                     )}
                   </Field>
                 );
@@ -253,7 +260,7 @@ export function UpdateCompanyForm({ company }: Props) {
                       value={field.state.value ?? ""}
                       onChange={(e) => field.handleChange(e.target.value)}
                       onBlur={field.handleBlur}
-                      disabled={isPending}
+                      readOnly={isPending}
                       aria-invalid={hasError}
                       placeholder="Descripción"
                     />
@@ -272,19 +279,16 @@ export function UpdateCompanyForm({ company }: Props) {
             </form.Field>
           </FieldGroup>
 
-          <CardFooter className="px-0">
-            <div className="flex w-full justify-end gap-2">
-              <Button type="submit" disabled={isPending || !isFormDirty}>
-                {isPending ? (
-                  <span className="flex items-center gap-2">
-                    <Spinner />
-                    Guardando...
-                  </span>
-                ) : (
-                  <span>Guardar cambios</span>
-                )}
-              </Button>
-            </div>
+          <CardFooter className="flex-col items-stretch gap-2 px-0">
+            <FieldError id="company-save-error">{error?.message}</FieldError>
+            <Button
+              type="submit"
+              aria-disabled={isPending || !isFormDirty}
+              aria-describedby={error ? "company-save-error" : undefined}
+              className="self-end aria-disabled:opacity-50"
+            >
+              {isPending ? <><Spinner aria-hidden="true" /> Guardando…</> : "Guardar cambios"}
+            </Button>
           </CardFooter>
         </form>
       </CardContent>

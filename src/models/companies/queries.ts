@@ -6,6 +6,7 @@ import { getApiErrorMessage } from "@/lib/api-error";
 import { api } from "@/lib/eden";
 import {
   CreateCompanySchema,
+  createCompanySchema,
   ONBOARDING_COMPANY_AVAILABLE,
   UpdateCompanySchema,
 } from "@/models/companies/schemas";
@@ -37,14 +38,18 @@ export function useUpdateCompany() {
 
   return useMutation({
     mutationFn: async (data: UpdateCompanySchema) => {
-      const res = await api.v1.companies["my-company"].patch(data);
+      const res = await api.v1.companies["my-company"].patch(data).catch(() => null);
+      const fallback = "No se pudo confirmar el guardado. Puedes volver a intentarlo.";
 
-      if (res.error)
+      if (!res || res.error) {
         throw new Error(
-          getApiErrorMessage(res.error, "Error al actualizar empresa")
+          res?.response ? getApiErrorMessage(res.error, fallback) : fallback
         );
+      }
 
-      return res.data;
+      const saved = createCompanySchema.safeParse(res.data);
+      if (!saved.success) throw new Error(fallback);
+      return saved.data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["companies"] });

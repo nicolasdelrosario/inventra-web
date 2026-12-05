@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomInt, randomUUID } from "node:crypto";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -862,6 +862,32 @@ test(
       });
       assert.equal(scopedCompany.status, 200);
       assert.equal((await scopedCompany.json()).name, company.name);
+
+      const contact = `company-${marker}@example.test`;
+      const occupiedEmail = `other-company-${marker}@example.test`;
+      const originalRuc = randomInt(10_000_000_000, 99_999_999_999);
+      const occupiedRuc = String(originalRuc + 1);
+      await client.query("update companies set email = $1, ruc = $2 where id = $3", [occupiedEmail, occupiedRuc, otherCompany.id]);
+      const updateCompany = (data: Record<string, string>) => request("/companies/my-company", {
+        method: "PATCH",
+        headers: { cookie: adminCookie, "content-type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      const savedContact = await updateCompany({ email: ` ${contact} `, ruc: String(originalRuc), description: " Texto de prueba " });
+      assert.equal(savedContact.status, 200);
+      assert.equal((await savedContact.json()).email, contact);
+      const duplicateEmail = await updateCompany({ email: occupiedEmail, description: "Debe seguir intacta" });
+      assert.equal(duplicateEmail.status, 400);
+      assert.match((await duplicateEmail.json()).message, /correo.*en uso/);
+      const duplicateRuc = await updateCompany({ ruc: occupiedRuc });
+      assert.equal(duplicateRuc.status, 400);
+      assert.match((await duplicateRuc.json()).message, /ese RUC/);
+      const clearedContact = await updateCompany({ email: " ", ruc: "" });
+      assert.equal(clearedContact.status, 200);
+      const savedCompany = await clearedContact.json();
+      assert.equal(savedCompany.email, null);
+      assert.equal(savedCompany.ruc, null);
+      assert.equal(savedCompany.description, "Texto de prueba");
 
       await db.insert(memberships).values({
         userId: viewer.id,
