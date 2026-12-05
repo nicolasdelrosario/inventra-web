@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { renderToStaticMarkup } from "react-dom/server";
+
 import { getSortingStateParser } from "@/lib/parsers";
 import { getStockTableColumns } from "@/models/stocks/components/stock-table-columns";
 
@@ -33,4 +35,28 @@ test("stock actions remain available with only lot read permission", () => {
   assert.ok(!withoutLotAccess.some(({ id }) => id === "actions"));
   const historyOnly = getStockTableColumns({ ...props, canReadLots: false, canReadKardex: true });
   assert.ok(historyOnly.some(({ id }) => id === "actions"));
+});
+
+test("stock rows with missing references show the review status and omit actions", () => {
+  const columns = getStockTableColumns({
+    products: [], warehouses: [],
+    canAdjust: true, canReadLots: true, canReadKardex: true, canTransfer: true,
+    setRowAction: () => {},
+  });
+  const productCell = columns.find(({ id }) => id === "productId")?.cell;
+  const actionsCell = columns.find(({ id }) => id === "actions")?.cell;
+  assert.equal(typeof productCell, "function");
+  assert.equal(typeof actionsCell, "function");
+  if (typeof productCell !== "function" || typeof actionsCell !== "function") return;
+  const original = {
+    id: "stock", hasLots: true, productName: "Café", variantName: "500 g",
+    variantSku: "CAFE-500", warehouseName: null as string | null,
+  };
+  const renderCell = (cell: typeof productCell, values: typeof original) =>
+    cell({ row: { original: values } } as Parameters<typeof cell>[0]);
+  assert.match(renderToStaticMarkup(renderCell(productCell, original)), /Referencias por revisar/);
+  assert.equal(renderCell(actionsCell, original), null);
+  const valid = { ...original, warehouseName: "Almacén Central" };
+  assert.doesNotMatch(renderToStaticMarkup(renderCell(productCell, valid)), /Referencias por revisar/);
+  assert.ok(renderCell(actionsCell, valid));
 });

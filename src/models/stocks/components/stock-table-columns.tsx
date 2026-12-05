@@ -37,6 +37,10 @@ type Products = Awaited<ReturnType<typeof ProductsService.getFilterOptions>>;
 type Warehouses = Awaited<ReturnType<typeof WarehousesService.getFilterOptions>>;
 type Stock = Stocks["data"][number];
 
+function hasValidReferences({ productName, variantName, warehouseName }: Stock) {
+  return productName !== null && variantName !== null && warehouseName !== null;
+}
+
 export type StockRowAction = {
   row: Row<Stock>;
   variant: "adjust" | "transfer";
@@ -93,8 +97,13 @@ export function getStockTableColumns({
       header: ({ column }) => (
         <DataTableColumnHeader column={column} label="Producto" />
       ),
-      cell: ({ row }) => (
-        <TypographySmall>{row.original.productName ?? "—"}</TypographySmall>
+      cell: ({ row }) => hasValidReferences(row.original) ? (
+        <TypographySmall>{row.original.productName}</TypographySmall>
+      ) : (
+        <div className="grid max-w-40 gap-1 whitespace-normal wrap-anywhere">
+          <TypographySmall>{row.original.productName ?? "Producto no disponible"}</TypographySmall>
+          <span className="text-xs text-muted-foreground">Referencias por revisar</span>
+        </div>
       ),
       meta: {
         label: "Producto",
@@ -257,9 +266,10 @@ export function getStockTableColumns({
     {
       id: "actions",
       cell: ({ row }) => {
+        if (!hasValidReferences(row.original)) return null;
         const { id, hasLots, productName, variantName, variantSku, warehouseName } = row.original;
         const canOpenLots = canReadLots && hasLots;
-        const canOpenHistory = canReadKardex && productName !== null && variantName !== null && warehouseName !== null;
+        const canOpenHistory = canReadKardex;
         if (!canAdjust && !canTransfer && !canOpenLots && !canOpenHistory) return null;
 
         const position = [productName, variantName, variantSku, warehouseName].filter(Boolean).join(", ");

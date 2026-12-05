@@ -151,6 +151,8 @@ El historial abierto desde el diagnóstico identifica el alcance «posición de 
 
 «Ver en Kardex» abre ese mismo historial desde la fila de Control de stock y desde el encabezado de los lotes de la posición.
 
+«Referencias por revisar» identifica en Control de stock las filas cuyo producto, variante o almacén no se puede comprobar. La fila conserva el saldo visible y omite el menú de operaciones.
+
 ## Elevation & Depth
 
 El sistema es principalmente plano: bordes y cambios tonales estructuran secciones. La muestra de inventario del hero es una excepción con sombra amplia teñida de morado; no generalizar esa elevación al resto de paneles.
