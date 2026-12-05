@@ -274,6 +274,8 @@ Si se confirma el rechazo de un producto o una variante, la hoja de Movimientos 
 
 La cabecera de edición muestra el nombre del proveedor seleccionado. El estado «Inactivo» se indica junto al proveedor en la ficha del producto y en la hoja donde se editan el precio, el plazo y el SKU asociados.
 
+Las hojas de alta y edición conservan los datos y enfocan el error de guardado junto a los botones. Si la conexión se interrumpe durante un alta, «Volver al listado» actualiza los resultados para comprobar si se creó el proveedor.
+
 ### Etiquetas del catálogo
 
 El selector permite buscar etiquetas activas y mantiene visibles las asignadas, con «Inactiva» cuando corresponde. Cada etiqueta asignada se puede quitar de forma explícita. En Configuración, la edición identifica la etiqueta y el diálogo de baja conserva la selección cuando hay una asignación vigente.

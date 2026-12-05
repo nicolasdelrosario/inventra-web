@@ -30,7 +30,7 @@ type Props = React.ComponentPropsWithRef<typeof Sheet> & {
 };
 
 export function UpdateSupplierSheet({ supplier, ...props }: Props) {
-  const { mutateAsync, isPending } = useUpdateSupplier();
+  const { mutateAsync, isPending, error, reset } = useUpdateSupplier();
   const [isRefreshing, startRefresh] = React.useTransition();
   const isSaving = isPending || isRefreshing;
 
@@ -64,8 +64,6 @@ export function UpdateSupplierSheet({ supplier, ...props }: Props) {
             });
             toast.success("Proveedor actualizado");
           },
-
-          onError: (err) => toast.error(err.message),
         }
       ).catch(() => undefined);
     },
@@ -73,7 +71,9 @@ export function UpdateSupplierSheet({ supplier, ...props }: Props) {
 
   return (
     <Sheet {...props} onOpenChange={(open) => {
-      if (!isSaving) props.onOpenChange?.(open);
+      if (isSaving) return;
+      if (!open) reset();
+      props.onOpenChange?.(open);
     }}>
       <SheetContent
         className="gap-2 data-[side=right]:w-full data-[side=right]:sm:max-w-md"
@@ -93,6 +93,7 @@ export function UpdateSupplierSheet({ supplier, ...props }: Props) {
 
         <SupplierForm
           form={form}
+          saveError={error}
           attachments={supplier && <EntityAttachments entityType="supplier" entityId={supplier.id} />}
         >
           <SheetFooter className="shrink-0 flex-row justify-end border-t">

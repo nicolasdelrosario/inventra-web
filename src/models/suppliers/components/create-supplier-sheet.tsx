@@ -19,12 +19,13 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { SupplierForm } from "@/models/suppliers/components/supplier-form";
 import { useCreateSupplierForm } from "@/models/suppliers/forms";
-import { useCreateSupplier } from "@/models/suppliers/queries";
+import { SupplierCreateUnconfirmedError, useCreateSupplier } from "@/models/suppliers/queries";
 
 export function CreateSupplierSheet() {
   const [open, setOpen] = React.useState(false);
 
-  const { mutateAsync, isPending } = useCreateSupplier();
+  const { mutateAsync, isPending, error, reset } = useCreateSupplier();
+  const isUnconfirmed = error instanceof SupplierCreateUnconfirmedError;
 
   const router = useRouter();
 
@@ -48,14 +49,19 @@ export function CreateSupplierSheet() {
           router.refresh();
           toast.success("Proveedor creado");
         },
-
-        onError: (err) => toast.error(err.message),
       }).catch(() => undefined);
     },
   });
 
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
+    <Sheet open={open} onOpenChange={(nextOpen) => {
+      if (isPending) return;
+      if (!nextOpen) {
+        reset();
+        if (isUnconfirmed) router.refresh();
+      }
+      setOpen(nextOpen);
+    }}>
       <SheetTrigger asChild>
         <Button size="sm" variant="outline">
           <Plus />
@@ -71,10 +77,12 @@ export function CreateSupplierSheet() {
           </SheetDescription>
         </SheetHeader>
 
-        <SupplierForm form={form}>
+        <SupplierForm form={form} saveError={error}>
           <SheetFooter className="shrink-0 flex-row justify-end border-t">
             <SheetClose asChild>
-              <Button type="button" variant="outline">Cancelar</Button>
+              <Button type="button" variant="outline" disabled={isPending}>
+                {isUnconfirmed ? "Volver al listado" : "Cancelar"}
+              </Button>
             </SheetClose>
 
             <Button type="submit" disabled={isPending}>

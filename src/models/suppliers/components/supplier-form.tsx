@@ -18,10 +18,15 @@ type Props = {
   form: SupplierForm;
   children: React.ReactNode;
   attachments?: React.ReactNode;
+  saveError: Error | null;
 };
 
-export function SupplierForm({ form, children, attachments }: Props) {
+export function SupplierForm({ form, children, attachments, saveError }: Props) {
   const formId = React.useId();
+  const saveErrorRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (saveError) saveErrorRef.current?.focus();
+  }, [saveError]);
 
   return (
     <form
@@ -198,6 +203,17 @@ export function SupplierForm({ form, children, attachments }: Props) {
         {attachments}
       </FieldGroup>
 
+      {saveError && (
+        <div className="shrink-0 px-4 pb-3">
+          <FieldError
+            ref={saveErrorRef}
+            tabIndex={-1}
+            className="rounded-sm text-sm wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+          >
+            {saveError.message}
+          </FieldError>
+        </div>
+      )}
       {children}
     </form>
   );
