@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import { and, asc, desc, eq, exists, ilike, inArray, lt, or, sql } from "drizzle-orm";
 
 import {
@@ -20,11 +22,13 @@ import {
   sameReceiptItems,
 } from "@/models/purchase-order-items/receipt-utils";
 import { PurchaseOrderDraftConflictError, PurchaseReceiptKeyConflictError } from "@/models/purchase-orders/errors";
-import type {
-  CreatePurchaseOrderSchema,
-  PurchaseOrdersSearchParams,
-  ReceivePurchaseOrderSchema,
-  UpdatePurchaseOrderSchema,
+import {
+  type CreatePurchaseOrderRequest,
+  type CreatePurchaseOrderSchema,
+  purchaseOrderCreateKeyReused,
+  type PurchaseOrdersSearchParams,
+  type ReceivePurchaseOrderSchema,
+  type UpdatePurchaseOrderSchema,
 } from "@/models/purchase-orders/schemas";
 import { InactiveWarehouseDestinationError } from "@/models/warehouses/destination-conflict";
 import { db } from "@/server/db";
@@ -37,6 +41,7 @@ import {
   purchaseOrderItems,
   purchaseOrderReceiptItems,
   purchaseOrderReceipts,
+  purchaseOrderRequests,
   purchaseOrders,
   suppliers,
   warehouses,
@@ -52,6 +57,21 @@ const nextOrderRevision = sql`greatest(clock_timestamp(), ${purchaseOrders.updat
 
 function formatOrderNumber(sequence: bigint) {
   return `PO-${sequence.toString().padStart(6, "0")}`;
+}
+
+function hashDraftData(data: CreatePurchaseOrderSchema) {
+  return createHash("sha256").update(JSON.stringify({
+    supplierId: data.supplierId.toLowerCase(),
+    warehouseId: data.warehouseId.toLowerCase(),
+    expectedDate: data.expectedDate?.toISOString() ?? null,
+    notes: data.notes ?? null,
+    items: data.items.map((item) => ({
+      productId: item.productId.toLowerCase(),
+      variantId: item.variantId.toLowerCase(),
+      orderedQuantity: item.orderedQuantity,
+      unitCostCents: item.unitCostCents,
+    })),
+  })).digest("hex");
 }
 
 export abstract class PurchaseOrdersService {
@@ -348,13 +368,52 @@ export abstract class PurchaseOrdersService {
   }
 
   static async create(
-    data: CreatePurchaseOrderSchema,
+    input: CreatePurchaseOrderRequest,
     companyId: string,
     userId: string
   ) {
-    return db.transaction((tx) =>
-      this.createInTransaction(tx, data, companyId, userId)
-    );
+    const { idempotencyKey: requestKey, ...data } = input;
+    if (!requestKey) {
+      return db.transaction((tx) => this.createInTransaction(tx, data, companyId, userId));
+    }
+
+    const idempotencyKey = requestKey.toLowerCase();
+    const payloadHash = hashDraftData(data);
+    const lockKey = `purchase-order-request:${companyId.toLowerCase()}:${userId.toLowerCase()}:${idempotencyKey}`;
+    return db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`);
+      const [existing] = await tx
+        .select({ order: purchaseOrders, payloadHash: purchaseOrderRequests.payloadHash })
+        .from(purchaseOrderRequests)
+        .innerJoin(purchaseOrders, and(
+          eq(purchaseOrders.companyId, purchaseOrderRequests.companyId),
+          eq(purchaseOrders.id, purchaseOrderRequests.purchaseOrderId)
+        ))
+        .where(and(
+          eq(purchaseOrderRequests.actorUserId, userId),
+          eq(purchaseOrderRequests.companyId, companyId),
+          eq(purchaseOrderRequests.idempotencyKey, idempotencyKey)
+        ));
+      if (existing) {
+        if (existing.payloadHash !== payloadHash) {
+          throw new ConflictError(
+            "Esta solicitud ya se usó para crear un borrador con otros datos.",
+            purchaseOrderCreateKeyReused
+          );
+        }
+        return existing.order;
+      }
+
+      const order = await this.createInTransaction(tx, data, companyId, userId);
+      await tx.insert(purchaseOrderRequests).values({
+        actorUserId: userId,
+        companyId,
+        idempotencyKey,
+        purchaseOrderId: order.id,
+        payloadHash,
+      });
+      return order;
+    });
   }
 
   static async createInTransaction(

@@ -46,6 +46,14 @@ export const createPurchaseOrderSchema = z.object({
   notes: z.string().nullable().optional(),
   items: z.array(purchaseOrderItemSchema).min(1),
 });
+export const purchaseOrderCreateKeyHeader = "x-inventra-purchase-order-create-key";
+export const purchaseOrderCreateKeyReused = "PURCHASE_ORDER_CREATE_KEY_REUSED";
+export const retryablePurchaseOrderSchema = createPurchaseOrderSchema.extend({
+  idempotencyKey: z.uuid().toLowerCase(),
+});
+export const createPurchaseOrderRequestSchema = createPurchaseOrderSchema.extend({
+  idempotencyKey: retryablePurchaseOrderSchema.shape.idempotencyKey.optional(),
+});
 export const purchaseOrderRevisionSchema = z.object({
   expectedUpdatedAt: z.iso.datetime({ precision: 3 }),
 });
@@ -59,6 +67,8 @@ export const receivePurchaseOrderSchema = z.object({
 export type CreatePurchaseOrderSchema = z.infer<
   typeof createPurchaseOrderSchema
 >;
+export type RetryablePurchaseOrder = z.infer<typeof retryablePurchaseOrderSchema>;
+export type CreatePurchaseOrderRequest = z.infer<typeof createPurchaseOrderRequestSchema>;
 export type UpdatePurchaseOrderSchema = z.infer<
   typeof updatePurchaseOrderSchema
 >;

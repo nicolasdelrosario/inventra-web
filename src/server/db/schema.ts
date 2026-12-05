@@ -1103,6 +1103,29 @@ export const purchaseOrders = pgTable(
 export type PurchaseOrder = typeof purchaseOrders.$inferSelect;
 export type NewPurchaseOrder = typeof purchaseOrders.$inferInsert;
 
+export const purchaseOrderRequests = pgTable(
+  "purchase_order_requests",
+  {
+    actorUserId: uuid("actor_user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    companyId: uuid("company_id").notNull(),
+    idempotencyKey: uuid("idempotency_key").notNull(),
+    purchaseOrderId: uuid("purchase_order_id").notNull(),
+    payloadHash: text("payload_hash").notNull(),
+  },
+  (t) => [
+    primaryKey({
+      name: "purchase_order_requests_pkey",
+      columns: [t.actorUserId, t.companyId, t.idempotencyKey],
+    }),
+    unique("purchase_order_requests_order_unique").on(t.companyId, t.purchaseOrderId),
+    foreignKey({
+      name: "purchase_order_requests_order_tenant_fk",
+      columns: [t.companyId, t.purchaseOrderId],
+      foreignColumns: [purchaseOrders.companyId, purchaseOrders.id],
+    }).onDelete("cascade"),
+  ]
+);
+
 export const purchaseOrderCounters = pgTable(
   "purchase_order_counters",
   {

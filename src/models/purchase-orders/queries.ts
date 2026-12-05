@@ -4,12 +4,15 @@ import z from "zod";
 
 import { getApiErrorMessage } from "@/lib/api-error";
 import { api } from "@/lib/eden";
+import { idParamsSchema } from "@/lib/schemas";
 import { WORKSPACE_CHANGED, WORKSPACE_HEADER } from "@/lib/workspace-session";
-import { PurchaseOrderDraftConflictError } from "@/models/purchase-orders/errors";
-import type {
-  CreatePurchaseOrderSchema,
-  ReceivePurchaseOrderSchema,
-  UpdatePurchaseOrderSchema,
+import { PurchaseOrderCreationUnconfirmedError, PurchaseOrderDraftConflictError } from "@/models/purchase-orders/errors";
+import {
+  purchaseOrderCreateKeyHeader,
+  purchaseOrderCreateKeyReused,
+  type ReceivePurchaseOrderSchema,
+  type RetryablePurchaseOrder,
+  type UpdatePurchaseOrderSchema,
 } from "@/models/purchase-orders/schemas";
 import { getInactiveWarehouseDestinationError } from "@/models/warehouses/destination-conflict";
 
@@ -40,14 +43,32 @@ function usePurchaseOrderMutation<TVariables, TResult>(
 }
 
 export function useCreatePurchaseOrder() {
-  return usePurchaseOrderMutation(async (data: CreatePurchaseOrderSchema) => {
-    const response = await api.v1["purchase-orders"].post(data);
-    if (!response.data) {
-      throw getInactiveWarehouseDestinationError(response.error) ?? new Error(
-        getApiErrorMessage(response.error, "Error al crear la orden")
+  return usePurchaseOrderMutation(async (data: RetryablePurchaseOrder) => {
+    const result = await api.v1["purchase-orders"].post(data).catch(() => null);
+    if (
+      !result?.response ||
+      result.response.headers.get(purchaseOrderCreateKeyHeader) !== data.idempotencyKey
+    ) {
+      throw new PurchaseOrderCreationUnconfirmedError();
+    }
+    const { response, error } = result;
+    if (error && [400, 409].includes(response.status)) {
+      const detail = typeof error === "object" && "value" in error ? error.value : undefined;
+      if (typeof detail === "object" && detail !== null && "code" in detail &&
+        detail.code === purchaseOrderCreateKeyReused) {
+        throw new PurchaseOrderCreationUnconfirmedError(
+          "La solicitud corresponde a otro borrador. Consulta el listado de órdenes."
+        );
+      }
+      throw getInactiveWarehouseDestinationError(error) ?? new Error(
+        getApiErrorMessage(error, "No se pudo crear la orden.")
       );
     }
-    return response.data;
+    const confirmation = idParamsSchema.safeParse(result.data);
+    if (response.status !== 201 || !confirmation.success) {
+      throw new PurchaseOrderCreationUnconfirmedError();
+    }
+    return confirmation.data;
   });
 }
 

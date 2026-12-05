@@ -36,7 +36,7 @@ test(
     try {
       await prepareTestSchema(client, databaseUrl!, [
         "purchase_order_counters", "purchase_order_receipts",
-        "purchase_order_receipt_items", "kardex", "stock",
+        "purchase_order_receipt_items", "purchase_order_requests", "kardex", "stock",
       ]);
 
       const [
@@ -214,11 +214,12 @@ test(
         const [foreignVariant] = await db.select().from(schema.productVariants)
           .where(and(eq(schema.productVariants.sku, variant.sku), eq(schema.productVariants.companyId, otherCompany.id)));
         assert.ok(foreignSupplier && foreignWarehouse && foreignVariant);
-        const foreignOrder = await PurchaseOrdersService.create({
+        const foreignDraft = {
           supplierId: foreignSupplier.id,
           warehouseId: foreignWarehouse.id,
           items: [{ productId: foreignVariant.productId, variantId: foreignVariant.id, orderedQuantity: 1, unitCostCents: 0 }],
-        }, otherCompany.id, userId);
+        };
+        const foreignOrder = await PurchaseOrdersService.create(foreignDraft, otherCompany.id, userId);
         assert.equal(foreignOrder.number, "PO-000001");
 
         const first = orders.find(({ number }) => number === "PO-000001");
@@ -229,6 +230,44 @@ test(
           assert.deepEqual(result.orders.map(({ id }) => id), [q === legacyNumber ? legacy.id : first.id]);
         }
         assert.equal((await PurchaseOrdersService.get(legacy.id, companyId)).number, legacyNumber);
+
+        const request = { ...input, idempotencyKey: randomUUID(), notes: "Draft retry" };
+        await assert.rejects(
+          PurchaseOrdersService.create({ ...request, warehouseId: randomUUID() }, companyId, userId),
+          /almacén/i
+        );
+        const [created, replayed] = await Promise.all([
+          PurchaseOrdersService.create(request, companyId, userId),
+          PurchaseOrdersService.create({ ...request, idempotencyKey: request.idempotencyKey.toUpperCase() }, companyId, userId),
+        ]);
+        assert.equal(created.number, "PO-000006");
+        assert.equal(replayed.id, created.id);
+        assert.equal((await PurchaseOrdersService.get(created.id, companyId)).items.length, 1);
+        await assert.rejects(
+          PurchaseOrdersService.create({ ...request, notes: "Different draft" }, companyId, userId),
+          (error: unknown) => error instanceof ConflictError && error.code === "PURCHASE_ORDER_CREATE_KEY_REUSED"
+        );
+
+        await db.update(schema.warehouses).set({ isActive: false }).where(eq(schema.warehouses.id, warehouseId));
+        try {
+          assert.equal((await PurchaseOrdersService.create(request, companyId, userId)).id, created.id);
+        } finally {
+          await db.update(schema.warehouses).set({ isActive: true }).where(eq(schema.warehouses.id, warehouseId));
+        }
+        const foreignRequest = await PurchaseOrdersService.create(
+          { ...foreignDraft, idempotencyKey: request.idempotencyKey }, otherCompany.id, userId
+        );
+        assert.notEqual(foreignRequest.id, created.id);
+        assert.equal(foreignRequest.number, "PO-000002");
+
+        const [anotherUser] = await db.insert(schema.users).values({
+          name: "Another buyer", paternalLastName: "Test", maternalLastName: "User",
+          email: `draft-retry-buyer-${marker}@example.test`, password: "unused",
+        }).returning();
+        assert.ok(anotherUser);
+        const anotherRequest = await PurchaseOrdersService.create(request, companyId, anotherUser.id);
+        assert.notEqual(anotherRequest.id, created.id);
+        assert.equal(anotherRequest.number, "PO-000007");
       });
 
       await context.test("a saved draft revision rejects competing edits, sending and cancellation", async () => {

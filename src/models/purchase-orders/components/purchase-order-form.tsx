@@ -12,7 +12,7 @@ import { centsToSoles } from "@/lib/money";
 import { purchaseOrderCostInSolesSchema } from "@/models/purchase-order-items/schemas";
 import { PurchaseOrderDraftConflict } from "@/models/purchase-orders/components/purchase-order-draft-conflict";
 import { PurchaseOrderVariantPicker } from "@/models/purchase-orders/components/purchase-order-variant-picker";
-import { PurchaseOrderDraftConflictError } from "@/models/purchase-orders/errors";
+import { PurchaseOrderCreationUnconfirmedError, PurchaseOrderDraftConflictError } from "@/models/purchase-orders/errors";
 import type {
   PurchaseOrderFormOptions,
   PurchaseOrderFormValues,
@@ -22,7 +22,7 @@ import {
   useCreatePurchaseOrder,
   useUpdatePurchaseOrder,
 } from "@/models/purchase-orders/queries";
-import type { PurchaseOrdersSearchParams } from "@/models/purchase-orders/schemas";
+import type { PurchaseOrdersSearchParams, RetryablePurchaseOrder } from "@/models/purchase-orders/schemas";
 import { InactiveWarehouseDestinationError, inactiveWarehouseDestinationMessage } from "@/models/warehouses/destination-conflict";
 
 type Props = {
@@ -60,6 +60,7 @@ const emptyLine: Omit<LineDraft, "id"> = {
 export function PurchaseOrderForm({ options, order, listSearch }: Props) {
   const formId = useId();
   const warehouseInput = useRef<HTMLSelectElement>(null);
+  const submitting = useRef(false);
   const nextLineId = useRef(order?.items.length ?? 1);
   const [supplierId, setSupplierId] = useState(order?.supplierId ?? "");
   const [warehouseId, setWarehouseId] = useState(order?.warehouseId ?? "");
@@ -69,6 +70,7 @@ export function PurchaseOrderForm({ options, order, listSearch }: Props) {
   const [notes, setNotes] = useState(order?.notes ?? "");
   const [expectedUpdatedAt, setExpectedUpdatedAt] = useState(order?.updatedAt ?? "");
   const [draftConflict, setDraftConflict] = useState(false);
+  const [pendingCreation, setPendingCreation] = useState<RetryablePurchaseOrder>();
   const [error, setError] = useState<string | null>(null);
   const [rejectedWarehouseId, setRejectedWarehouseId] = useState<string>();
   const [issue, setIssue] = useState<{ id: string; message: string }>();
@@ -88,7 +90,8 @@ export function PurchaseOrderForm({ options, order, listSearch }: Props) {
   const createOrder = useCreatePurchaseOrder();
   const updateOrder = useUpdatePurchaseOrder();
   const router = useRouter();
-  const isPending = createOrder.isPending || updateOrder.isPending;
+  const isPending = createOrder.isPending || createOrder.isSuccess || updateOrder.isPending;
+  const fieldsLocked = isPending || Boolean(pendingCreation);
   const inactiveVariantIds = new Set(order?.items
     .filter(({ catalogActive }) => !catalogActive)
     .map(({ variantId }) => variantId));
@@ -133,7 +136,12 @@ export function PurchaseOrderForm({ options, order, listSearch }: Props) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (isPending || draftConflict || !activeSupplierId || !activeWarehouseId || !items.length) return;
+    if (isPending || draftConflict) return;
+    if (pendingCreation) {
+      await save(pendingCreation);
+      return;
+    }
+    if (!activeSupplierId || !activeWarehouseId || !items.length) return;
     setError(null);
     setRejectedWarehouseId(undefined);
     setIssue(undefined);
@@ -169,6 +177,13 @@ export function PurchaseOrderForm({ options, order, listSearch }: Props) {
       notes: notes || null,
       items: lines,
     };
+    await save(data);
+  }
+
+  async function save(data: PurchaseOrderFormValues) {
+    if (submitting.current) return;
+    submitting.current = true;
+    setError(null);
     try {
       if (order) {
         const saved = await updateOrder.mutateAsync({
@@ -178,17 +193,24 @@ export function PurchaseOrderForm({ options, order, listSearch }: Props) {
         setExpectedUpdatedAt(new Date(saved.updatedAt).toISOString());
         router.refresh();
       } else {
-        const created = await createOrder.mutateAsync(data);
+        const request = pendingCreation ?? { ...data, idempotencyKey: crypto.randomUUID() };
+        setPendingCreation(request);
+        const created = await createOrder.mutateAsync(request);
         router.push(purchaseOrdersHref(listSearch, `${Routes.purchaseOrders.path}/${created.id}`));
       }
       toast.success(order ? "Orden actualizada" : "Orden creada");
     } catch (error) {
+      if (error instanceof PurchaseOrderCreationUnconfirmedError) {
+        setError(error.message);
+        return;
+      }
+      setPendingCreation(undefined);
       if (error instanceof PurchaseOrderDraftConflictError) {
         setDraftConflict(true);
         return;
       }
       if (error instanceof InactiveWarehouseDestinationError) {
-        setRejectedWarehouseId(activeWarehouseId);
+        setRejectedWarehouseId(data.warehouseId);
         warehouseInput.current?.focus();
         router.refresh();
         return;
@@ -197,6 +219,8 @@ export function PurchaseOrderForm({ options, order, listSearch }: Props) {
         error instanceof Error ? error.message : "No se pudo guardar la orden"
       );
       router.refresh();
+    } finally {
+      submitting.current = false;
     }
   }
 
@@ -213,7 +237,7 @@ export function PurchaseOrderForm({ options, order, listSearch }: Props) {
           id="purchase-order-supplier"
           required
           value={activeSupplierId}
-          disabled={isPending}
+          disabled={fieldsLocked}
           aria-describedby={
             supplierHelp ? "purchase-order-supplier-help" : undefined
           }
@@ -245,7 +269,7 @@ export function PurchaseOrderForm({ options, order, listSearch }: Props) {
           ref={warehouseInput}
           required
           value={warehouseId === order?.warehouseId ? warehouseId : activeWarehouseId}
-          disabled={isPending}
+          disabled={fieldsLocked}
           aria-invalid={invalidWarehouse || undefined}
           aria-describedby={warehouseHelp ? `${warehouseFieldId}-help` : undefined}
           onChange={(event) => {
@@ -279,7 +303,7 @@ export function PurchaseOrderForm({ options, order, listSearch }: Props) {
         <input
           type="date"
           value={expectedDate}
-          disabled={isPending}
+          disabled={fieldsLocked}
           onChange={(event) => setExpectedDate(event.target.value)}
           className="h-9 rounded-md border bg-background px-2"
         />
@@ -309,7 +333,7 @@ export function PurchaseOrderForm({ options, order, listSearch }: Props) {
                   id={variantId}
                   value={item.variantId}
                   selectedLabel={item.variantLabel}
-                  disabled={isPending}
+                  disabled={fieldsLocked}
                   errorId={variantError ? `${variantId}-error` : undefined}
                   onSelect={(variant) =>
                     updateItem(item.id, {
@@ -335,7 +359,7 @@ export function PurchaseOrderForm({ options, order, listSearch }: Props) {
                   max="2147483647"
                   step="1"
                   required
-                  disabled={isPending}
+                  disabled={fieldsLocked}
                   value={item.quantity}
                   onChange={(event) =>
                     updateItem(item.id, { quantity: event.target.value })
@@ -351,7 +375,7 @@ export function PurchaseOrderForm({ options, order, listSearch }: Props) {
                   aria-required="true"
                   aria-invalid={costInvalid || undefined}
                   aria-describedby={costInvalid ? `${costId}-error` : undefined}
-                  disabled={isPending}
+                  disabled={fieldsLocked}
                   value={item.cost}
                   onChange={(event) =>
                     updateItem(item.id, { cost: event.target.value })
@@ -369,7 +393,7 @@ export function PurchaseOrderForm({ options, order, listSearch }: Props) {
                   type="button"
                   variant="outline"
                   aria-label={`Quitar partida ${index + 1}`}
-                  disabled={isPending}
+                  disabled={fieldsLocked}
                   className="justify-self-start sm:mt-6"
                   onClick={() => {
                     setItems((current) =>
@@ -388,7 +412,7 @@ export function PurchaseOrderForm({ options, order, listSearch }: Props) {
           type="button"
           variant="outline"
           onClick={addItem}
-          disabled={isPending}
+          disabled={fieldsLocked}
         >
           Añadir partida
         </Button>
@@ -397,12 +421,12 @@ export function PurchaseOrderForm({ options, order, listSearch }: Props) {
         Notas
         <textarea
           value={notes}
-          disabled={isPending}
+          disabled={fieldsLocked}
           onChange={(event) => setNotes(event.target.value)}
           className="min-h-20 rounded-md border bg-background p-2"
         />
       </label>
-      <FieldError className="text-sm">{error}</FieldError>
+      <FieldError id={`${formId}-save-error`} className="text-sm">{error}</FieldError>
       {draftConflict && order && (
         <PurchaseOrderDraftConflict
           href={purchaseOrdersHref(listSearch, `${Routes.purchaseOrders.path}/${order.id}`)}
@@ -412,12 +436,17 @@ export function PurchaseOrderForm({ options, order, listSearch }: Props) {
       <Button
         type="submit"
         disabled={
-          isPending || draftConflict || !activeSupplierId || !activeWarehouseId || !items.length
+          draftConflict || (!pendingCreation && (!activeSupplierId || !activeWarehouseId || !items.length))
         }
+        aria-disabled={isPending || undefined}
+        aria-describedby={error ? `${formId}-save-error` : undefined}
+        className="aria-disabled:opacity-50"
       >
         {isPending
           ? "Guardando…"
-          : order
+          : pendingCreation
+            ? "Reintentar guardado"
+            : order
             ? "Guardar borrador"
             : "Crear borrador"}
       </Button>

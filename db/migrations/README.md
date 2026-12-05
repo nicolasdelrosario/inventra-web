@@ -77,6 +77,13 @@ may rewrite the table under an exclusive lock. The migration waits up to five
 seconds for the lock. Keep the widened columns and use a compatible application
 version during rollback.
 
+## Purchase order creation requests
+
+Apply `20261205_purchase_order_requests.sql` once before deploying the draft
+creation retry flow. The migration adds a table linked to existing orders and
+keeps all existing orders and their numbers. Leave this table in place if the
+application is rolled back.
+
 ## Fresh local development databases
 
 For an explicitly authorized empty local database, the Drizzle schema at commit

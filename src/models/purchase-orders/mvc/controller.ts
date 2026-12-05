@@ -8,7 +8,8 @@ import { idParamsSchema } from "@/lib/schemas";
 import { PurchaseOrderDraftConflictError } from "@/models/purchase-orders/errors";
 import { PurchaseOrdersService } from "@/models/purchase-orders/mvc/service";
 import {
-  createPurchaseOrderSchema,
+  createPurchaseOrderRequestSchema,
+  purchaseOrderCreateKeyHeader,
   purchaseOrderRevisionSchema,
   purchaseVariantOptionsQuerySchema,
   receivePurchaseOrderSchema,
@@ -79,11 +80,14 @@ export const purchaseOrdersController = new Elysia({
   )
   .post(
     "/",
-    async ({ session, body, status }) => {
+    async ({ session, body, status, set }) => {
       if (!session?.companyId || !session.userId)
         return status(StatusCodes.UNAUTHORIZED, {
           message: ReasonPhrases.UNAUTHORIZED,
         });
+      if (body.idempotencyKey) {
+        set.headers[purchaseOrderCreateKeyHeader] = body.idempotencyKey;
+      }
       return status(
         StatusCodes.CREATED,
         await PurchaseOrdersService.create(
@@ -95,7 +99,7 @@ export const purchaseOrdersController = new Elysia({
     },
     {
       requirePermission: Permission.CREATE_ORDER,
-      body: createPurchaseOrderSchema,
+      body: createPurchaseOrderRequestSchema,
     }
   )
   .patch(

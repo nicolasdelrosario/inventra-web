@@ -246,6 +246,10 @@ La edición conserva las fechas que la persona dejó intactas. Si una fecha edit
 
 El editor permite dejar vacíos los datos de contacto opcionales. Un rechazo del servidor se muestra junto a «Guardar cambios» y conserva lo escrito. El formulario vuelve a mostrar los valores confirmados al guardar.
 
+### Guardado de órdenes de compra
+
+Cuando el alta de un borrador queda pendiente de confirmación, el formulario conserva proveedor, almacén y partidas a la vista. «Reintentar guardado» confirma la misma solicitud y mantiene el foco durante el envío.
+
 ### Filtros de alertas
 
 Alertas y Notificaciones comparten el selector de tipo y su botón «Filtrar». En Notificaciones, el conteo de «Sin leer» corresponde al tipo seleccionado y la campana cuenta los avisos de todos los tipos. La acción de lectura colectiva explicita su alcance cuando hay un filtro.
