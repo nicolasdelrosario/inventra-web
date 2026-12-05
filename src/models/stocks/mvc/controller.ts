@@ -92,12 +92,15 @@ export const stocksController = new Elysia({
           message: ReasonPhrases.UNAUTHORIZED,
         });
 
-      await StocksService.transfer(
+      const movement = await StocksService.transfer(
         ctx.body,
         ctx.session.companyId,
         ctx.session.userId
       );
-      return ctx.status(StatusCodes.NO_CONTENT);
+      return new Response(null, {
+        status: StatusCodes.NO_CONTENT,
+        headers: { Location: `/api/v1/movements/${movement.id}` },
+      });
     },
     {
       requirePermission: Permission.TRANSFER_STOCK,

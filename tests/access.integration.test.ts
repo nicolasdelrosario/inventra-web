@@ -601,6 +601,45 @@ test(
       const adminCookie = cookie!.split(";")[0]!;
       const loginBody = await login.json();
       assert.equal(JSON.stringify(loginBody).includes(passwordHash), false);
+      {
+        const { products, productVariants, warehouses } = await import("../src/server/db/schema");
+        const [product] = await db.insert(products).values({
+          companyId: company.id, name: `Transfer test ${marker}`, sku: `transfer-${marker}`,
+        }).returning();
+        assert.ok(product);
+        const [variant] = await db.insert(productVariants).values({
+          companyId: company.id, productId: product.id, name: "Estándar", sku: product.sku,
+        }).returning();
+        assert.ok(variant);
+        const [source, destination] = await db.insert(warehouses).values([
+          { companyId: company.id, name: `Source ${marker}` },
+          { companyId: company.id, name: `Destination ${marker}` },
+        ]).returning();
+        assert.ok(source && destination);
+        const headers = { cookie: adminCookie, "content-type": "application/json" };
+        const position = { productId: product.id, variantId: variant.id };
+        const initial = await request("/stocks/adjust", {
+          method: "POST", headers,
+          body: JSON.stringify({ ...position, warehouseId: source.id, quantity: 5, reservedQuantity: 1 }),
+        });
+        assert.equal(initial.status, 200);
+        const transfer = await request("/stocks/transfer", {
+          method: "POST", headers,
+          body: JSON.stringify({ ...position, fromWarehouseId: source.id, toWarehouseId: destination.id, quantity: 2 }),
+        });
+        assert.equal(transfer.status, 204);
+        assert.equal(await transfer.text(), "");
+        const location = transfer.headers.get("location");
+        assert.ok(location);
+        assert.match(location, /^\/api\/v1\/movements\//);
+        const detail = await request(location.slice("/api/v1".length), { headers });
+        assert.equal(detail.status, 200);
+        const movement = await detail.json();
+        assert.equal(movement.type, "transfer");
+        assert.equal(movement.warehouseOriginId, source.id);
+        assert.equal(movement.warehouseDestinationId, destination.id);
+        assert.deepEqual(movement.items.map((item: { variantId: string; quantity: number }) => [item.variantId, item.quantity]), [[variant.id, 2]]);
+      }
       const { SignJWT } = await import("jose");
       const legacyToken = await new SignJWT({
         userId: admin.id,

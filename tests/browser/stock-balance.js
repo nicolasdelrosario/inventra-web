@@ -3,12 +3,14 @@
 async (page) => {
   const base = new URL(page.url());
   if (!["127.0.0.1", "localhost"].includes(base.hostname)) {
-    throw new Error("Abre una instancia local con una fila de stock editable");
+    throw new Error("Abre una instancia local con stock editable y dos almacenes activos");
   }
 
   const pageUrl = new URL("/dashboard/almacenes/stock", base).href;
   const balanceRoute = (url) => url.origin === base.origin && url.pathname === "/api/v1/stocks/balance";
   const adjustRoute = new URL("/api/v1/stocks/adjust", base).href;
+  const transferRoute = new URL("/api/v1/stocks/transfer", base).href;
+  const movementId = "5d8ae998-39d5-4f64-94ab-95638355a3a6";
   let quantity = 10;
   let reservedQuantity = 3;
   const submitted = [];
@@ -20,6 +22,13 @@ async (page) => {
     quantity = submitted.length === 1 ? 11 : 13;
     reservedQuantity = 4;
     return route.fulfill({ status: 409, json: { code: "STOCK_BALANCE_CHANGED", message: "El saldo cambió." } });
+  });
+  let transferAttempts = 0;
+  await page.route(transferRoute, (route) => {
+    transferAttempts += 1;
+    return transferAttempts === 1
+      ? route.abort("failed")
+      : route.fulfill({ status: 204, headers: { location: "/api/v1/movements/" + movementId } });
   });
 
   try {
@@ -72,9 +81,29 @@ async (page) => {
     if (await transfer.getByRole("spinbutton", { name: "Cantidad a transferir" }).getAttribute("max") !== "9") {
       throw new Error("La cantidad máxima de transferencia no coincide con el saldo disponible");
     }
+    await transfer.getByRole("combobox", { name: "Almacén destino", exact: true }).click();
+    await page.getByRole("option").and(page.locator(':not([data-disabled]):not([aria-disabled="true"])')).first().click();
+    const amount = transfer.getByRole("spinbutton", { name: "Cantidad a transferir" });
+    await amount.fill("2");
+    await transfer.getByRole("button", { name: "Transferir", exact: true }).click();
+    await transfer.getByRole("alert").filter({ hasText: "No se pudo confirmar la transferencia" }).waitFor();
+    const history = transfer.getByRole("link", { name: "Consultar transferencias en otra pestaña", exact: true });
+    const historyUrl = new URL(await history.getAttribute("href"), base);
+    if (await amount.inputValue() !== "2" || historyUrl.searchParams.get("type") !== "transfer" ||
+      !historyUrl.searchParams.get("warehouseOriginId") || !historyUrl.searchParams.get("warehouseDestinationId")) {
+      throw new Error("La transferencia incierta perdió la edición o el contexto del historial");
+    }
+    await transfer.getByRole("button", { name: "Transferir", exact: true }).click();
+    const result = page.getByRole("dialog", { name: "Transferencia registrada", exact: true });
+    await result.getByText("2 unidades transferidas.", { exact: true }).waitFor();
+    if (await result.getByRole("link", { name: "Ver movimiento", exact: true }).getAttribute("href") !== "/dashboard/operaciones/movimientos/" + movementId) {
+      throw new Error("La confirmación enlaza otro movimiento");
+    }
+    await result.getByRole("button", { name: "Cerrar", exact: true }).click();
   } finally {
     await page.unroute(balanceRoute);
     await page.unroute(adjustRoute);
+    await page.unroute(transferRoute);
   }
   return "Referencia del ajuste, recuperación del saldo y límite transferible verificados";
 }

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { getApiErrorMessage } from "@/lib/api-error";
 import { api } from "@/lib/eden";
+import { idParamsSchema } from "@/lib/schemas";
 import { getStockBalanceConflictError } from "@/models/stocks/balance-conflict";
 import {
   AdjustStockSchema,
@@ -62,12 +63,21 @@ export function useAdjustStock() {
   });
 }
 
+export class TransferResultUnavailableError extends Error {
+  constructor() {
+    super("No se pudo confirmar la transferencia. Revisa el historial antes de reintentar.");
+  }
+}
+
 export function useTransferStock() {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async (data: TransferStockSchema) => {
-      const res = await api.v1.stocks.transfer.post(data);
+      const res = await api.v1.stocks.transfer.post(data).catch(() => null);
+      if (!res?.response || res.response.status >= 500) {
+        throw new TransferResultUnavailableError();
+      }
 
       if (res.error) {
         throw getInactiveWarehouseDestinationError(res.error) ?? new Error(
@@ -75,7 +85,8 @@ export function useTransferStock() {
         );
       }
 
-      return res.data;
+      const location = res.response.headers.get("location");
+      return idParamsSchema.safeParse({ id: location?.split("/").at(-1) }).data?.id;
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["stocks"] }),
     onError: (_error, { productId, variantId, fromWarehouseId }) => {
