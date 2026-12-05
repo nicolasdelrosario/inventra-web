@@ -198,7 +198,13 @@ export default async function ReportsPage({ searchParams }: Props) {
           <section aria-labelledby="report-result" className="grid min-w-0 gap-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
-                <h2 id="report-result" className="scroll-mt-20 text-xl font-semibold tracking-tight">{reportLabels[report]}</h2>
+                <h2
+                  id="report-result"
+                  tabIndex={-1}
+                  className="scroll-mt-20 rounded-sm text-xl font-semibold tracking-tight focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+                >
+                  {reportLabels[report]}
+                </h2>
                 {appliedFilters.length > 0 ? (
                   <dl aria-label="Filtros aplicados" className="mt-2 flex flex-wrap gap-x-5 gap-y-2 text-sm">
                     {appliedFilters.map(({ label, value }) => (

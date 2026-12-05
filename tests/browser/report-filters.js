@@ -23,6 +23,7 @@ async (page) => {
   const pending = form.getByRole("status").filter({ hasText: "Cambios sin aplicar" });
   const clear = form.getByRole("link", { name: "Limpiar filtros", exact: true });
   const appliedScope = page.getByLabel("Filtros aplicados", { exact: true });
+  const unfiltered = page.getByRole("main").getByText("Sin filtros aplicados", { exact: true });
   const formData = () => form.evaluate(node => Object.fromEntries(new FormData(node)));
 
   const [warehouseId] = await warehouse.selectOption({ label: warehouseName });
@@ -33,10 +34,10 @@ async (page) => {
   await pending.waitFor({ state: "hidden" });
   assert(await warehouse.inputValue() === "" && await appliedScope.count() === 0,
     "Limpiar filtros no restauró el formulario en el reporte con la misma URL");
-  await page.getByText("Sin filtros aplicados", { exact: true }).waitFor();
+  await unfiltered.waitFor();
   assert(await submit.evaluate(button => button === document.activeElement), "Limpiar filtros perdió el foco del teclado");
   await warehouse.selectOption(warehouseId);
-  await page.getByText("Sin filtros aplicados", { exact: true }).waitFor();
+  await unfiltered.waitFor();
   await form.getByRole("button", { name: "Producto", exact: true }).click();
   await page.getByRole("combobox", { name: "Buscar producto" }).fill(sku);
   await page.getByRole("option").filter({ hasText: sku }).click();
@@ -89,7 +90,12 @@ async (page) => {
   await page.goto(new URL(`/dashboard/reportes?report=warehouse&warehouseId=${warehouseId}&page=2147483647`, base).href);
   assert((await appliedScope.innerText()).includes(warehouseName), "La página agotada perdió el alcance aplicado");
   await page.getByRole("link", { name: "Volver a la primera página", exact: true }).press("Enter");
-  await page.waitForURL(url => url.searchParams.get("warehouseId") === warehouseId && !url.searchParams.has("page"));
+  await page.waitForURL(url => url.searchParams.get("warehouseId") === warehouseId &&
+    !url.searchParams.has("page") && url.hash === "#report-result");
+  await page.waitForFunction(() => document.activeElement?.id === "report-result");
+  await page.keyboard.press("Tab");
+  assert(await download.evaluate(link => document.activeElement === link),
+    "El siguiente Tab dejó la región de resultados");
 
   await page.goto(new URL("/dashboard/reportes?report=movements&movementType=exit&from=2000-01-05&to=2000-01-07", base).href);
   await page.getByText("No hay resultados con estos filtros.", { exact: true }).waitFor();

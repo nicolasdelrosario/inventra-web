@@ -269,6 +269,11 @@ La vista SHALL consultar hasta 25 filas por página y una adicional para determi
 - **WHEN** la tabla del reporte ocupa más ancho que el contenido visible
 - **THEN** la región de resultados SHALL permitir desplazar las columnas con teclado y mostrar una indicación junto a la tabla en pantallas angostas
 
+#### Scenario: Continuar desde el resultado con teclado
+
+- **WHEN** la persona avanza o retrocede con el teclado o vuelve a la primera página desde una página agotada
+- **THEN** el encabezado de resultados SHALL recibir el foco y el orden de Tab SHALL continuar a partir de ese encabezado.
+
 ### Requirement: Búsqueda de productos en reportes
 
 El filtro SHALL consultar el producto aplicado por su identificador para preparar la página. Al abrir el selector o introducir un término, SHALL permitir buscar por nombre o SKU y mostrar hasta 20 coincidencias autorizadas de la empresa activa, incluidos los productos inactivos identificados.
