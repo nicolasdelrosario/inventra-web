@@ -22,12 +22,12 @@ import { Routes } from "@/core/routes";
 import { formatDate } from "@/lib/format";
 import { formatSolesFromCents } from "@/lib/money";
 import { KardexService } from "@/models/kardex/mvc/service";
-import { ProductsService } from "@/models/products/mvc/service";
-import { WarehousesService } from "@/models/warehouses/mvc/service";
+import type { ProductsService } from "@/models/products/mvc/service";
+import type { WarehousesService } from "@/models/warehouses/mvc/service";
 
 type Kardex = Awaited<ReturnType<typeof KardexService.getAll>>;
-type Products = Awaited<ReturnType<typeof ProductsService.get>>;
-type Warehouses = Awaited<ReturnType<typeof WarehousesService.get>>;
+type Products = Awaited<ReturnType<typeof ProductsService.getFilterOptions>>;
+type Warehouses = Awaited<ReturnType<typeof WarehousesService.getFilterOptions>>;
 
 type KardexRow = Kardex["data"][number];
 
@@ -214,7 +214,7 @@ export function getKardexTableColumns({
         variant: "multiSelect",
 
         options: products.map((product) => ({
-          label: product.name,
+          label: `${product.name} · ${product.sku}`,
           value: product.id,
         })),
 

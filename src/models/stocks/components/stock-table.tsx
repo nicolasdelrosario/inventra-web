@@ -24,8 +24,8 @@ import type { WarehousesService } from "@/models/warehouses/mvc/service";
 import type { QueryKeys } from "@/types/data-table";
 
 type Stocks = Awaited<ReturnType<typeof StocksService.getAll>>;
-type Products = Awaited<ReturnType<typeof ProductsService.get>>;
-type Warehouses = Awaited<ReturnType<typeof WarehousesService.get>>;
+type Products = Awaited<ReturnType<typeof ProductsService.getFilterOptions>>;
+type Warehouses = Awaited<ReturnType<typeof WarehousesService.getFilterOptions>>;
 
 type Props = {
   promises: Promise<[Stocks, Products, Warehouses]>;

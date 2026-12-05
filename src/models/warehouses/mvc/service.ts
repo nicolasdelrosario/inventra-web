@@ -54,6 +54,14 @@ export abstract class WarehousesService {
       .where(eq(warehouses.companyId, companyId));
   }
 
+  static async getFilterOptions(companyId: string) {
+    return db
+      .select({ id: warehouses.id, name: warehouses.name })
+      .from(warehouses)
+      .where(eq(warehouses.companyId, companyId))
+      .orderBy(asc(warehouses.name), asc(warehouses.id));
+  }
+
   static async getAll(input: GetWarehousesSchema, companyId: string) {
     const offset = (input.page - 1) * input.perPage;
 

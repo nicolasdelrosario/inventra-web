@@ -506,6 +506,28 @@ test(
         ]),
       });
       assert.deepEqual(mixed.data.map(({ id }) => id), [alfaId]);
+
+      const [sameName] = await db.insert(schema.products).values([
+        { companyId: sortCompanyId, name: "Alfa", sku: "AAA", description: "Descripción de prueba" },
+        { companyId: sortCompanyId, name: "Inactivo", sku: "INACTIVO", isActive: false },
+      ]).returning({ id: schema.products.id });
+      const [historicalWarehouse] = await db.insert(schema.warehouses).values({
+        companyId: sortCompanyId,
+        name: "Histórico",
+        address: "Dirección de prueba",
+        isActive: false,
+      }).returning({ id: schema.warehouses.id });
+      assert.ok(sameName && historicalWarehouse);
+      assert.deepEqual(await ProductsService.getFilterOptions(sortCompanyId), [
+        { id: sameName.id, name: "Alfa", sku: "AAA" },
+        ...orderedProducts.map(({ id, name, sku }) => ({ id, name, sku })),
+      ]);
+      assert.deepEqual(await WarehousesService.getFilterOptions(sortCompanyId), [
+        { id: alfaId, name: "Alfa" },
+        { id: historicalWarehouse.id, name: "Histórico" },
+        { id: withoutResponsible.id, name: "Sin responsable" },
+        { id: zuluId, name: "Zulu" },
+      ]);
     } finally {
       await integrationDb?.$client.end();
       await client.end();

@@ -15,12 +15,12 @@ import { MembershipsService } from "@/models/memberships/mvc/service";
 import { getMovementsTableColumns } from "@/models/movements/components/movements-table-columns";
 import { MovementsTableToolbarActions } from "@/models/movements/components/movements-table-toolbar-actions";
 import { MovementsService } from "@/models/movements/mvc/service";
-import { WarehousesService } from "@/models/warehouses/mvc/service";
+import type { WarehousesService } from "@/models/warehouses/mvc/service";
 import { DataTableRowAction, QueryKeys } from "@/types/data-table";
 
 type Movements = Awaited<ReturnType<typeof MovementsService.getAll>>;
 type Members = Awaited<ReturnType<typeof MembershipsService.get>>;
-type Warehouses = Awaited<ReturnType<typeof WarehousesService.get>>;
+type Warehouses = Awaited<ReturnType<typeof WarehousesService.getFilterOptions>>;
 type Movement = Movements["data"][number];
 
 type Props = {

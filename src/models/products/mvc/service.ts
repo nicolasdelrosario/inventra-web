@@ -68,6 +68,14 @@ export abstract class ProductsService {
       );
   }
 
+  static async getFilterOptions(companyId: string) {
+    return db
+      .select({ id: products.id, name: products.name, sku: products.sku })
+      .from(products)
+      .where(and(eq(products.companyId, companyId), eq(products.isActive, true)))
+      .orderBy(asc(products.name), asc(products.sku), asc(products.id));
+  }
+
   static async getOptions(
     companyId: string,
     { id, q, warehouseId, includeInactive, matchVariantSku }: ProductOptionsQuery

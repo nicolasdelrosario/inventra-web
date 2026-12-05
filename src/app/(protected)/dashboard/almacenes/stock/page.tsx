@@ -54,7 +54,7 @@ async function StocksTableWrapper({ searchParams }: Props) {
   const search = stockSearchParamsCache.parse(await searchParams);
   const validFilters = getValidFilters(search.filters);
   const session = await verifySession(Permission.READ_STOCK);
-  const products = ProductsService.get(session.companyId);
+  const products = ProductsService.getFilterOptions(session.companyId);
 
   const promises = Promise.all([
     StocksService.getAll(
@@ -65,7 +65,7 @@ async function StocksTableWrapper({ searchParams }: Props) {
       session.companyId
     ),
     products,
-    WarehousesService.get(session.companyId),
+    WarehousesService.getFilterOptions(session.companyId),
   ]);
   const scopedProduct = search.stockProductId !== null
     ? await ProductsService.getNameById(search.stockProductId, session.companyId)

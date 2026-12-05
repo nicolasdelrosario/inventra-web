@@ -52,7 +52,7 @@ async function MovementsTableToggle({ searchParams }: Props) {
       { ...search, filters: validFilters },
       session.companyId
     ),
-    WarehousesService.get(session.companyId),
+    WarehousesService.getFilterOptions(session.companyId),
     hasPermission(session.role, Permission.READ_USER)
       ? MembershipsService.get(session.companyId)
       : Promise.resolve([]),

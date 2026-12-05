@@ -17,13 +17,13 @@ import { getLotsTableColumns } from "@/models/lots/components/lots-table-columns
 import { LotsTableToolbarActions } from "@/models/lots/components/lots-table-toolbar-actions";
 import { UpdateLotSheet } from "@/models/lots/components/update-lot-sheet";
 import { LotsService } from "@/models/lots/mvc/service";
-import { ProductsService } from "@/models/products/mvc/service";
-import { WarehousesService } from "@/models/warehouses/mvc/service";
+import type { ProductsService } from "@/models/products/mvc/service";
+import type { WarehousesService } from "@/models/warehouses/mvc/service";
 import { DataTableRowAction, QueryKeys } from "@/types/data-table";
 
 type Lots = Awaited<ReturnType<typeof LotsService.getAll>>;
-type Products = Awaited<ReturnType<typeof ProductsService.get>>;
-type Warehouses = Awaited<ReturnType<typeof WarehousesService.get>>;
+type Products = Awaited<ReturnType<typeof ProductsService.getFilterOptions>>;
+type Warehouses = Awaited<ReturnType<typeof WarehousesService.getFilterOptions>>;
 type Lot = Lots["data"][number];
 
 type Props = {

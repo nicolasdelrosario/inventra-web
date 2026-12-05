@@ -63,8 +63,8 @@ async function KardexTableToggle({ searchParams }: Props) {
       },
       session.companyId
     ),
-    WarehousesService.get(session.companyId),
-    ProductsService.get(session.companyId),
+    WarehousesService.getFilterOptions(session.companyId),
+    ProductsService.getFilterOptions(session.companyId),
   ]);
   const scopedProduct = search.kardexProductId !== null
     ? await ProductsService.getNameById(search.kardexProductId, session.companyId)

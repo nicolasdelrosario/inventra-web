@@ -20,13 +20,13 @@ import { Routes } from "@/core/routes";
 import { formatDate } from "@/lib/format";
 import { formatLotDate } from "@/models/lots/calendar";
 import { LotsService } from "@/models/lots/mvc/service";
-import { ProductsService } from "@/models/products/mvc/service";
-import { WarehousesService } from "@/models/warehouses/mvc/service";
+import type { ProductsService } from "@/models/products/mvc/service";
+import type { WarehousesService } from "@/models/warehouses/mvc/service";
 import type { DataTableRowAction } from "@/types/data-table";
 
 type Lots = Awaited<ReturnType<typeof LotsService.getAll>>;
-type Products = Awaited<ReturnType<typeof ProductsService.get>>;
-type Warehouses = Awaited<ReturnType<typeof WarehousesService.get>>;
+type Products = Awaited<ReturnType<typeof ProductsService.getFilterOptions>>;
+type Warehouses = Awaited<ReturnType<typeof WarehousesService.getFilterOptions>>;
 type Lot = Lots["data"][number];
 
 type Props = {
@@ -109,7 +109,7 @@ export function getLotsTableColumns({
       meta: {
         label: "Producto",
         variant: "multiSelect",
-        options: products.map((p) => ({ label: p.name, value: p.id })),
+        options: products.map((p) => ({ label: `${p.name} · ${p.sku}`, value: p.id })),
         icon: Package,
       },
       enableColumnFilter: true,

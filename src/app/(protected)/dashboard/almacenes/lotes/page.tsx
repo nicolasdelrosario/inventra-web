@@ -58,8 +58,8 @@ async function LotsTableToggle({ searchParams }: Props) {
 
   const promises = Promise.all([
     LotsService.getAll({ ...search, filters: validFilters }, session.companyId),
-    ProductsService.get(session.companyId),
-    WarehousesService.get(session.companyId),
+    ProductsService.getFilterOptions(session.companyId),
+    WarehousesService.getFilterOptions(session.companyId),
   ]);
   const stockId = idParamsSchema.safeParse({ id: search.stockId }).data?.id;
   const stockPosition = stockId && hasPermission(session.role, Permission.READ_STOCK)

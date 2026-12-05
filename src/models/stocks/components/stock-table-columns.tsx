@@ -32,8 +32,8 @@ import type { StocksService } from "@/models/stocks/mvc/service";
 import type { WarehousesService } from "@/models/warehouses/mvc/service";
 
 type Stocks = Awaited<ReturnType<typeof StocksService.getAll>>;
-type Products = Awaited<ReturnType<typeof ProductsService.get>>;
-type Warehouses = Awaited<ReturnType<typeof WarehousesService.get>>;
+type Products = Awaited<ReturnType<typeof ProductsService.getFilterOptions>>;
+type Warehouses = Awaited<ReturnType<typeof WarehousesService.getFilterOptions>>;
 type Stock = Stocks["data"][number];
 
 export type StockRowAction = {
@@ -97,7 +97,7 @@ export function getStockTableColumns({
         label: "Producto",
         variant: "multiSelect",
         options: products.map((p) => ({
-          label: p.name,
+          label: `${p.name} · ${p.sku}`,
           value: p.id,
         })),
         icon: Package,

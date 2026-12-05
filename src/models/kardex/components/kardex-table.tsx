@@ -14,12 +14,12 @@ import { useDataTable } from "@/hooks/use-data-table";
 import { getKardexTableColumns } from "@/models/kardex/components/kardex-table-columns";
 import { KardexService } from "@/models/kardex/mvc/service";
 import { kardexDefaultSort } from "@/models/kardex/schemas";
-import { ProductsService } from "@/models/products/mvc/service";
-import { WarehousesService } from "@/models/warehouses/mvc/service";
+import type { ProductsService } from "@/models/products/mvc/service";
+import type { WarehousesService } from "@/models/warehouses/mvc/service";
 
 type Kardex = Awaited<ReturnType<typeof KardexService.getAll>>;
-type Warehouses = Awaited<ReturnType<typeof WarehousesService.get>>;
-type Products = Awaited<ReturnType<typeof ProductsService.get>>;
+type Warehouses = Awaited<ReturnType<typeof WarehousesService.getFilterOptions>>;
+type Products = Awaited<ReturnType<typeof ProductsService.getFilterOptions>>;
 
 type Props = {
   promises: Promise<[Kardex, Warehouses, Products]>;
