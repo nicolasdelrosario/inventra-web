@@ -72,7 +72,7 @@ test(
         { createProductSupplierSchema, updateProductSupplierSchema, productSuppliersQueryKeys, productSuppliersSearchParamsCache },
         { createWarehouseSchema, warehousesSearchParamsCache },
         { movementItemsSearchParamsCache },
-        { MovementType, MovementReason },
+        { MovementType, MovementReason, TagEntityType },
         { kardexSearchParamsCache },
       ] = await Promise.all([
         import("../src/server/db/index"),
@@ -129,7 +129,7 @@ test(
       const [categoryB] = await db.insert(schema.categories).values({ name: `Category B ${marker}`, companyId: companyB.id }).returning();
       const [unitA] = await db.insert(schema.unitsOfMeasure).values({ name: `Unit A ${marker}`, symbol: `ua${marker.slice(0, 4)}`, companyId: companyA.id }).returning();
       await db.insert(schema.unitsOfMeasure).values({ name: `Unit B ${marker}`, symbol: `ub${marker.slice(0, 4)}`, companyId: companyB.id });
-      await db.insert(schema.tags).values({ name: `Tag A ${marker}`, color: "#ffffff", companyId: companyA.id });
+      const [tagA] = await db.insert(schema.tags).values({ name: `Tag A ${marker}`, color: "#ffffff", companyId: companyA.id }).returning();
       const [tagB] = await db.insert(schema.tags).values({ name: `Tag B ${marker}`, color: "#000000", companyId: companyB.id }).returning();
       const [supplierA] = await db.insert(schema.suppliers).values({ name: `Supplier A ${marker}`, companyId: companyA.id }).returning();
       const [supplierB] = await db.insert(schema.suppliers).values({ name: `Supplier B ${marker}`, companyId: companyB.id }).returning();
@@ -141,7 +141,7 @@ test(
       }), companyA.id), /El responsable no está disponible/);
       const [productA] = await db.insert(schema.products).values({ name: `Product A ${marker}`, sku: `a-${marker}`, companyId: companyA.id }).returning();
       const [productB] = await db.insert(schema.products).values({ name: `Product B ${marker}`, sku: `b-${marker}`, companyId: companyB.id }).returning();
-      assert.ok(categoryA && categoryB && unitA && tagB && supplierA && supplierB && warehouseA && warehouseA2 && warehouseB && productA && productB);
+      assert.ok(categoryA && categoryB && unitA && tagA && tagB && supplierA && supplierB && warehouseA && warehouseA2 && warehouseB && productA && productB);
       {
         const { eq } = await import("drizzle-orm");
         const [responsible] = await db.insert(schema.users).values({
@@ -328,6 +328,48 @@ test(
       await assert.rejects(CategoriesService.create(createCategorySchema.parse({
         name: `Cross category ${marker}`, parentId: categoryB.id, tagIds: [tagB.id], isActive: true,
       }), companyA.id), /Referencia no encontrada/);
+      {
+        const createCategory = (name: string, references: { parentId?: string; tagIds?: string[] } = {}) =>
+          CategoriesService.create({ name: `${name} ${marker}`, isActive: true, ...references }, companyA.id);
+        const parent = await createCategory("Bulk parent", { tagIds: [tagA.id] });
+        const child = await createCategory("Bulk child", { parentId: parent.id });
+        const [linkedProduct] = await db.insert(schema.products).values({
+          name: `Bulk product ${marker}`, sku: `bulk-${marker}`, companyId: companyA.id, categoryId: parent.id,
+        }).returning();
+        assert.ok(linkedProduct);
+        const related = async () => (await client.query(
+          `select child.parent_id, product.category_id,
+                  exists(select 1 from taggings where company_id=$3 and entity_type=$4 and entity_id=$5 and tag_id=$6) as tagged
+           from categories child cross join products product
+           where child.id=$1 and product.id=$2`,
+          [child.id, linkedProduct.id, companyA.id, TagEntityType.CATEGORY, parent.id, tagA.id]
+        )).rows[0];
+
+        await assert.rejects(CategoriesService.deleteMany([parent.id, categoryB.id], companyA.id), ConflictError);
+        assert.deepEqual(await related(), { parent_id: parent.id, category_id: parent.id, tagged: true });
+        assert.equal((await client.query("select id from categories where id=$1", [categoryB.id])).rowCount, 1);
+
+        const [shared, left, right] = await Promise.all([
+          createCategory("Shared category"), createCategory("First selection"), createCategory("Second selection"),
+        ]);
+        const attempts = await Promise.allSettled([
+          CategoriesService.deleteMany([shared.id, left.id], companyA.id),
+          CategoriesService.deleteMany([shared.id.toUpperCase(), right.id], companyA.id),
+        ]);
+        assert.equal(attempts.filter(({ status }) => status === "fulfilled").length, 1);
+        const rejected = attempts.find(({ status }) => status === "rejected");
+        assert.ok(rejected?.status === "rejected" && rejected.reason instanceof ConflictError);
+        const remaining = attempts[0].status === "fulfilled" ? right : left;
+        assert.deepEqual(
+          (await client.query("select id from categories where id=any($1::uuid[])", [[shared.id, left.id, right.id]])).rows,
+          [{ id: remaining.id }]
+        );
+        assert.equal((await CategoriesService.deleteMany(
+          [parent.id, parent.id.toUpperCase(), remaining.id], companyA.id
+        )).length, 2);
+        assert.deepEqual(await related(), { parent_id: null, category_id: null, tagged: false });
+        assert.equal((await client.query("select id from tags where id=$1", [tagA.id])).rowCount, 1);
+      }
       await assert.rejects(ProductOptionsService.create(productB.id, createProductOptionSchema.parse({ name: "Cross option", values: ["x"] }), companyA.id), /Referencia no encontrada/);
       await assert.rejects(ProductVariantsService.create(productA.id, createProductVariantSchema.parse({
         sku: `cross-variant-${marker}`, name: "Cross variant", costPriceCents: 1, salePriceCents: 1, isActive: true,

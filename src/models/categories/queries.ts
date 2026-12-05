@@ -3,6 +3,7 @@ import { createQuery } from "react-query-kit";
 
 import { getApiErrorMessage } from "@/lib/api-error";
 import { api } from "@/lib/eden";
+import { CategorySelectionChangedError } from "@/models/categories/errors";
 import {
   CreateCategorySchema,
   UpdateCategorySchema,
@@ -83,16 +84,18 @@ export function useDeleteCategories() {
 
   return useMutation({
     mutationFn: async (ids: string[]) => {
-      await Promise.all(
-        ids.map(async (id) => {
-          const res = await api.v1.categories({ id }).delete();
-          if (res.error) {
-            throw new Error(
-              getApiErrorMessage(res.error, "Error al eliminar categoría")
-            );
-          }
-        })
-      );
+      const res = await api.v1.categories.bulk.delete({ ids });
+      if (res.error) {
+        const detail = typeof res.error === "object" && "value" in res.error
+          ? res.error.value
+          : undefined;
+        if (res.status === 409 && typeof detail === "object" && detail &&
+          "code" in detail && detail.code === CategorySelectionChangedError.code) {
+          throw new CategorySelectionChangedError();
+        }
+        throw new Error(getApiErrorMessage(res.error, "No se pudo eliminar la selección."));
+      }
+      if (res.status !== 204) throw new Error("No se pudo confirmar la eliminación.");
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["categories"] });

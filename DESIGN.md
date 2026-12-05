@@ -212,6 +212,8 @@ Las hojas de alta y edición tienen campos etiquetados y un pie visible al despl
 
 El selector de padre presenta las opciones válidas y permite dejar una categoría en el nivel raíz. Si el padre guardado dejó de ser elegible, el selector muestra su nombre con «no disponible». La edición identifica la categoría por su nombre y devuelve el foco a la acción de la fila al cerrarse.
 
+La baja de categorías explica qué sucede con sus productos y subcategorías. Si una categoría de la selección dejó de estar disponible, el diálogo conserva el resto y enfoca «Actualizar lista» para revisar las filas que siguen seleccionadas.
+
 ### Unidades de medida
 
 Las hojas de alta y edición etiquetan el nombre, la abreviación y el estado, y mantienen las acciones visibles en móvil. Si alguna unidad seleccionada está asignada, el diálogo de eliminación conserva la selección e indica que puede desactivarse desde Editar. En el producto se muestra el nombre de la unidad anterior cuando ya no está disponible para nuevas asignaciones.

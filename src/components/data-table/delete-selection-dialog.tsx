@@ -2,7 +2,7 @@
 
 import { Trash } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { type ComponentPropsWithoutRef, useState } from "react";
+import { type ComponentPropsWithoutRef, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import {
@@ -37,6 +37,8 @@ export type DeleteSelectionDialogControls = ComponentPropsWithoutRef<typeof Aler
 type Props = DeleteSelectionDialogControls & {
   ids: string[];
   label: string;
+  impact?: string;
+  reviewSelection?: boolean;
   successMessage: string;
   mutation: {
     mutate: (ids: string[], options: { onSuccess: () => void }) => void;
@@ -47,12 +49,17 @@ type Props = DeleteSelectionDialogControls & {
 };
 
 export function DeleteSelectionDialog({
-  ids, label, successMessage, mutation, showTrigger = true, onSuccess, ...props
+  ids, label, impact, reviewSelection, successMessage, mutation, showTrigger = true, onSuccess, ...props
 }: Props) {
   const { mutate, isPending, error, reset } = mutation;
   const [open, setOpen] = useState(false);
   const router = useRouter();
   const isDesktop = useMediaQuery("(min-width: 640px)");
+  const reviewButton = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (reviewSelection) reviewButton.current?.focus();
+  }, [reviewSelection]);
 
   function changeOpen(nextOpen: boolean) {
     if (isPending) return;
@@ -74,12 +81,25 @@ export function DeleteSelectionDialog({
   }
 
   const title = `Eliminar ${label}`;
-  const description = ids.length === 1
+  const confirmation = ids.length === 1
     ? `Se eliminará 1 ${label} de la selección.`
     : `Se eliminarán ${ids.length} ${label} de la selección.`;
+  const description = reviewSelection ? `Tenías ${ids.length} ${label} en la selección.` : (
+    <>
+      {confirmation}
+      {impact && <span className="mt-1 block">{impact}</span>}
+    </>
+  );
   const errorMessage = error && <p role="alert" className="text-sm text-destructive">{error.message}</p>;
   const trigger = <Button variant="outline" size="sm"><Trash /> Eliminar ({ids.length})</Button>;
-  const confirm = (
+  const action = reviewSelection ? (
+    <Button ref={reviewButton} onClick={() => {
+      changeOpen(false);
+      router.refresh();
+    }}>
+      Actualizar lista
+    </Button>
+  ) : (
     <Button variant="destructive" onClick={onDelete} disabled={isPending || ids.length === 0}>
       {isPending ? <><Spinner /> Eliminando…</> : "Eliminar"}
     </Button>
@@ -97,7 +117,7 @@ export function DeleteSelectionDialog({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isPending}>Cancelar</AlertDialogCancel>
-            {confirm}
+            {action}
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -117,7 +137,7 @@ export function DeleteSelectionDialog({
           <DrawerClose asChild>
             <Button variant="outline" disabled={isPending}>Cancelar</Button>
           </DrawerClose>
-          {confirm}
+          {action}
         </DrawerFooter>
       </DrawerContent>
     </Drawer>

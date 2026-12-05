@@ -3,7 +3,7 @@ import { ReasonPhrases, StatusCodes } from "http-status-codes";
 
 import { errorHandler } from "@/app/api/[[...slugs]]/error-handler";
 import { Permission } from "@/lib/rbac/permissions";
-import { idParamsSchema } from "@/lib/schemas";
+import { bulkDeleteIdsSchema, idParamsSchema } from "@/lib/schemas";
 import { CategoriesService } from "@/models/categories/mvc/service";
 import {
   createCategorySchema,
@@ -106,6 +106,21 @@ export const categoriesController = new Elysia({
     }
   )
 
+  .delete(
+    "/bulk",
+    async ({ session, body, status }) => {
+      if (!session?.companyId)
+        return status(StatusCodes.UNAUTHORIZED, { message: ReasonPhrases.UNAUTHORIZED });
+
+      await CategoriesService.deleteMany(body.ids, session.companyId);
+      return status(StatusCodes.NO_CONTENT);
+    },
+    {
+      requirePermission: Permission.DELETE_CATEGORY,
+      body: bulkDeleteIdsSchema,
+      detail: { summary: "Eliminar una selección de categorías" },
+    }
+  )
   .delete(
     "/:id",
     async (ctx) => {

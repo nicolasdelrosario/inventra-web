@@ -16,6 +16,7 @@ import { ServiceError } from "@/core/errors";
 import { filterColumns } from "@/lib/filter-columns";
 import { filterDateColumn } from "@/lib/filter-date-column";
 import { filterReferenceIds } from "@/lib/reference-filters";
+import { CategorySelectionChangedError } from "@/models/categories/errors";
 import {
   CreateCategorySchema,
   GetCategoriesSchema,
@@ -304,13 +305,33 @@ export abstract class CategoriesService {
   }
 
   static async delete(id: string, companyId: string) {
+    try {
+      const [deleted] = await this.deleteMany([id], companyId);
+      return deleted!;
+    } catch (error) {
+      if (error instanceof CategorySelectionChangedError) {
+        throw new ServiceError("Categoría no encontrada");
+      }
+      throw error;
+    }
+  }
+
+  static async deleteMany(ids: string[], companyId: string) {
+    const selectedIds = [...new Set(ids.map((id) => id.toLowerCase()))];
+
     return db.transaction(async (tx) => {
       await lockHierarchy(tx, companyId);
-      const [deleted] = await tx
+      const deleted = await tx
         .delete(categories)
-        .where(and(eq(categories.id, id), eq(categories.companyId, companyId)))
+        .where(and(inArray(categories.id, selectedIds), eq(categories.companyId, companyId)))
         .returning();
-      if (!deleted) throw new ServiceError("Categoría no encontrada");
+      if (deleted.length !== selectedIds.length) throw new CategorySelectionChangedError();
+
+      await tx.delete(taggings).where(and(
+        eq(taggings.companyId, companyId),
+        eq(taggings.entityType, TagEntityType.CATEGORY),
+        inArray(taggings.entityId, selectedIds)
+      ));
       return deleted;
     });
   }
