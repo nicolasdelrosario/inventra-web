@@ -195,7 +195,7 @@ export abstract class PurchaseOrdersService {
     companyId: string,
     { canReceive, receiptPage, ...historyAccess }: ReceiptHistoryAccess & {
       canReceive: boolean;
-      receiptPage?: number;
+      receiptPage: number;
     }
   ) {
     return readSnapshot(async (tx) => {
@@ -204,7 +204,7 @@ export abstract class PurchaseOrdersService {
       const lots = canReceive && (isPartial || order.status === PurchaseOrderStatus.SENT)
         ? await this.getLotsForOrder(id, companyId, tx)
         : [];
-      const history = receiptPage !== undefined && (isPartial || order.status === PurchaseOrderStatus.RECEIVED)
+      const history = isPartial || order.status === PurchaseOrderStatus.RECEIVED
         ? await this.getReceiptHistory(id, companyId, receiptPage, historyAccess, tx)
         : null;
       return { order, lots, history };

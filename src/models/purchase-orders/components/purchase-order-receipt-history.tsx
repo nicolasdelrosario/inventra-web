@@ -1,8 +1,11 @@
+"use client";
+
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
 import { Routes } from "@/core/routes";
 import { formatDateTime } from "@/lib/format";
+import { usePurchaseOrderReceiptQuery } from "@/models/purchase-orders/components/purchase-order-receipt-query";
 import { purchaseOrdersHref } from "@/models/purchase-orders/links";
 import type { PurchaseOrdersService } from "@/models/purchase-orders/mvc/service";
 import type { PurchaseOrdersSearchParams } from "@/models/purchase-orders/schemas";
@@ -11,7 +14,7 @@ type Props = {
   orderId: string;
   listSearch: PurchaseOrdersSearchParams;
   page: number;
-  history: Awaited<ReturnType<typeof PurchaseOrdersService.getReceiptHistory>>;
+  history: Awaited<ReturnType<typeof PurchaseOrdersService.getReceiptHistory>> | null;
   items: { id: string; productName: string; variantName: string | null }[];
 };
 
@@ -22,8 +25,12 @@ export function PurchaseOrderReceiptHistory({
   history,
   items,
 }: Props) {
-  const orderItems = new Map(items.map((item) => [item.id, item]));
-  const { receipts, hasNext } = history;
+  const { data } = usePurchaseOrderReceiptQuery();
+  const currentHistory = data ? data.history : history;
+  if (!currentHistory) return null;
+
+  const orderItems = new Map((data?.items ?? items).map((item) => [item.id, item]));
+  const { receipts, hasNext } = currentHistory;
   const pageHref = (target: number) =>
     `${purchaseOrdersHref(listSearch, `${Routes.purchaseOrders.path}/${orderId}`, target)}#recepciones`;
 
@@ -39,12 +46,13 @@ export function PurchaseOrderReceiptHistory({
       {receipts.length > 0 ? (
         <ol className="divide-y border-b">
           {receipts.map((receipt) => {
-            const date = formatDateTime(receipt.createdAt);
+            const createdAt = new Date(receipt.createdAt);
+            const date = formatDateTime(createdAt);
             return (
               <li key={receipt.id} className="min-w-0 py-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <time
-                    dateTime={receipt.createdAt.toISOString()}
+                    dateTime={createdAt.toISOString()}
                     className="text-sm font-medium"
                   >
                     {date}

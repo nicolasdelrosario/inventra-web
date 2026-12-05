@@ -250,6 +250,8 @@ Si el lote elegido se retira, la partida muestra su nombre guardado con «No dis
 
 Si queda pendiente confirmar la recepción, el detalle mantiene visibles las partidas, los lotes y las cantidades. «Reintentar recepción» conserva el foco durante el envío. Un rechazo confirmado devuelve los valores a la edición y la confirmación muestra el enlace al movimiento si la persona puede consultarlo.
 
+Al confirmar una recepción, el estado de la orden, las cantidades y el historial se actualizan juntos. La confirmación conserva el foco.
+
 ### Traslados de stock
 
 La hoja muestra el saldo consultado junto a la cantidad. Tras un rechazo confirmado conserva el borrador y señala el máximo actualizado. Si queda pendiente confirmar el resultado, presenta el mismo traslado para reintentar. Al cerrar, el foco vuelve a la acción de origen.

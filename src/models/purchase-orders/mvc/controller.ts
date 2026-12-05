@@ -1,7 +1,9 @@
 import Elysia from "elysia";
 import { ReasonPhrases, StatusCodes } from "http-status-codes";
+import { z } from "zod";
 
 import { errorHandler } from "@/app/api/[[...slugs]]/error-handler";
+import { parseAsTablePage } from "@/lib/parsers";
 import { Permission } from "@/lib/rbac/permissions";
 import { hasAnyPermission, hasPermission } from "@/lib/rbac/roles";
 import { idParamsSchema } from "@/lib/schemas";
@@ -83,21 +85,22 @@ export const purchaseOrdersController = new Elysia({
   )
   .get(
     "/:id/receipt-options",
-    async ({ session, params, status, set }) => {
+    async ({ session, params, query, status, set }) => {
       if (!session?.companyId || !session.role)
         return status(StatusCodes.UNAUTHORIZED, { message: ReasonPhrases.UNAUTHORIZED });
       if (!hasPermission(session.role, Permission.READ_ORDER))
         return status(StatusCodes.FORBIDDEN, { message: ReasonPhrases.FORBIDDEN });
 
       set.headers["cache-control"] = "private, no-store";
-      const { order, lots } = await PurchaseOrdersService.getDetail(params.id, session.companyId, {
+      const { order, lots, history } = await PurchaseOrdersService.getDetail(params.id, session.companyId, {
         canReceive: true,
-        includeLots: false,
-        includeMovements: false,
+        receiptPage: parseAsTablePage.parseServerSide(query.page),
+        includeLots: hasPermission(session.role, Permission.READ_BATCH),
+        includeMovements: hasPermission(session.role, Permission.READ_MOVEMENT),
       });
-      return { status: order.status, items: order.items, lots };
+      return { status: order.status, items: order.items, lots, history };
     },
-    { requirePermission: Permission.RECEIVE_ORDER, params: idParamsSchema }
+    { requirePermission: Permission.RECEIVE_ORDER, params: idParamsSchema, query: z.object({ page: z.string().optional() }) }
   )
   .post(
     "/",

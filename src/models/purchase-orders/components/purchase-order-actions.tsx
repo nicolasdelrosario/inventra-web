@@ -37,10 +37,10 @@ import {
   type ReceiptAllocation,
   type ReceiptLotOption,
 } from "@/models/purchase-orders/components/purchase-order-receipt-fields";
+import { usePurchaseOrderReceiptQuery } from "@/models/purchase-orders/components/purchase-order-receipt-query";
 import { PurchaseOrderDraftConflictError, PurchaseOrderTransitionUnconfirmedError } from "@/models/purchase-orders/errors";
 import {
   PurchaseReceiptValidationError,
-  usePurchaseOrderReceiptOptions,
   usePurchaseOrderTransition,
   useReceivePurchaseOrder,
 } from "@/models/purchase-orders/queries";
@@ -153,12 +153,7 @@ export function PurchaseOrderActions({
   const pendingReceipt =
     receiptOverride === undefined ? restoredReceipt : receiptOverride;
   const isDraft = status === PurchaseOrderStatus.DRAFT;
-  const eligibleForReceipt = status === PurchaseOrderStatus.SENT || status === PurchaseOrderStatus.PARTIAL;
-  const receiptOptions = usePurchaseOrderReceiptOptions({
-    variables: { id },
-    enabled: hasReceivePermission && Boolean(pendingReceipt || (eligibleForReceipt && warehouse)),
-    staleTime: 0,
-  });
+  const receiptOptions = usePurchaseOrderReceiptQuery();
   const currentStatus = receiptOptions.data?.status ?? status;
   const currentItems = receiptOptions.data?.items ?? items;
   const currentLots = receiptOptions.data?.lots ?? lots;
@@ -320,7 +315,6 @@ export function PurchaseOrderActions({
       storePendingReceipt(null);
       setReceiptDraft({});
       setConfirmedMovementId(movementId);
-      router.refresh();
     } catch (error) {
       if (!(error instanceof PurchaseReceiptValidationError)) {
         setReceiptError(error instanceof Error ? error.message : "No se pudo confirmar la recepción");
@@ -341,7 +335,6 @@ export function PurchaseOrderActions({
         setReceiptDraft(restoredDraft);
       }
       void receiptOptions.refetch();
-      router.refresh();
     } finally {
       submittingReceipt.current = false;
       setIsPending(false);

@@ -187,6 +187,10 @@ El detalle SHALL mostrar las recepciones confirmadas de la orden y empresa activ
 - **WHEN** se confirma una recepción entre las consultas que cargan el detalle de esa orden
 - **THEN** el detalle SHALL presentar un saldo, unas opciones de lote y un historial compatibles entre sí. La siguiente carga SHALL incorporar la entrega confirmada y su efecto en las partidas de la orden.
 
+#### Scenario: Confirmar una recepción con el detalle abierto
+- **WHEN** la hoja confirma una recepción mientras se consulta el detalle
+- **THEN** el encabezado, las cantidades de las partidas, las opciones de lote y la página de historial SHALL actualizarse en la misma lectura. El foco SHALL permanecer en la confirmación.
+
 ### Requirement: Consulta y alta separadas en órdenes de compra
 El listado SHALL mostrar las órdenes de la empresa activa con su número, proveedor, fecha de creación y estado. SHALL permitir buscar por número o proveedor, filtrar por estado y navegar por páginas desde las órdenes más recientes. La acción de crear SHALL abrir un formulario autorizado con proveedores y almacenes. El catálogo de variantes SHALL consultarse al abrir o usar el selector de partidas.
 

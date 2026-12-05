@@ -4,15 +4,11 @@ import { notFound } from "next/navigation";
 
 import { Shell } from "@/components/shell";
 import { Button } from "@/components/ui/button";
-import {
-  PURCHASE_ORDER_STATUSES_LABEL,
-  PurchaseOrderStatus,
-} from "@/core/constants";
+import { PurchaseOrderStatus } from "@/core/constants";
 import { ServiceError } from "@/core/errors";
 import { Routes } from "@/core/routes";
 import { verifySession } from "@/lib/dal";
 import { formatDate } from "@/lib/format";
-import { formatSolesFromCents } from "@/lib/money";
 import { parseAsTablePage } from "@/lib/parsers";
 import { Permission } from "@/lib/rbac/permissions";
 import { hasPermission } from "@/lib/rbac/roles";
@@ -20,7 +16,9 @@ import { idParamsSchema } from "@/lib/schemas";
 import { EntityAttachments } from "@/models/attachments/components/entity-attachments";
 import { PurchaseOrderActions } from "@/models/purchase-orders/components/purchase-order-actions";
 import { PurchaseOrderForm } from "@/models/purchase-orders/components/purchase-order-form";
+import { PurchaseOrderItems } from "@/models/purchase-orders/components/purchase-order-items";
 import { PurchaseOrderReceiptHistory } from "@/models/purchase-orders/components/purchase-order-receipt-history";
+import { PurchaseOrderReceiptQueryProvider, PurchaseOrderReceiptStatus } from "@/models/purchase-orders/components/purchase-order-receipt-query";
 import { purchaseOrdersBackHref, purchaseOrdersHref } from "@/models/purchase-orders/links";
 import { PurchaseOrdersService } from "@/models/purchase-orders/mvc/service";
 import { purchaseOrdersSearchParamsCache } from "@/models/purchase-orders/schemas";
@@ -89,133 +87,79 @@ export default async function PurchaseOrderDetailPage({
 
   return (
     <Shell className="min-w-0 px-4 pt-8 sm:px-6 sm:pt-10">
-      <div className="mx-auto grid w-full max-w-5xl min-w-0 gap-6">
-        <header className="flex flex-wrap items-start justify-between gap-4 border-b pb-7">
-          <div>
-            <Button asChild size="sm" variant="link" className="mb-2 px-0">
-              <Link href={purchaseOrdersBackHref(listSearch)}>
-                <ArrowLeft /> Órdenes de compra
-              </Link>
-            </Button>
-            <h1 className="break-words text-3xl font-semibold tracking-tight tabular-nums sm:text-4xl">
-              {order.number}
-            </h1>
-            <p role="status" className="mt-2 text-muted-foreground">
-              {PURCHASE_ORDER_STATUSES_LABEL[order.status]}
-            </p>
-          </div>
-        </header>
-        <section className="grid min-w-0 gap-3 break-words sm:grid-cols-2">
-          <p>
-            <strong>Proveedor:</strong>{" "}
-            {canReadSupplier && order.supplierName ? (
-              <SupplierLink supplierId={order.supplierId} name={order.supplierName} />
-            ) : order.supplierName ?? "No disponible"}
-          </p>
-          <p>
-            <strong>Almacén:</strong> {order.warehouseName ?? "No disponible"}
-            {order.warehouseName && !order.warehouseActive && " · Inactivo"}
-          </p>
-          <p>
-            <strong>Fecha esperada:</strong>{" "}
-            {formatDate(order.expectedDate, { timeZone: "UTC" }) || "—"}
-          </p>
-          {order.notes && (
+      <PurchaseOrderReceiptQueryProvider id={id} receiptPage={receiptPage} enabled={canReceive && !isDraft}>
+        <div className="mx-auto grid w-full max-w-5xl min-w-0 gap-6">
+          <header className="flex flex-wrap items-start justify-between gap-4 border-b pb-7">
+            <div>
+              <Button asChild size="sm" variant="link" className="mb-2 px-0">
+                <Link href={purchaseOrdersBackHref(listSearch)}>
+                  <ArrowLeft /> Órdenes de compra
+                </Link>
+              </Button>
+              <h1 className="break-words text-3xl font-semibold tracking-tight tabular-nums sm:text-4xl">
+                {order.number}
+              </h1>
+              <PurchaseOrderReceiptStatus status={order.status} />
+            </div>
+          </header>
+          <section className="grid min-w-0 gap-3 break-words sm:grid-cols-2">
             <p>
-              <strong>Notas:</strong> {order.notes}
+              <strong>Proveedor:</strong>{" "}
+              {canReadSupplier && order.supplierName ? (
+                <SupplierLink supplierId={order.supplierId} name={order.supplierName} />
+              ) : order.supplierName ?? "No disponible"}
             </p>
-          )}
-        </section>
-        <section aria-labelledby="order-items-heading" className="@container/order-items grid min-w-0 gap-3">
-          <h2 id="order-items-heading" className="font-semibold">Partidas de la orden</h2>
-          <div className="min-w-0 overflow-hidden rounded-lg border">
-            <table
-              role="table"
-              aria-labelledby="order-items-heading"
-              className="block w-full text-left text-sm @xl/order-items:table"
-            >
-              <thead role="rowgroup" className="sr-only border-b bg-muted/50 @xl/order-items:not-sr-only">
-                <tr role="row">
-                  <th role="columnheader" scope="col" className="p-3">Producto / variante</th>
-                  <th role="columnheader" scope="col" className="p-3 text-right">Pedidas</th>
-                  <th role="columnheader" scope="col" className="p-3 text-right">Recibidas</th>
-                  <th role="columnheader" scope="col" className="p-3 text-right whitespace-nowrap">Costo unitario</th>
-                </tr>
-              </thead>
-              <tbody role="rowgroup" className="block @xl/order-items:table-row-group">
-                {order.items.map((item) => (
-                  <tr
-                    key={item.id}
-                    role="row"
-                    className="flex flex-wrap justify-between gap-x-4 gap-y-2.5 border-b p-3 last:border-0 @xl/order-items:table-row"
-                  >
-                    <th role="rowheader" scope="row" className="w-full min-w-0 text-left font-medium wrap-anywhere @xl/order-items:w-auto @xl/order-items:p-3">
-                      <p>{item.productName}</p>
-                      <p className="mt-1 text-xs font-normal text-muted-foreground">
-                        {item.variantName ?? item.variantSku ?? "Variante no disponible"}
-                        {item.variantName && item.variantSku && item.variantSku !== item.variantName && ` · ${item.variantSku}`}
-                      </p>
-                      {isDraft && !item.catalogActive && (
-                        <p className="mt-1 text-xs font-normal text-destructive">
-                          {item.variantId ? "Referencia inactiva para compras" : "Falta una variante activa"}
-                        </p>
-                      )}
-                    </th>
-                    <td role="cell" className="max-w-full wrap-anywhere tabular-nums @xl/order-items:p-3 @xl/order-items:text-right">
-                      <span aria-hidden="true" className="block text-xs text-muted-foreground @xl/order-items:hidden">Pedidas</span>
-                      {item.orderedQuantity}
-                    </td>
-                    <td role="cell" className="max-w-full wrap-anywhere tabular-nums @xl/order-items:p-3 @xl/order-items:text-right">
-                      <span aria-hidden="true" className="block text-xs text-muted-foreground @xl/order-items:hidden">Recibidas</span>
-                      {item.receivedQuantity}
-                    </td>
-                    <td role="cell" className="max-w-full wrap-anywhere tabular-nums @xl/order-items:p-3 @xl/order-items:text-right">
-                      <span aria-hidden="true" className="block text-xs text-muted-foreground @xl/order-items:hidden">Costo unitario</span>
-                      {formatSolesFromCents(item.unitCostCents)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-        <EntityAttachments
-          entityType="purchaseOrder"
-          entityId={order.id}
-        />
-        {canEdit && options ? (
-          <PurchaseOrderForm
-            key={receiptStorageKey}
-            options={options}
-            listSearch={listSearch}
-            draftActions={actionProps}
-            order={{
-              id: order.id,
-              updatedAt: order.updatedAt.toISOString(),
-              supplierId: order.supplierId,
-              supplierName: order.supplierName,
-              warehouseId: order.warehouseId ?? "",
-              warehouseName: order.warehouseName,
-              expectedDate: order.expectedDate,
-              notes: order.notes,
-              items: order.items.map(
-                ({ productId, productName, variantId, variantName, variantSku, catalogActive, orderedQuantity, unitCostCents }) => ({
-                  productId,
-                  productName,
-                  variantId: variantId ?? "",
-                  variantName,
-                  variantSku,
-                  catalogActive,
-                  orderedQuantity,
-                  unitCostCents,
-                })
-              ),
-            }}
+            <p>
+              <strong>Almacén:</strong> {order.warehouseName ?? "No disponible"}
+              {order.warehouseName && !order.warehouseActive && " · Inactivo"}
+            </p>
+            <p>
+              <strong>Fecha esperada:</strong>{" "}
+              {formatDate(order.expectedDate, { timeZone: "UTC" }) || "—"}
+            </p>
+            {order.notes && (
+              <p>
+                <strong>Notas:</strong> {order.notes}
+              </p>
+            )}
+          </section>
+          <PurchaseOrderItems initialItems={order.items} isDraft={isDraft} />
+          <EntityAttachments
+            entityType="purchaseOrder"
+            entityId={order.id}
           />
-        ) : (
-          <PurchaseOrderActions key={receiptStorageKey} {...actionProps} />
-        )}
-        {history && (
+          {canEdit && options ? (
+            <PurchaseOrderForm
+              key={receiptStorageKey}
+              options={options}
+              listSearch={listSearch}
+              draftActions={actionProps}
+              order={{
+                id: order.id,
+                updatedAt: order.updatedAt.toISOString(),
+                supplierId: order.supplierId,
+                supplierName: order.supplierName,
+                warehouseId: order.warehouseId ?? "",
+                warehouseName: order.warehouseName,
+                expectedDate: order.expectedDate,
+                notes: order.notes,
+                items: order.items.map(
+                  ({ productId, productName, variantId, variantName, variantSku, catalogActive, orderedQuantity, unitCostCents }) => ({
+                    productId,
+                    productName,
+                    variantId: variantId ?? "",
+                    variantName,
+                    variantSku,
+                    catalogActive,
+                    orderedQuantity,
+                    unitCostCents,
+                  })
+                ),
+              }}
+            />
+          ) : (
+            <PurchaseOrderActions key={receiptStorageKey} {...actionProps} />
+          )}
           <PurchaseOrderReceiptHistory
             orderId={id}
             listSearch={listSearch}
@@ -223,8 +167,8 @@ export default async function PurchaseOrderDetailPage({
             history={history}
             items={order.items}
           />
-        )}
-      </div>
+        </div>
+      </PurchaseOrderReceiptQueryProvider>
     </Shell>
   );
 }

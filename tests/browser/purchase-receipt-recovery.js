@@ -53,7 +53,7 @@ async (page) => {
   const requests = [];
   const resumeRefresh = Promise.withResolvers();
   let refreshing;
-  const refreshRoute = api + order + "/receipt-options";
+  const refreshRoute = (url) => url.origin + url.pathname === api + order + "/receipt-options";
   await page.route(api + receipt, (route) => {
     requests.push(route.request().postDataJSON());
     return requests.length === 1 ? route.abort("failed") : route.continue();
