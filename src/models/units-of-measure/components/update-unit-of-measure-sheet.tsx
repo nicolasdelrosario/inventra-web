@@ -60,25 +60,33 @@ export function UpdateUnitOfMeasureSheet({ unitOfMeasure, ...props }: Props) {
             toast.error(err.message);
           },
         }
-      );
+      ).catch(() => undefined);
     },
   });
 
   return (
     <Sheet {...props}>
-      <SheetContent className="flex flex-col gap-6 sm:max-w-md">
+      <SheetContent
+        className="gap-2 data-[side=right]:w-full data-[side=right]:sm:max-w-md"
+        onCloseAutoFocus={(event) => {
+          const trigger = document.getElementById(`unit-actions-${unitOfMeasure?.id}`);
+          if (!trigger) return;
+          event.preventDefault();
+          trigger.focus();
+        }}
+      >
         <SheetHeader className="text-left">
           <SheetTitle>Editar unidad de medida</SheetTitle>
           <SheetDescription>
-            Edita la unidad de medida y guarda los cambios
+            {unitOfMeasure?.name.trim() || "Unidad sin nombre"}
           </SheetDescription>
         </SheetHeader>
 
         <UnitOfMeasureForm form={form}>
-          <SheetFooter className="gap-2 pt-2 sm:space-x-0">
+          <SheetFooter className="shrink-0 flex-row justify-end border-t">
             <SheetClose asChild>
               <Button type="button" variant="outline" disabled={isPending}>
-                Cancel
+                Cancelar
               </Button>
             </SheetClose>
 

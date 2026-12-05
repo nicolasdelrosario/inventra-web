@@ -37,11 +37,12 @@ type Props = {
   form: ProductForm;
   children: React.ReactNode;
   submitError?: string;
+  currentUnitName?: string | null;
   isCreating?: boolean;
   resetKey: string | number;
 };
 
-export function ProductForm({ form, children, resetKey, submitError, isCreating = false }: Props) {
+export function ProductForm({ form, children, resetKey, submitError, currentUnitName, isCreating = false }: Props) {
   const { data: categories } = useCategories();
   const { data: units } = useUnitsOfMeasure();
   const { data: definitions = [] } = useProductCustomFieldDefinitions();
@@ -274,20 +275,28 @@ export function ProductForm({ form, children, resetKey, submitError, isCreating 
         <form.Field name="unitOfMeasureId">
           {(field) => {
             const hasError = field.state.meta.errors.length > 0;
+            const id = `${formId}-unit`;
+            const current = field.state.value;
+            const unavailable = current && !units?.some((unit) => unit.id === current);
             return (
               <Field data-invalid={hasError}>
-                <FieldLabel>Unidad de medida</FieldLabel>
+                <FieldLabel htmlFor={id}>Unidad de medida</FieldLabel>
                 <Select
-                  value={field.state.value ?? "none"}
+                  value={current ?? "none"}
                   onValueChange={(v) =>
                     field.handleChange(v === "none" ? null : v)
                   }
                 >
-                  <SelectTrigger onBlur={field.handleBlur}>
-                    <SelectValue placeholder="Sin unidad de medida" />
+                  <SelectTrigger id={id} onBlur={field.handleBlur}>
+                    <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="none">Sin unidad de medida</SelectItem>
+                    {unavailable && (
+                      <SelectItem value={current} disabled>
+                        {currentUnitName ?? "Unidad de medida"}{units && " (no disponible)"}
+                      </SelectItem>
+                    )}
                     {units?.map((unit) => (
                       <SelectItem key={unit.id} value={unit.id}>
                         {unit.name}

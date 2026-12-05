@@ -33,6 +33,7 @@ import {
 import { rethrowCatalogWriteError } from "@/models/products/write-conflicts";
 import { variantHasStockInWarehouse } from "@/models/stocks/catalog";
 import { filterEntityTags } from "@/models/taggings/filter";
+import { requireActiveUnitForProduct } from "@/models/units-of-measure/mvc/service";
 import { db } from "@/server/db";
 import {
   categories,
@@ -502,22 +503,8 @@ export abstract class ProductsService {
         ).length
       )
         throw new ServiceError("Referencia no encontrada");
-      if (
-        values.unitOfMeasureId &&
-        !(
-          await tx
-            .select({ id: unitsOfMeasure.id })
-            .from(unitsOfMeasure)
-            .where(
-              and(
-                eq(unitsOfMeasure.id, values.unitOfMeasureId),
-                eq(unitsOfMeasure.companyId, companyId)
-              )
-            )
-            .limit(1)
-        ).length
-      )
-        throw new ServiceError("Referencia no encontrada");
+      if (values.unitOfMeasureId)
+        await requireActiveUnitForProduct(tx, companyId, values.unitOfMeasureId);
 
       const [product] = await tx
         .insert(products)
@@ -634,29 +621,14 @@ export abstract class ProductsService {
         ).length
       )
         throw new ServiceError("Referencia no encontrada");
-      if (
-        values.unitOfMeasureId &&
-        !(
-          await tx
-            .select({ id: unitsOfMeasure.id })
-            .from(unitsOfMeasure)
-            .where(
-              and(
-                eq(unitsOfMeasure.id, values.unitOfMeasureId),
-                eq(unitsOfMeasure.companyId, companyId)
-              )
-            )
-            .limit(1)
-        ).length
-      )
-        throw new ServiceError("Referencia no encontrada");
-
       const [before] = await tx
         .select()
         .from(products)
         .where(and(eq(products.id, id), eq(products.companyId, companyId)))
         .for("update");
       if (!before) throw new ServiceError("Producto no encontrado");
+      if (values.unitOfMeasureId && values.unitOfMeasureId.toLowerCase() !== before.unitOfMeasureId)
+        await requireActiveUnitForProduct(tx, companyId, values.unitOfMeasureId);
 
       if (values.hasLots !== undefined && values.hasLots !== before.hasLots) {
         const [stockRows, lotRows] = await Promise.all([

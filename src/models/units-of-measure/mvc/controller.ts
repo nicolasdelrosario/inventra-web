@@ -3,7 +3,7 @@ import { ReasonPhrases, StatusCodes } from "http-status-codes";
 
 import { errorHandler } from "@/app/api/[[...slugs]]/error-handler";
 import { Permission } from "@/lib/rbac/permissions";
-import { idParamsSchema } from "@/lib/schemas";
+import { bulkDeleteIdsSchema, idParamsSchema } from "@/lib/schemas";
 import { UnitsOfMeasureService } from "@/models/units-of-measure/mvc/service";
 import {
   createUnitOfMeasureSchema,
@@ -53,12 +53,12 @@ export const unitsOfMeasureController = new Elysia({
           message: ReasonPhrases.UNAUTHORIZED,
         });
 
-      const category = await UnitsOfMeasureService.create(
+      const unit = await UnitsOfMeasureService.create(
         ctx.body,
         ctx.session.companyId
       );
 
-      return ctx.status(StatusCodes.CREATED, category);
+      return ctx.status(StatusCodes.CREATED, unit);
     },
     {
       requirePermission: Permission.CREATE_UNIT,
@@ -78,13 +78,13 @@ export const unitsOfMeasureController = new Elysia({
           message: ReasonPhrases.UNAUTHORIZED,
         });
 
-      const category = await UnitsOfMeasureService.update(
+      const unit = await UnitsOfMeasureService.update(
         ctx.params.id,
         ctx.body,
         ctx.session.companyId
       );
 
-      return ctx.status(StatusCodes.OK, category);
+      return ctx.status(StatusCodes.OK, unit);
     },
     {
       requirePermission: Permission.UPDATE_UNIT,
@@ -98,6 +98,21 @@ export const unitsOfMeasureController = new Elysia({
     }
   )
 
+  .delete(
+    "/bulk",
+    async (ctx) => {
+      if (!ctx.session?.companyId)
+        return ctx.status(StatusCodes.UNAUTHORIZED, { message: ReasonPhrases.UNAUTHORIZED });
+
+      await UnitsOfMeasureService.deleteMany(ctx.body.ids, ctx.session.companyId);
+      return ctx.status(StatusCodes.NO_CONTENT);
+    },
+    {
+      requirePermission: Permission.DELETE_UNIT,
+      body: bulkDeleteIdsSchema,
+      detail: { summary: "Eliminar una selección de unidades de medida" },
+    }
+  )
   .delete(
     "/:id",
     async (ctx) => {

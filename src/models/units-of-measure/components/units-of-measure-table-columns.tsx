@@ -86,7 +86,7 @@ export function getUnitsOfMeasureTableColumns({
         <DataTableColumnHeader column={column} label="Nombre" />
       ),
       cell: ({ row }) => (
-        <span className="font-medium">{row.getValue("name")}</span>
+        <span className="font-medium">{row.original.name.trim() || "Unidad sin nombre"}</span>
       ),
       meta: {
         label: "Nombre",
@@ -103,7 +103,7 @@ export function getUnitsOfMeasureTableColumns({
       header: ({ column }) => (
         <DataTableColumnHeader column={column} label="Abreviación" />
       ),
-      cell: ({ row }) => row.getValue("symbol"),
+      cell: ({ row }) => row.original.symbol.trim() || "—",
       meta: {
         label: "Abreviación",
         placeholder: "Buscar por abreviación...",
@@ -167,9 +167,14 @@ export function getUnitsOfMeasureTableColumns({
       cell: ({ row }) => {
         return (
           <IfAllowed anyOf={[Permission.UPDATE_UNIT, Permission.DELETE_UNIT]}>
-            <DropdownMenu>
+            <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
-                <Button size="icon" variant="ghost" aria-label={`Acciones para ${row.original.name}`}>
+                <Button
+                  id={`unit-actions-${row.original.id}`}
+                  size="icon"
+                  variant="ghost"
+                  aria-label={`Acciones para ${row.original.name.trim() || "unidad sin nombre"}`}
+                >
                   <Ellipsis className="size-4" aria-hidden="true" />
                 </Button>
               </DropdownMenuTrigger>

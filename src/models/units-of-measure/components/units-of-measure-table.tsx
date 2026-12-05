@@ -35,6 +35,7 @@ export function UnitsOfMeasureTable({ promises, queryKeys }: Props) {
 
   const [rowAction, setRowAction] =
     useState<DataTableRowAction<UnitOfMeasure> | null>(null);
+  const unitToEdit = rowAction?.variant === "update" ? rowAction.row.original : null;
 
   const columns = useMemo(
     () =>
@@ -99,9 +100,12 @@ export function UnitsOfMeasureTable({ promises, queryKeys }: Props) {
 
       <IfAllowed permission={Permission.UPDATE_UNIT}>
         <UpdateUnitOfMeasureSheet
-          open={rowAction?.variant === "update"}
-          onOpenChange={() => setRowAction(null)}
-          unitOfMeasure={rowAction?.row.original ?? null}
+          key={unitToEdit?.id}
+          open={Boolean(unitToEdit)}
+          onOpenChange={(open) => {
+            if (!open) setRowAction(null);
+          }}
+          unitOfMeasure={unitToEdit}
         />
       </IfAllowed>
 

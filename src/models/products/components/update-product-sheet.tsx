@@ -53,7 +53,13 @@ export function UpdateProductSheet({ product, ...props }: Props) {
     },
     onSubmit: async (data) => {
       if (!product) return;
-      const updated = await mutateAsync({ id: product.id, data }).catch(() => null);
+      const updated = await mutateAsync({
+        id: product.id,
+        data: {
+          ...data,
+          unitOfMeasureId: data.unitOfMeasureId === product.unitOfMeasureId ? undefined : data.unitOfMeasureId,
+        },
+      }).catch(() => null);
       if (!updated) return;
       form.reset();
       props.onOpenChange?.(false);
@@ -80,6 +86,7 @@ export function UpdateProductSheet({ product, ...props }: Props) {
         </SheetHeader>
         <ProductForm
           form={form}
+          currentUnitName={product?.unitOfMeasureName}
           resetKey={`${product?.id ?? "none"}-${formReset}`}
           submitError={error?.message}
         >

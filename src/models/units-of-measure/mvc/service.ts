@@ -6,9 +6,10 @@ import {
   eq,
   getTableColumns,
   ilike,
+  inArray,
 } from "drizzle-orm";
 
-import { ServiceError } from "@/core/errors";
+import { ConflictError, ServiceError } from "@/core/errors";
 import { filterColumns } from "@/lib/filter-columns";
 import { filterDateColumn } from "@/lib/filter-date-column";
 import {
@@ -17,7 +18,30 @@ import {
   UpdateUnitOfMeasureSchema,
 } from "@/models/units-of-measure/schemas";
 import { db } from "@/server/db";
-import { unitsOfMeasure } from "@/server/db/schema";
+import { products, unitsOfMeasure } from "@/server/db/schema";
+import { getUniqueViolationConstraint } from "@/server/db/utils";
+
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+function rethrowUnitWriteError(error: unknown): never {
+  switch (getUniqueViolationConstraint(error)) {
+    case "units_name_company_unique":
+      throw new ConflictError("Ya existe una unidad de medida con ese nombre.");
+    case "units_symbol_company_unique":
+      throw new ConflictError("Ya existe una unidad de medida con esa abreviación.");
+  }
+  throw error;
+}
+
+export async function requireActiveUnitForProduct(tx: Transaction, companyId: string, unitId: string) {
+  const [unit] = await tx
+    .select({ isActive: unitsOfMeasure.isActive })
+    .from(unitsOfMeasure)
+    .where(and(eq(unitsOfMeasure.companyId, companyId), eq(unitsOfMeasure.id, unitId)))
+    .for("share");
+  if (!unit) throw new ServiceError("Referencia no encontrada");
+  if (!unit.isActive) throw new ServiceError("Elige una unidad de medida activa.");
+}
 
 export abstract class UnitsOfMeasureService {
   static async get(companyId: string) {
@@ -108,7 +132,10 @@ export abstract class UnitsOfMeasureService {
     const [created] = await db
       .insert(unitsOfMeasure)
       .values({ ...data, companyId })
-      .returning();
+      .returning()
+      .catch(rethrowUnitWriteError);
+
+    if (!created) throw new ServiceError("No se pudo crear la unidad de medida.");
 
     return created;
   }
@@ -127,7 +154,8 @@ export abstract class UnitsOfMeasureService {
           eq(unitsOfMeasure.companyId, companyId)
         )
       )
-      .returning();
+      .returning()
+      .catch(rethrowUnitWriteError);
 
     if (!updated) throw new ServiceError("Unidad de medida no encontrada");
 
@@ -135,18 +163,36 @@ export abstract class UnitsOfMeasureService {
   }
 
   static async delete(unitOfMeasureId: string, companyId: string) {
-    const [deleted] = await db
-      .delete(unitsOfMeasure)
-      .where(
-        and(
-          eq(unitsOfMeasure.id, unitOfMeasureId),
-          eq(unitsOfMeasure.companyId, companyId)
-        )
-      )
-      .returning();
+    const [unit] = await this.deleteMany([unitOfMeasureId], companyId);
+    return unit!;
+  }
 
-    if (!deleted) throw new ServiceError("Unidad de medida no encontrada");
+  static async deleteMany(ids: string[], companyId: string) {
+    const selectedIds = [...new Set(ids.map((id) => id.toLowerCase()))];
+    const scope = and(eq(unitsOfMeasure.companyId, companyId), inArray(unitsOfMeasure.id, selectedIds));
+    const notFound = selectedIds.length === 1
+      ? "Unidad de medida no encontrada"
+      : "Una o más unidades de la selección no están disponibles.";
 
-    return deleted;
+    return db.transaction(async (tx) => {
+      const selected = await tx
+        .select({ id: unitsOfMeasure.id })
+        .from(unitsOfMeasure)
+        .where(scope)
+        .orderBy(asc(unitsOfMeasure.id))
+        .for("update");
+      if (selected.length !== selectedIds.length) throw new ServiceError(notFound);
+
+      // La clave foránea pondría en nulo incluso una referencia histórica de otra empresa.
+      const [assigned] = await tx
+        .select({ id: products.id })
+        .from(products)
+        .where(inArray(products.unitOfMeasureId, selectedIds))
+        .limit(1);
+      if (assigned) {
+        throw new ConflictError("La selección incluye una unidad asignada a productos. Puedes desactivarla desde Editar.");
+      }
+      return tx.delete(unitsOfMeasure).where(scope).returning();
+    });
   }
 }

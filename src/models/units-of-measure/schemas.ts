@@ -36,14 +36,14 @@ export const unitsOfMeasureSearchParamsCache = createSearchParamsCache({
 export const createUnitOfMeasureSchema = z.object({
   name: z
     .string()
-    .min(1, { error: "Nombre es requerido" })
     .trim()
+    .min(1, { error: "Ingresa el nombre de la unidad de medida." })
     .meta({ description: "Nombre de la unidad de medida" }),
 
   symbol: z
     .string()
-    .min(1, { error: "Abreviación es requerida" })
     .trim()
+    .min(1, { error: "Ingresa la abreviación de la unidad de medida." })
     .meta({ description: "Abreviación de la unidad de medida" }),
 
   isActive: z.boolean().meta({
@@ -51,23 +51,7 @@ export const createUnitOfMeasureSchema = z.object({
   }),
 });
 
-export const updateUnitOfMeasureSchema = z.object({
-  name: z
-    .string()
-    .min(1, { error: "Nombre es requerido" })
-    .trim()
-    .meta({ description: "Nombre de la unidad de medida" }),
-
-  symbol: z
-    .string()
-    .min(1, { error: "Abreviación es requerida" })
-    .trim()
-    .meta({ description: "Abreviación de la unidad de medida" }),
-
-  isActive: z.boolean().meta({
-    description: "Estado de la unidad de medida",
-  }),
-});
+export const updateUnitOfMeasureSchema = createUnitOfMeasureSchema;
 
 export type GetUnitsOfMeasureSchema = Awaited<
   ReturnType<typeof unitsOfMeasureSearchParamsCache.parse>
@@ -77,6 +61,4 @@ export type CreateUnitOfMeasureSchema = z.infer<
   typeof createUnitOfMeasureSchema
 >;
 
-export type UpdateUnitOfMeasureSchema = z.infer<
-  typeof updateUnitOfMeasureSchema
->;
+export type UpdateUnitOfMeasureSchema = z.infer<typeof updateUnitOfMeasureSchema>;

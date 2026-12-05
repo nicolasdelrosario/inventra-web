@@ -76,17 +76,9 @@ export function useDeleteUnitsOfMeasure() {
 
   return useMutation({
     mutationFn: async (ids: string[]) => {
-      await Promise.all(
-        ids.map(async (id) => {
-          const res = await api.v1["units-of-measure"]({ id }).delete();
-
-          if (res.error) {
-            throw new Error(
-              getApiErrorMessage(res.error, "Error al eliminar la unidad de medida")
-            );
-          }
-        })
-      );
+      const res = await api.v1["units-of-measure"].bulk.delete({ ids });
+      if (res.error)
+        throw new Error(getApiErrorMessage(res.error, "Error al eliminar las unidades de medida"));
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["units-of-measure"] });
