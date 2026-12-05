@@ -739,12 +739,38 @@ test(
       assert.ok(firstListPage.orders.every(({ supplierName }) => supplierName === replacement.name));
 
       const bySupplier = await PurchaseOrdersService.listPage(companyId, {
-        q: replacement.name.toUpperCase(), status: PurchaseOrderStatus.SENT, page: 1,
+        q: replacement.name.toUpperCase(), status: PurchaseOrderStatus.SENT, page: 1, supplierId: null,
       });
       assert.deepEqual(
         bySupplier.orders.map(({ id }) => id).sort(),
         [pendingDraft.id, listingOrders[21]!.id].sort()
       );
+
+      const [namesake] = await db.insert(schema.suppliers)
+        .values({ companyId, name: replacement.name, isActive: false }).returning();
+      assert.ok(namesake);
+      const [namesakeOrder] = await db.insert(schema.purchaseOrders).values({
+        companyId, supplierId: namesake.id, number: `${orderNumberPrefix}-homónima`,
+      }).returning();
+      assert.ok(namesakeOrder);
+      const scoped = purchaseOrdersSearchParamsCache.parse({
+        q: orderNumberPrefix, status: "draft", supplierId: replacement.id,
+      });
+      const [scopedFirst, scopedSecond, inactiveHistory] = await Promise.all([
+        PurchaseOrdersService.listPage(companyId, scoped),
+        PurchaseOrdersService.listPage(companyId, { ...scoped, page: 2 }),
+        PurchaseOrdersService.listPage(companyId, { ...scoped, supplierId: namesake.id }),
+      ]);
+      assert.equal(scopedFirst.hasNext, true);
+      assert.equal(scopedSecond.hasNext, false);
+      assert.deepEqual(scopedFirst.orders.map(({ id }) => id), expectedOrderIds.slice(0, 20));
+      assert.deepEqual(scopedSecond.orders.map(({ id }) => id), expectedOrderIds.slice(20));
+      assert.deepEqual(inactiveHistory.orders.map(({ id }) => id), [namesakeOrder.id]);
+
+      for (const unavailableId of [foreign.id, randomUUID(), "inválido", ""]) {
+        const unavailable = purchaseOrdersSearchParamsCache.parse({ supplierId: unavailableId });
+        assert.deepEqual(await PurchaseOrdersService.listPage(companyId, unavailable), { orders: [], hasNext: false });
+      }
 
       const unvaluedPosition = { productId, variantId: unrelatedVariant.id };
       const unvaluedOrder = await PurchaseOrdersService.create({

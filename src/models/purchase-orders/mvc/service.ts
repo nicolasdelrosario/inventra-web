@@ -7,6 +7,7 @@ import {
 } from "@/core/constants";
 import { ConflictError, ServiceError } from "@/core/errors";
 import { centsToSoles } from "@/lib/money";
+import { idParamsSchema } from "@/lib/schemas";
 import { KardexUnvaluedBalanceError } from "@/models/kardex/mvc/service";
 import { lotExpirationFields } from "@/models/lots/availability";
 import {
@@ -62,8 +63,11 @@ export abstract class PurchaseOrdersService {
 
   static async listPage(
     companyId: string,
-    { q, status, page }: PurchaseOrdersSearchParams
+    { q, status, page, supplierId }: PurchaseOrdersSearchParams
   ) {
+    const selectedSupplierId = idParamsSchema.safeParse({ id: supplierId }).data?.id;
+    if (supplierId !== null && !selectedSupplierId) return { orders: [], hasNext: false };
+
     const pattern = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
     const sequence = /^po[- ]+([0-9]{1,19})$/i.exec(q)?.[1];
     const normalizedNumber = sequence ? formatOrderNumber(BigInt(sequence)) : undefined;
@@ -86,6 +90,7 @@ export abstract class PurchaseOrdersService {
       .where(
         and(
           eq(purchaseOrders.companyId, companyId),
+          selectedSupplierId ? eq(suppliers.id, selectedSupplierId) : undefined,
           status ? eq(purchaseOrders.status, status) : undefined,
           q ? or(
             normalizedNumber ? eq(purchaseOrders.number, normalizedNumber) : undefined,

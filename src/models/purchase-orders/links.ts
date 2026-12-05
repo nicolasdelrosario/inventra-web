@@ -2,7 +2,7 @@ import { Routes } from "@/core/routes";
 import type { PurchaseOrdersSearchParams } from "@/models/purchase-orders/schemas";
 
 export function purchaseOrdersHref(
-  { q, status, page }: PurchaseOrdersSearchParams,
+  { q, status, page, supplierId }: PurchaseOrdersSearchParams,
   pathname: string = Routes.purchaseOrders.path,
   receiptPage = 1
 ) {
@@ -10,6 +10,7 @@ export function purchaseOrdersHref(
   if (q) params.set("q", q);
   if (status) params.set("status", status);
   if (page > 1) params.set("page", String(page));
+  if (supplierId !== null) params.set("supplierId", supplierId);
   if (receiptPage > 1) params.set("recepciones", String(receiptPage));
   const query = params.toString();
   return query ? `${pathname}?${query}` : pathname;

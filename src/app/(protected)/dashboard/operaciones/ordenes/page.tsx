@@ -15,12 +15,15 @@ import { verifySession } from "@/lib/dal";
 import { formatDate } from "@/lib/format";
 import { Permission } from "@/lib/rbac/permissions";
 import { hasPermission } from "@/lib/rbac/roles";
+import { idParamsSchema } from "@/lib/schemas";
 import { purchaseOrdersBackHref, purchaseOrdersHref } from "@/models/purchase-orders/links";
 import { PurchaseOrdersService } from "@/models/purchase-orders/mvc/service";
 import {
   PURCHASE_ORDER_SEARCH_MAX_LENGTH,
   purchaseOrdersSearchParamsCache,
 } from "@/models/purchase-orders/schemas";
+import { SupplierLink } from "@/models/suppliers/components/supplier-link";
+import { SuppliersService } from "@/models/suppliers/mvc/service";
 
 type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -29,11 +32,15 @@ type Props = {
 export default async function PurchaseOrdersPage({ searchParams }: Props) {
   const session = await verifySession(Permission.READ_ORDER);
   const search = purchaseOrdersSearchParamsCache.parse(await searchParams);
-  const { q, status, page } = search;
-  const { orders, hasNext } = await PurchaseOrdersService.listPage(
-    session.companyId,
-    search
-  );
+  const { q, status, page, supplierId } = search;
+  const canReadSupplier = hasPermission(session.role, Permission.READ_SUPPLIER);
+  const selectedSupplierId = idParamsSchema.safeParse({ id: supplierId }).data?.id;
+  const [{ orders, hasNext }, supplier] = await Promise.all([
+    PurchaseOrdersService.listPage(session.companyId, search),
+    selectedSupplierId && canReadSupplier
+      ? SuppliersService.getById(selectedSupplierId, session.companyId)
+      : undefined,
+  ]);
   const canCreate = hasPermission(session.role, Permission.CREATE_ORDER);
   const hasFilters = Boolean(q || status);
   const firstPageHref = purchaseOrdersBackHref({ ...search, page: 1 });
@@ -57,6 +64,22 @@ export default async function PurchaseOrdersPage({ searchParams }: Props) {
           )}
         </header>
 
+        {supplierId !== null && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3">
+            <p className="min-w-0 text-sm">
+              {supplier ? (
+                <>
+                  <span className="mr-2 text-muted-foreground">Proveedor</span>
+                  <SupplierLink supplierId={supplier.id} name={supplier.name} />
+                </>
+              ) : canReadSupplier ? "Proveedor no disponible" : "Vista filtrada por proveedor"}
+            </p>
+            <Button asChild size="sm" variant="outline">
+              <Link href={Routes.purchaseOrders.path}>Ver todas las órdenes</Link>
+            </Button>
+          </div>
+        )}
+
         <form
           key={firstPageHref}
           action={Routes.purchaseOrders.path}
@@ -64,6 +87,7 @@ export default async function PurchaseOrdersPage({ searchParams }: Props) {
           aria-label="Filtrar órdenes"
           className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(9rem,1fr)_auto] sm:items-end lg:grid-cols-[minmax(12rem,24rem)_minmax(9rem,14rem)_auto]"
         >
+          {supplierId !== null && <input type="hidden" name="supplierId" value={supplierId} />}
           <Field>
             <FieldLabel htmlFor="purchase-order-search">
               Número o proveedor
@@ -99,7 +123,9 @@ export default async function PurchaseOrdersPage({ searchParams }: Props) {
             </Button>
             {hasFilters && (
               <Button asChild variant="ghost">
-                <Link href={Routes.purchaseOrders.path}>Limpiar</Link>
+                <Link href={purchaseOrdersBackHref({ ...search, q: "", status: null, page: 1 })}>
+                  Limpiar
+                </Link>
               </Button>
             )}
           </div>
@@ -150,7 +176,7 @@ export default async function PurchaseOrdersPage({ searchParams }: Props) {
             <p role="status" className="text-sm text-muted-foreground">
               {page > 1
                 ? "No hay órdenes en esta página."
-                : hasFilters
+                : hasFilters || supplierId !== null
                   ? "No se encontraron órdenes con estos filtros."
                   : "Aún no hay órdenes de compra."}
             </p>

@@ -1,6 +1,7 @@
 import {
   createParser,
   createSearchParamsCache,
+  parseAsString,
   parseAsStringEnum,
 } from "nuqs/server";
 import * as z from "zod";
@@ -27,6 +28,7 @@ export const purchaseOrdersSearchParamsCache = createSearchParamsCache({
   }).withDefault(""),
   status: parseAsStringEnum([...PURCHASE_ORDER_STATUSES]),
   page: parseAsTablePage,
+  supplierId: parseAsString,
 });
 
 export type PurchaseOrdersSearchParams = Awaited<
