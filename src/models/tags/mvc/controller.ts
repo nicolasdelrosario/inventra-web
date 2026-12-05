@@ -3,7 +3,7 @@ import { ReasonPhrases, StatusCodes } from "http-status-codes";
 
 import { errorHandler } from "@/app/api/[[...slugs]]/error-handler";
 import { Permission } from "@/lib/rbac/permissions";
-import { idParamsSchema } from "@/lib/schemas";
+import { bulkDeleteIdsSchema, idParamsSchema } from "@/lib/schemas";
 import { TagsService } from "@/models/tags/mvc/service";
 import { createTagSchema, updateTagSchema } from "@/models/tags/schemas";
 import { authPlugin } from "@/server/plugins/auth";
@@ -34,7 +34,7 @@ export const tagsController = new Elysia({
       requirePermission: Permission.READ_TAGS,
       detail: {
         summary: "Obtener tags",
-        description: "Obtiene todas las etiquetas de la empresa actual.",
+        description: "Obtiene las etiquetas activas de la empresa actual.",
       },
     }
   )
@@ -88,6 +88,21 @@ export const tagsController = new Elysia({
     }
   )
 
+  .delete(
+    "/bulk",
+    async (ctx) => {
+      if (!ctx.session?.companyId)
+        return ctx.status(StatusCodes.UNAUTHORIZED, { message: ReasonPhrases.UNAUTHORIZED });
+
+      await TagsService.deleteMany(ctx.body.ids, ctx.session.companyId);
+      return new Response(null, { status: StatusCodes.NO_CONTENT });
+    },
+    {
+      requirePermission: Permission.MANAGE_TAGS,
+      body: bulkDeleteIdsSchema,
+      detail: { summary: "Eliminar una selección de etiquetas" },
+    }
+  )
   .delete(
     "/:id",
     async (ctx) => {

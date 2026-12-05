@@ -2,7 +2,7 @@
 
 import { type ReactNode, useId } from "react";
 
-import { TagsSelector } from "@/app/(protected)/dashboard/components/tags-selector";
+import { type AssignedTag, TagsSelector } from "@/app/(protected)/dashboard/components/tags-selector";
 import { Button } from "@/components/ui/button";
 import {
   Field,
@@ -28,9 +28,10 @@ type Props = {
   children: ReactNode;
   categoryId?: string;
   parentName?: string | null;
+  assignedTags?: AssignedTag[];
 };
 
-export function CategoryForm({ form, children, categoryId, parentName }: Props) {
+export function CategoryForm({ form, children, categoryId, parentName, assignedTags }: Props) {
   const { data, isPending, isError, refetch } = useCategoryParents({ variables: { id: categoryId } });
   const parentOptions = data ?? [];
   const formId = useId();
@@ -131,7 +132,12 @@ export function CategoryForm({ form, children, categoryId, parentName }: Props) 
           {(field) => (
             <Field>
               <FieldLabel htmlFor={`${formId}-tags`}>Etiquetas</FieldLabel>
-              <TagsSelector id={`${formId}-tags`} value={field.state.value ?? []} onChange={field.handleChange} />
+              <TagsSelector
+                id={`${formId}-tags`}
+                assignedTags={assignedTags}
+                value={field.state.value ?? []}
+                onChange={field.handleChange}
+              />
             </Field>
           )}
         </form.Field>

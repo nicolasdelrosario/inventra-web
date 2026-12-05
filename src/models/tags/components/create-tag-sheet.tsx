@@ -45,7 +45,7 @@ export function CreateTagSheet() {
         },
 
         onError: (err) => toast.error(err.message),
-      });
+      }).catch(() => undefined);
     },
   });
 
@@ -58,18 +58,18 @@ export function CreateTagSheet() {
         </Button>
       </SheetTrigger>
 
-      <SheetContent className="flex flex-col gap-6 sm:max-w-md">
-        <SheetHeader>
+      <SheetContent className="gap-2 data-[side=right]:w-full data-[side=right]:sm:max-w-md">
+        <SheetHeader className="text-left">
           <SheetTitle>Crear etiqueta</SheetTitle>
           <SheetDescription>
-            Completa los datos para crear una etiqueta
+            Usa etiquetas para agrupar productos y categorías.
           </SheetDescription>
         </SheetHeader>
 
         <TagForm form={form}>
-          <SheetFooter>
+          <SheetFooter className="shrink-0 flex-row justify-end border-t">
             <SheetClose asChild>
-              <Button variant="outline">Cancelar</Button>
+              <Button type="button" variant="outline" disabled={isPending}>Cancelar</Button>
             </SheetClose>
 
             <Button type="submit" disabled={isPending}>

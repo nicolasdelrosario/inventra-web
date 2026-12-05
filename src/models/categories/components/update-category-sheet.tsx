@@ -82,7 +82,7 @@ export function UpdateCategorySheet({ category, ...props }: Props) {
             {category?.name.trim() || "Categoría sin nombre"}
           </SheetDescription>
         </SheetHeader>
-        <CategoryForm form={form} categoryId={category?.id} parentName={category?.parentName}>
+        <CategoryForm form={form} categoryId={category?.id} parentName={category?.parentName} assignedTags={category?.tags}>
           <SheetFooter className="shrink-0 flex-row justify-end border-t">
             <SheetClose asChild>
               <Button type="button" variant="outline" disabled={isPending}>

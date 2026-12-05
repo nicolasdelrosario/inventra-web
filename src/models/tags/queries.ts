@@ -65,17 +65,10 @@ export function useDeleteTags() {
 
   return useMutation({
     mutationFn: async (ids: string[]) => {
-      await Promise.all(
-        ids.map(async (id) => {
-          const res = await api.v1.tags({ id }).delete();
-
-          if (res.error) {
-            throw new Error(
-              getApiErrorMessage(res.error, "Error al eliminar la etiqueta")
-            );
-          }
-        })
-      );
+      const res = await api.v1.tags.bulk.delete({ ids });
+      if (res.error) {
+        throw new Error(getApiErrorMessage(res.error, "No se pudieron eliminar las etiquetas."));
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["tags"] });

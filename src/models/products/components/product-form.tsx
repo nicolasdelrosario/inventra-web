@@ -2,7 +2,7 @@
 
 import * as React from "react";
 
-import { TagsSelector } from "@/app/(protected)/dashboard/components/tags-selector";
+import { type AssignedTag, TagsSelector } from "@/app/(protected)/dashboard/components/tags-selector";
 import {
   Field,
   FieldDescription,
@@ -37,12 +37,13 @@ type Props = {
   form: ProductForm;
   children: React.ReactNode;
   submitError?: string;
+  assignedTags?: AssignedTag[];
   currentUnitName?: string | null;
   isCreating?: boolean;
   resetKey: string | number;
 };
 
-export function ProductForm({ form, children, resetKey, submitError, currentUnitName, isCreating = false }: Props) {
+export function ProductForm({ form, children, resetKey, submitError, assignedTags, currentUnitName, isCreating = false }: Props) {
   const { data: categories } = useCategories();
   const { data: units } = useUnitsOfMeasure();
   const { data: definitions = [] } = useProductCustomFieldDefinitions();
@@ -316,9 +317,11 @@ export function ProductForm({ form, children, resetKey, submitError, currentUnit
 
             return (
               <Field data-invalid={hasError}>
-                <FieldLabel>Etiquetas</FieldLabel>
+                <FieldLabel htmlFor={`${formId}-tags`}>Etiquetas</FieldLabel>
 
                 <TagsSelector
+                  id={`${formId}-tags`}
+                  assignedTags={assignedTags}
                   value={field.state.value ?? []}
                   onChange={field.handleChange}
                 />

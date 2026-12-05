@@ -30,6 +30,8 @@ type Props = React.ComponentPropsWithRef<typeof Sheet> & {
 
 export function UpdateTagSheet({ tag, ...props }: Props) {
   const { mutateAsync, isPending } = useUpdateTag();
+  const [isRefreshing, startRefresh] = React.useTransition();
+  const isSaving = isPending || isRefreshing;
 
   const router = useRouter();
 
@@ -50,35 +52,47 @@ export function UpdateTagSheet({ tag, ...props }: Props) {
         },
         {
           onSuccess: () => {
-            props.onOpenChange?.(false);
-            router.refresh();
+            startRefresh(() => {
+              router.refresh();
+              props.onOpenChange?.(false);
+            });
             toast.success("Etiqueta actualizada");
           },
 
           onError: (err) => toast.error(err.message),
         }
-      );
+      ).catch(() => undefined);
     },
   });
 
   return (
-    <Sheet {...props}>
-      <SheetContent className="flex flex-col gap-6 sm:max-w-md">
-        <SheetHeader>
+    <Sheet {...props} onOpenChange={(open) => {
+      if (!isSaving) props.onOpenChange?.(open);
+    }}>
+      <SheetContent
+        className="gap-2 data-[side=right]:w-full data-[side=right]:sm:max-w-md"
+        onCloseAutoFocus={(event) => {
+          const trigger = document.getElementById(`tag-actions-${tag?.id}`);
+          if (!trigger) return;
+          event.preventDefault();
+          trigger.focus();
+        }}
+      >
+        <SheetHeader className="text-left">
           <SheetTitle>Editar etiqueta</SheetTitle>
           <SheetDescription>
-            Edita la etiqueta y guarda cambios
+            {tag?.name.trim() || "Etiqueta sin nombre"}
           </SheetDescription>
         </SheetHeader>
 
         <TagForm form={form}>
-          <SheetFooter>
+          <SheetFooter className="shrink-0 flex-row justify-end border-t">
             <SheetClose asChild>
-              <Button variant="outline">Cancelar</Button>
+              <Button type="button" variant="outline" disabled={isSaving}>Cancelar</Button>
             </SheetClose>
 
-            <Button type="submit" disabled={isPending}>
-              {isPending ? (
+            <Button type="submit" disabled={isSaving}>
+              {isSaving ? (
                 <span className="flex items-center gap-2">
                   <Spinner />
                   Guardando...

@@ -7,6 +7,7 @@ import {
 import * as z from "zod";
 
 import { flagConfig } from "@/config/flag";
+import { colorOptions } from "@/lib/colors";
 import {
   getFiltersStateParser,
   getSortingStateParser,
@@ -32,11 +33,14 @@ export const tagsSearchParamsCache = createSearchParamsCache({
 });
 
 export const createTagSchema = z.object({
-  name: z.string().min(1, { error: "Nombre es requerido" }).trim().meta({
+  name: z.string().trim().min(1, { error: "Ingresa el nombre de la etiqueta." }).meta({
     description: "Nombre de la etiqueta",
   }),
 
-  color: z.string().min(1, { error: "Color es requerido" }).trim().meta({
+  color: z.string().trim().refine(
+    (value) => colorOptions.some(({ value: color }) => color === value),
+    "Selecciona un color de la paleta."
+  ).meta({
     description: "Color de la etiqueta",
   }),
 
@@ -45,18 +49,8 @@ export const createTagSchema = z.object({
   }),
 });
 
-export const updateTagSchema = z.object({
-  name: z.string().min(1, { error: "Nombre es requerido" }).trim().meta({
-    description: "Nombre de la etiqueta",
-  }),
-
-  color: z.string().min(1, { error: "Color es requerido" }).trim().meta({
-    description: "Color de la etiqueta",
-  }),
-
-  isActive: z.boolean().meta({
-    description: "Estado de la etiqueta",
-  }),
+export const updateTagSchema = createTagSchema.extend({
+  color: z.string().meta({ description: "Color de la paleta o color guardado de la etiqueta" }),
 });
 
 export type GetTagsSchema = Awaited<

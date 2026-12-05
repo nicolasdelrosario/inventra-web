@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import * as React from "react";
 
+import IfAllowed from "@/components/common/if-allowed";
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { colorOptions } from "@/lib/colors";
 import { formatDate } from "@/lib/format";
+import { Permission } from "@/lib/rbac/permissions";
 import { TagsService } from "@/models/tags/mvc/service";
 import type { DataTableRowAction } from "@/types/data-table";
 
@@ -88,7 +90,7 @@ export function getTagsTableColumns({ setRowAction }: Props): ColumnDef<Tag>[] {
       ),
 
       cell: ({ row }) => (
-        <span className="font-medium">{row.getValue("name")}</span>
+        <span className="font-medium">{row.original.name.trim() || "Etiqueta sin nombre"}</span>
       ),
 
       meta: {
@@ -119,7 +121,7 @@ export function getTagsTableColumns({ setRowAction }: Props): ColumnDef<Tag>[] {
             <span
               className={`mr-1 size-2 rounded-full ${option?.class ?? "bg-tag-gray"}`}
             />
-            {option?.label ?? value}
+            {option?.label ?? "Color anterior"}
           </Badge>
         );
       },
@@ -191,40 +193,47 @@ export function getTagsTableColumns({ setRowAction }: Props): ColumnDef<Tag>[] {
       id: "actions",
 
       cell: ({ row }) => (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button size="icon" variant="ghost" aria-label={`Acciones para ${row.original.name}`}>
-              <Ellipsis className="size-4" aria-hidden="true" />
-            </Button>
-          </DropdownMenuTrigger>
+        <IfAllowed permission={Permission.MANAGE_TAGS}>
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger asChild>
+              <Button
+                id={`tag-actions-${row.original.id}`}
+                size="icon"
+                variant="ghost"
+                aria-label={`Acciones para ${row.original.name.trim() || "etiqueta sin nombre"}`}
+              >
+                <Ellipsis className="size-4" aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
 
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem
-              onSelect={() =>
-                setRowAction({
-                  row,
-                  variant: "update",
-                })
-              }
-            >
-              Editar
-            </DropdownMenuItem>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem
+                onSelect={() =>
+                  setRowAction({
+                    row,
+                    variant: "update",
+                  })
+                }
+              >
+                Editar
+              </DropdownMenuItem>
 
-            <DropdownMenuSeparator />
+              <DropdownMenuSeparator />
 
-            <DropdownMenuItem
-              onSelect={() =>
-                setRowAction({
-                  row,
-                  variant: "delete",
-                })
-              }
-              className="text-destructive focus:text-destructive"
-            >
-              Eliminar
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+              <DropdownMenuItem
+                onSelect={() =>
+                  setRowAction({
+                    row,
+                    variant: "delete",
+                  })
+                }
+                className="text-destructive focus:text-destructive"
+              >
+                Eliminar
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </IfAllowed>
       ),
 
       size: 40,

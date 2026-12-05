@@ -3,6 +3,7 @@
 import { use, useMemo, useState } from "react";
 
 import { useFeatureFlags } from "@/app/(protected)/dashboard/components/providers/feature-flags-provider";
+import IfAllowed from "@/components/common/if-allowed";
 import { DataTable } from "@/components/data-table/data-table";
 import { DataTableAdvancedToolbar } from "@/components/data-table/data-table-advanced-toolbar";
 import { DataTableFilterList } from "@/components/data-table/data-table-filter-list";
@@ -10,6 +11,7 @@ import { DataTableFilterMenu } from "@/components/data-table/data-table-filter-m
 import { DataTableSortList } from "@/components/data-table/data-table-sort-list";
 import { DataTableToolbar } from "@/components/data-table/data-table-toolbar";
 import { useDataTable } from "@/hooks/use-data-table";
+import { Permission } from "@/lib/rbac/permissions";
 import { DeleteTagsDialog } from "@/models/tags/components/delete-tags-dialog";
 import { TagsTableActionBar } from "@/models/tags/components/tags-table-action-bar";
 import { getTagsTableColumns } from "@/models/tags/components/tags-table-columns";
@@ -34,6 +36,7 @@ export function TagsTable({ promises, queryKeys }: Props) {
   const [rowAction, setRowAction] = useState<DataTableRowAction<Tag> | null>(
     null
   );
+  const tagToEdit = rowAction?.variant === "update" ? rowAction.row.original : null;
 
   const columns = useMemo(
     () =>
@@ -92,19 +95,21 @@ export function TagsTable({ promises, queryKeys }: Props) {
         )}
       </DataTable>
 
-      <UpdateTagSheet
-        open={rowAction?.variant === "update"}
-        onOpenChange={() => setRowAction(null)}
-        tag={rowAction?.row.original ?? null}
-      />
-
-      <DeleteTagsDialog
-        open={rowAction?.variant === "delete"}
-        onOpenChange={() => setRowAction(null)}
-        tags={rowAction?.row.original ? [rowAction.row.original] : []}
-        showTrigger={false}
-        onSuccess={() => rowAction?.row.toggleSelected(false)}
-      />
+      <IfAllowed permission={Permission.MANAGE_TAGS}>
+        <UpdateTagSheet
+          key={tagToEdit?.id}
+          open={Boolean(tagToEdit)}
+          onOpenChange={() => setRowAction(null)}
+          tag={tagToEdit}
+        />
+        <DeleteTagsDialog
+          open={rowAction?.variant === "delete"}
+          onOpenChange={() => setRowAction(null)}
+          tags={rowAction?.row.original ? [rowAction.row.original] : []}
+          showTrigger={false}
+          onSuccess={() => rowAction?.row.toggleSelected(false)}
+        />
+      </IfAllowed>
     </>
   );
 }

@@ -57,6 +57,7 @@ export function UpdateProductSheet({ product, ...props }: Props) {
         id: product.id,
         data: {
           ...data,
+          tagIds: form.getFieldMeta("tagIds")?.isDirty ? data.tagIds : undefined,
           unitOfMeasureId: data.unitOfMeasureId === product.unitOfMeasureId ? undefined : data.unitOfMeasureId,
         },
       }).catch(() => null);
@@ -86,6 +87,7 @@ export function UpdateProductSheet({ product, ...props }: Props) {
         </SheetHeader>
         <ProductForm
           form={form}
+          assignedTags={product?.tags}
           currentUnitName={product?.unitOfMeasureName}
           resetKey={`${product?.id ?? "none"}-${formReset}`}
           submitError={error?.message}

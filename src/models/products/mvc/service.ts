@@ -33,6 +33,7 @@ import {
 import { rethrowCatalogWriteError } from "@/models/products/write-conflicts";
 import { variantHasStockInWarehouse } from "@/models/stocks/catalog";
 import { filterEntityTags } from "@/models/taggings/filter";
+import { TaggingsService } from "@/models/taggings/mvc/service";
 import { requireActiveUnitForProduct } from "@/models/units-of-measure/mvc/service";
 import { db } from "@/server/db";
 import {
@@ -303,6 +304,7 @@ export abstract class ProductsService {
               id: tags.id,
               name: tags.name,
               color: tags.color,
+              isActive: tags.isActive,
             })
             .from(taggings)
             .innerJoin(
@@ -410,6 +412,7 @@ export abstract class ProductsService {
         entityId: taggings.entityId,
         name: tags.name,
         color: tags.color,
+        isActive: tags.isActive,
       })
       .from(taggings)
       .innerJoin(
@@ -469,24 +472,6 @@ export abstract class ProductsService {
 
     const created = await db.transaction(async (tx) => {
       await enforceDemoQuota(tx, companyId, "products");
-      const tagIdsToSet = tagIds ?? [];
-      if (
-        new Set(tagIdsToSet).size !== tagIdsToSet.length ||
-        (tagIdsToSet.length > 0 &&
-          (
-            await tx
-              .select({ id: tags.id })
-              .from(tags)
-              .where(
-                and(
-                  eq(tags.companyId, companyId),
-                  inArray(tags.id, tagIdsToSet)
-                )
-              )
-          ).length !== tagIdsToSet.length)
-      )
-        throw new ServiceError("Referencia no encontrada");
-
       if (
         values.categoryId &&
         !(
@@ -537,24 +522,9 @@ export abstract class ProductsService {
         customFieldValues
       );
 
-      await tx
-        .delete(taggings)
-        .where(
-          and(
-            eq(taggings.companyId, companyId),
-            eq(taggings.entityId, product.id),
-            eq(taggings.entityType, TagEntityType.PRODUCT)
-          )
-        );
-      if (tagIdsToSet.length)
-        await tx.insert(taggings).values(
-          tagIdsToSet.map((tagId) => ({
-            companyId,
-            entityId: product.id,
-            entityType: TagEntityType.PRODUCT,
-            tagId,
-          }))
-        );
+      if (tagIds?.length) {
+        await TaggingsService.replaceTags(tx, { companyId, entityId: product.id, entityType: TagEntityType.PRODUCT, tagIds });
+      }
 
       await writeAuditEvent({
         tx,
@@ -587,24 +557,6 @@ export abstract class ProductsService {
     const { tagIds, customFieldValues, ...values } = data;
 
     const updated = await db.transaction(async (tx) => {
-      const tagIdsToSet = tagIds ?? [];
-      if (
-        new Set(tagIdsToSet).size !== tagIdsToSet.length ||
-        (tagIdsToSet.length > 0 &&
-          (
-            await tx
-              .select({ id: tags.id })
-              .from(tags)
-              .where(
-                and(
-                  eq(tags.companyId, companyId),
-                  inArray(tags.id, tagIdsToSet)
-                )
-              )
-          ).length !== tagIdsToSet.length)
-      )
-        throw new ServiceError("Referencia no encontrada");
-
       if (
         values.categoryId &&
         !(
@@ -686,24 +638,11 @@ export abstract class ProductsService {
         customFieldValues
       );
 
-      await tx
-        .delete(taggings)
-        .where(
-          and(
-            eq(taggings.companyId, companyId),
-            eq(taggings.entityId, id),
-            eq(taggings.entityType, TagEntityType.PRODUCT)
-          )
-        );
-      if (tagIdsToSet.length)
-        await tx.insert(taggings).values(
-          tagIdsToSet.map((tagId) => ({
-            companyId,
-            entityId: id,
-            entityType: TagEntityType.PRODUCT,
-            tagId,
-          }))
-        );
+      if (tagIds !== undefined) {
+        await TaggingsService.replaceTags(tx, {
+          companyId, entityId: id, entityType: TagEntityType.PRODUCT, tagIds: tagIds ?? [],
+        });
+      }
 
       await writeAuditEvent({
         tx,

@@ -218,6 +218,10 @@ La hoja muestra el saldo consultado junto a la cantidad. Tras un rechazo confirm
 
 La cabecera de edición muestra el nombre del proveedor seleccionado. El estado «Inactivo» se indica junto al proveedor en la ficha del producto y en la hoja donde se editan el precio, el plazo y el SKU asociados.
 
+### Etiquetas del catálogo
+
+El selector permite buscar etiquetas activas y mantiene visibles las asignadas, con «Inactiva» cuando corresponde. Cada etiqueta asignada se puede quitar de forma explícita. En Configuración, la edición identifica la etiqueta y el diálogo de baja conserva la selección cuando hay una asignación vigente.
+
 ### Filtros de alertas
 
 Alertas y Notificaciones comparten el selector de tipo y su botón «Filtrar». En Notificaciones, el conteo de «Sin leer» corresponde al tipo seleccionado y la campana cuenta los avisos de todos los tipos. La acción de lectura colectiva explicita su alcance cuando hay un filtro.

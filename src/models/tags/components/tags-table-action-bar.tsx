@@ -1,6 +1,8 @@
 import type { Table } from "@tanstack/react-table";
 
+import IfAllowed from "@/components/common/if-allowed";
 import { DataTableSelectionActions } from "@/components/data-table/data-table-selection-actions";
+import { Permission } from "@/lib/rbac/permissions";
 import { DeleteTagsDialog } from "@/models/tags/components/delete-tags-dialog";
 import { TagsService } from "@/models/tags/mvc/service";
 
@@ -18,10 +20,12 @@ export function TagsTableActionBar({ table }: Props) {
 
   return (
     <DataTableSelectionActions table={table} filename="etiquetas">
-      <DeleteTagsDialog
-        tags={selectedTags}
-        onSuccess={() => table.toggleAllRowsSelected(false)}
-      />
+      <IfAllowed permission={Permission.MANAGE_TAGS}>
+        <DeleteTagsDialog
+          tags={selectedTags}
+          onSuccess={() => table.toggleAllRowsSelected(false)}
+        />
+      </IfAllowed>
     </DataTableSelectionActions>
   );
 }

@@ -22,6 +22,7 @@ import {
   UpdateCategorySchema,
 } from "@/models/categories/schemas";
 import { filterEntityTags } from "@/models/taggings/filter";
+import { TaggingsService } from "@/models/taggings/mvc/service";
 import { db } from "@/server/db";
 import { categories, taggings, tags } from "@/server/db/schema";
 
@@ -57,31 +58,6 @@ async function validateParent(
     throw new ServiceError("Elige un padre que no sea esta categoría ni una de sus subcategorías.");
   if (!rows.some((row) => row.parent_id === null))
     throw new ServiceError("La categoría padre no tiene una jerarquía válida. Elige otra.");
-}
-
-async function replaceTags(tx: Transaction, companyId: string, categoryId: string, tagIds: string[]) {
-  if (tagIds.length > 0) {
-    const available = await tx
-      .select({ id: tags.id })
-      .from(tags)
-      .where(and(eq(tags.companyId, companyId), inArray(tags.id, tagIds)));
-    if (available.length !== tagIds.length) throw new ServiceError("Referencia no encontrada");
-  }
-  await tx
-    .delete(taggings)
-    .where(and(
-      eq(taggings.companyId, companyId),
-      eq(taggings.entityId, categoryId),
-      eq(taggings.entityType, TagEntityType.CATEGORY)
-    ));
-  if (tagIds.length > 0) {
-    await tx.insert(taggings).values(tagIds.map((tagId) => ({
-      companyId,
-      entityId: categoryId,
-      entityType: TagEntityType.CATEGORY,
-      tagId,
-    })));
-  }
 }
 
 export abstract class CategoriesService {
@@ -234,6 +210,7 @@ export abstract class CategoriesService {
               id: tags.id,
               name: tags.name,
               color: tags.color,
+              isActive: tags.isActive,
             })
             .from(taggings)
             .innerJoin(
@@ -281,7 +258,9 @@ export abstract class CategoriesService {
 
       if (!category) throw new ServiceError("Error al crear categoría");
 
-      if (tagIds?.length) await replaceTags(tx, companyId, category.id, tagIds);
+      if (tagIds?.length) {
+        await TaggingsService.replaceTags(tx, { companyId, entityId: category.id, entityType: TagEntityType.CATEGORY, tagIds });
+      }
 
       return category;
     });
@@ -314,7 +293,11 @@ export abstract class CategoriesService {
         .returning();
 
       if (!category) throw new ServiceError("Categoría no encontrada");
-      if (tagIds !== undefined) await replaceTags(tx, companyId, category.id, tagIds ?? []);
+      if (tagIds !== undefined) {
+        await TaggingsService.replaceTags(tx, {
+          companyId, entityId: category.id, entityType: TagEntityType.CATEGORY, tagIds: tagIds ?? [],
+        });
+      }
 
       return category;
     });
