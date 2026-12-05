@@ -91,12 +91,63 @@ test("company and membership audits use actor and transaction with authorized te
     await client.query("insert into audit_events (id, company_id, actor_type, actor_id, action, entity_type, entity_id, after_data, created_at) values ($1,$2,'user',$3,'create','companies',$2,'{}'::jsonb,'2000-01-01T00:00:00Z')", [oldEventId, company.id, actor.id]);
     assert.ok((await getAuditEvents(UserRole.ADMIN, company.id)).rows.some((event) => event.id === oldEventId), "old audit rows remain queryable without implicit retention cutoff");
 
+    const createMember = (name: string, companyId: string, role: Parameters<typeof MembershipsService.create>[0]["role"] = UserRole.VIEWER) =>
+      MembershipsService.create({
+        name, paternalLastName: "Test", maternalLastName: "Bulk", avatar: null,
+        email: `${marker}-${name}@test.invalid`, password: `Password-${marker}`, isActive: true, role,
+      }, companyId, adminActor);
+    const first = await createMember("first", company.id);
+    const second = await createMember("second", company.id);
+    const backup = await createMember("backup", foreignCompany.id, UserRole.SUPER_ADMIN);
+    await db.insert(schema.memberships).values({ companyId: foreignCompany.id, userId: first.id, role: UserRole.VIEWER });
+    const selected = [first.id, second.id];
+    const selectedMemberships = () => client.query(
+      "select id from memberships where company_id=$1 and user_id=any($2::uuid[])",
+      [company.id, selected]
+    );
+    await assert.rejects(MembershipsService.deleteMany(company.id, [first.id, backup.id], adminActor), /ya no están disponibles/);
+    assert.equal((await selectedMemberships()).rowCount, 2);
+
+    const concurrentMember = await createMember("concurrent", foreignCompany.id);
+    await assert.rejects(
+      MembershipsService.deleteMany(foreignCompany.id, [actor.id, backup.id, concurrentMember.id], adminActor),
+      /administrador activo/
+    );
+    assert.equal((await client.query("select count(*)::int count from memberships where company_id=$1", [foreignCompany.id])).rows[0].count, 4);
+    const attempts = await Promise.allSettled([
+      MembershipsService.deleteMany(foreignCompany.id, [backup.id, concurrentMember.id], adminActor),
+      MembershipsService.deleteMany(foreignCompany.id, [actor.id, concurrentMember.id], { userId: backup.id, sessionVersion: 0 }),
+    ]);
+    assert.equal(attempts.filter(({ status }) => status === "fulfilled").length, 1);
+    const refused = attempts.find(({ status }) => status === "rejected");
+    assert.ok(refused?.status === "rejected" && /Sesión o membresía no vigente/.test(String(refused.reason)));
+    const survivor = attempts[0].status === "fulfilled" ? actor.id : backup.id;
+    assert.deepEqual(
+      (await client.query("select user_id from memberships where company_id=$1 and role in ('admin','super_admin')", [foreignCompany.id])).rows,
+      [{ user_id: survivor }]
+    );
+
     await client.query(`CREATE FUNCTION reject_domain_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'audit unavailable'; END $$`);
     await client.query("CREATE TRIGGER reject_domain_audit BEFORE INSERT ON audit_events FOR EACH ROW EXECUTE FUNCTION reject_domain_audit()");
     await assert.rejects(CompaniesService.update(company.id, { name: `${marker}-must-rollback` }, actor.id), (error) => String((error as Error).cause).includes("audit unavailable"));
     assert.equal((await client.query("select name from companies where id=$1", [company.id])).rows[0].name, `${marker}-updated`);
+    await assert.rejects(
+      MembershipsService.deleteMany(company.id, selected, adminActor),
+      (error) => String((error as Error).cause).includes("audit unavailable")
+    );
+    assert.equal((await selectedMemberships()).rowCount, 2);
     await client.query("DROP TRIGGER reject_domain_audit ON audit_events");
     await client.query("DROP FUNCTION reject_domain_audit()");
+
+    await MembershipsService.deleteMany(company.id, [first.id, first.id.toUpperCase(), second.id], adminActor);
+    assert.equal((await selectedMemberships()).rowCount, 0);
+    assert.equal((await client.query("select id from users where id=any($1::uuid[])", [selected])).rowCount, 2);
+    assert.equal((await client.query("select id from memberships where user_id=$1 and company_id=$2", [first.id, foreignCompany.id])).rowCount, 1);
+    const bulkAudits = await client.query(
+      "select actor_id, before_data->>'userId' user_id, after_data from audit_events where company_id=$1 and entity_type='memberships' and action='delete' and before_data->>'userId'=any($2::text[]) order by user_id",
+      [company.id, selected]
+    );
+    assert.deepEqual(bulkAudits.rows, [...selected].sort().map(userId => ({ actor_id: actor.id, user_id: userId, after_data: null })));
   } finally {
     if (appDb) {
       await client.query("DROP TRIGGER IF EXISTS reject_domain_audit ON audit_events");

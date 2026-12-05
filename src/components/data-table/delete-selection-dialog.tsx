@@ -84,7 +84,7 @@ export function DeleteSelectionDialog({
   const confirmation = ids.length === 1
     ? `Se eliminará 1 ${label} de la selección.`
     : `Se eliminarán ${ids.length} ${label} de la selección.`;
-  const description = reviewSelection ? `Tenías ${ids.length} ${label} en la selección.` : (
+  const description = error ? `Tenías ${ids.length} ${label} en la selección.` : (
     <>
       {confirmation}
       {impact && <span className="mt-1 block">{impact}</span>}

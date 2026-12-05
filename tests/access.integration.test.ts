@@ -814,7 +814,7 @@ test(
         headers: { cookie: viewerCookie },
       });
       assert.equal(deniedDelete.status, 403, "viewer cannot delete memberships");
-      for (const path of ["/products/bulk", "/product-variants/bulk", "/lots/bulk", "/warehouses/bulk"]) {
+      for (const path of ["/products/bulk", "/product-variants/bulk", "/lots/bulk", "/warehouses/bulk", "/memberships/bulk"]) {
         const denied = await request(path, {
           method: "DELETE",
           headers: { cookie: viewerCookie, "content-type": "application/json" },
@@ -828,6 +828,12 @@ test(
         });
         assert.equal(invalid.status, 422);
       }
+      const deniedBulkMemberships = await request("/memberships/bulk", {
+        method: "DELETE",
+        headers: { cookie: roleCookies.get(UserRole.MANAGER)!, "content-type": "application/json" },
+        body: JSON.stringify({ ids: [admin.id] }),
+      });
+      assert.equal(deniedBulkMemberships.status, 403, "a manager can read memberships but cannot remove them");
       const allowed = await request("/memberships/", {
         headers: { cookie: adminCookie },
       });

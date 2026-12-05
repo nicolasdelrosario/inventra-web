@@ -3,6 +3,7 @@
 import * as React from "react";
 
 import { useFeatureFlags } from "@/app/(protected)/dashboard/components/providers/feature-flags-provider";
+import IfAllowed from "@/components/common/if-allowed";
 import { DataTable } from "@/components/data-table/data-table";
 import { DataTableAdvancedToolbar } from "@/components/data-table/data-table-advanced-toolbar";
 import { DataTableFilterList } from "@/components/data-table/data-table-filter-list";
@@ -11,6 +12,7 @@ import { DataTableSortList } from "@/components/data-table/data-table-sort-list"
 import { DataTableToolbar } from "@/components/data-table/data-table-toolbar";
 import { TableExportActions } from "@/components/data-table/table-export-actions";
 import { useDataTable } from "@/hooks/use-data-table";
+import { Permission } from "@/lib/rbac/permissions";
 import { DeleteMembersDialog } from "@/models/memberships/components/delete-members-dialog";
 import { MembersTableActionBar } from "@/models/memberships/components/members-table-action-bar";
 import { getMembersTableColumns } from "@/models/memberships/components/members-table-columns";
@@ -97,13 +99,15 @@ export function MembersTable({ promises, queryKeys }: Props) {
         member={rowAction?.row.original ?? null}
       />
 
-      <DeleteMembersDialog
-        open={rowAction?.variant === "delete"}
-        onOpenChange={() => setRowAction(null)}
-        members={rowAction?.row.original ? [rowAction.row.original] : []}
-        showTrigger={false}
-        onSuccess={() => rowAction?.row.toggleSelected(false)}
-      />
+      <IfAllowed permission={Permission.DELETE_USER}>
+        <DeleteMembersDialog
+          open={rowAction?.variant === "delete"}
+          onOpenChange={() => setRowAction(null)}
+          members={rowAction?.row.original ? [rowAction.row.original] : []}
+          showTrigger={false}
+          onSuccess={() => rowAction?.row.toggleSelected(false)}
+        />
+      </IfAllowed>
     </>
   );
 }

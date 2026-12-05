@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import * as React from "react";
 
+import IfAllowed from "@/components/common/if-allowed";
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
 import { TypographyMuted, TypographySmall } from "@/components/typography";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -26,6 +27,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { USER_ROLE_LABEL, UserRole } from "@/core/constants";
 import { formatDate } from "@/lib/format";
+import { Permission } from "@/lib/rbac/permissions";
 import { MembershipsService } from "@/models/memberships/mvc/service";
 import type { DataTableRowAction } from "@/types/data-table";
 
@@ -209,31 +211,37 @@ export function getMembersTableColumns({
       id: "actions",
       cell: function Cell({ row }) {
         return (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                aria-label={`Acciones para ${row.original.email}`}
-                variant="ghost"
-                className="flex size-8 p-0 data-[state=open]:bg-muted"
-              >
-                <Ellipsis className="size-4" aria-hidden="true" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem
-                onSelect={() => setRowAction({ row, variant: "update" })}
-              >
-                Editar
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                onSelect={() => setRowAction({ row, variant: "delete" })}
-                className="text-destructive focus:text-destructive"
-              >
-                Desactivar
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <IfAllowed anyOf={[Permission.UPDATE_USER, Permission.DELETE_USER]}>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  aria-label={`Acciones para ${row.original.email}`}
+                  variant="ghost"
+                  className="flex size-8 p-0 data-[state=open]:bg-muted"
+                >
+                  <Ellipsis className="size-4" aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <IfAllowed permission={Permission.UPDATE_USER}>
+                  <DropdownMenuItem onSelect={() => setRowAction({ row, variant: "update" })}>
+                    Editar
+                  </DropdownMenuItem>
+                </IfAllowed>
+                <IfAllowed allOf={[Permission.UPDATE_USER, Permission.DELETE_USER]}>
+                  <DropdownMenuSeparator />
+                </IfAllowed>
+                <IfAllowed permission={Permission.DELETE_USER}>
+                  <DropdownMenuItem
+                    onSelect={() => setRowAction({ row, variant: "delete" })}
+                    className="text-destructive focus:text-destructive"
+                  >
+                    Quitar de la empresa
+                  </DropdownMenuItem>
+                </IfAllowed>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </IfAllowed>
         );
       },
       size: 40,

@@ -292,6 +292,8 @@ La ficha coloca el nombre y el tamaño a la izquierda y la acción de descarga a
 
 Usuarios muestra los enlaces «Miembros» e «Invitaciones» a quienes pueden invitar. Cada fila identifica el correo, el rol, el estado y la fecha correspondiente. El formulario conserva correo y rol si falla el envío y muestra el motivo junto a la acción de reintento.
 
+«Quitar de la empresa» se muestra a quienes pueden eliminar membresías. El diálogo explica el efecto sobre el acceso antes de confirmar y ofrece «Actualizar lista» si algún miembro seleccionado ya no está disponible.
+
 La ficha del enlace de invitación usa el marco de acceso. Un fallo temporal ofrece reintentar desde la misma ficha. «Cambiar de cuenta» conserva el enlace para continuar con el correo invitado.
 
 ### FAQ

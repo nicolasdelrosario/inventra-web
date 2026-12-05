@@ -23,6 +23,7 @@ import {
 import { Permission } from "@/lib/rbac/permissions";
 import { ROLE_PERMISSIONS } from "@/lib/rbac/roles";
 import { writeAuditEvent } from "@/models/audit/mvc/service";
+import { MembershipSelectionChangedError } from "@/models/memberships/errors";
 import {
   CreateMemberSchema,
   GetMembersSchema,
@@ -445,63 +446,65 @@ export abstract class MembershipsService {
     userId: string,
     actor: MembershipActor
   ) {
+    try {
+      await this.deleteMany(companyId, [userId], actor);
+    } catch (error) {
+      if (error instanceof MembershipSelectionChangedError) {
+        throw new ServiceError("Miembro no encontrado");
+      }
+      throw error;
+    }
+  }
+
+  static async deleteMany(companyId: string, userIds: string[], actor: MembershipActor) {
+    const selectedIds = [...new Set(userIds.map((id) => id.toLowerCase()))];
+    const scope = and(
+      eq(memberships.companyId, companyId),
+      inArray(memberships.userId, selectedIds)
+    );
+
     return db.transaction(async (tx) => {
       const role = await lockAndValidateActor(tx, companyId, actor);
       requireActorPermission(role, Permission.DELETE_USER);
-      const [target] = await tx
+      const selected = await tx
         .select({
-          id: memberships.id,
           role: memberships.role,
           isActive: memberships.isActive,
+          userActive: users.isActive,
         })
         .from(memberships)
-        .where(
-          and(
-            eq(memberships.companyId, companyId),
-            eq(memberships.userId, userId)
-          )
-        )
-        .for("update");
-      if (!target) throw new ServiceError("Miembro no encontrado");
-      const [targetUser] = await tx
-        .select({ isActive: users.isActive })
-        .from(users)
-        .where(eq(users.id, userId));
+        .innerJoin(users, eq(memberships.userId, users.id))
+        .where(scope)
+        .for("update", { of: memberships });
+      if (selected.length !== selectedIds.length) throw new MembershipSelectionChangedError();
+
+      const selectedAdministrators = selected.filter(
+        (target) => target.isActive && target.userActive && adminRoles.includes(target.role)
+      ).length;
       if (
-        target.isActive &&
-        targetUser?.isActive &&
-        adminRoles.includes(target.role) &&
-        (await activeAdministratorCount(tx, companyId)) <= 1
-      )
+        selectedAdministrators > 0 &&
+        selectedAdministrators >= (await activeAdministratorCount(tx, companyId))
+      ) {
         throw new ServiceError(
           "La empresa debe conservar un administrador activo"
         );
-      const [deleted] = await tx
-        .delete(memberships)
-        .where(
-          and(
-            eq(memberships.companyId, companyId),
-            eq(memberships.userId, userId)
-          )
-        )
-        .returning();
-      if (!deleted) throw new ServiceError("Miembro no encontrado");
-      await writeAuditEvent({
-        tx,
-        companyId,
-        actor: { type: "user", id: actor.userId },
-        action: "delete",
-        entityType: "memberships",
-        entityId: deleted.id,
-        before: {
-          id: deleted.id,
-          userId: deleted.userId,
-          companyId: deleted.companyId,
-          role: deleted.role,
-          isActive: deleted.isActive,
-        },
-        after: null,
-      });
+      }
+
+      const deleted = await tx.delete(memberships).where(scope).returning();
+      if (deleted.length !== selectedIds.length) throw new MembershipSelectionChangedError();
+
+      for (const { id, userId, role, isActive } of deleted) {
+        await writeAuditEvent({
+          tx,
+          companyId,
+          actor: { type: "user", id: actor.userId },
+          action: "delete",
+          entityType: "memberships",
+          entityId: id,
+          before: { id, userId, companyId, role, isActive },
+          after: null,
+        });
+      }
     });
   }
 }

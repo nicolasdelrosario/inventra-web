@@ -3,7 +3,7 @@ import { ReasonPhrases, StatusCodes } from "http-status-codes";
 
 import { errorHandler } from "@/app/api/[[...slugs]]/error-handler";
 import { Permission } from "@/lib/rbac/permissions";
-import { idParamsSchema } from "@/lib/schemas";
+import { bulkDeleteIdsSchema, idParamsSchema } from "@/lib/schemas";
 import { MembershipsService } from "@/models/memberships/mvc/service";
 import { updateMemberSchema } from "@/models/memberships/schemas";
 import { authPlugin } from "@/server/plugins/auth";
@@ -69,6 +69,21 @@ export const membershipsController = new Elysia({
     }
   )
 
+  .delete(
+    "/bulk",
+    async ({ session, body, status }) => {
+      if (!session?.companyId)
+        return status(StatusCodes.UNAUTHORIZED, { message: ReasonPhrases.UNAUTHORIZED });
+
+      await MembershipsService.deleteMany(session.companyId, body.ids, session);
+      return status(StatusCodes.NO_CONTENT);
+    },
+    {
+      requirePermission: Permission.DELETE_USER,
+      body: bulkDeleteIdsSchema,
+      detail: { summary: "Quitar una selección de miembros de la empresa" },
+    }
+  )
   .delete(
     "/:id",
     async (ctx) => {
