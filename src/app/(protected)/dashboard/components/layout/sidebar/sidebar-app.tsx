@@ -13,9 +13,14 @@ type Member = Awaited<ReturnType<typeof MembershipsService.getById>>;
 
 type SidebarAppProps = React.ComponentProps<typeof Sidebar> & {
   member: Member;
+  canSwitchCompany: boolean;
 };
 
-export function SidebarApp({ member, ...props }: SidebarAppProps) {
+export function SidebarApp({
+  member,
+  canSwitchCompany,
+  ...props
+}: SidebarAppProps) {
   return (
     <Sidebar variant="inset" {...props}>
       <SidebarHeader member={member} />
@@ -23,7 +28,7 @@ export function SidebarApp({ member, ...props }: SidebarAppProps) {
         <SidebarMain member={member} />
       </SidebarContent>
       <SidebarFooter className="border-t p-3">
-        <SidebarUser member={member} />
+        <SidebarUser member={member} canSwitchCompany={canSwitchCompany} />
       </SidebarFooter>
     </Sidebar>
   );

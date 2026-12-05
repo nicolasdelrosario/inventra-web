@@ -2,6 +2,7 @@
 
 import {
   BellIcon,
+  Building2,
   ChevronsUpDownIcon,
   LogOutIcon,
   SparklesIcon,
@@ -37,9 +38,10 @@ type Member = Awaited<ReturnType<typeof MembershipsService.getById>>;
 
 type Props = {
   member: Member;
+  canSwitchCompany: boolean;
 };
 
-export function SidebarUser({ member }: Props) {
+export function SidebarUser({ member, canSwitchCompany }: Props) {
   const { isMobile } = useSidebar();
   const { mutate: logout, isPending } = useLogout();
 
@@ -109,6 +111,14 @@ export function SidebarUser({ member }: Props) {
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
+              {canSwitchCompany && (
+                <DropdownMenuItem asChild>
+                  <a href={Routes.selectWorkspace.path}>
+                    <Building2 />
+                    Cambiar de empresa
+                  </a>
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem asChild>
                 <Link href={Routes.myAccount.path}>
                   <UserRoundIcon />

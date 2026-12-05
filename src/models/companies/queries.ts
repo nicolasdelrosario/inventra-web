@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 
 import { Routes } from "@/core/routes";
@@ -10,20 +10,6 @@ import {
   CreateCompanySchema,
   UpdateCompanySchema,
 } from "@/models/companies/schemas";
-
-export function useMyCompanies() {
-  return useQuery({
-    queryKey: ["companies", "mine"],
-    queryFn: async () => {
-      const res = await api.v1.auth["my-companies"].get();
-
-      if (res.error) throw new Error("Error al cargar empresas");
-
-      return res.data;
-    },
-    staleTime: 2 * 60 * 1000,
-  });
-}
 
 export function useCreateCompany() {
   const router = useRouter();

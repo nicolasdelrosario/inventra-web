@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createQuery } from "react-query-kit";
 
 import { Routes } from "@/core/routes";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { api } from "@/lib/eden";
 import { LoginSchema } from "@/models/auth/schemas";
 
@@ -70,21 +71,26 @@ export function useLogout() {
 }
 
 export function useSwitchCompany() {
-  const router = useRouter();
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async (companyId: string) => {
-      const res = await api.v1.auth["switch-company"].post({ companyId });
+      const res = await api.v1.auth["switch-company"]
+        .post({ companyId })
+        .catch(() => null);
 
-      if (res.error)
-        throw new Error(res.error.value?.message ?? "Error al cambiar empresa");
+      if (!res || res.error) {
+        const fallback = "No se pudo cambiar de empresa.";
+        throw new Error(
+          res?.response ? getApiErrorMessage(res.error, fallback) : fallback
+        );
+      }
 
       return res.data;
     },
     onSuccess: () => {
       queryClient.clear();
-      router.push(Routes.dashboard.path);
+      window.location.replace(Routes.dashboard.path);
     },
   });
 }

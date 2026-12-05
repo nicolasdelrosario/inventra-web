@@ -135,7 +135,7 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL(Routes.dashboard.path, request.url));
   }
 
-  if (isWorkspaceRoute && hasCompany) {
+  if (pathname.startsWith(Routes.createCompany.path) && hasCompany) {
     return NextResponse.redirect(new URL(Routes.dashboard.path, request.url));
   }
 

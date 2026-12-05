@@ -3,6 +3,7 @@ import { SidebarApp } from "@/app/(protected)/dashboard/components/layout/sideba
 import { RBACProvider } from "@/components/providers/rbac-provider";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { verifySession } from "@/lib/dal";
+import { AuthService } from "@/models/auth/mvc/service";
 import { MembershipsService } from "@/models/memberships/mvc/service";
 
 type Props = {
@@ -12,15 +13,15 @@ type Props = {
 export default async function DashboardLayout({ children }: Props) {
   const session = await verifySession();
 
-  const member = await MembershipsService.getById(
-    session.companyId,
-    session.userId
-  );
+  const [member, companies] = await Promise.all([
+    MembershipsService.getById(session.companyId, session.userId),
+    session.isDemo ? [] : AuthService.getMyCompanies(session.userId),
+  ]);
 
   return (
     <RBACProvider session={session}>
       <SidebarProvider>
-        <SidebarApp member={member} />
+        <SidebarApp member={member} canSwitchCompany={companies.length > 1} />
         <SidebarInset>
           <div className="relative flex min-h-0 flex-1 flex-col">
             <AppHeader />

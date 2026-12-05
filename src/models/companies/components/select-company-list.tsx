@@ -1,97 +1,90 @@
 "use client";
 
 import { Building2, ChevronRight } from "lucide-react";
-import Image from "next/image";
-import { useRouter } from "next/navigation";
-import { toast } from "sonner";
+import Link from "next/link";
 
-import { TypographyMuted, TypographySmall } from "@/components/typography";
+import { TypographySmall } from "@/components/typography";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { USER_ROLE_LABEL } from "@/core/constants";
 import { Routes } from "@/core/routes";
-import { cn } from "@/lib/utils";
+import type { AuthService } from "@/models/auth/mvc/service";
 import { useSwitchCompany } from "@/models/auth/queries";
-import { useMyCompanies } from "@/models/companies/queries";
 
-export function SelectCompanyList() {
-  const router = useRouter();
-  const { data: companies, isLoading, isError } = useMyCompanies();
+type Props = {
+  companies: Awaited<ReturnType<typeof AuthService.getMyCompanies>>;
+  activeCompanyId?: string;
+};
+
+export function SelectCompanyList({ companies, activeCompanyId }: Props) {
   const {
     mutate: switchCompany,
     isPending,
+    isSuccess,
+    error,
     variables: switchingCompanyId,
   } = useSwitchCompany();
-
-  if (isLoading) {
-    return (
-      <TypographyMuted
-        role="status"
-        className="flex items-center gap-2 py-4 text-center"
-      >
-        <Spinner aria-hidden="true" />
-        Cargando...
-      </TypographyMuted>
-    );
-  }
-
-  if (isError) {
-    return (
-      <TypographyMuted role="alert" className="py-4 text-center">
-        Error al cargar tus empresas. Intenta de nuevo.
-      </TypographyMuted>
-    );
-  }
-
-  if (!companies?.length) {
-    router.push(Routes.createCompany.path);
-    return;
-  }
+  const switching = isPending || isSuccess;
 
   return (
     <div className="flex flex-col gap-2">
-      {companies.map((company) => (
-        <Button
-          key={company.companyId}
-          onClick={() =>
-            switchCompany(company.companyId, {
-              onError: (err) => toast.error(err.message),
-            })
-          }
-          disabled={isPending}
-          aria-busy={isPending && switchingCompanyId === company.companyId}
-          variant="outline"
-          className={cn(
-            "h-auto justify-start gap-3 p-4 text-left",
-            "hover:bg-accent hover:text-accent-foreground"
-          )}
-        >
-          <div className="relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-muted">
-            {company.logoUrl ? (
-              <Image
-                src={company.logoUrl}
-                alt={company.companyName}
-                fill
-                className="object-cover"
+      {error && (
+        <p className="mb-1 text-sm text-destructive" role="alert">
+          {error.message}
+        </p>
+      )}
+      {companies.map((company) => {
+        const isActive = company.companyId === activeCompanyId;
+        const isSwitching =
+          switching && switchingCompanyId === company.companyId;
+        return (
+          <Button
+            key={company.companyId}
+            onClick={() => switchCompany(company.companyId)}
+            disabled={isActive || switching}
+            aria-current={isActive ? "true" : undefined}
+            aria-busy={isSwitching}
+            variant="outline"
+            className="h-auto justify-start gap-3 p-4 text-left whitespace-normal aria-current:bg-muted aria-current:opacity-100"
+          >
+            <Avatar size="lg" className="rounded-md after:rounded-md">
+              <AvatarImage
+                src={company.logoUrl ?? undefined}
+                alt=""
+                className="rounded-md"
               />
-            ) : (
-              <Building2 className="size-5 text-muted-foreground" />
+              <AvatarFallback className="rounded-md">
+                <Building2 className="size-5" aria-hidden="true" />
+              </AvatarFallback>
+            </Avatar>
+            <span className="flex min-w-0 flex-1 flex-col gap-1 wrap-anywhere">
+              <TypographySmall className="leading-snug">
+                {company.companyName}
+              </TypographySmall>
+              <span className="text-xs text-muted-foreground">
+                {isSwitching ? "Cambiando…" : USER_ROLE_LABEL[company.role]}
+                {isActive && " · Empresa actual"}
+              </span>
+            </span>
+            {isSwitching && <Spinner aria-hidden="true" />}
+            {!isActive && !isSwitching && (
+              <ChevronRight
+                aria-hidden="true"
+                className="text-muted-foreground"
+              />
             )}
-          </div>
-
-          <div className="flex min-w-0 flex-1 flex-col">
-            <TypographySmall className="truncate">
-              {company.companyName}
-            </TypographySmall>
-            <TypographyMuted className="text-xs capitalize">
-              {isPending && switchingCompanyId === company.companyId
-                ? "Cambiando…"
-                : company.role.replace("_", " ")}
-            </TypographyMuted>
-          </div>
-
-          <ChevronRight className="ml-auto size-4 shrink-0 text-muted-foreground" />
-        </Button>
-      ))}
+          </Button>
+        );
+      })}
+      {activeCompanyId && !switching && (
+        <Link
+          href={Routes.dashboard.path}
+          className="mt-3 w-fit rounded-sm text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+        >
+          Volver al Resumen
+        </Link>
+      )}
     </div>
   );
 }

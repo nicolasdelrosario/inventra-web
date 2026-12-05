@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
-import { and, eq, gt, inArray, notExists, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, notExists, sql } from "drizzle-orm";
 
 import { RateLimitError, ServiceError } from "@/core/errors";
 import { Session } from "@/core/session";
@@ -277,7 +277,8 @@ export abstract class AuthService {
           eq(memberships.isActive, true),
           eq(companies.isActive, true)
         )
-      );
+      )
+      .orderBy(asc(companies.name), asc(companies.id));
   }
 
   static async forgotPassword(email: string, ip: string | null) {

@@ -91,6 +91,25 @@ test("users without a company can still reach workspace onboarding", async () =>
   );
 });
 
+test("a workspace session can reopen the company selector", async () => {
+  const { proxy } = await import("../src/proxy");
+  const token = await new SignJWT({ companyId: "active-company" })
+    .setProtectedHeader({ alg: "HS256" })
+    .setExpirationTime("1h")
+    .sign(new TextEncoder().encode("proxy-test-secret"));
+  const headers = { cookie: `session=${token}` };
+  const selector = proxy(
+    new NextRequest("http://localhost/seleccionar-empresa", { headers })
+  );
+  assert.equal(selector.status, 200);
+  assert.equal(selector.headers.get("location"), null);
+
+  const creation = proxy(
+    new NextRequest("http://localhost/crear-empresa", { headers })
+  );
+  assert.equal(creation.headers.get("location"), "http://localhost/dashboard");
+});
+
 test("invitation acceptance remains reachable for authenticated sessions", async () => {
   const { proxy } = await import("../src/proxy");
   const token = await new SignJWT({
