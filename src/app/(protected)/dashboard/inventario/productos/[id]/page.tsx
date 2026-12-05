@@ -1,5 +1,5 @@
 import { notFound, redirect } from "next/navigation";
-import { cache, Suspense } from "react";
+import { Suspense } from "react";
 
 import { FeatureFlagsProvider } from "@/app/(protected)/dashboard/components/providers/feature-flags-provider";
 import { ProductHeader } from "@/app/(protected)/dashboard/inventario/productos/[id]/components/product-header";
@@ -27,7 +27,6 @@ import { ProductVariantsService } from "@/models/product-variants/mvc/service";
 import { productVariantsQueryKeys, productVariantsSearchParamsCache } from "@/models/product-variants/schemas";
 import { scopeLegacyProductDetailParams } from "@/models/products/detail-search-params";
 import { ProductsService } from "@/models/products/mvc/service";
-import { StocksService } from "@/models/stocks/mvc/service";
 import { SearchParams } from "@/types";
 
 type Props = {
@@ -63,12 +62,11 @@ export default async function Page(props: Props) {
 
   return (
     <Shell className="min-w-0 px-4 pt-8 sm:px-6 sm:pt-10">
-      <Suspense fallback={<ProductHeaderSkeleton />}>
-        <ProductHeaderWrapper params={props.params} companyId={companyId} />
-      </Suspense>
-
-      <Suspense fallback={<ProductInfoCardSkeleton showInventory={canReadStock} />}>
-        <ProductInfoCardWrapper
+      <Suspense fallback={<>
+        <ProductHeaderSkeleton />
+        <ProductInfoCardSkeleton showInventory={canReadStock} />
+      </>}>
+        <ProductOverview
           productId={params.data.id}
           companyId={companyId}
           canReadStock={canReadStock}
@@ -148,27 +146,20 @@ export default async function Page(props: Props) {
   );
 }
 
-async function ProductHeaderWrapper({ params, companyId }: Pick<SectionProps, "params" | "companyId">) {
-  const { id: productId } = await params;
-
-  const product = await getProductOrNotFound(productId, companyId);
-
-  return <ProductHeader product={product} />;
-}
-
-async function ProductInfoCardWrapper({ productId, companyId, canReadStock, canReadKardex }: {
+async function ProductOverview({ productId, companyId, canReadStock, canReadKardex }: {
   productId: string;
   companyId: string;
   canReadStock: boolean;
   canReadKardex: boolean;
 }) {
-  const [product, stock] = await Promise.all([
-    getProductOrNotFound(productId, companyId),
-    canReadStock ? StocksService.getProductBalance(productId, companyId) : undefined,
-  ]);
+  const { product, stock } = await ProductsService.getDetail(productId, companyId, canReadStock).catch((error: unknown) => {
+    if (error instanceof ServiceError) notFound();
+    throw error;
+  });
 
   return (
     <>
+      <ProductHeader product={product} />
       <ProductInfoCard product={product} stock={stock} canReadKardex={canReadKardex} />
       <EntityAttachments
         entityType="product"
@@ -177,15 +168,6 @@ async function ProductInfoCardWrapper({ productId, companyId, canReadStock, canR
     </>
   );
 }
-
-const getProductOrNotFound = cache(async (productId: string, companyId: string) => {
-  try {
-    return await ProductsService.getById(productId, companyId);
-  } catch (error) {
-    if (error instanceof ServiceError) notFound();
-    throw error;
-  }
-});
 
 async function ProductSuppliersTableWrapper({ params, searchParams, companyId }: SectionProps) {
   const { id: productId } = await params;

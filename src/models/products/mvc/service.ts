@@ -31,6 +31,7 @@ import {
 } from "@/models/products/schemas";
 import { rethrowCatalogWriteError } from "@/models/products/write-conflicts";
 import { variantHasStockInWarehouse } from "@/models/stocks/catalog";
+import { StocksService } from "@/models/stocks/mvc/service";
 import { filterEntityTags } from "@/models/taggings/filter";
 import { TaggingsService } from "@/models/taggings/mvc/service";
 import { requireActiveUnitForProduct } from "@/models/units-of-measure/mvc/service";
@@ -360,7 +361,19 @@ export abstract class ProductsService {
   }
 
   static async getById(id: string, companyId: string) {
-    const [product] = await db
+    return readSnapshot((tx) => this.readProduct(id, companyId, tx));
+  }
+
+  static async getDetail(id: string, companyId: string, includeStock: boolean) {
+    return readSnapshot(async (tx) => {
+      const product = await this.readProduct(id, companyId, tx);
+      const stock = includeStock ? await StocksService.getProductBalance(id, companyId, tx) : undefined;
+      return { product, stock };
+    });
+  }
+
+  private static async readProduct(id: string, companyId: string, tx: ProductTransaction) {
+    const [product] = await tx
       .select({
         ...getTableColumns(products),
         categoryName: categories.name,
@@ -385,7 +398,7 @@ export abstract class ProductsService {
 
     if (!product) throw new ServiceError("Producto no encontrado");
 
-    const tagsData = await db
+    const tagsData = await tx
       .select({
         id: tags.id,
         entityId: taggings.entityId,
@@ -408,7 +421,8 @@ export abstract class ProductsService {
 
     const customFieldValues = await CustomFieldsService.getProductValues(
       id,
-      companyId
+      companyId,
+      tx
     );
     return { ...product, tags: tagsData, customFieldValues };
   }

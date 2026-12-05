@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
+import { setTimeout as wait } from "node:timers/promises";
 
 const databaseUrl = process.env.TEST_PRODUCT_AUDIT_DATABASE_URL;
 
@@ -471,6 +472,71 @@ test("product creation and audit event roll back together in PostgreSQL", {
       assert.equal(await auditCount(), countBefore);
     });
 
+    await context.test("the product detail keeps catalog, tags, custom fields and stock in one snapshot", async () => {
+      const source = await ProductsService.create({
+        ...input, name: "Nombre anterior", sku: `${marker}-detail-snapshot`,
+      }, company.id, user.id);
+      const [variant] = await ProductVariantsService.getOptionsByProduct(source.id, company.id);
+      const [warehouse] = await db.insert(schema.warehouses).values({
+        companyId: company.id, name: "Almacén de lectura de producto",
+      }).returning({ id: schema.warehouses.id });
+      assert.ok(variant && warehouse);
+      const [position] = await db.insert(schema.stock).values({
+        companyId: company.id, productId: source.id, variantId: variant.id, warehouseId: warehouse.id,
+        quantity: 2, reservedQuantity: 1,
+      }).returning({ id: schema.stock.id });
+      assert.ok(position);
+      const [definition] = await db.insert(schema.productCustomFieldDefinitions).values({
+        companyId: company.id, name: "Campo de lectura de producto", fieldType: "text",
+      }).returning({ id: schema.productCustomFieldDefinitions.id });
+      assert.ok(definition);
+
+      const { rows: [connection] } = await client.query<{ pid: number }>("select pg_backend_pid() as pid");
+      assert.ok(connection);
+      await client.query("begin");
+      let reading: ReturnType<typeof ProductsService.getDetail> | undefined;
+      try {
+        await client.query("lock table taggings in access exclusive mode");
+        reading = ProductsService.getDetail(source.id, company.id, true);
+        const deadline = Date.now() + 5_000;
+        for (;;) {
+          const { rows: [waiter] } = await client.query<{ blocked: boolean }>(`
+            select exists (select 1 from pg_stat_activity
+              where datname = current_database() and $1 = any(pg_blocking_pids(pid))) as blocked
+          `, [connection.pid]);
+          if (waiter?.blocked) break;
+          assert.ok(Date.now() < deadline, "The catalog read should wait before reading tags");
+          await wait(20);
+        }
+        await client.query("update products set name = 'Nombre actualizado' where id = $1", [source.id]);
+        await client.query("insert into taggings (company_id, entity_type, entity_id, tag_id) values ($1, 'product', $2, $3)", [company.id, source.id, tag.id]);
+        await client.query(`
+          insert into product_custom_field_values (company_id, product_id, definition_id, field_type, text_value)
+          values ($1, $2, $3, 'text', 'Valor actualizado')
+        `, [company.id, source.id, definition.id]);
+        await client.query("update stock set quantity = 5 where id = $1", [position.id]);
+        await client.query("commit");
+      } catch (error) {
+        await client.query("rollback");
+        await reading?.catch(() => undefined);
+        throw error;
+      }
+
+      const detail = await reading;
+      assert.equal(detail.product.name, "Nombre anterior");
+      assert.deepEqual(detail.product.tags, []);
+      assert.deepEqual(detail.product.customFieldValues, []);
+      assert.deepEqual(detail.stock, { quantity: 2, reservedQuantity: 1, transferableQuantity: 1 });
+
+      const latest = await ProductsService.getDetail(source.id, company.id, true);
+      assert.equal(latest.product.name, "Nombre actualizado");
+      assert.deepEqual(latest.product.tags.map(({ id }) => id), [tag.id]);
+      assert.deepEqual(latest.product.customFieldValues.map(({ value }) => value), ["Valor actualizado"]);
+      assert.deepEqual(latest.stock, { quantity: 5, reservedQuantity: 1, transferableQuantity: 4 });
+      assert.equal((await ProductsService.getDetail(source.id, company.id, false)).stock, undefined);
+      await assert.rejects(ProductsService.getDetail(source.id, foreignCompany.id, true), /Producto no encontrado/);
+    });
+
   } finally {
     if (appDb) {
       await client.query("DROP TRIGGER IF EXISTS reject_product_audit ON audit_events");
@@ -478,6 +544,7 @@ test("product creation and audit event roll back together in PostgreSQL", {
       await client.query("DELETE FROM attachments WHERE company_id IN (SELECT id FROM companies WHERE name=$1)", [marker]);
       await client.query("DELETE FROM audit_events WHERE company_id IN (SELECT id FROM companies WHERE name LIKE $1)", [`${marker}%`]);
       await client.query("DELETE FROM product_custom_field_values WHERE company_id IN (SELECT id FROM companies WHERE name=$1)", [marker]);
+      await client.query("DELETE FROM stock WHERE company_id IN (SELECT id FROM companies WHERE name=$1)", [marker]);
       await client.query("DELETE FROM companies WHERE name LIKE $1", [`${marker}%`]);
       await client.query("DELETE FROM users WHERE email=$1", [`${marker}@example.test`]);
       await appDb.$client.end();

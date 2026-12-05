@@ -60,9 +60,9 @@ const stockResponseColumns = {
 };
 
 export abstract class StocksService {
-  static async getProductBalance(productId: string, companyId: string) {
+  static async getProductBalance(productId: string, companyId: string, queryDb: Pick<StockTransaction, "select"> = db) {
     const references = stockPositionReferences(companyId);
-    const [balance] = await db
+    const [balance] = await queryDb
       .select({
         quantity: sql`coalesce(sum(${stock.quantity}), 0)::text`.mapWith(decodeIntegerTotal),
         reservedQuantity: sql`coalesce(sum(${stock.reservedQuantity}), 0)::text`.mapWith(decodeIntegerTotal),

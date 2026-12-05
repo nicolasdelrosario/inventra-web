@@ -374,6 +374,10 @@ La ficha SHALL mostrar a las personas con permiso de lectura de stock las existe
 - **WHEN** se abre la ficha sin permiso de stock o se consulta un producto autorizado sin posiciones
 - **THEN** la ficha SHALL omitir los saldos y su enlace para el primer caso y mostrar valores cero para el segundo
 
+#### Scenario: Se confirma un cambio mientras la ficha consulta el producto
+- **WHEN** otra operación confirma cambios en el producto, sus etiquetas, campos personalizados o saldos durante la lectura de la ficha
+- **THEN** la cabecera, los detalles y los saldos autorizados SHALL corresponder a una misma instantánea. La siguiente consulta SHALL incorporar el cambio confirmado
+
 ### Requirement: Búsqueda de catálogo al registrar movimientos
 
 El selector SHALL buscar por nombre, SKU de producto o SKU de variante y mostrar nombre y SKU. El servidor MUST limitar la consulta a 20 productos de la empresa activa y exigir lectura de productos, stock al consultar saldo y variantes al devolver su detalle. Una entrada por compra o devolución SHALL ofrecer referencias activas. Una salida o traslado SHALL exigir el origen antes de buscar y ofrecer referencias con saldo físico en ese almacén, indicando las inactivas.

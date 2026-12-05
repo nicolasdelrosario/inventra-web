@@ -42,8 +42,9 @@ async (page) => {
   await create.waitFor({ state: "hidden" });
 
   await page.goto(`${origin + path}/${id}`);
-  await page.getByText("Alerta desactivada", { exact: true }).waitFor();
-  await page.getByText("Sin configurar", { exact: true }).waitFor();
+  const detail = page.getByRole("main");
+  await detail.getByText("Alerta desactivada", { exact: true }).waitFor();
+  await detail.getByText("Sin configurar", { exact: true }).waitFor();
   const lowStockAlert = async () => {
     const result = await page.request.get(`${origin}/api/v1/inventory-alerts`);
     if (!result.ok()) throw new Error("No se pudieron consultar las alertas de la demo");
