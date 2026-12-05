@@ -47,17 +47,8 @@ export const createProductOptionSchema = z.object({
     .meta({ description: "Valores de la opción" }),
 });
 
-export const updateProductOptionSchema = z.object({
-  name: z
-    .string()
-    .min(1, { error: "Nombre es requerido" })
-    .trim()
-    .meta({ description: "Nombre de la opción" }),
-
-  values: z
-    .array(z.string().min(1).trim())
-    .min(1, { error: "Agrega al menos un valor" })
-    .meta({ description: "Valores de la opción" }),
+export const updateProductOptionSchema = createProductOptionSchema.extend({
+  expectedUpdatedAt: z.iso.datetime({ precision: 3 }).optional(),
 });
 
 export type GetProductOptionsSchema = Awaited<

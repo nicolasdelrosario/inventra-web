@@ -3,52 +3,19 @@ import { useForm } from "@tanstack/react-form-nextjs";
 import {
   type CreateProductOptionSchema,
   createProductOptionSchema,
-  type UpdateProductOptionSchema,
-  updateProductOptionSchema,
 } from "@/models/product-options/schemas";
 
-type UseCreateProps = {
+type Props = {
   defaultValues: CreateProductOptionSchema;
   onSubmit: (values: CreateProductOptionSchema) => Promise<void>;
 };
 
-type UseUpdateProps = {
-  defaultValues: UpdateProductOptionSchema;
-  onSubmit: (values: UpdateProductOptionSchema) => Promise<void>;
-};
-
-export function useCreateProductOptionForm(props: UseCreateProps) {
+export function useProductOptionForm(props: Props) {
   return useForm({
-    defaultValues: props.defaultValues ?? {
-      name: "",
-      values: [],
-    },
-
+    defaultValues: props.defaultValues,
     validators: { onSubmit: createProductOptionSchema },
-
-    onSubmit: async ({ value }) => await props.onSubmit(value),
+    onSubmit: ({ value }) => props.onSubmit(value),
   });
 }
 
-export function useUpdateProductOptionForm(props: UseUpdateProps) {
-  return useForm({
-    defaultValues: props.defaultValues ?? {
-      name: "",
-      values: [],
-    },
-
-    validators: { onSubmit: updateProductOptionSchema },
-
-    onSubmit: async ({ value }) => await props.onSubmit(value),
-  });
-}
-
-export type CreateProductOptionForm = ReturnType<
-  typeof useCreateProductOptionForm
->;
-export type UpdateProductOptionForm = ReturnType<
-  typeof useUpdateProductOptionForm
->;
-export type ProductOptionForm =
-  | CreateProductOptionForm
-  | UpdateProductOptionForm;
+export type ProductOptionForm = ReturnType<typeof useProductOptionForm>;

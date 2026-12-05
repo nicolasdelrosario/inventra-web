@@ -10,11 +10,13 @@ import {
   isNotNull,
   ne,
   or,
+  sql,
 } from "drizzle-orm";
 
 import { ConflictError, ServiceError } from "@/core/errors";
 import { filterColumns } from "@/lib/filter-columns";
 import { filterDateColumn } from "@/lib/filter-date-column";
+import { ProductOptionRevisionConflictError } from "@/models/product-options/revision-conflict";
 import {
   CreateProductOptionSchema,
   GetProductOptionsSchema,
@@ -215,13 +217,14 @@ export abstract class ProductOptionsService {
     data: UpdateProductOptionSchema,
     companyId: string
   ) {
-    const { values, ...optionData } = data;
+    const { values, expectedUpdatedAt, ...optionData } = data;
+    const scope = and(eq(productOptions.id, id), eq(productOptions.companyId, companyId));
 
     return db.transaction(async (tx) => {
       const [option] = await tx
         .select({ productId: productOptions.productId })
         .from(productOptions)
-        .where(and(eq(productOptions.id, id), eq(productOptions.companyId, companyId)))
+        .where(scope)
         .limit(1);
       if (!option) throw new ServiceError("Opción no encontrada");
       const [product] = await tx
@@ -231,15 +234,20 @@ export abstract class ProductOptionsService {
         .for("update");
       if (!product) throw new ServiceError("Opción no encontrada");
 
+      if (expectedUpdatedAt !== undefined) {
+        const [current] = await tx.select({ updatedAt: productOptions.updatedAt })
+          .from(productOptions).where(scope).for("update");
+        if (!current) throw new ServiceError("Opción no encontrada");
+        if (current.updatedAt.toISOString() !== expectedUpdatedAt) throw new ProductOptionRevisionConflictError();
+      }
+
       const [updated] = await tx
         .update(productOptions)
-        .set(optionData)
-        .where(
-          and(
-            eq(productOptions.id, id),
-            eq(productOptions.companyId, companyId)
-          )
-        )
+        .set({
+          ...optionData,
+          updatedAt: sql`greatest(clock_timestamp(), ${productOptions.updatedAt} + interval '1 millisecond')`,
+        })
+        .where(scope)
         .returning();
 
       if (!updated) throw new ServiceError("Opción no encontrada");
@@ -263,18 +271,16 @@ export abstract class ProductOptionsService {
         (v) => !newValuesSet.has(v.value)
       );
       if (valuesToDelete.length > 0) {
-        const [referenced] = await tx
-          .select({ id: variantValues.id })
-          .from(variantValues)
-          .where(
-            inArray(
-              variantValues.optionValueId,
-              valuesToDelete.map((value) => value.id)
-            )
-          )
-          .limit(1);
-        if (referenced)
-          throw new ServiceError("No se puede eliminar un valor usado por variantes");
+        const referenced = await tx
+          .selectDistinct({ value: productOptionValues.value })
+          .from(productOptionValues)
+          .innerJoin(variantValues, eq(variantValues.optionValueId, productOptionValues.id))
+          .where(inArray(productOptionValues.id, valuesToDelete.map((value) => value.id)))
+          .orderBy(asc(productOptionValues.value));
+        if (referenced.length) {
+          const labels = new Intl.ListFormat("es").format(referenced.map(({ value }) => `«${value}»`));
+          throw new ConflictError(`No se puede eliminar un valor usado por variantes. Conserva ${labels}.`);
+        }
 
         await tx.delete(productOptionValues).where(
           inArray(

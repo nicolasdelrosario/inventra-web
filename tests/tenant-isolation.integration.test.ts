@@ -404,8 +404,14 @@ test(
         salePriceCents: 1, isActive: true, optionValueIds: [optionA.values[0]!.id],
       }), companyA.id);
       await assert.rejects(ProductOptionsService.update(optionA.id, {
-        name: optionA.name, values: [optionA.values[1]!.value],
-      }, companyA.id), /No se puede eliminar un valor usado por variantes/);
+        name: "No se debe guardar", values: [optionA.values[1]!.value, "Tampoco se debe guardar"],
+        expectedUpdatedAt: optionA.updatedAt.toISOString(),
+      }, companyA.id), (error) => error instanceof ConflictError && error.message.includes(`«${optionA.values[0]!.value}»`));
+      const retainedOption = (await ProductOptionsService.getAllByProduct(productA.id, companyA.id))
+        .find(({ id }) => id === optionA.id);
+      assert.equal(retainedOption?.name, optionA.name);
+      assert.deepEqual(retainedOption?.updatedAt, optionA.updatedAt);
+      assert.deepEqual(retainedOption?.values.map(({ id }) => id).sort(), optionA.values.map(({ id }) => id).sort());
       await assert.rejects(ProductOptionsService.delete(optionA.id, companyA.id), /No se puede eliminar una opción usada por variantes/);
 
       {

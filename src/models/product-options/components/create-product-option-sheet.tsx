@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
 import { ProductOptionForm } from "@/models/product-options/components/product-option-form";
-import { useCreateProductOptionForm } from "@/models/product-options/forms";
+import { useProductOptionForm } from "@/models/product-options/forms";
 import { useCreateProductOption } from "@/models/product-options/queries";
 
 type Props = {
@@ -26,40 +26,42 @@ type Props = {
 
 export function CreateProductOptionSheet({ productId }: Props) {
   const [open, setOpen] = React.useState(false);
-  const { mutateAsync, isPending } = useCreateProductOption();
+  const { mutateAsync, isPending, error, reset: resetMutation } = useCreateProductOption();
 
   const router = useRouter();
 
-  const form = useCreateProductOptionForm({
+  const form = useProductOptionForm({
     defaultValues: {
       name: "",
       values: [],
     },
     onSubmit: async (values) => {
-      await mutateAsync(
-        { id: productId, data: values },
-        {
-          onSuccess: () => {
-            form.reset();
-            setOpen(false);
-            router.refresh();
-            toast.success("Opción creada");
-          },
-          onError: (err) => toast.error(err.message),
-        }
-      );
+      if (isPending) return;
+      const created = await mutateAsync({ id: productId, data: values }).catch(() => null);
+      if (!created) return;
+      changeOpen(false);
+      router.refresh();
+      toast.success("Opción creada");
     },
   });
 
+  const changeOpen = (next: boolean) => {
+    if (!next) {
+      form.reset();
+      resetMutation();
+    }
+    setOpen(next);
+  };
+
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
+    <Sheet open={open} onOpenChange={changeOpen}>
       <SheetTrigger asChild>
         <Button variant="outline" size="sm">
           <Plus />
           Agregar opción
         </Button>
       </SheetTrigger>
-      <SheetContent className="flex flex-col gap-6 sm:max-w-md">
+      <SheetContent className="gap-6 data-[side=right]:w-full data-[side=right]:sm:max-w-md">
         <SheetHeader className="text-left">
           <SheetTitle>Nueva opción</SheetTitle>
           <SheetDescription>
@@ -67,20 +69,20 @@ export function CreateProductOptionSheet({ productId }: Props) {
           </SheetDescription>
         </SheetHeader>
 
-        <ProductOptionForm form={form}>
+        <ProductOptionForm form={form} submitError={error?.message}>
           <SheetFooter className="mt-auto">
             <Button
               type="button"
               variant="outline"
-              onClick={() => setOpen(false)}
+              onClick={() => changeOpen(false)}
             >
               Cancelar
             </Button>
             <form.Subscribe
-              selector={(state) => [state.canSubmit, state.isSubmitting]}
+              selector={(state) => state.isSubmitting}
             >
-              {([canSubmit, isSubmitting]) => (
-                <Button type="submit" disabled={!canSubmit || isSubmitting}>
+              {(isSubmitting) => (
+                <Button type="submit" disabled={isSubmitting}>
                   {isPending ? (
                     <span className="flex items-center gap-2">
                       <Spinner />

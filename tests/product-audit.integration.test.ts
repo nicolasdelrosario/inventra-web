@@ -34,11 +34,13 @@ test("product creation and audit event roll back together in PostgreSQL", {
       { createProductSchema },
       { ProductVariantsService },
       { ConflictError },
+      { ProductOptionsService },
     ] = await Promise.all([
       import("../src/server/db"), import("../src/server/db/schema"),
       import("../src/models/products/mvc/service"), import("../src/models/products/schemas"),
       import("../src/models/product-variants/mvc/service"),
       import("../src/core/errors"),
+      import("../src/models/product-options/mvc/service"),
     ]);
     appDb = db;
     const [company] = await db.insert(schema.companies).values({ name: marker, country: "PE" }).returning();
@@ -286,6 +288,38 @@ test("product creation and audit event roll back together in PostgreSQL", {
         ...expected, expectedUpdatedAt: winner.value.updatedAt.toISOString(),
       }, foreignCompany.id), /Variante no encontrada/);
       assert.deepEqual(await stored(), storedVariant);
+    });
+
+    await context.test("saving an option revision twice preserves the winning values and their identities", async () => {
+      const option = await ProductOptionsService.create(otherProduct.id, { name: "Talla", values: ["S", "M"] }, company.id);
+      const futureRevision = new Date(Date.now() + 60_000);
+      await client.query("update product_options set updated_at = $1 where id = $2", [futureRevision, option.id]);
+      const expectedUpdatedAt = futureRevision.toISOString();
+      const changes = [
+        { name: "Talla habitual", values: ["S", "L"], expectedUpdatedAt },
+        { name: "Talla ampliada", values: ["S", "XL"], expectedUpdatedAt },
+      ];
+      const results = await Promise.allSettled(changes.map((change) => ProductOptionsService.update(option.id, change, company.id)));
+      const winner = results.find((result) => result.status === "fulfilled");
+      const rejection = results.find((result) => result.status === "rejected");
+      assert.ok(winner?.status === "fulfilled" && rejection?.status === "rejected");
+      assert.equal(rejection.reason?.code, "PRODUCT_OPTION_REVISION_CONFLICT");
+      assert.ok(winner.value.updatedAt.getTime() > futureRevision.getTime());
+      const expected = changes.find((change) => change.name === winner.value.name);
+      assert.ok(expected);
+      const read = async () => (await ProductOptionsService.getAllByProduct(otherProduct.id, company.id))
+        .find(({ id }) => id === option.id);
+      const saved = await read();
+      assert.equal(saved?.name, expected.name);
+      assert.deepEqual(saved?.values.map(({ value }) => value).sort(), [...expected.values].sort());
+      assert.equal(saved?.values.find(({ value }) => value === "S")?.id, option.values.find(({ value }) => value === "S")?.id);
+      await assert.rejects(ProductOptionsService.update(option.id, {
+        ...expected, expectedUpdatedAt: winner.value.updatedAt.toISOString(),
+      }, foreignCompany.id), /Opción no encontrada/);
+      assert.deepEqual(await read(), saved);
+      const legacy = await ProductOptionsService.update(option.id, { name: "Talla guardada", values: expected.values }, company.id);
+      assert.ok(legacy.updatedAt.getTime() > winner.value.updatedAt.getTime());
+      assert.deepEqual((await read())?.values, saved?.values);
     });
 
     await context.test("two saves of one revision apply a single catalog and audit change", async () => {

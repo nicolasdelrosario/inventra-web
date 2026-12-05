@@ -258,6 +258,10 @@ La edición conserva los campos personalizados que la persona dejó intactos. Si
 
 Las hojas de edición de producto y variante usan todo el ancho en móvil. Si otra persona guarda durante la edición, la hoja conserva el borrador y ofrece abrir los datos guardados en otra pestaña. En la edición de variante, el enlace abre la sección «Variantes». El aviso queda junto a «Guardar» y el enlace recibe el foco cuando esa acción lo tenía.
 
+### Opciones de variantes
+
+Las hojas de opciones usan todo el ancho en móvil. «Nuevo valor» aparece encima de la lista y se incorpora al guardar. Los valores largos se ajustan al ancho. Si otro guardado cambia la opción, la hoja conserva el borrador y ofrece abrir la sección «Opciones» en otra pestaña. Si un valor sigue referido por una variante, la hoja indica cuál conservar para poder corregir el envío.
+
 ### Lotes de una posición
 
 «Crear lote» reutiliza el producto, la variante y el almacén de la posición visible. La hoja identifica la variante con su SKU y solicita los datos del lote. La vista ofrece «Ver todos los lotes» para elegir otra posición.

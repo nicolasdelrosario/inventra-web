@@ -3,6 +3,7 @@ import { createQuery } from "react-query-kit";
 
 import { getApiErrorMessage } from "@/lib/api-error";
 import { api } from "@/lib/eden";
+import { ProductOptionRevisionConflictError } from "@/models/product-options/revision-conflict";
 import {
   CreateProductOptionSchema,
   UpdateProductOptionSchema,
@@ -58,10 +59,15 @@ export function useUpdateProductOption() {
     }) => {
       const res = await api.v1["product-options"]({ id }).patch(data);
 
-      if (res.error)
+      if (res.error) {
+        const detail = typeof res.error === "object" && "value" in res.error ? res.error.value : undefined;
+        if (detail && typeof detail === "object" && "code" in detail && detail.code === ProductOptionRevisionConflictError.code) {
+          throw new ProductOptionRevisionConflictError();
+        }
         throw new Error(
           getApiErrorMessage(res.error, "Error al actualizar opción")
         );
+      }
 
       return res.data;
     },
