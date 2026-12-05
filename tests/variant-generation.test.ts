@@ -24,13 +24,26 @@ test("variant previews keep the option order and stop above 100 combinations", (
   });
   assert.deepEqual(preview.variants.at(-1)?.optionValueIds, ["Color-9", "Talla-9"]);
   assert.deepEqual(buildVariantPreview([option("Color", 101)], "SKU"), {
-    variants: [], exceedsLimit: true,
+    variants: [], exceedsLimit: true, needsValues: false, omittedEmptyValues: false,
   });
   assert.deepEqual(buildVariantPreview(Array.from({ length: 8 }, () => option("Valor", 10)), "SKU"), {
-    variants: [], exceedsLimit: true,
+    variants: [], exceedsLimit: true, needsValues: false, omittedEmptyValues: false,
   });
   assert.deepEqual(buildVariantPreview([option("Vacía", 0)], "SKU"), {
-    variants: [], exceedsLimit: false,
+    variants: [], exceedsLimit: false, needsValues: true, omittedEmptyValues: false,
+  });
+});
+
+test("variant previews count only usable values and require a value for each option", () => {
+  const incomplete = { values: [{ id: "blank", value: "  " }] };
+  const valid = option("Talla", 100);
+  const mixed = buildVariantPreview([{ values: [...incomplete.values, ...valid.values] }], "SKU");
+  assert.equal(mixed.omittedEmptyValues, true);
+  assert.equal(mixed.exceedsLimit, false);
+  assert.equal(mixed.variants.length, 100);
+  assert.ok(mixed.variants.every(({ optionValueIds }) => !optionValueIds.includes("blank")));
+  assert.deepEqual(buildVariantPreview([incomplete, valid], "SKU"), {
+    variants: [], exceedsLimit: false, needsValues: true, omittedEmptyValues: true,
   });
 });
 

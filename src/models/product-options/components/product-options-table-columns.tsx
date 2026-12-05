@@ -63,7 +63,7 @@ export function getProductOptionsTableColumns({
         <DataTableColumnHeader column={column} label="Nombre" />
       ),
       cell: ({ row }) => (
-        <span className="font-medium">{row.getValue("name")}</span>
+        <span className="font-medium">{row.original.name || "Opción sin nombre"}</span>
       ),
       meta: {
         label: "Nombre",
@@ -90,7 +90,7 @@ export function getProductOptionsTableColumns({
           <div className="flex flex-wrap gap-1">
             {values.map((v) => (
               <Badge key={v.id} variant="secondary">
-                {v.value}
+                {v.value || "Valor vacío"}
               </Badge>
             ))}
           </div>
@@ -115,6 +115,6 @@ export function getProductOptionsTableColumns({
       enableColumnFilter: true,
     },
 
-    ...getEditDeleteColumns({ canUpdate, canDelete, setRowAction, getRowLabel: (row) => row.name }),
+    ...getEditDeleteColumns({ canUpdate, canDelete, setRowAction, getRowLabel: (row) => row.name || "opción sin nombre" }),
   ];
 }

@@ -29,6 +29,14 @@ import {
   products,
   variantValues,
 } from "@/server/db/schema";
+import { getUniqueViolationConstraint } from "@/server/db/utils";
+
+function rethrowOptionNameConflict(error: unknown): never {
+  if (getUniqueViolationConstraint(error) === "product_options_name_product_unique_idx") {
+    throw new ConflictError("Ya existe una opción con ese nombre para este producto.");
+  }
+  throw error;
+}
 
 export abstract class ProductOptionsService {
   static async getAllByProduct(productId: string, companyId: string) {
@@ -191,13 +199,15 @@ export abstract class ProductOptionsService {
         .where(
           and(eq(products.id, productId), eq(products.companyId, companyId))
         )
+        .for("key share")
         .limit(1);
       if (!product) throw new ServiceError("Referencia no encontrada");
 
       const [option] = await tx
         .insert(productOptions)
         .values({ ...optionData, productId, companyId })
-        .returning();
+        .returning()
+        .catch(rethrowOptionNameConflict);
 
       if (!option) throw new ServiceError("Error al crear opción");
 
@@ -248,7 +258,8 @@ export abstract class ProductOptionsService {
           updatedAt: sql`greatest(clock_timestamp(), ${productOptions.updatedAt} + interval '1 millisecond')`,
         })
         .where(scope)
-        .returning();
+        .returning()
+        .catch(rethrowOptionNameConflict);
 
       if (!updated) throw new ServiceError("Opción no encontrada");
 
@@ -265,6 +276,9 @@ export abstract class ProductOptionsService {
       const currentValuesMap = new Map(
         currentValues.map((v) => [v.value, v.id])
       );
+      if (values.includes("") && !currentValuesMap.has("")) {
+        throw new ServiceError("Escribe un valor con contenido. Solo puedes conservar un valor vacío que ya estaba guardado.");
+      }
       const newValuesSet = new Set(values);
 
       const valuesToDelete = currentValues.filter(
@@ -278,7 +292,7 @@ export abstract class ProductOptionsService {
           .where(inArray(productOptionValues.id, valuesToDelete.map((value) => value.id)))
           .orderBy(asc(productOptionValues.value));
         if (referenced.length) {
-          const labels = new Intl.ListFormat("es").format(referenced.map(({ value }) => `«${value}»`));
+          const labels = new Intl.ListFormat("es").format(referenced.map(({ value }) => value ? `«${value}»` : "el valor vacío"));
           throw new ConflictError(`No se puede eliminar un valor usado por variantes. Conserva ${labels}.`);
         }
 

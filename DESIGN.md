@@ -262,6 +262,8 @@ Las hojas de edición de producto y variante usan todo el ancho en móvil. Si ot
 
 Las hojas de opciones usan todo el ancho en móvil. «Nuevo valor» aparece encima de la lista y se incorpora al guardar. Los valores largos se ajustan al ancho. Si otro guardado cambia la opción, la hoja conserva el borrador y ofrece abrir la sección «Opciones» en otra pestaña. Si un valor sigue referido por una variante, la hoja indica cuál conservar para poder corregir el envío.
 
+El listado identifica «Opción sin nombre» y «Valor vacío» cuando quedaron guardados en versiones anteriores. La generación indica si omitió valores vacíos. Cuando una opción necesita un valor, el diálogo orienta a la sección «Opciones».
+
 ### Lotes de una posición
 
 «Crear lote» reutiliza el producto, la variante y el almacén de la posición visible. La hoja identifica la variante con su SKU y solicita los datos del lote. La vista ofrece «Ver todos los lotes» para elegir otra posición.

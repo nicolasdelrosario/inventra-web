@@ -56,11 +56,8 @@ export function GenerateProductVariantsDialog({
   const isDesktop = useMediaQuery("(min-width: 640px)");
 
   const [open, setOpen] = React.useState(false);
-  const [preview, setPreview] = React.useState<ReturnType<typeof buildVariantPreview>>({
-    variants: [],
-    exceedsLimit: false,
-  });
-  const { variants, exceedsLimit } = preview;
+  const [preview, setPreview] = React.useState(() => buildVariantPreview([], product.sku));
+  const { variants, exceedsLimit, needsValues, omittedEmptyValues } = preview;
   const skus = variants.map(({ sku }) => sku.trim());
   const duplicateSkus = new Set(skus.filter((sku, index) => skus.indexOf(sku) !== index));
   const skuError = skus.includes("")
@@ -109,15 +106,20 @@ export function GenerateProductVariantsDialog({
 
   const previewMessage = exceedsLimit
     ? `La combinación supera el máximo de ${MAX_GENERATED_VARIANTS} variantes. Puedes crearlas de forma individual.`
-    : variants.length === 0
-      ? "Agrega una opción con valores para generar variantes."
-      : null;
+    : needsValues
+      ? "Agrega un valor a cada opción en la sección Opciones antes de generar."
+      : variants.length === 0
+        ? "Agrega una opción con valores para generar variantes."
+        : null;
   const submitError = skuError ?? error?.message;
 
   const description = previewMessage ?? "Revisa los SKU antes de guardar las combinaciones.";
 
   const content = previewMessage ? null : (
     <>
+      {omittedEmptyValues && (
+        <p className="mb-2 text-sm text-muted-foreground">La vista previa omite los valores vacíos.</p>
+      )}
       <div className="rounded-md border sm:max-h-80 sm:overflow-y-auto">
         <Table className="table-fixed">
           <TableHeader>

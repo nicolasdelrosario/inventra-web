@@ -34,20 +34,24 @@ export const {
   joinOperator: parseAsStringEnum(["and", "or"]).withDefault("and"),
 });
 
+const optionValuesSchema = z.array(z.string().trim())
+  .min(1, { error: "Agrega al menos un valor" })
+  .refine((values) => new Set(values).size === values.length, { error: "Cada valor debe ser distinto" });
+
 export const createProductOptionSchema = z.object({
   name: z
     .string()
-    .min(1, { error: "Nombre es requerido" })
     .trim()
+    .min(1, { error: "Escribe el nombre de la opción" })
     .meta({ description: "Nombre de la opción" }),
 
-  values: z
-    .array(z.string().min(1).trim())
-    .min(1, { error: "Agrega al menos un valor" })
+  values: optionValuesSchema
+    .refine((values) => values.every(Boolean), { error: "Escribe un valor con contenido" })
     .meta({ description: "Valores de la opción" }),
 });
 
 export const updateProductOptionSchema = createProductOptionSchema.extend({
+  values: optionValuesSchema.meta({ description: "Valores de la opción. Un valor vacío solo puede conservarse si ya existe." }),
   expectedUpdatedAt: z.iso.datetime({ precision: 3 }).optional(),
 });
 

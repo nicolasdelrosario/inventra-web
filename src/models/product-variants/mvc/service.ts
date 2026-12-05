@@ -56,10 +56,10 @@ export abstract class ProductVariantsService {
     companyId: string
   ) {
     const ids = [...new Set(optionValueSelections.flat().map((id) => id.toLowerCase()))];
-    if (!ids.length) return;
+    if (!ids.length) return [];
 
     const values = await tx
-      .select({ id: productOptionValues.id, optionId: productOptionValues.optionId })
+      .select({ id: productOptionValues.id, optionId: productOptionValues.optionId, value: productOptionValues.value })
       .from(productOptionValues)
       .innerJoin(productOptions, eq(productOptionValues.optionId, productOptions.id))
       .where(
@@ -77,6 +77,7 @@ export abstract class ProductVariantsService {
       const options = new Set(selection.map((id) => optionByValue.get(id.toLowerCase())));
       if (options.size !== selection.length) throw new ServiceError("Referencia no encontrada");
     }
+    return values;
   }
 
   static async getOptionsByProduct(
@@ -274,12 +275,15 @@ export abstract class ProductVariantsService {
   ) {
     return db.transaction(async (tx) => {
       await this.lockProduct(tx, productId, companyId);
-      await this.validateOptionSelections(
+      const optionValues = await this.validateOptionSelections(
         tx,
         productId,
         data.variants.map(({ optionValueIds }) => optionValueIds),
         companyId
       );
+      if (optionValues.some(({ value }) => !value.trim())) {
+        throw new ConflictError("La generación incluye un valor vacío. Corrige la opción y vuelve a abrir la vista previa.");
+      }
       const created = [];
 
       for (const variantData of data.variants) {

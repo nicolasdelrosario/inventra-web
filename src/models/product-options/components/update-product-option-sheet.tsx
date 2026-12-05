@@ -39,6 +39,7 @@ export function UpdateProductOptionSheet({ productOption, ...props }: Props) {
   const revisionConflict = error instanceof ProductOptionRevisionConflictError;
 
   const form = useProductOptionForm({
+    allowExistingEmptyValue: productOption?.values.some(({ value }) => value === ""),
     defaultValues: {
       name: productOption?.name ?? "",
       values: productOption?.values.map((v) => v.value) ?? [],

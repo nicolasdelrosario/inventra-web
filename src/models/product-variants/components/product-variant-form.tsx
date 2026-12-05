@@ -136,6 +136,8 @@ export function ProductVariantForm({ form, productId, children, submitError }: P
               return (
                 <>
                   {options.map((option) => {
+                    const label = option.name || "Opción sin nombre";
+                    const triggerId = `${formId}-option-${option.id}`;
                     const optionValueIds = option.values.map((v) => v.id);
                     const currentSelected =
                       selectedIds.find((id) => optionValueIds.includes(id)) ??
@@ -143,22 +145,22 @@ export function ProductVariantForm({ form, productId, children, submitError }: P
 
                     return (
                       <Field key={option.id}>
-                        <FieldLabel>{option.name}</FieldLabel>
+                        <FieldLabel htmlFor={triggerId}>{label}</FieldLabel>
                         <Select
                           value={currentSelected}
                           onValueChange={(v) =>
                             handleOptionChange(optionValueIds, v)
                           }
                         >
-                          <SelectTrigger>
+                          <SelectTrigger id={triggerId}>
                             <SelectValue
-                              placeholder={`Selecciona ${option.name.toLowerCase()}`}
+                              placeholder={`Selecciona ${label.toLowerCase()}`}
                             />
                           </SelectTrigger>
                           <SelectContent>
                             {option.values.map((v) => (
                               <SelectItem key={v.id} value={v.id}>
-                                {v.value}
+                                {v.value || "Valor vacío"}
                               </SelectItem>
                             ))}
                           </SelectContent>

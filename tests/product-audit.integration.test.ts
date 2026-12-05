@@ -322,6 +322,43 @@ test("product creation and audit event roll back together in PostgreSQL", {
       assert.deepEqual((await read())?.values, saved?.values);
     });
 
+    await context.test("legacy empty option values remain editable but cannot enter a generation batch", async () => {
+      const [legacy] = await db.insert(schema.productOptions).values({
+        companyId: company.id, productId: otherProduct.id, name: "",
+      }).returning();
+      assert.ok(legacy);
+      const [empty, usable] = await db.insert(schema.productOptionValues).values(["", "Azul"].map((value) => ({
+        companyId: company.id, optionId: legacy.id, value,
+      }))).returning();
+      assert.ok(empty && usable);
+
+      const read = async () => (await ProductOptionsService.getAllByProduct(otherProduct.id, company.id))
+        .find(({ id }) => id === legacy.id);
+      const manual = await ProductVariantsService.create(otherProduct.id, {
+        ...variant, sku: `${marker}-legacy-empty`, optionValueIds: [empty.id],
+      }, company.id);
+      await ProductOptionsService.update(legacy.id, { name: "Color de muestra", values: ["", "Azul", "Verde"] }, company.id);
+      const saved = await read();
+      assert.equal(saved?.values.find(({ value }) => value === "")?.id, empty.id);
+      assert.equal((await client.query("select option_value_id from variant_values where variant_id=$1", [manual.id])).rows[0].option_value_id, empty.id);
+      await assert.rejects(ProductOptionsService.update(legacy.id, { name: "Color de muestra", values: ["Azul"] }, company.id), /Conserva el valor vacío/);
+      assert.deepEqual(await read(), saved);
+
+      const clean = await ProductOptionsService.create(otherProduct.id, { name: "Material de muestra", values: ["Natural"] }, company.id);
+      const sameName = (error: unknown) => error instanceof ConflictError && /Ya existe una opción/.test(error.message);
+      await assert.rejects(ProductOptionsService.create(otherProduct.id, { name: "Color de muestra", values: ["Rojo"] }, company.id), sameName);
+      await assert.rejects(ProductOptionsService.update(clean.id, { name: "Color de muestra", values: ["Natural"] }, company.id), sameName);
+      await assert.rejects(ProductOptionsService.update(clean.id, { name: "Cambio inválido", values: ["Natural", ""] }, company.id), /Escribe un valor con contenido/);
+      assert.deepEqual((await ProductOptionsService.getAllByProduct(otherProduct.id, company.id)).find(({ id }) => id === clean.id), clean);
+
+      const bulk = { ...variant, sku: `${marker}-legacy-bulk`, optionValueIds: [usable.id] };
+      await assert.rejects(ProductVariantsService.bulkCreate(otherProduct.id, { variants: [
+        bulk, { ...bulk, sku: `${bulk.sku}-empty`, optionValueIds: [empty.id] },
+      ] }, company.id), (error) => error instanceof ConflictError && /generación incluye un valor vacío/.test(error.message));
+      assert.equal((await client.query("select count(*)::int as count from product_variants where company_id=$1 and sku like $2", [company.id, `${bulk.sku}%`])).rows[0].count, 0);
+      assert.equal((await ProductVariantsService.bulkCreate(otherProduct.id, { variants: [bulk] }, company.id)).length, 1);
+    });
+
     await context.test("two saves of one revision apply a single catalog and audit change", async () => {
       const original = { ...input, sku: `${marker}-revision`, maxStock: 100 };
       const edited = await ProductsService.create(original, company.id, user.id);
