@@ -348,6 +348,8 @@ En el reporte de movimientos, el número de lote aparece debajo del almacén y e
 
 En las tablas, la acción que inicia una descarga muestra «Preparando CSV…» y conserva el foco. Mientras se comprueba la sesión, la tabla deshabilita las demás acciones de exportación. Al terminar, vuelven a estar disponibles.
 
+Salir de la tabla cancela la entrega de su CSV. Paginar dentro de la tabla conserva el alcance elegido al iniciar la exportación.
+
 Mientras se aplican filtros, paginación u orden, «Exportar» muestra «Actualizando resultados…». El menú y la exportación de la selección vuelven a estar disponibles al actualizarse la tabla.
 
 ### Filtros de auditoría
@@ -357,6 +359,8 @@ Mientras se aplican filtros, paginación u orden, «Exportar» muestra «Actuali
 ### Adjuntos históricos
 
 La ficha coloca el nombre y el tamaño a la izquierda y la acción de descarga a la derecha. El foco se conserva durante la descarga y el aviso de error aparece en la fila del archivo. Al recuperar el listado con el teclado, el foco pasa a «Adjuntos» y desde ahí se puede continuar hacia los archivos.
+
+Salir de la ficha o cambiar de registro cancela la descarga pendiente.
 
 ### Invitaciones
 

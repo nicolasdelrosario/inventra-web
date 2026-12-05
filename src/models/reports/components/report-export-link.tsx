@@ -1,9 +1,10 @@
 "use client";
 
-import { type MouseEvent, useId, useLayoutEffect, useRef, useState } from "react";
+import { type MouseEvent, useId, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { DEFAULT_LOCALE } from "@/core/constants";
+import { useDownloadRequest } from "@/hooks/use-download-request";
 import { downloadBlob } from "@/lib/download";
 import { EXPORT_ROW_LIMIT } from "@/lib/export";
 import { cn } from "@/lib/utils";
@@ -27,14 +28,10 @@ const messages = {
 export function ReportExportLink({ href }: { href: string }) {
   const hintId = useId();
   const [status, setStatus] = useState<keyof typeof messages>();
-  const request = useRef<AbortController | null>(null);
+  const request = useDownloadRequest();
   const pending = status === "pending";
   const failed = status === "failed" || status === "invalidFilters" || status === "workspaceChanged";
   const showScope = status !== "truncated";
-
-  useLayoutEffect(() => () => {
-    request.current?.abort();
-  }, []);
 
   async function exportReport(event: MouseEvent<HTMLAnchorElement>) {
     if (request.current) {

@@ -1,9 +1,10 @@
 "use client";
 
-import { createContext, type ReactNode, useContext, useRef, useState } from "react";
+import { createContext, type ReactNode, useContext, useState } from "react";
 import { toast } from "sonner";
 
 import { useDataTableQuery } from "@/components/data-table/data-table-query-provider";
+import { useDownloadRequest } from "@/hooks/use-download-request";
 import { downloadCSV, type prepareTableCSV } from "@/lib/export";
 import {
   confirmWorkspaceSession,
@@ -25,21 +26,26 @@ const TableExportContext = createContext<{
 export function DataTableExportProvider({ children }: { children: ReactNode }) {
   const { updating } = useDataTableQuery();
   const [exporting, setExporting] = useState<ExportSource>();
-  const pending = useRef(false);
+  const request = useDownloadRequest();
 
   async function exportCSV(
     source: ExportSource,
     prepare: PrepareCSV,
     errorMessage = "No se pudo exportar el CSV. Vuelve a intentarlo."
   ) {
-    if (updating || pending.current) return;
-    pending.current = true;
+    if (updating || request.current) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    request.current = controller;
     setExporting(source);
 
     const workspace = readWorkspaceSessionKey();
     try {
       const csv = workspace ? await prepare(workspace) : undefined;
-      if (!csv || !(await confirmWorkspaceSession(workspace))) {
+      if (signal.aborted) return;
+      const sessionMatches = csv && await confirmWorkspaceSession(workspace, signal);
+      if (signal.aborted) return;
+      if (!sessionMatches) {
         window.dispatchEvent(new Event(SESSION_CHANGE_EVENT));
         toast.warning(WORKSPACE_CHANGED_MESSAGE);
         return;
@@ -47,9 +53,9 @@ export function DataTableExportProvider({ children }: { children: ReactNode }) {
       downloadCSV(csv.filename, csv.headers, csv.rows);
       csv.onDownloaded?.();
     } catch {
-      toast.error(errorMessage);
+      if (!signal.aborted) toast.error(errorMessage);
     } finally {
-      pending.current = false;
+      request.current = null;
       setExporting(undefined);
     }
   }

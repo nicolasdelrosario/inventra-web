@@ -7,6 +7,7 @@ import { type MouseEvent, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
+import { useDownloadRequest } from "@/hooks/use-download-request";
 import { downloadBlob } from "@/lib/download";
 import {
   confirmWorkspaceSession,
@@ -51,6 +52,7 @@ function AttachmentList({ entityType, entityId, companyId, userId }: EntityAttac
 }) {
   const headingId = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const request = useDownloadRequest();
   const [isRetrying, setIsRetrying] = useState(false);
   const { data: attachments = [], isError, isFetching, isPending, refetch } = useQuery({
     queryKey: ["attachments", companyId, userId, entityType, entityId],
@@ -65,19 +67,27 @@ function AttachmentList({ entityType, entityId, companyId, userId }: EntityAttac
     retry: false,
   });
   const download = useMutation({
-    mutationFn: async ({ id, fileName }: AttachmentMetadata) => {
+    mutationFn: async ({ id, fileName, signal }: AttachmentMetadata & { signal: AbortSignal }) => {
       const workspace = readWorkspaceSessionKey();
-      const response = await workspaceFetch(`/api/v1/attachments/${encodeURIComponent(id)}/download`);
-      if (response.headers.get(WORKSPACE_HEADER) === WORKSPACE_CHANGED) {
-        throw new Error(WORKSPACE_CHANGED_MESSAGE);
+      try {
+        const response = await workspaceFetch(`/api/v1/attachments/${encodeURIComponent(id)}/download`, { signal });
+        if (response.headers.get(WORKSPACE_HEADER) === WORKSPACE_CHANGED) {
+          throw new Error(WORKSPACE_CHANGED_MESSAGE);
+        }
+        if (!response.ok) throw new Error("No se pudo descargar el adjunto.");
+        const blob = await response.blob();
+        const sessionMatches = await confirmWorkspaceSession(workspace, signal);
+        if (signal.aborted) return;
+        if (!sessionMatches) {
+          window.dispatchEvent(new Event(SESSION_CHANGE_EVENT));
+          throw new Error(WORKSPACE_CHANGED_MESSAGE);
+        }
+        downloadBlob(blob, fileName);
+      } catch (error) {
+        if (!signal.aborted) throw error;
+      } finally {
+        request.current = null;
       }
-      if (!response.ok) throw new Error("No se pudo descargar el adjunto.");
-      const blob = await response.blob();
-      if (!(await confirmWorkspaceSession(workspace))) {
-        window.dispatchEvent(new Event(SESSION_CHANGE_EVENT));
-        throw new Error(WORKSPACE_CHANGED_MESSAGE);
-      }
-      downloadBlob(blob, fileName);
     },
   });
 
@@ -146,7 +156,10 @@ function AttachmentList({ entityType, entityId, companyId, userId }: EntityAttac
                   className="aria-disabled:opacity-50"
                   aria-label={`${downloading ? "Descargando" : "Descargar"} ${attachment.fileName}`}
                   onClick={() => {
-                    if (!download.isPending) download.mutate(attachment);
+                    if (download.isPending || request.current) return;
+                    const controller = new AbortController();
+                    request.current = controller;
+                    download.mutate({ ...attachment, signal: controller.signal });
                   }}
                 >
                   {downloading ? <Spinner aria-hidden="true" /> : <Download aria-hidden="true" />}

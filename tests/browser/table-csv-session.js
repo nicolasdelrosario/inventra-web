@@ -55,6 +55,9 @@ async (page) => {
     await pending.press("Enter");
     await bar.getByRole("button", { name: "Limpiar selección", exact: true }).press("Enter");
     await bar.waitFor({ state: "hidden" });
+    await page.getByRole("button", { name: "Ir a la página siguiente" }).press("Enter");
+    await page.waitForURL(url => url.searchParams.get("page") === "2");
+    await table.getByRole("cell", { name: visibleSku, exact: true }).waitFor({ state: "hidden" });
     allowCheck();
     const csv = await file;
     assert(csv.suggestedFilename() === "productos-seleccion.csv" &&
@@ -64,6 +67,8 @@ async (page) => {
     allowCheck();
     await page.unroute(auth, holdSession);
   }
+  await page.getByRole("button", { name: "Ir a la página anterior" }).press("Enter");
+  await table.getByRole("cell", { name: visibleSku, exact: true }).waitFor();
 
   const failSession = (route) => route.fulfill({ status: 503 });
   await page.route(auth, failSession, { times: 1 });

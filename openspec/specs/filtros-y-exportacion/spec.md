@@ -363,6 +363,11 @@ El menú de exportación y la barra de selección SHALL indicar la preparación 
 - **WHEN** se encola un filtro o se solicita un cambio de modo, página u orden
 - **THEN** la tabla SHALL indicar la actualización y pausar nuevas exportaciones en el menú y la barra de selección hasta mostrar los resultados de la consulta. Las demás tablas de la ficha SHALL conservar sus acciones según su propia consulta.
 
+#### Scenario: Abandonar la tabla antes de recibir el CSV
+
+- **WHEN** la persona sale de la tabla que inició la exportación antes de que el navegador reciba el archivo
+- **THEN** la interfaz SHALL omitir la descarga y los avisos de la operación anterior.
+
 ### Requirement: Acciones de selección de tabla
 
 La tabla SHALL mostrar una barra adaptable para las filas seleccionadas visibles. La barra SHALL permitir limpiar la selección completa y exportar las filas visibles seleccionadas. Si el rol permite eliminar en lote, el listado SHALL presentar una sola acción de eliminación para esa selección.

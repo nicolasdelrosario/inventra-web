@@ -70,3 +70,8 @@ La interfaz SHALL anunciar los reintentos y descargas en curso, evitar activacio
 
 - **WHEN** la confirmación de sesión indica que el espacio activo cambió mientras se completaba una descarga
 - **THEN** la ficha MUST impedir la descarga y mostrar el aviso de sesión actualizada
+
+#### Scenario: Abandonar la ficha mientras se prepara un archivo
+
+- **WHEN** la persona abandona la ficha o cambia de registro antes de recibir el adjunto
+- **THEN** la interfaz SHALL cancelar la preparación anterior y SHALL permitir descargar archivos desde la ficha vigente.
