@@ -2,7 +2,6 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { createQuery } from "react-query-kit";
 
 import { Routes } from "@/core/routes";
 import { getApiErrorMessage } from "@/lib/api-error";
@@ -10,23 +9,8 @@ import { api } from "@/lib/eden";
 import { announceSessionChange } from "@/lib/workspace-session";
 import { LoginSchema } from "@/models/auth/schemas";
 
-export const useAuth = createQuery({
-  queryKey: ["auth"],
-  fetcher: async () => {
-    const res = await api.v1.auth.me.get();
-
-    if (res.error)
-      throw new Error(res.error.value?.message ?? "No autenticado");
-
-    return res.data;
-  },
-  staleTime: 5 * 60 * 1000,
-  retry: false,
-});
-
 export function useLogin(returnTo?: string) {
   const router = useRouter();
-  const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async (data: LoginSchema) => {
@@ -37,11 +21,8 @@ export function useLogin(returnTo?: string) {
 
       return res.data;
     },
-    onSuccess: async (data) => {
+    onSuccess: (data) => {
       announceSessionChange();
-      await queryClient.invalidateQueries({
-        queryKey: ["auth"],
-      });
 
       if (returnTo?.startsWith(`${Routes.acceptInvitation.path}?token=`)) {
         router.push(returnTo);
@@ -56,7 +37,7 @@ export function useLogin(returnTo?: string) {
   });
 }
 
-export function useLogout() {
+export function useLogout(invitationToken?: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
@@ -68,7 +49,9 @@ export function useLogout() {
     onSuccess: () => {
       queryClient.clear();
       announceSessionChange();
-      window.location.replace(Routes.login.path);
+      window.location.replace(invitationToken
+        ? `${Routes.acceptInvitation.path}?${new URLSearchParams({ token: invitationToken })}`
+        : Routes.login.path);
     },
   });
 }
