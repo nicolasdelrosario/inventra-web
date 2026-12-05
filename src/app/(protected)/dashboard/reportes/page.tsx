@@ -139,6 +139,27 @@ export default async function ReportsPage({ searchParams }: Props) {
   const movementType = reportFiltersSchema.shape.movementType.safeParse(input.movementType).data;
   const positiveStock = reportFiltersSchema.shape.positiveStock.safeParse(input.positiveStock).data;
   const result = filters && !error ? await getReportPage(session.companyId, filters, page) : null;
+  const appliedFilters: { label: string; value: string }[] = [];
+  if (options.product) {
+    appliedFilters.push({ label: "Producto", value: `${options.product.name} · ${options.product.sku}` });
+  }
+  if (filters?.positiveStock) {
+    appliedFilters.push({
+      label: "Saldo",
+      value: warehouse ? `Existencias físicas en ${warehouse.name}` : "Posiciones con existencias físicas",
+    });
+  } else if (warehouse) {
+    appliedFilters.push({ label: "Almacén", value: warehouse.name });
+  }
+  if (filters?.movementType) {
+    appliedFilters.push({ label: "Tipo de movimiento", value: MOVEMENT_TYPE_LABEL[filters.movementType] });
+  }
+  if (filters?.from) {
+    appliedFilters.push({ label: "Desde (UTC)", value: formatDate(filters.from, { timeZone: "UTC" }) });
+  }
+  if (filters?.to) {
+    appliedFilters.push({ label: "Hasta (UTC)", value: formatDate(filters.to, { timeZone: "UTC" }) });
+  }
   const columns = reportColumns[report].filter(
     (column) => column !== "productId" && column !== "variantSku" && column !== "lotNumber"
   );
@@ -177,12 +198,19 @@ export default async function ReportsPage({ searchParams }: Props) {
         {result && (
           <section aria-labelledby="report-result" className="grid min-w-0 gap-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
+              <div className="min-w-0">
                 <h2 id="report-result" className="scroll-mt-20 text-xl font-semibold tracking-tight">{reportLabels[report]}</h2>
-                {filters?.positiveStock && (
-                  <p className="mt-1 text-sm text-muted-foreground wrap-anywhere">
-                    {warehouse ? `Existencias físicas en ${warehouse.name}` : "Posiciones con existencias físicas"}
-                  </p>
+                {appliedFilters.length > 0 ? (
+                  <dl aria-label="Filtros aplicados" className="mt-2 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+                    {appliedFilters.map(({ label, value }) => (
+                      <div key={label} className="min-w-0 max-w-full wrap-anywhere">
+                        <dt className="text-xs text-muted-foreground">{label}</dt>
+                        <dd>{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                ) : (
+                  <p className="mt-1 text-sm text-muted-foreground">Sin filtros aplicados</p>
                 )}
                 {result.rows.length > 0 && (
                   <p className="mt-1 text-sm text-muted-foreground">

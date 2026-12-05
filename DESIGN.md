@@ -137,6 +137,8 @@ Las cifras de entradas y salidas enlazan a los movimientos de su tipo y día UTC
 
 Las cifras de variantes por almacén enlazan a las posiciones con saldo físico positivo del almacén cuando la persona puede ver Reportes. El nombre accesible del enlace identifica la cantidad y el almacén.
 
+Los reportes identifican los filtros aplicados junto al título del resultado. Si el formulario tiene cambios pendientes, un aviso junto a «Ver reporte» indica cómo actualizar la consulta. La tabla y la descarga conservan el alcance aplicado durante la edición.
+
 La valoración interna presenta el importe con sus decimales exactos. Cuando faltan datos para calcularlo, muestra «Valoración incompleta» y explica qué información de costo o Kardex falta.
 
 El detalle de partidas distingue el costo unitario guardado del costo unitario y total aplicados. Los importes de Kardex se muestran con su permiso de lectura y los costos ausentes se representan con un guion.

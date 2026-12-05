@@ -20,9 +20,23 @@ async (page) => {
   const submit = form.getByRole("button", { name: "Ver reporte", exact: true });
   const date = form.getByLabel("Desde (UTC)", { exact: true });
   const download = page.getByRole("link", { name: "Exportar CSV", exact: true });
+  const pending = form.getByRole("status").filter({ hasText: "Cambios sin aplicar" });
+  const clear = form.getByRole("link", { name: "Limpiar filtros", exact: true });
+  const appliedScope = page.getByLabel("Filtros aplicados", { exact: true });
   const formData = () => form.evaluate(node => Object.fromEntries(new FormData(node)));
 
   const [warehouseId] = await warehouse.selectOption({ label: warehouseName });
+  await pending.waitFor({ timeout: 5000 });
+  const clearing = page.waitForURL(url => url.search === "?report=stock");
+  await clear.press("Enter");
+  await clearing;
+  await pending.waitFor({ state: "hidden" });
+  assert(await warehouse.inputValue() === "" && await appliedScope.count() === 0,
+    "Limpiar filtros no restauró el formulario en el reporte con la misma URL");
+  await page.getByText("Sin filtros aplicados", { exact: true }).waitFor();
+  assert(await submit.evaluate(button => button === document.activeElement), "Limpiar filtros perdió el foco del teclado");
+  await warehouse.selectOption(warehouseId);
+  await page.getByText("Sin filtros aplicados", { exact: true }).waitFor();
   await form.getByRole("button", { name: "Producto", exact: true }).click();
   await page.getByRole("combobox", { name: "Buscar producto" }).fill(sku);
   await page.getByRole("option").filter({ hasText: sku }).click();
@@ -51,16 +65,37 @@ async (page) => {
   assert(applied.get("productId") === productId && applied.get("warehouseId") === warehouseId && !applied.has("from") && !applied.has("page"),
     "El formulario no aplicó la primera página del tipo y los filtros elegidos");
   await page.getByRole("heading", { name: "Por almacén", exact: true }).waitFor();
+  await pending.waitFor({ state: "hidden" });
+  const appliedSummary = await appliedScope.innerText();
+  assert(appliedSummary.includes(warehouseName) && appliedSummary.includes(sku),
+    "Los resultados no muestran el producto y almacén aplicados");
+  await warehouse.selectOption("");
+  await pending.waitFor();
+  assert(await appliedScope.innerText() === appliedSummary, "El alcance de los resultados cambió al editar el formulario");
   const exportUrl = new URL(await download.getAttribute("href"), base);
   const csv = await page.request.get(exportUrl.href);
   assert(csv.ok() && exportUrl.searchParams.get("report") === "warehouse" &&
     exportUrl.searchParams.get("productId") === productId && exportUrl.searchParams.get("warehouseId") === warehouseId &&
     (await csv.text()).includes(sku), "El CSV no coincide con los filtros aplicados");
+  await warehouse.selectOption(warehouseId);
+  await pending.waitFor({ state: "hidden" });
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await type.selectOption("low-stock");
-  await form.getByRole("link", { name: "Limpiar filtros", exact: true }).click();
+  await clear.click();
   await page.waitForURL(url => url.search === "?report=low-stock");
   await page.getByRole("heading", { name: "Stock bajo", exact: true }).waitFor();
-  return "Tipo, filtros editados y CSV verificados en una sola consulta";
+
+  await page.goto(new URL(`/dashboard/reportes?report=warehouse&warehouseId=${warehouseId}&page=2147483647`, base).href);
+  assert((await appliedScope.innerText()).includes(warehouseName), "La página agotada perdió el alcance aplicado");
+  await page.getByRole("link", { name: "Volver a la primera página", exact: true }).press("Enter");
+  await page.waitForURL(url => url.searchParams.get("warehouseId") === warehouseId && !url.searchParams.has("page"));
+
+  await page.goto(new URL("/dashboard/reportes?report=movements&movementType=exit&from=2000-01-05&to=2000-01-07", base).href);
+  await page.getByText("No hay resultados con estos filtros.", { exact: true }).waitFor();
+  const utcDate = date => new Intl.DateTimeFormat("es-PE", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(date));
+  const emptySummary = await appliedScope.innerText();
+  assert(["Salida", "Desde (UTC)", "Hasta (UTC)", utcDate("2000-01-05"), utcDate("2000-01-07")]
+    .every(value => emptySummary.includes(value)), "El reporte vacío no identifica su tipo de movimiento y sus fechas UTC");
+  return "Cambios pendientes, filtros aplicados, restablecimiento, paginación y CSV verificados";
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,10 +38,35 @@ export function ReportFiltersForm({
   positiveStock,
   error,
 }: Props) {
-  const [report, setReport] = useState(initialReport);
+  const applied: {
+    from: string;
+    to: string;
+    warehouseId: string;
+    movementType: string;
+    positiveStock: string;
+    product?: CatalogOption;
+  } = {
+    from: from ?? "", to: to ?? "", warehouseId: warehouseId ?? "",
+    movementType: movementType ?? "", positiveStock: positiveStock ?? "", product,
+  };
+  const [draft, setDraft] = useState({ report: initialReport, ...applied });
+  const submitRef = useRef<HTMLButtonElement>(null);
+  const { report, ...fields } = draft;
   const usesMovementFilters = report === "movements";
   const usesWarehouse = report !== "low-stock";
   const usesBalance = report === "stock" || report === "warehouse";
+  const hasChanges = report !== initialReport || fields.product?.id !== product?.id ||
+    (usesWarehouse && fields.warehouseId !== applied.warehouseId) ||
+    (usesBalance && fields.positiveStock !== applied.positiveStock) ||
+    (usesMovementFilters && (fields.movementType !== applied.movementType ||
+      fields.from !== applied.from || fields.to !== applied.to));
+  const canClear = Boolean(error) || Object.values(applied).some(Boolean) || Object.values(fields).some(Boolean);
+
+  function clearFilters() {
+    submitRef.current?.focus();
+    setDraft({ report, from: "", to: "", warehouseId: "", movementType: "", positiveStock: "", product: undefined });
+  }
+
   const fieldError = (field: string) => error?.field === field ? "report-error" : undefined;
   const fieldErrorProps = (field: string) => ({
     "aria-invalid": Boolean(fieldError(field)) || undefined,
@@ -57,7 +82,7 @@ export function ReportFiltersForm({
             className={selectClass}
             name="report"
             value={report}
-            onChange={(event) => setReport(event.currentTarget.value as ReportFilters["report"])}
+            onChange={(event) => setDraft({ ...draft, report: event.currentTarget.value as ReportFilters["report"] })}
             {...fieldErrorProps("report")}
           >
             {Object.entries(reportLabels).map(([value, label]) => (
@@ -65,13 +90,18 @@ export function ReportFiltersForm({
             ))}
           </select>
         </label>
-        <ReportProductFilter selected={product} errorId={fieldError("productId")} />
+        <ReportProductFilter
+          selected={fields.product}
+          errorId={fieldError("productId")}
+          onChange={(product) => setDraft({ ...draft, product })}
+        />
         <label className={fieldClass} hidden={!usesWarehouse}>
           Almacén
           <select
             className={selectClass}
             name="warehouseId"
-            defaultValue={warehouseId ?? ""}
+            value={fields.warehouseId}
+            onChange={(event) => setDraft({ ...draft, warehouseId: event.currentTarget.value })}
             disabled={!usesWarehouse}
             {...fieldErrorProps("warehouseId")}
           >
@@ -86,7 +116,8 @@ export function ReportFiltersForm({
           <select
             className={selectClass}
             name="positiveStock"
-            defaultValue={positiveStock ?? ""}
+            value={fields.positiveStock}
+            onChange={(event) => setDraft({ ...draft, positiveStock: event.currentTarget.value })}
             disabled={!usesBalance}
             {...fieldErrorProps("positiveStock")}
           >
@@ -99,7 +130,8 @@ export function ReportFiltersForm({
           <select
             className={selectClass}
             name="movementType"
-            defaultValue={movementType ?? ""}
+            value={fields.movementType}
+            onChange={(event) => setDraft({ ...draft, movementType: event.currentTarget.value })}
             disabled={!usesMovementFilters}
             {...fieldErrorProps("movementType")}
           >
@@ -111,22 +143,31 @@ export function ReportFiltersForm({
         </label>
         <label className={fieldClass} hidden={!usesMovementFilters}>
           Desde (UTC)
-          <Input type="date" name="from" className="h-9" defaultValue={from} disabled={!usesMovementFilters} {...fieldErrorProps("from")} />
+          <Input
+            type="date" name="from" className="h-9" value={fields.from} disabled={!usesMovementFilters}
+            onChange={(event) => setDraft({ ...draft, from: event.currentTarget.value })} {...fieldErrorProps("from")}
+          />
         </label>
         <label className={fieldClass} hidden={!usesMovementFilters}>
           Hasta (UTC)
-          <Input type="date" name="to" className="h-9" defaultValue={to} disabled={!usesMovementFilters} {...fieldErrorProps("to")} />
+          <Input
+            type="date" name="to" className="h-9" value={fields.to} disabled={!usesMovementFilters}
+            onChange={(event) => setDraft({ ...draft, to: event.currentTarget.value })} {...fieldErrorProps("to")}
+          />
         </label>
       </div>
       {error && <p id="report-error" role="alert" className="text-sm text-destructive">{error.message}</p>}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" size="sm">Ver reporte</Button>
-        {(error || from || to || product || warehouseId || movementType || positiveStock) && (
+        <Button ref={submitRef} type="submit" size="sm">Ver reporte</Button>
+        {canClear && (
           <Button asChild size="sm" variant="ghost">
-            <Link href={Routes.reports.path + "?report=" + report}>Limpiar filtros</Link>
+            <Link href={Routes.reports.path + "?report=" + report} onNavigate={clearFilters}>Limpiar filtros</Link>
           </Button>
         )}
       </div>
+      <p role="status" className="text-sm text-muted-foreground empty:sr-only">
+        {hasChanges && "Cambios sin aplicar. Usa «Ver reporte» para actualizar los resultados."}
+      </p>
     </form>
   );
 }
