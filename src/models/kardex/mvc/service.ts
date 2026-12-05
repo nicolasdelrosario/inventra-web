@@ -17,7 +17,7 @@ import { filterColumns, literalContainsPattern } from "@/lib/filter-columns";
 import { filterDateColumn } from "@/lib/filter-date-column";
 import { filterReferenceIds } from "@/lib/reference-filters";
 import { idParamsSchema } from "@/lib/schemas";
-import { GetKardexSchema } from "@/models/kardex/schemas";
+import { type GetKardexSchema, kardexDefaultSort } from "@/models/kardex/schemas";
 import {
   getMovementCostCents,
   getWeightedAverageUnitCostCents,
@@ -311,31 +311,22 @@ export abstract class KardexService {
       movementReferenceNumber: movements.referenceNumber,
     };
 
-    const isDefaultHistorySort =
-      input.sort.length === 0 ||
-      (input.sort.length === 1 && String(input.sort[0]?.id) === "createdAt");
-    const requestedOrderBy =
-      input.sort.length > 0
-        ? input.sort
-            .map((item) => {
-              const column = columns[item.id as keyof typeof columns];
-
-              if (!column) return null;
-
-              return item.desc ? desc(column) : asc(column);
-            })
-            .filter((v) => v !== null)
-        : [desc(kardex.createdAt)];
-    const orderBy = isDefaultHistorySort
-      ? [
+    const sort = input.sort.length ? input.sort : kardexDefaultSort;
+    const orderBy = sort.flatMap((item) => {
+      if (item.id === "sequence") {
+        return [
           asc(kardex.productId),
           asc(kardex.variantId),
           asc(kardex.warehouseId),
-          sql`${kardex.sequence} ${input.sort[0]?.desc === false ? sql`ASC` : sql`DESC`} NULLS LAST`,
-          desc(kardex.createdAt),
-          desc(kardex.id),
-        ]
-      : [...requestedOrderBy, asc(kardex.id)];
+          sql`${kardex.sequence} ${item.desc ? sql`DESC` : sql`ASC`} NULLS LAST`,
+        ];
+      }
+      const column = columns[item.id as keyof typeof columns];
+      return column ? [item.desc ? desc(column) : asc(column)] : [];
+    });
+    const tieBreakers = sort.some(({ id }) => id === "sequence")
+      ? [desc(kardex.createdAt), desc(kardex.id)]
+      : [asc(kardex.id)];
 
     return db.transaction(async (tx) => {
       const data = await tx
@@ -405,7 +396,7 @@ export abstract class KardexService {
         )
         .leftJoin(users, eq(responsibleMembership.userId, users.id))
         .where(where)
-        .orderBy(...orderBy)
+        .orderBy(...orderBy, ...tieBreakers)
         .limit(input.perPage)
         .offset(offset);
 

@@ -15,6 +15,8 @@ import {
 } from "@/lib/parsers";
 import { type Kardex } from "@/server/db/schema";
 
+export const kardexDefaultSort = [{ id: "sequence" as const, desc: true }];
+
 export const kardexSearchParamsCache = createSearchParamsCache({
   filterFlag: parseAsStringEnum(
     flagConfig.featureFlags.map((flag) => flag.value)
@@ -24,12 +26,7 @@ export const kardexSearchParamsCache = createSearchParamsCache({
 
   perPage: parseAsTablePageSize,
 
-  sort: getSortingStateParser<Kardex>().withDefault([
-    {
-      id: "createdAt",
-      desc: true,
-    },
-  ]),
+  sort: getSortingStateParser<Kardex>().withDefault(kardexDefaultSort),
 
   type: parseAsArrayOf(
     parseAsStringEnum(Object.values(MovementType))

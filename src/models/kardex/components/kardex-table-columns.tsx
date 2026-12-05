@@ -125,7 +125,9 @@ export function getKardexTableColumns({
     {
       id: "sequence",
       accessorKey: "sequence",
-      header: "Secuencia (por clave)",
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} label="Secuencia por posición" />
+      ),
       cell: ({ cell }) => {
         const sequence = cell.getValue<number | null>();
         return sequence == null ? (
@@ -135,9 +137,8 @@ export function getKardexTableColumns({
         );
       },
       meta: {
-        label: "Secuencia (por clave)",
+        label: "Secuencia por posición",
       },
-      enableSorting: false,
     },
 
     {

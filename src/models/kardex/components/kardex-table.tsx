@@ -13,6 +13,7 @@ import { TableExportActions } from "@/components/data-table/table-export-actions
 import { useDataTable } from "@/hooks/use-data-table";
 import { getKardexTableColumns } from "@/models/kardex/components/kardex-table-columns";
 import { KardexService } from "@/models/kardex/mvc/service";
+import { kardexDefaultSort } from "@/models/kardex/schemas";
 import { ProductsService } from "@/models/products/mvc/service";
 import { WarehousesService } from "@/models/warehouses/mvc/service";
 
@@ -47,7 +48,7 @@ export function KardexTable({ promises, canReadMovement }: Props) {
     enableAdvancedFilter,
 
     initialState: {
-      sorting: [{ id: "createdAt", desc: true }],
+      sorting: kardexDefaultSort,
     },
 
     getRowId: (row) => row.id,

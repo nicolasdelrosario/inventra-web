@@ -809,6 +809,32 @@ test(
           .map(({ sequence }) => sequence),
         [4, 3, 2, 1]
       );
+      const [legacyOrderedEntry] = await db.insert(schema.kardex).values({
+        ...orderedEntries[0]!, id: undefined, sequence: null,
+        createdAt: new Date("2099-01-01T00:00:00Z"),
+      }).returning();
+      const orderedHistory = kardexSearchParamsCache.parse({ kardexProductId: orderedProduct!.id });
+      assert.deepEqual(
+        (await KardexService.getAll(orderedHistory, companyA.id)).data.map(({ sequence }) => sequence),
+        [4, 3, 2, 1, null]
+      );
+      const dateSort = (desc: boolean) => [{ id: "createdAt" as const, desc }];
+      const firstDateIds = [orderedEntries[0]!.id, legacyOrderedEntry!.id].sort();
+      const oldestPage = await KardexService.getAll({ ...orderedHistory, sort: dateSort(false) }, companyA.id);
+      assert.deepEqual(oldestPage.data.map(({ id }) => id), [
+        orderedEntries[1]!.id, orderedEntries[3]!.id, orderedEntries[2]!.id, ...firstDateIds,
+      ]);
+      const datePages = await Promise.all([1, 2, 3].map((page) => KardexService.getAll({
+        ...orderedHistory, sort: dateSort(true), page, perPage: 2,
+      }, companyA.id)));
+      assert.deepEqual(datePages.flatMap(({ data }) => data.map(({ id }) => id)), [
+        ...firstDateIds, orderedEntries[2]!.id, orderedEntries[3]!.id, orderedEntries[1]!.id,
+      ]);
+      const firstSequence = await KardexService.getAll({
+        ...orderedHistory, sort: [{ id: "sequence", desc: false }],
+      }, companyA.id);
+      assert.deepEqual(firstSequence.data.map(({ sequence }) => sequence), [1, 2, 3, 4, null]);
+      await db.delete(schema.kardex).where((await import("drizzle-orm")).eq(schema.kardex.id, legacyOrderedEntry!.id));
 
       const [costProduct] = await db.insert(schema.products).values({
         name: `Cost cents ${marker}`, sku: `cost-cents-${marker}`, companyId: companyA.id,
@@ -1329,7 +1355,7 @@ test(
         for (let page = 2; page <= first.pageCount; page++) {
           allPages.push((await KardexService.getAll({ ...productScope, page }, companyA.id)).data);
         }
-        assert.deepEqual(allPages.flat().map(({ id }) => id).sort(), productHistory.map(({ id }) => id).sort());
+        assert.deepEqual(allPages.flat().map(({ id }) => id), productHistory.map(({ id }) => id));
 
         const query = kardexSearchParamsCache.parse({
           lotId: metadataLot.id, filterFlag, perPage: "2",
