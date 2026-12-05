@@ -14,7 +14,7 @@ import { filterColumns } from "@/lib/filter-columns";
 import { filterDateColumn } from "@/lib/filter-date-column";
 import { filterReferenceIds } from "@/lib/reference-filters";
 import { GetMovementItemsSchema } from "@/models/movement-items/schemas";
-import { db } from "@/server/db";
+import { db, readSnapshot } from "@/server/db";
 import {
   kardex,
   lots,
@@ -225,26 +225,26 @@ export abstract class MovementItemsService {
             .filter((v) => v !== null)
         : [desc(movementItems.createdAt)];
 
-    const items = joinMovementItems(db.select({
-      ...itemFields,
-      appliedUnitCostCents: applied ? sql<number | null>`${applied.unitCostCents}` : sql<null>`null`,
-      appliedTotalCostCents: applied
-        ? sql`${applied.totalCostCents}::text`.mapWith(decodeIntegerTotal).as("display_total_cost")
-        : sql<null>`null`,
-    }).from(movementItems).$dynamic());
-    if (applied) items.leftJoinLateral(applied, sql`true`);
+    return readSnapshot(async (tx) => {
+      const items = joinMovementItems(tx.select({
+        ...itemFields,
+        appliedUnitCostCents: applied ? sql<number | null>`${applied.unitCostCents}` : sql<null>`null`,
+        appliedTotalCostCents: applied
+          ? sql`${applied.totalCostCents}::text`.mapWith(decodeIntegerTotal).as("display_total_cost")
+          : sql<null>`null`,
+      }).from(movementItems).$dynamic());
+      if (applied) items.leftJoinLateral(applied, sql`true`);
 
-    const [data, [total]] = await Promise.all([
-      items
+      const data = await items
         .where(where)
         .orderBy(...orderBy, asc(movementItems.id))
         .limit(input.perPage)
-        .offset(offset),
-      joinMovementItems(
-        db.select({ count: count() }).from(movementItems).$dynamic()
-      ).where(where),
-    ]);
+        .offset(offset);
+      const [total] = await joinMovementItems(
+        tx.select({ count: count() }).from(movementItems).$dynamic()
+      ).where(where);
 
-    return { data, pageCount: Math.ceil((total?.count ?? 0) / input.perPage) };
+      return { data, pageCount: Math.ceil((total?.count ?? 0) / input.perPage) };
+    });
   }
 }

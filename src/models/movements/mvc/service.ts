@@ -35,7 +35,7 @@ import {
   type MovementLotOptions,
 } from "@/models/movements/schemas";
 import { InactiveWarehouseDestinationError } from "@/models/warehouses/destination-conflict";
-import { db } from "@/server/db";
+import { db, readSnapshot } from "@/server/db";
 import {
   lots,
   memberships,
@@ -176,7 +176,7 @@ export abstract class MovementsService {
             .filter((v) => v !== null)
         : [desc(movements.createdAt)];
 
-    return db.transaction(async (tx) => {
+    return readSnapshot(async (tx) => {
       const data = await tx
         .select({
           ...getTableColumns(movements),

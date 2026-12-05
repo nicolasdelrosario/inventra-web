@@ -23,7 +23,7 @@ import {
 } from "@/models/product-variants/schemas";
 import { rethrowCatalogWriteError } from "@/models/products/write-conflicts";
 import { variantHasStockInWarehouse } from "@/models/stocks/catalog";
-import { db } from "@/server/db";
+import { db, readSnapshot } from "@/server/db";
 import {
   productOptions,
   productOptionValues,
@@ -164,7 +164,7 @@ export abstract class ProductVariantsService {
             .filter((v) => v !== null)
         : [desc(productVariants.createdAt)];
 
-    return db.transaction(async (tx) => {
+    return readSnapshot(async (tx) => {
       const data = await tx
         .select(getTableColumns(productVariants))
         .from(productVariants)

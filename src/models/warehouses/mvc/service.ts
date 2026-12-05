@@ -20,7 +20,7 @@ import {
   GetWarehousesSchema,
   UpdateWarehouseSchema,
 } from "@/models/warehouses/schemas";
-import { db } from "@/server/db";
+import { db, readSnapshot } from "@/server/db";
 import { memberships, purchaseOrders, users, warehouses } from "@/server/db/schema";
 import { isForeignKeyViolation } from "@/server/db/utils";
 
@@ -114,7 +114,7 @@ export abstract class WarehousesService {
             .filter((v) => v !== null)
         : [desc(warehouses.createdAt)];
 
-    return db.transaction(async (tx) => {
+    return readSnapshot(async (tx) => {
       const data = await tx
         .select({
           ...getTableColumns(warehouses),

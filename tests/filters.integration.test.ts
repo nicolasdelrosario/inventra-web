@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
 
+import type { PoolClient } from "pg";
+
 import { prepareTestSchema } from "./helpers/postgres-schema";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
@@ -550,6 +552,37 @@ test(
         { id: withoutResponsible.id, name: "Sin responsable" },
         { id: zuluId, name: "Zulu" },
       ]);
+
+      const productPage = productsSearchParamsCache.parse({ sku: "AAA", perPage: "1" });
+      let restoreQuery: (() => void) | undefined;
+      let countIntercepted = false;
+      // Commit the edit on another connection after the page query and before its count.
+      const editBeforeCount = (connection: PoolClient) => {
+        if (restoreQuery) return;
+        const query = connection.query;
+        restoreQuery = () => { connection.query = query; };
+        connection.query = ((...args: unknown[]) => {
+          const [statement] = args;
+          const sql = typeof statement === "string"
+            ? statement
+            : statement && typeof statement === "object" && "text" in statement ? statement.text : "";
+          const execute = () => Reflect.apply(query, connection, args);
+          if (typeof sql !== "string" || !/^select count\(\*\) from "products"/i.test(sql)) return execute();
+          countIntercepted = true;
+          return client.query("update products set sku = $1 where id = $2", ["CHANGED", sameName.id]).then(execute);
+        }) as typeof query;
+      };
+      db.$client.on("acquire", editBeforeCount);
+      try {
+        const page = await ProductsService.getAll(productPage, sortCompanyId);
+        assert.ok(countIntercepted);
+        assert.deepEqual(page.data.map(({ id, sku }) => ({ id, sku })), [{ id: sameName.id, sku: "AAA" }]);
+        assert.equal(page.pageCount, 1);
+      } finally {
+        db.$client.off("acquire", editBeforeCount);
+        restoreQuery?.();
+      }
+      assert.deepEqual(await ProductsService.getAll(productPage, sortCompanyId), { data: [], pageCount: 0 });
     } finally {
       await integrationDb?.$client.end();
       await client.end();

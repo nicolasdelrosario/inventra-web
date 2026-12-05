@@ -19,7 +19,7 @@ import {
   GetProductSuppliersSchema,
   UpdateProductSupplierSchema,
 } from "@/models/product-suppliers/schemas";
-import { db } from "@/server/db";
+import { db, readSnapshot } from "@/server/db";
 import { products, productSuppliers, suppliers } from "@/server/db/schema";
 import { getUniqueViolationConstraint } from "@/server/db/utils";
 
@@ -138,7 +138,7 @@ export abstract class ProductSuppliersService {
             .filter((v) => v !== null)
         : [desc(productSuppliers.createdAt)];
 
-    return db.transaction(async (tx) => {
+    return readSnapshot(async (tx) => {
       const data = await tx
         .select({
           ...getTableColumns(productSuppliers),

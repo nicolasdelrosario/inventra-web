@@ -17,7 +17,7 @@ import {
   GetSuppliersSchema,
   UpdateSupplierSchema,
 } from "@/models/suppliers/schemas";
-import { db } from "@/server/db";
+import { db, readSnapshot } from "@/server/db";
 import { productSuppliers, purchaseOrders, suppliers } from "@/server/db/schema";
 import { isForeignKeyViolation } from "@/server/db/utils";
 
@@ -96,7 +96,7 @@ export abstract class SuppliersService {
             .filter((v) => v !== null)
         : [desc(suppliers.createdAt)];
 
-    return db.transaction(async (tx) => {
+    return readSnapshot(async (tx) => {
       const data = await tx
         .select({
           ...getTableColumns(suppliers),

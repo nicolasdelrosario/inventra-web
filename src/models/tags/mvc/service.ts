@@ -22,7 +22,7 @@ import {
   GetTagsSchema,
   UpdateTagSchema,
 } from "@/models/tags/schemas";
-import { db } from "@/server/db";
+import { db, readSnapshot } from "@/server/db";
 import { categories, products, taggings, tags } from "@/server/db/schema";
 import { getUniqueViolationConstraint } from "@/server/db/utils";
 
@@ -87,7 +87,7 @@ export abstract class TagsService {
             .filter((v) => v !== null)
         : [desc(tags.createdAt)];
 
-    return db.transaction(async (tx) => {
+    return readSnapshot(async (tx) => {
       const data = await tx
         .select({
           ...getTableColumns(tags),

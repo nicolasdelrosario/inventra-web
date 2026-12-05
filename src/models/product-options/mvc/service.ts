@@ -20,7 +20,7 @@ import {
   GetProductOptionsSchema,
   UpdateProductOptionSchema,
 } from "@/models/product-options/schemas";
-import { db } from "@/server/db";
+import { db, readSnapshot } from "@/server/db";
 import {
   productOptions,
   productOptionValues,
@@ -130,7 +130,7 @@ export abstract class ProductOptionsService {
             .filter((v) => v !== null)
         : [desc(productOptions.createdAt)];
 
-    return db.transaction(async (tx) => {
+    return readSnapshot(async (tx) => {
       const data = await tx
         .select(getTableColumns(productOptions))
         .from(productOptions)

@@ -29,7 +29,7 @@ import {
   GetMembersSchema,
   UpdateMemberSchema,
 } from "@/models/memberships/schemas";
-import { db } from "@/server/db";
+import { db, readSnapshot } from "@/server/db";
 import { companies, memberships, users } from "@/server/db/schema";
 import type { ExtendedColumnFilter } from "@/types/data-table";
 
@@ -223,7 +223,7 @@ export abstract class MembershipsService {
             : asc(column as AnyColumn);
         })
       : [desc(users.createdAt)];
-    return db.transaction(async (tx) => {
+    return readSnapshot(async (tx) => {
       const data = await tx
         .select({
           id: users.id,

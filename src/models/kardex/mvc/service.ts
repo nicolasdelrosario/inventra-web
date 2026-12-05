@@ -24,7 +24,7 @@ import {
   hasUnknownPositiveValue,
 } from "@/models/kardex/valuation";
 import { selectValuationPositions, type ValuationIssue } from "@/models/kardex/valuation-positions";
-import { db } from "@/server/db";
+import { db, readSnapshot } from "@/server/db";
 import {
   kardex,
   lots,
@@ -328,7 +328,7 @@ export abstract class KardexService {
       ? [desc(kardex.createdAt), desc(kardex.id)]
       : [asc(kardex.id)];
 
-    return db.transaction(async (tx) => {
+    return readSnapshot(async (tx) => {
       const data = await tx
         .select({
           ...historyColumns,

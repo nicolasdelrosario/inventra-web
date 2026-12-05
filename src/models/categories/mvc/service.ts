@@ -24,7 +24,7 @@ import {
 } from "@/models/categories/schemas";
 import { filterEntityTags } from "@/models/taggings/filter";
 import { TaggingsService } from "@/models/taggings/mvc/service";
-import { db } from "@/server/db";
+import { db, readSnapshot } from "@/server/db";
 import { categories, taggings, tags } from "@/server/db/schema";
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -170,7 +170,7 @@ export abstract class CategoriesService {
             .filter((v) => v !== null)
         : [desc(categories.createdAt)];
 
-    return db.transaction(async (tx) => {
+    return readSnapshot(async (tx) => {
       const data = await tx
         .select({
           ...getTableColumns(categories),

@@ -33,7 +33,7 @@ import { variantHasStockInWarehouse } from "@/models/stocks/catalog";
 import { filterEntityTags } from "@/models/taggings/filter";
 import { TaggingsService } from "@/models/taggings/mvc/service";
 import { requireActiveUnitForProduct } from "@/models/units-of-measure/mvc/service";
-import { db } from "@/server/db";
+import { db, readSnapshot } from "@/server/db";
 import {
   categories,
   lots,
@@ -224,7 +224,7 @@ export abstract class ProductsService {
             .filter((v) => v !== null)
         : [desc(products.createdAt)];
 
-    return db.transaction(async (tx) => {
+    return readSnapshot(async (tx) => {
       const data = await tx
         .select({
           ...getTableColumns(products),

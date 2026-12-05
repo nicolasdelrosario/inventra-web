@@ -199,6 +199,11 @@ Los listados con paginación por número MUST interpretar página y tamaño como
 - **WHEN** se abre un enlace cuyo orden válido usa una columna identificada mediante su definición de acceso
 - **THEN** la cabecera y el menú SHALL mostrar la dirección activa. La tabla y su CSV MUST conservar el mismo orden solicitado.
 
+#### Scenario: Escritura concurrente durante la consulta de una página
+
+- **WHEN** otra operación modifica datos mientras el sistema obtiene las filas de una página, los datos asociados y su total
+- **THEN** una respuesta SHALL representar una sola vista consistente dentro de la empresa activa. Una consulta posterior SHALL poder reflejar los cambios ya confirmados.
+
 ### Requirement: Intervalos de fecha relativos a hoy
 
 Los filtros avanzados de fecha MUST permitir aplicar un intervalo con una cantidad entera y una unidad. El período MUST comenzar en el día actual de `America/Lima` desplazado por esa cantidad de períodos, y abarcar un día, siete días o treinta días según la unidad. La tabla y el CSV MUST aplicar los mismos límites de fecha, incluido el inicio y excluido el fin.

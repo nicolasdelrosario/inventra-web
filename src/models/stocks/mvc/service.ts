@@ -31,7 +31,7 @@ import {
   StockLocation,
   TransferStockRequest,
 } from "@/models/stocks/schemas";
-import { db } from "@/server/db";
+import { db, readSnapshot } from "@/server/db";
 import {
   movementItems,
   movements,
@@ -216,7 +216,7 @@ export abstract class StocksService {
             .filter((v) => v !== null)
         : [desc(stock.createdAt)];
 
-    return db.transaction(async (tx) => {
+    return readSnapshot(async (tx) => {
       const data = await tx
         .select({
           ...stockResponseColumns,

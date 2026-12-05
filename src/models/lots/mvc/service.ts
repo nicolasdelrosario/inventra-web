@@ -22,7 +22,7 @@ import {
   GetLotsSchema,
   UpdateLotSchema,
 } from "@/models/lots/schemas";
-import { db } from "@/server/db";
+import { db, readSnapshot } from "@/server/db";
 import {
   kardex,
   lots,
@@ -139,69 +139,71 @@ export abstract class LotsService {
             .filter((v) => v !== null)
         : [desc(lots.createdAt)];
 
-    const data = await db
-      .select({
-        ...getTableColumns(lots),
-        productName: products.name,
-        variantName: productVariants.name,
-        variantSku: productVariants.sku,
-        variantLabel,
-        warehouseName: warehouses.name,
-      })
-      .from(lots)
-      .innerJoin(
-        products,
-        and(eq(lots.productId, products.id), eq(products.companyId, companyId))
-      )
-      .innerJoin(
-        productVariants,
-        and(
-          eq(lots.variantId, productVariants.id),
-          eq(productVariants.companyId, companyId),
-          eq(productVariants.productId, lots.productId)
+    return readSnapshot(async (tx) => {
+      const data = await tx
+        .select({
+          ...getTableColumns(lots),
+          productName: products.name,
+          variantName: productVariants.name,
+          variantSku: productVariants.sku,
+          variantLabel,
+          warehouseName: warehouses.name,
+        })
+        .from(lots)
+        .innerJoin(
+          products,
+          and(eq(lots.productId, products.id), eq(products.companyId, companyId))
         )
-      )
-      .innerJoin(
-        warehouses,
-        and(
-          eq(lots.warehouseId, warehouses.id),
-          eq(warehouses.companyId, companyId)
+        .innerJoin(
+          productVariants,
+          and(
+            eq(lots.variantId, productVariants.id),
+            eq(productVariants.companyId, companyId),
+            eq(productVariants.productId, lots.productId)
+          )
         )
-      )
-      .limit(input.perPage)
-      .offset(offset)
-      .where(where)
-      .orderBy(...orderBy, asc(lots.id));
+        .innerJoin(
+          warehouses,
+          and(
+            eq(lots.warehouseId, warehouses.id),
+            eq(warehouses.companyId, companyId)
+          )
+        )
+        .limit(input.perPage)
+        .offset(offset)
+        .where(where)
+        .orderBy(...orderBy, asc(lots.id));
 
-    const total = await db
-      .select({ count: count() })
-      .from(lots)
-      .innerJoin(
-        products,
-        and(eq(lots.productId, products.id), eq(products.companyId, companyId))
-      )
-      .innerJoin(
-        productVariants,
-        and(
-          eq(lots.variantId, productVariants.id),
-          eq(productVariants.companyId, companyId),
-          eq(productVariants.productId, lots.productId)
+      const total = await tx
+        .select({ count: count() })
+        .from(lots)
+        .innerJoin(
+          products,
+          and(eq(lots.productId, products.id), eq(products.companyId, companyId))
         )
-      )
-      .innerJoin(
-        warehouses,
-        and(
-          eq(lots.warehouseId, warehouses.id),
-          eq(warehouses.companyId, companyId)
+        .innerJoin(
+          productVariants,
+          and(
+            eq(lots.variantId, productVariants.id),
+            eq(productVariants.companyId, companyId),
+            eq(productVariants.productId, lots.productId)
+          )
         )
-      )
-      .where(where)
-      .then((res) => res[0]?.count ?? 0);
+        .innerJoin(
+          warehouses,
+          and(
+            eq(lots.warehouseId, warehouses.id),
+            eq(warehouses.companyId, companyId)
+          )
+        )
+        .where(where)
+        .then((res) => res[0]?.count ?? 0);
 
-    return {
-      data,
-      pageCount: Math.ceil(total / input.perPage),
-    };
+      return {
+        data,
+        pageCount: Math.ceil(total / input.perPage),
+      };
+    });
   }
 
   static async getById(id: string, companyId: string) {

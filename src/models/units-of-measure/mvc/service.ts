@@ -17,7 +17,7 @@ import {
   GetUnitsOfMeasureSchema,
   UpdateUnitOfMeasureSchema,
 } from "@/models/units-of-measure/schemas";
-import { db } from "@/server/db";
+import { db, readSnapshot } from "@/server/db";
 import { products, unitsOfMeasure } from "@/server/db/schema";
 import { getUniqueViolationConstraint } from "@/server/db/utils";
 
@@ -104,7 +104,7 @@ export abstract class UnitsOfMeasureService {
             .filter((v) => v !== null)
         : [desc(unitsOfMeasure.createdAt)];
 
-    return db.transaction(async (tx) => {
+    return readSnapshot(async (tx) => {
       const data = await tx
         .select({
           ...getTableColumns(unitsOfMeasure),
