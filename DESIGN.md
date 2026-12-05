@@ -182,6 +182,10 @@ La fila seleccionada usa un fondo atenuado continuo, incluso en las celdas fijad
 
 Cuando hay columnas fuera de vista, el marco muestra una indicación breve encima de la tabla. El contenedor tiene un nombre accesible y el indicador de foco rodea el marco para que el contenido desplazable no lo tape. Las flechas recorren las columnas y Tab continúa hacia los controles de la tabla. Si todas las columnas caben, se omiten la indicación y la parada de foco.
 
+### Filtros de alertas
+
+Alertas y Notificaciones comparten el selector de tipo y su botón «Filtrar». En Notificaciones, el conteo de «Sin leer» corresponde al tipo seleccionado y la campana cuenta los avisos de todos los tipos. La acción de lectura colectiva explicita su alcance cuando hay un filtro.
+
 ### Filtros de reportes
 
 El tipo de reporte y sus filtros comparten una sola acción «Ver reporte». Los campos se apilan en pantallas estrechas. Las fechas muestran la zona UTC y aparecen al elegir Movimientos. Los resultados y el enlace CSV corresponden a la última consulta aplicada.

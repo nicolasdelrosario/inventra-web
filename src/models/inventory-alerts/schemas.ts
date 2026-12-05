@@ -1,4 +1,7 @@
+import { createSearchParamsCache, parseAsStringEnum } from "nuqs/server";
 import z from "zod";
+
+import { parseAsTablePage } from "@/lib/parsers";
 
 export const inventoryAlertIdSchema = z.object({ id: z.uuid() });
 
@@ -13,3 +16,9 @@ export const inventoryAlertTypeSchema = z.enum([
 ]);
 
 export type InventoryAlertType = z.infer<typeof inventoryAlertTypeSchema>;
+
+export const inventoryAlertSearchParamsCache = createSearchParamsCache({
+  page: parseAsTablePage,
+  tipo: parseAsStringEnum(inventoryAlertTypeSchema.options),
+  estado: parseAsStringEnum(["sin-leer"]),
+});

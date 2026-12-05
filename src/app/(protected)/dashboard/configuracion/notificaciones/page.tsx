@@ -1,21 +1,21 @@
 import { Shell } from "@/components/shell";
 import { Routes } from "@/core/routes";
 import { verifySession } from "@/lib/dal";
-import { parseAsTablePage } from "@/lib/parsers";
 import { Permission } from "@/lib/rbac/permissions";
 import { InventoryAlertFeed } from "@/models/inventory-alerts/components/inventory-alert-feed";
 import { InventoryAlertsService } from "@/models/inventory-alerts/mvc/service";
+import { inventoryAlertSearchParamsCache } from "@/models/inventory-alerts/schemas";
 import type { SearchParams } from "@/types";
 
 export default async function NotificationsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const session = await verifySession(Permission.READ_NOTIFICATIONS);
   await verifySession(Permission.READ_ALERT);
-  const { page, estado } = await searchParams;
+  const { page, estado, tipo: type } = inventoryAlertSearchParamsCache.parse(await searchParams);
   const unreadOnly = estado === "sin-leer";
   const result = await InventoryAlertsService.listPage(
     session.companyId,
     session.userId,
-    { page: parseAsTablePage.parseServerSide(page), unreadOnly }
+    { page, unreadOnly, type }
   );
 
   return (
@@ -29,7 +29,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
             Estado de lectura personal para las alertas de inventario.
           </p>
         </header>
-        <InventoryAlertFeed path={Routes.notifications.path} result={result} unreadOnly={unreadOnly} />
+        <InventoryAlertFeed path={Routes.notifications.path} result={result} type={type} unreadOnly={unreadOnly} />
       </div>
     </Shell>
   );

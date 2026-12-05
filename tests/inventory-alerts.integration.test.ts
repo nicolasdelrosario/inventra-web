@@ -530,11 +530,24 @@ test(
         const first = await pageFor(1);
         const last = await pageFor(2);
         assert.deepEqual([first.page, last.page, first.pageCount], [1, 2, 2]);
-        assert.deepEqual([first.alerts.length, last.alerts.length, last.unreadCount], [20, 5, 25]);
+        assert.deepEqual([first.alerts.length, last.alerts.length, last.unreadCount, last.unreadOfType], [20, 5, 25, 25]);
         const allIds = (await InventoryAlertsService.list(company.id, users[0]!.id))
           .sort((a, b) => b.lastTriggeredAt.getTime() - a.lastTriggeredAt.getTime() || b.id.localeCompare(a.id))
           .map(({ id }) => id);
         assert.deepEqual([...first.alerts, ...last.alerts].map(({ id }) => id), allIds);
+
+        const byType = (type: "stock_low" | "lot_expiring" | "lot_expired", page: number, userId = users[0]!.id) =>
+          InventoryAlertsService.listPage(company.id, userId, { page, type, unreadOnly: true });
+        const lowStock = await byType("stock_low", 2);
+        assert.deepEqual([lowStock.page, lowStock.pageCount, lowStock.unreadOfType, lowStock.unreadCount], [2, 2, 24, 25]);
+        const stockIds = [...first.alerts, ...last.alerts].filter(({ type }) => type === "stock_low").map(({ id }) => id);
+        assert.deepEqual(lowStock.alerts.map(({ id }) => id), stockIds.slice(20));
+        const expiring = await byType("lot_expiring", 99);
+        assert.deepEqual([expiring.page, expiring.pageCount, expiring.unreadOfType, expiring.unreadCount], [1, 1, 1, 25]);
+        assert.deepEqual(expiring.alerts.map(({ lotId }) => lotId), [expiringLot.id]);
+        assert.deepEqual(await byType("lot_expired", 99), {
+          alerts: [], page: 1, pageCount: 1, unreadCount: 25, unreadOfType: 0,
+        });
 
         const [firstAlert] = first.alerts;
         assert.ok(firstAlert);
@@ -550,7 +563,9 @@ test(
         assert.deepEqual(onlyPage.alerts.map(({ id }) => id), allIds.slice(1, 21));
 
         await InventoryAlertsService.markAllRead(company.id, users[0]!.id);
-        assert.deepEqual(await pageFor(2, true), { alerts: [], page: 1, pageCount: 1, unreadCount: 0 });
+        assert.deepEqual(await pageFor(2, true), {
+          alerts: [], page: 1, pageCount: 1, unreadCount: 0, unreadOfType: 0,
+        });
         assert.equal((await pageFor(1, true, users[1]!.id)).unreadCount, 25);
         assert.equal(await unreadCount(otherCompany.id), otherTenantAlerts.length);
         const lastReadPage = await pageFor(Number.MAX_SAFE_INTEGER);
@@ -563,6 +578,12 @@ test(
           );
         }
         assert.equal(await unreadCount(company.id, users[1]!.id), 24);
+        const [expiryAlert] = expiring.alerts;
+        assert.ok(expiryAlert);
+        await InventoryAlertsService.markRead(expiryAlert.id, company.id, users[1]!.id, expiryAlert.lastTriggeredAt.toISOString());
+        assert.deepEqual(await byType("lot_expiring", 1, users[1]!.id), {
+          alerts: [], page: 1, pageCount: 1, unreadCount: 23, unreadOfType: 0,
+        });
       });
     } finally {
       await integrationDb?.$client.end();

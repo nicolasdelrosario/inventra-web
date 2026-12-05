@@ -3,6 +3,7 @@ import type { SelectedFields } from "drizzle-orm/pg-core";
 
 import { ConflictError, ServiceError } from "@/core/errors";
 import { getInventoryAlertConditions } from "@/models/inventory-alerts/queries";
+import type { InventoryAlertType } from "@/models/inventory-alerts/schemas";
 import { db } from "@/server/db";
 import {
   inventoryAlertReads,
@@ -158,29 +159,39 @@ export abstract class InventoryAlertsService {
   static async listPage(
     companyId: string,
     userId: string,
-    { page, unreadOnly = false }: { page: number; unreadOnly?: boolean }
+    { page, unreadOnly = false, type }: {
+      page: number;
+      unreadOnly?: boolean;
+      type?: InventoryAlertType | null;
+    }
   ) {
     await this.reconcile(companyId);
     return db.transaction(async (tx) => {
-      const [counts] = await tx
+      const counts = await tx
         .select({
+          type: inventoryAlerts.type,
           total: count(),
           unread: sql<number>`count(*) filter (where ${inventoryAlertReads.id} is null)`.mapWith(Number),
         })
         .from(inventoryAlerts)
         .innerJoin(products, alertProduct(companyId))
         .leftJoin(inventoryAlertReads, alertReadByUser(companyId, userId))
-        .where(activeInCompany(companyId));
+        .where(activeInCompany(companyId))
+        .groupBy(inventoryAlerts.type);
 
-      const unreadCount = counts?.unread ?? 0;
-      const matchingCount = unreadOnly ? unreadCount : (counts?.total ?? 0);
+      const typeCounts = type ? counts.filter((row) => row.type === type) : counts;
+      const unreadCount = counts.reduce((total, row) => total + row.unread, 0);
+      const unreadOfType = typeCounts.reduce((total, row) => total + row.unread, 0);
+      const matchingCount = unreadOnly
+        ? unreadOfType
+        : typeCounts.reduce((total, row) => total + row.total, 0);
       const pageCount = Math.max(1, Math.ceil(matchingCount / ALERT_PAGE_SIZE));
       const currentPage = Math.max(1, Math.min(page, pageCount));
       const alerts = matchingCount === 0 ? [] : await this
-        .selectActiveAlerts(companyId, userId, {}, { reader: tx, unreadOnly })
+        .selectActiveAlerts(companyId, userId, {}, { reader: tx, unreadOnly, type })
         .limit(ALERT_PAGE_SIZE)
         .offset((currentPage - 1) * ALERT_PAGE_SIZE);
-      return { alerts, page: currentPage, pageCount, unreadCount };
+      return { alerts, page: currentPage, pageCount, unreadCount, unreadOfType };
     }, { isolationLevel: "repeatable read", accessMode: "read only" });
   }
 
@@ -207,7 +218,11 @@ export abstract class InventoryAlertsService {
     companyId: string,
     userId: string,
     extraFields: Fields,
-    { reader = db, unreadOnly = false }: { reader?: AlertReader; unreadOnly?: boolean } = {}
+    { reader = db, unreadOnly = false, type }: {
+      reader?: AlertReader;
+      unreadOnly?: boolean;
+      type?: InventoryAlertType | null;
+    } = {}
   ) {
     return reader
       .select({ ...alertFields, ...extraFields })
@@ -227,6 +242,7 @@ export abstract class InventoryAlertsService {
       .leftJoin(inventoryAlertReads, alertReadByUser(companyId, userId))
       .where(and(
         activeInCompany(companyId),
+        type ? eq(inventoryAlerts.type, type) : undefined,
         unreadOnly ? isNull(inventoryAlertReads.id) : undefined
       ))
       .orderBy(desc(inventoryAlerts.lastTriggeredAt), desc(inventoryAlerts.id));

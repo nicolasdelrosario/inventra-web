@@ -14,15 +14,21 @@ import {
 import { useRBACContext } from "@/models/auth/components/rbac-context";
 import { useAlertReadFocus } from "@/models/inventory-alerts/components/notification-link";
 
-type Props = { alert?: { id: string; lastTriggeredAt: string; contextId: string } };
+type Props = {
+  alert?: { id: string; lastTriggeredAt: string; contextId: string };
+  filteredByType?: boolean;
+};
 
-export function MarkAlertReadButton({ alert }: Props) {
+export function MarkAlertReadButton({ alert, filteredByType = false }: Props) {
   const router = useRouter();
   const { canAll } = useRBACContext();
   const pendingFocus = useAlertReadFocus();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const actionLabel = alert
+    ? "Marcar como leída"
+    : filteredByType ? "Marcar todos los tipos como leídos" : "Marcar todas como leídas";
 
   if (!canAll([Permission.READ_ALERT, Permission.READ_NOTIFICATIONS])) return null;
 
@@ -84,7 +90,7 @@ export function MarkAlertReadButton({ alert }: Props) {
         onClick={markRead}
         aria-disabled={isPending || undefined}
       >
-        {isPending ? "Guardando…" : alert ? "Marcar como leída" : "Marcar todas como leídas"}
+        {isPending ? "Guardando…" : actionLabel}
       </Button>
     </div>
   );
