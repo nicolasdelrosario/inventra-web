@@ -268,9 +268,10 @@ export function getSuppliersTableColumns({
         <IfAllowed
           anyOf={[Permission.UPDATE_SUPPLIER, Permission.DELETE_SUPPLIER]}
         >
-          <DropdownMenu>
+          <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
               <Button
+                id={`supplier-actions-${row.original.id}`}
                 size="icon"
                 variant="ghost"
                 aria-label={`Acciones para ${row.original.name}`}

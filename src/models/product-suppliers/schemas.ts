@@ -69,7 +69,10 @@ export const createProductSupplierSchema = z.object({
   lastPriceCents: lastPriceCentsSchema.optional().meta({ description: "Último precio en céntimos" }),
 });
 
-export const updateProductSupplierSchema = createProductSupplierSchema;
+export const updateProductSupplierSchema = createProductSupplierSchema.partial().refine(
+  (values) => Object.values(values).some((value) => value !== undefined),
+  "Indica al menos un dato del vínculo."
+);
 
 export const productSupplierFormSchema = createProductSupplierSchema
   .omit({ leadTimeDays: true, lastPriceCents: true })

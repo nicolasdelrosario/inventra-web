@@ -31,7 +31,7 @@ export function getEditDeleteColumns<TData>({
       id: "actions",
       size: 40,
       cell: ({ row }) => (
-        <DropdownMenu>
+        <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>
             <Button size="icon" variant="ghost" aria-label={`Acciones para ${getRowLabel(row.original)}`}>
               <Ellipsis className="size-4" aria-hidden="true" />

@@ -35,6 +35,8 @@ export function UpdateProductSupplierSheet({
   ...props
 }: Props) {
   const { mutateAsync, isPending } = useUpdateProductSupplier();
+  const [isRefreshing, startRefresh] = React.useTransition();
+  const isSaving = isPending || isRefreshing;
 
   const router = useRouter();
 
@@ -50,11 +52,20 @@ export function UpdateProductSupplierSheet({
       if (!productSupplier) return;
 
       await mutateAsync(
-        { productSupplierId: productSupplier.id, data },
+        {
+          productSupplierId: productSupplier.id,
+          data: {
+            supplierSku: data.supplierSku,
+            leadTimeDays: data.leadTimeDays,
+            lastPriceCents: data.lastPriceCents,
+          },
+        },
         {
           onSuccess: () => {
-            props.onOpenChange?.(false);
-            router.refresh();
+            startRefresh(() => {
+              router.refresh();
+              props.onOpenChange?.(false);
+            });
             toast.success("Proveedor actualizado");
           },
           onError: (err) => toast.error(err.message),
@@ -64,23 +75,26 @@ export function UpdateProductSupplierSheet({
   });
 
   return (
-    <Sheet {...props}>
+    <Sheet {...props} onOpenChange={(open) => {
+      if (!isSaving) props.onOpenChange?.(open);
+    }}>
       <SheetContent className="gap-2 data-[side=right]:w-full data-[side=right]:sm:max-w-md">
         <SheetHeader className="text-left">
           <SheetTitle>Editar proveedor</SheetTitle>
           <SheetDescription>
             {productSupplier?.supplierName || "Datos del proveedor asociados al producto."}
+            {productSupplier?.supplierActive === false && " · Inactivo"}
           </SheetDescription>
         </SheetHeader>
         <ProductSupplierForm form={form}>
           <SheetFooter className="shrink-0 flex-row justify-end border-t">
             <SheetClose asChild>
-              <Button type="button" variant="outline" disabled={isPending}>
+              <Button type="button" variant="outline" disabled={isSaving}>
                 Cancelar
               </Button>
             </SheetClose>
-            <Button type="submit" disabled={isPending}>
-              {isPending ? (
+            <Button type="submit" disabled={isSaving}>
+              {isSaving ? (
                 <span className="flex items-center gap-2">
                   <Spinner />
                   Guardando...

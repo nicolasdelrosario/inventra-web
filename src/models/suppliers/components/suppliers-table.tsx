@@ -35,6 +35,7 @@ export function SuppliersTable({ promises, queryKeys }: Props) {
 
   const [rowAction, setRowAction] =
     useState<DataTableRowAction<Supplier> | null>(null);
+  const supplierToEdit = rowAction?.variant === "update" ? rowAction.row.original : null;
 
   const columns = useMemo(
     () =>
@@ -99,9 +100,12 @@ export function SuppliersTable({ promises, queryKeys }: Props) {
 
       <IfAllowed permission={Permission.UPDATE_SUPPLIER}>
         <UpdateSupplierSheet
-          open={rowAction?.variant === "update"}
-          onOpenChange={() => setRowAction(null)}
-          supplier={rowAction?.row.original ?? null}
+          key={supplierToEdit?.id}
+          open={Boolean(supplierToEdit)}
+          onOpenChange={(open) => {
+            if (!open) setRowAction(null);
+          }}
+          supplier={supplierToEdit}
         />
       </IfAllowed>
 

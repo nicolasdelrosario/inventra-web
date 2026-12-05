@@ -182,7 +182,7 @@ export function SupplierForm({ form, children, attachments }: Props) {
               <div>
                 <FieldLabel htmlFor={`${formId}-${field.name}`}>Proveedor activo</FieldLabel>
                 <FieldDescription id={`${formId}-status-help`}>
-                  Solo los proveedores activos pueden usarse en borradores y envíos de órdenes.
+                  Al desactivarlo, se conservan sus vínculos e historial. Las nuevas asignaciones a productos y las órdenes en borrador requieren un proveedor activo.
                 </FieldDescription>
               </div>
 

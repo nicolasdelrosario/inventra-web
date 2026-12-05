@@ -6,6 +6,7 @@ import * as React from "react";
 
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
 import { getEditDeleteColumns } from "@/components/data-table/data-table-row-actions";
+import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { formatDate } from "@/lib/format";
 import { formatSolesFromCents } from "@/lib/money";
@@ -65,7 +66,10 @@ export function getProductSuppliersTableColumns({
       ),
       cell: ({ row }) =>
         row.original.supplierName ? (
-          <SupplierLink supplierId={row.original.supplierId} name={row.original.supplierName} />
+          <span className="inline-flex flex-wrap items-center gap-2">
+            <SupplierLink supplierId={row.original.supplierId} name={row.original.supplierName} />
+            {row.original.supplierActive === false && <Badge variant="secondary">Inactivo</Badge>}
+          </span>
         ) : "—",
       meta: {
         label: "Proveedor",

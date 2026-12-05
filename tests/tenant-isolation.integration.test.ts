@@ -528,17 +528,24 @@ test(
 
       {
         const { eq } = await import("drizzle-orm");
-        const [spareSupplier, inactiveSupplier] = await db.insert(schema.suppliers)
+        const [spareSupplier, inactiveSupplier, replacementSupplier] = await db.insert(schema.suppliers)
           .values([
             { companyId: companyA.id, name: `Spare supplier ${marker}` },
             { companyId: companyA.id, name: `Inactive supplier ${marker}`, isActive: false },
+            { companyId: companyA.id, name: `Replacement supplier ${marker}` },
           ])
           .returning();
-        assert.ok(spareSupplier && inactiveSupplier);
+        assert.ok(spareSupplier && inactiveSupplier && replacementSupplier);
         const options = await ProductSuppliersService.getAvailableSuppliers(productA.id, companyA.id);
         assert.ok(options.some(({ id, name }) => id === spareSupplier.id && name === spareSupplier.name));
         assert.ok(options.every(({ id }) => ![supplierA.id, supplierB.id, inactiveSupplier.id].includes(id)));
         assert.deepEqual(await ProductSuppliersService.getAvailableSuppliers(productB.id, companyA.id), []);
+        const inactiveConflict = (error: unknown) =>
+          error instanceof ConflictError && /ya no está activo/.test(error.message);
+        await assert.rejects(
+          ProductSuppliersService.create(productA.id, { supplierId: inactiveSupplier.id }, companyA.id),
+          inactiveConflict
+        );
         const attempts = await Promise.allSettled([1, 2].map((leadTimeDays) =>
           ProductSuppliersService.create(productA.id, { supplierId: spareSupplier.id, leadTimeDays }, companyA.id)
         ));
@@ -552,8 +559,23 @@ test(
           ProductSuppliersService.update(localLink.id, { supplierId: supplierA.id, leadTimeDays: 3 }, companyA.id),
           ConflictError
         );
+        await assert.rejects(
+          ProductSuppliersService.update(localLink.id, { supplierId: inactiveSupplier.id, leadTimeDays: 3 }, companyA.id),
+          inactiveConflict
+        );
         const [savedLink] = await db.select().from(schema.productSuppliers).where(eq(schema.productSuppliers.id, localLink.id));
         assert.deepEqual(savedLink, localLink);
+        await db.update(schema.suppliers).set({ isActive: false }).where(eq(schema.suppliers.id, spareSupplier.id));
+        const historical = await ProductSuppliersService.update(localLink.id, { lastPriceCents: 1250 }, companyA.id);
+        assert.equal(historical.supplierId, spareSupplier.id);
+        assert.equal(historical.lastPriceCents, 1250);
+        assert.equal((await ProductSuppliersService.update(localLink.id, {
+          supplierId: spareSupplier.id.toUpperCase(), leadTimeDays: 2,
+        }, companyA.id)).supplierId, spareSupplier.id);
+        await ProductSuppliersService.update(localLink.id, { supplierId: replacementSupplier.id }, companyA.id);
+        const revised = await ProductSuppliersService.update(localLink.id, { leadTimeDays: 4 }, companyA.id);
+        assert.equal(revised.supplierId, replacementSupplier.id);
+        assert.equal(revised.lastPriceCents, 1250);
         const foreignLink = await ProductSuppliersService.create(productB.id, { supplierId: supplierB.id }, companyB.id);
         for (const unavailableId of [randomUUID(), foreignLink.id]) {
           await assert.rejects(
@@ -566,7 +588,7 @@ test(
         assert.deepEqual((await ProductSuppliersService.deleteMany([localLink.id], companyA.id))
           .map(({ id }) => id), [localLink.id]);
         assert.ok((await ProductSuppliersService.getAvailableSuppliers(productA.id, companyA.id))
-          .some(({ id }) => id === spareSupplier.id));
+          .some(({ id }) => id === replacementSupplier.id));
         assert.equal((await db.select().from(schema.suppliers)
           .where(eq(schema.suppliers.id, spareSupplier!.id))).length, 1);
         assert.equal((await db.select().from(schema.productSuppliers)

@@ -40,6 +40,15 @@ test("la hoja convierte los soles a céntimos y distingue cero de un campo vací
   });
 });
 
+test("la edición admite condiciones sin reenviar el proveedor", () => {
+  assert.deepEqual(updateProductSupplierSchema.parse({ supplierSku: null, leadTimeDays: 0 }), {
+    supplierSku: null,
+    leadTimeDays: 0,
+  });
+  assert.equal(createProductSupplierSchema.safeParse({ leadTimeDays: 0 }).success, false);
+  assert.equal(updateProductSupplierSchema.safeParse({}).success, false);
+});
+
 test("la hoja rechaza un formato inválido o un importe fuera del rango", () => {
   for (const lastPrice of ["12.345", "-1", "1e2", "21474836.48", "9".repeat(400)]) {
     const result = productSupplierFormSchema.safeParse({ supplierId, leadTimeDays: "1.5", lastPrice });

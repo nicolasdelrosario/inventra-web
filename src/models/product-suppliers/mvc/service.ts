@@ -23,6 +23,25 @@ import { db } from "@/server/db";
 import { products, productSuppliers, suppliers } from "@/server/db/schema";
 import { getUniqueViolationConstraint } from "@/server/db/utils";
 
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+async function requireSupplier(
+  tx: Transaction,
+  companyId: string,
+  supplierId: string,
+  notFound: string,
+  currentSupplierId?: string
+) {
+  const [supplier] = await tx.select({ isActive: suppliers.isActive })
+    .from(suppliers)
+    .where(and(eq(suppliers.id, supplierId), eq(suppliers.companyId, companyId)))
+    .for("share");
+  if (!supplier) throw new ServiceError(notFound);
+  if (!supplier.isActive && supplierId.toLowerCase() !== currentSupplierId) {
+    throw new ConflictError("El proveedor ya no está activo. Elige un proveedor activo.");
+  }
+}
+
 function handleLinkWriteError(error: unknown): never {
   if (getUniqueViolationConstraint(error) === "product_suppliers_unique_idx") {
     throw new ConflictError("Este proveedor ya está vinculado al producto.");
@@ -124,6 +143,7 @@ export abstract class ProductSuppliersService {
         .select({
           ...getTableColumns(productSuppliers),
           supplierName: suppliers.name,
+          supplierActive: suppliers.isActive,
         })
         .from(productSuppliers)
         .leftJoin(
@@ -169,18 +189,11 @@ export abstract class ProductSuppliersService {
         .from(products)
         .where(
           and(eq(products.id, productId), eq(products.companyId, companyId))
-        );
-      const [supplier] = await tx
-        .select({ id: suppliers.id })
-        .from(suppliers)
-        .where(
-          and(
-            eq(suppliers.id, data.supplierId),
-            eq(suppliers.companyId, companyId)
-          )
-        );
-      if (!product || !supplier)
-        throw new ServiceError("Producto o proveedor no encontrado");
+        )
+        .for("key share");
+      const notFound = "Producto o proveedor no encontrado";
+      if (!product) throw new ServiceError(notFound);
+      await requireSupplier(tx, companyId, data.supplierId, notFound);
       return tx
         .insert(productSuppliers)
         .values({ ...data, productId, companyId })
@@ -199,7 +212,7 @@ export abstract class ProductSuppliersService {
   ) {
     const [updated] = await db.transaction(async (tx) => {
       const [association] = await tx
-        .select({ productId: productSuppliers.productId })
+        .select({ supplierId: productSuppliers.supplierId })
         .from(productSuppliers)
         .innerJoin(
           products,
@@ -214,19 +227,12 @@ export abstract class ProductSuppliersService {
             eq(productSuppliers.companyId, companyId)
           )
         )
-        .limit(1);
-      const [supplier] = await tx
-        .select({ id: suppliers.id })
-        .from(suppliers)
-        .where(
-          and(
-            eq(suppliers.id, data.supplierId),
-            eq(suppliers.companyId, companyId)
-          )
-        )
-        .limit(1);
-      if (!association || !supplier)
-        throw new ServiceError("Proveedor del producto no encontrado");
+        .for("update", { of: productSuppliers });
+      const notFound = "Proveedor del producto no encontrado";
+      if (!association) throw new ServiceError(notFound);
+      await requireSupplier(
+        tx, companyId, data.supplierId ?? association.supplierId, notFound, association.supplierId
+      );
 
       return tx
         .update(productSuppliers)

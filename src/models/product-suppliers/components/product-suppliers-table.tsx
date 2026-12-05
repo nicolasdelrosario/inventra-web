@@ -45,6 +45,7 @@ export function ProductSuppliersTable({
 
   const [rowAction, setRowAction] =
     useState<DataTableRowAction<ProductSupplier> | null>(null);
+  const associationToEdit = rowAction?.variant === "update" ? rowAction.row.original : null;
 
   const columns = useMemo(
     () => getProductSuppliersTableColumns({ canUpdate, canDelete, setRowAction }),
@@ -112,9 +113,12 @@ export function ProductSuppliersTable({
 
       {canUpdate && (
         <UpdateProductSupplierSheet
-          open={rowAction?.variant === "update"}
-          onOpenChange={() => setRowAction(null)}
-          productSupplier={rowAction?.row.original ?? null}
+          key={associationToEdit?.id}
+          open={Boolean(associationToEdit)}
+          onOpenChange={(open) => {
+            if (!open) setRowAction(null);
+          }}
+          productSupplier={associationToEdit}
         />
       )}
 

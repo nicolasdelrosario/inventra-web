@@ -31,6 +31,8 @@ type Props = React.ComponentPropsWithRef<typeof Sheet> & {
 
 export function UpdateSupplierSheet({ supplier, ...props }: Props) {
   const { mutateAsync, isPending } = useUpdateSupplier();
+  const [isRefreshing, startRefresh] = React.useTransition();
+  const isSaving = isPending || isRefreshing;
 
   const router = useRouter();
 
@@ -56,8 +58,10 @@ export function UpdateSupplierSheet({ supplier, ...props }: Props) {
         },
         {
           onSuccess: () => {
-            props.onOpenChange?.(false);
-            router.refresh();
+            startRefresh(() => {
+              router.refresh();
+              props.onOpenChange?.(false);
+            });
             toast.success("Proveedor actualizado");
           },
 
@@ -68,12 +72,22 @@ export function UpdateSupplierSheet({ supplier, ...props }: Props) {
   });
 
   return (
-    <Sheet {...props}>
-      <SheetContent className="gap-2 data-[side=right]:w-full data-[side=right]:sm:max-w-md">
-        <SheetHeader>
+    <Sheet {...props} onOpenChange={(open) => {
+      if (!isSaving) props.onOpenChange?.(open);
+    }}>
+      <SheetContent
+        className="gap-2 data-[side=right]:w-full data-[side=right]:sm:max-w-md"
+        onCloseAutoFocus={(event) => {
+          const trigger = document.getElementById(`supplier-actions-${supplier?.id}`);
+          if (!trigger) return;
+          event.preventDefault();
+          trigger.focus();
+        }}
+      >
+        <SheetHeader className="text-left">
           <SheetTitle>Editar proveedor</SheetTitle>
           <SheetDescription>
-            Edita el proveedor y guarda cambios
+            {supplier?.name.trim() || "Proveedor sin nombre"}
           </SheetDescription>
         </SheetHeader>
 
@@ -83,11 +97,11 @@ export function UpdateSupplierSheet({ supplier, ...props }: Props) {
         >
           <SheetFooter className="shrink-0 flex-row justify-end border-t">
             <SheetClose asChild>
-              <Button type="button" variant="outline">Cancelar</Button>
+              <Button type="button" variant="outline" disabled={isSaving}>Cancelar</Button>
             </SheetClose>
 
-            <Button type="submit" disabled={isPending}>
-              {isPending ? (
+            <Button type="submit" disabled={isSaving}>
+              {isSaving ? (
                 <span className="flex items-center gap-2">
                   <Spinner />
                   Guardando...
