@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { useRef } from "react";
 import type { inferData, QueryHookResult } from "react-query-kit";
 
 import IfAllowed from "@/components/common/if-allowed";
@@ -45,7 +46,10 @@ export function MovementLotField({
   lotPosition,
   options,
 }: Props) {
-  const { data: lots, isPending, isError, refetch } = options;
+  const { data: lots, isPending, isFetching, isError, refetch } = options;
+  const lotField = useRef<HTMLDivElement>(null);
+  const loadingLots = hasLocation && (isPending || isFetching);
+  const lotQueryFailed = hasLocation && isError && !isFetching;
 
   return (
     <form.Field
@@ -54,6 +58,8 @@ export function MovementLotField({
         onSubmit: ({ value }) => {
           if (!hasLots || !hasLocation || (!entry && !value)) return;
           if (!value) return { message: "Selecciona el lote de entrada." };
+          if (loadingLots || lotQueryFailed)
+            return { message: "Espera a que se confirme la lista de lotes." };
           if (!lots?.some((lot) => lot.id === value))
             return { message: "Selecciona un lote de la posición actual." };
         },
@@ -63,20 +69,20 @@ export function MovementLotField({
         if (!hasLots) return null;
         const chosenLot = lots?.find((lot) => lot.id === field.state.value);
         const expiration = chosenLot ? formatLotExpiration(chosenLot) : "";
-        const value = chosenLot
-          ? chosenLot.id
-          : !entry && !field.state.value
-            ? automaticLot
-            : "";
+        const value = field.state.value ?? (entry ? "" : automaticLot);
+        const unavailable = Boolean(hasLocation && field.state.value && !chosenLot && !loadingLots && !lotQueryFailed);
+        const invalid = !field.state.meta.isValid || unavailable;
+        const labelId = `${field.name}-label`;
         const descriptionId = `${field.name}-help`;
         const errorId = `${field.name}-error`;
         return (
-          <Field data-invalid={!field.state.meta.isValid}>
-            <FieldLabel htmlFor={field.name}>Lote</FieldLabel>
+          <Field ref={lotField} tabIndex={-1} aria-labelledby={labelId} data-invalid={invalid}>
+            <FieldLabel id={labelId} htmlFor={field.name}>Lote</FieldLabel>
             <Select
               value={value}
               disabled={
-                !hasLocation || (!lots?.length && (entry || !field.state.value))
+                !hasLocation || loadingLots || lotQueryFailed ||
+                (!lots?.length && (entry || !field.state.value))
               }
               onValueChange={(lotId) => {
                 if (!entry && lotId === automaticLot) field.handleChange(null);
@@ -88,18 +94,17 @@ export function MovementLotField({
                 id={field.name}
                 className="w-full min-w-0"
                 aria-describedby={
-                  field.state.meta.isValid
-                    ? descriptionId
-                    : `${descriptionId} ${errorId}`
+                  invalid ? `${descriptionId} ${errorId}` : descriptionId
                 }
-                aria-invalid={!field.state.meta.isValid}
+                aria-invalid={invalid}
               >
                 <SelectValue placeholder="Seleccionar lote">
-                  {chosenLot && (
+                  {chosenLot ? (
                     <span className="truncate">
-                      {chosenLot.lotNumber}{!entry && ` · ${chosenLot.currentQuantity} en lote`}
+                      {chosenLot.lotNumber}
+                      {!entry && !loadingLots && !lotQueryFailed && ` · ${chosenLot.currentQuantity} en lote`}
                     </span>
-                  )}
+                  ) : unavailable ? "Lote no disponible" : undefined}
                 </SelectValue>
               </SelectTrigger>
               <SelectContent position="popper" align="start" className="max-w-[calc(100vw-2rem)]">
@@ -117,27 +122,30 @@ export function MovementLotField({
               </SelectContent>
             </Select>
             <FieldDescription id={descriptionId} className="empty:hidden">
-              {expiration && (
+              {expiration && !loadingLots && !lotQueryFailed && (
                 <span className={chosenLot?.isExpired ? "text-destructive" : undefined}>{expiration}</span>
               )}
               {!hasLocation &&
                 "Selecciona un almacén y una variante para consultar lotes."}
-              {hasLocation && isPending && (
+              {loadingLots && (
                 <span role="status">Cargando lotes…</span>
               )}
-              {hasLocation && isError && (
+              {lotQueryFailed && (
                 <span role="alert">
                   No se pudieron cargar los lotes.{" "}
                   <button
                     type="button"
                     className="underline underline-offset-4"
-                    onClick={() => void refetch()}
+                    onClick={() => {
+                      lotField.current?.focus();
+                      void refetch();
+                    }}
                   >
                     Reintentar
                   </button>
                 </span>
               )}
-              {lots?.length === 0 &&
+              {!loadingLots && !lotQueryFailed && lots?.length === 0 &&
                 (entry ? (
                   "Aún no hay lotes para esta variante en el almacén destino."
                 ) : (
@@ -145,6 +153,7 @@ export function MovementLotField({
                 ))}
               {!entry &&
                 value === automaticLot &&
+                !loadingLots && !lotQueryFailed &&
                 Boolean(lots?.length) &&
                 "Se usan primero los lotes vigentes próximos a vencer. Después, los lotes sin vencimiento por antigüedad."}
             </FieldDescription>
@@ -172,7 +181,9 @@ export function MovementLotField({
                 </div>
               </IfAllowed>
             )}
-            <FieldError id={errorId} errors={field.state.meta.errors} />
+            <FieldError id={errorId} errors={field.state.meta.errors}>
+              {unavailable && "Elige otro lote para continuar."}
+            </FieldError>
           </Field>
         );
       }}

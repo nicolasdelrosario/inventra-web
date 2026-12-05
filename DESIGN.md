@@ -254,6 +254,8 @@ La hoja muestra el saldo consultado junto a la cantidad. Tras un rechazo confirm
 
 Si falla la consulta de saldo en un traslado, ajuste o movimiento, «Reintentar consulta» lleva el foco al mensaje de estado. El mensaje anuncia la carga y el resultado, y la hoja conserva las cantidades ingresadas.
 
+En Movimientos, la consulta de lotes mantiene visible el nombre elegido al reintentar. Si el lote deja de estar disponible, el selector lo señala y permite corregir la selección sin perder la cantidad.
+
 Si se interrumpe la confirmación de un ajuste, la hoja identifica la posición y muestra la cantidad final y las reservas solicitadas. «Reintentar el mismo ajuste» confirma la solicitud pendiente al volver a abrir la hoja en la misma pestaña.
 
 ### Confirmación de movimientos
