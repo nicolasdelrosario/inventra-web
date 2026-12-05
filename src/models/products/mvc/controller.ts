@@ -49,7 +49,11 @@ export const productsController = new Elysia({
           message: ReasonPhrases.UNAUTHORIZED,
         });
 
-      if (ctx.query.warehouseId && (!ctx.session.role || !hasPermission(ctx.session.role, Permission.READ_STOCK))) {
+      const { role } = ctx.session;
+      if (
+        (ctx.query.warehouseId && (!role || !hasPermission(role, Permission.READ_STOCK))) ||
+        (ctx.query.matchVariantSku && (!role || !hasPermission(role, Permission.READ_VARIANT)))
+      ) {
         return ctx.status(StatusCodes.FORBIDDEN, { message: ReasonPhrases.FORBIDDEN });
       }
       return ProductsService.getOptions(ctx.session.companyId, ctx.query);

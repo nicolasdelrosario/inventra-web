@@ -350,12 +350,17 @@ La ficha SHALL mostrar a las personas con permiso de lectura de stock las existe
 
 ### Requirement: Búsqueda de catálogo al registrar movimientos
 
-La hoja SHALL permitir buscar productos por nombre, SKU propio o SKU de variante. Las opciones SHALL mostrar nombre y SKU. Una entrada por compra o devolución SHALL ofrecer referencias activas. Una salida o traslado con origen SHALL ofrecer partidas con saldo físico en ese almacén y señalar los artículos inactivos. La consulta MUST limitarse a 20 productos de la empresa activa y exigir lectura de productos y, si consulta saldo, lectura de stock.
+El selector SHALL buscar por nombre, SKU de producto o SKU de variante y mostrar nombre y SKU. El servidor MUST limitar la consulta a 20 productos de la empresa activa y exigir lectura de productos, stock al consultar saldo y variantes al devolver su detalle. Una entrada por compra o devolución SHALL ofrecer referencias activas. Una salida o traslado SHALL exigir el origen antes de buscar y ofrecer referencias con saldo físico en ese almacén, indicando las inactivas.
 
 #### Scenario: Seleccionar una partida con el SKU de la variante
 
-- **WHEN** la persona busca el SKU exacto de una variante disponible en el selector de productos
-- **THEN** su producto aparece entre las primeras coincidencias y la persona puede elegirlo y localizar la variante por SKU
+- **WHEN** el término coincide exactamente con el SKU de una sola variante elegible de un producto
+- **THEN** la opción SHALL identificar el producto y el nombre y SKU de la variante y SHALL seleccionar ambos al confirmarla
+
+#### Scenario: Búsqueda parcial o ambigua
+
+- **WHEN** el término es parcial o coincide con más de una variante elegible de un producto
+- **THEN** la opción SHALL permitir elegir el producto y continuar con la selección manual de variante
 
 #### Scenario: Resultados vacíos o consulta de productos fallida
 
@@ -369,8 +374,8 @@ La hoja SHALL permitir buscar productos por nombre, SKU propio o SKU de variante
 
 #### Scenario: Cambiar el producto de una partida
 
-- **WHEN** la persona elige un producto distinto para un ítem que ya tiene variante, lote, costo o cantidad
-- **THEN** el formulario limpia la variante, el lote y el costo de ese ítem y conserva su cantidad y los demás ítems
+- **WHEN** se elige otro producto o variante para un ítem que ya tiene lote, costo o cantidad
+- **THEN** el formulario SHALL mantener la cantidad y los demás ítems y limpiar el lote y el costo asociados a la referencia anterior. La misma referencia SHALL conservar la edición
 
 #### Scenario: Retirar saldo de un artículo inactivo
 

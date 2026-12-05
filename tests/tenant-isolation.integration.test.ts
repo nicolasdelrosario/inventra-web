@@ -191,12 +191,13 @@ test(
           name: "Inactive search product", sku: `excluded-${marker}`, companyId: companyA.id, isActive: false,
         }).returning();
         assert.ok(inactive);
-        await db.insert(schema.productVariants).values([
+        const [target] = await db.insert(schema.productVariants).values([
           { name: "Search target", sku, companyId: companyA.id, productId: productA.id },
           { name: "Foreign match", sku, companyId: companyB.id, productId: productB.id },
           { name: "Foreign link", sku: `foreign-${marker}`, companyId: companyB.id, productId: productA.id },
           { name: "Inactive match", sku: `inactive-${marker}`, companyId: companyA.id, productId: productA.id, isActive: false },
-        ]);
+        ]).returning({ id: schema.productVariants.id });
+        assert.ok(target);
         await db.insert(schema.products).values(Array.from({ length: 22 }, (_, index) => ({
           name: `First ${sku} ${index}`, sku: `partial-${marker}-${index}`, companyId: companyA.id,
         })));
@@ -204,6 +205,14 @@ test(
         const matches = await ProductsService.getOptions(companyA.id, { q: ` ${sku.toUpperCase()} ` });
         assert.equal(matches.length, 20);
         assert.equal(matches[0]?.id, productA.id);
+        const matchVariantSku = "true" as const;
+        const exact = await ProductsService.getOptions(companyA.id, { q: ` ${sku.toUpperCase()} `, matchVariantSku });
+        assert.deepEqual(exact[0]?.matchedVariant, {
+          id: target.id, name: "Search target", sku, isActive: true,
+        });
+        assert.ok(exact.slice(1).every((result) => result.matchedVariant === null));
+        const partial = await ProductsService.getOptions(companyA.id, { q: sku.slice(0, -1), matchVariantSku });
+        assert.ok(partial.length > 0 && partial.every((product) => product.matchedVariant === null));
         assert.equal((await ProductsService.getOptions(companyA.id, { q: productA.name }))[0]?.id, productA.id);
         assert.equal((await ProductsService.getOptions(companyA.id, { q: productA.sku }))[0]?.id, productA.id);
         for (const q of [sku.replace("_", "X"), productB.sku, `foreign-${marker}`, `inactive-${marker}`, inactive.sku]) {
@@ -224,9 +233,13 @@ test(
         }).returning();
         assert.ok(balance);
         const originSearch = { q: retired.sku, warehouseId: warehouseA.id };
-        assert.equal((await ProductsService.getOptions(companyA.id, originSearch))[0]?.id, inactive.id);
-        assert.deepEqual(await ProductsService.getOptions(companyA.id, { ...originSearch, warehouseId: warehouseB.id }), []);
-        assert.deepEqual(await ProductsService.getOptions(companyA.id, { ...originSearch, q: empty.sku }), []);
+        const retiredMatch = await ProductsService.getOptions(companyA.id, { ...originSearch, matchVariantSku });
+        assert.equal(retiredMatch[0]?.id, inactive.id);
+        assert.deepEqual(retiredMatch[0]?.matchedVariant, {
+          id: retired.id, name: retired.name, sku: retired.sku, isActive: false,
+        });
+        assert.deepEqual(await ProductsService.getOptions(companyA.id, { ...originSearch, warehouseId: warehouseB.id, matchVariantSku }), []);
+        assert.deepEqual(await ProductsService.getOptions(companyA.id, { ...originSearch, q: empty.sku, matchVariantSku }), []);
         assert.deepEqual(await ProductsService.getOptions(companyA.id, { q: retired.sku }), []);
         assert.equal((await ProductsService.getOptions(companyA.id, { q: retired.sku, includeInactive: "true" }))[0]?.id, inactive.id);
         const variantOptions = await ProductVariantsService.getOptionsByProduct(inactive.id, companyA.id, {
@@ -238,6 +251,12 @@ test(
         assert.deepEqual(await ProductVariantsService.getOptionsByProduct(inactive.id, companyA.id, { warehouseId: warehouseB.id }), []);
         const countVariants = await ProductVariantsService.getOptionsByProduct(inactive.id, companyA.id, { includeInactive: "true" });
         assert.ok(countVariants.find(({ id }) => id === retired.id)?.selectable);
+        await db.insert(schema.productVariants).values({
+          name: "Ambiguous SKU match", sku: sku.toUpperCase(), companyId: companyA.id, productId: productA.id,
+        });
+        const ambiguous = await ProductsService.getOptions(companyA.id, { q: sku, matchVariantSku });
+        assert.equal(ambiguous[0]?.id, productA.id);
+        assert.equal(ambiguous[0]?.matchedVariant, null);
         await client.query("delete from stock where id=$1", [balance.id]);
       }
       const [sourceStock] = await db.insert(schema.stock).values({

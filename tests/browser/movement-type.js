@@ -25,6 +25,9 @@ async (page) => {
         Boolean(await sheet.getByRole("combobox", { name: "Almacén destino" }).count()) !== hasDestination) {
         throw new Error(label + " perdió su motivo o mostró almacenes incorrectos");
       }
+      if (await sheet.getByRole("button", { name: "Producto", exact: true }).isDisabled() !== hasOrigin) {
+        throw new Error(label + " habilitó la búsqueda con un origen incorrecto");
+      }
     }
     if (!(await sheet.evaluate((node) => node.clientWidth >= innerWidth - 2 && node.scrollWidth <= node.clientWidth + 1))) {
       throw new Error("La hoja de movimientos no cabe en la pantalla móvil");

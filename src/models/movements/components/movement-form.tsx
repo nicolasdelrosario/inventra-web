@@ -71,6 +71,7 @@ function MovementItem({
 }: MovementItemProps) {
   const entry = type === MovementType.ENTRY;
   const originId = entry ? undefined : warehouseId || undefined;
+  const needsOrigin = !entry && !originId;
   const reason = useStore(form.store, (s) => s.values.reason);
   const includeInactive = entry && reason === MovementReason.ADJUSTMENT ? "true" : undefined;
   const productId = useStore(form.store, (s) => s.values.items[index]?.productId) ?? "";
@@ -171,11 +172,16 @@ function MovementItem({
               selected={product}
               warehouseId={originId}
               includeInactive={includeInactive}
+              matchVariantSku
+              selectedVariantId={variantId}
+              disabled={needsOrigin}
+              placeholder={needsOrigin ? "Elige el almacén origen" : undefined}
               errorId={!field.state.meta.isValid || unavailableProduct ? `${field.name}-error` : undefined}
-              onSelect={(value) => {
-                if (value === field.state.value) return;
-                field.handleChange(value);
-                form.setFieldValue(`items[${index}].variantId`, "");
+              onSelect={(value, option) => {
+                const matched = option.matchedVariant?.id;
+                if (value === field.state.value && (!matched || matched === variantId)) return;
+                if (value !== field.state.value) field.handleChange(value);
+                form.setFieldValue(`items[${index}].variantId`, matched ?? "");
                 form.setFieldValue(`items[${index}].lotId`, null);
                 form.setFieldValue(`items[${index}].unitCostCents`, null);
               }}
@@ -210,7 +216,7 @@ function MovementItem({
               label="Variante"
               selected={variant}
               variants={variantOptions}
-              disabled={!productId || unavailableProduct || !variantOptions?.length}
+              disabled={needsOrigin || !productId || unavailableProduct || !variantOptions?.length}
               errorId={field.state.meta.isValid && !unavailableVariant ? undefined : `${field.name}-error`}
               onSelect={(value) => {
                 field.handleChange(value);

@@ -11,6 +11,7 @@ import {
   inArray,
   lte,
   or,
+  sql,
 } from "drizzle-orm";
 
 import { TagEntityType } from "@/core/constants";
@@ -25,6 +26,7 @@ import { enforceDemoQuota } from "@/models/demo/quotas";
 import {
   CreateProductSchema,
   GetProductsSchema,
+  ProductOptionsQuery,
   UpdateProductSchema,
 } from "@/models/products/schemas";
 import { rethrowCatalogWriteError } from "@/models/products/write-conflicts";
@@ -45,6 +47,10 @@ import {
 import { isForeignKeyViolation } from "@/server/db/utils";
 
 type Product = typeof products.$inferSelect;
+type MatchedVariant = Pick<
+  typeof productVariants.$inferSelect,
+  "id" | "name" | "sku" | "isActive"
+>;
 type ProductTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 export abstract class ProductsService {
@@ -59,19 +65,33 @@ export abstract class ProductsService {
 
   static async getOptions(
     companyId: string,
-    { id, q, warehouseId, includeInactive }: { id?: string; q?: string; warehouseId?: string; includeInactive?: "true" }
+    { id, q, warehouseId, includeInactive, matchVariantSku }: ProductOptionsQuery
   ) {
     const search = id ? "" : (q ?? "").trim().replace(/[\\%_]/g, "\\$&");
-    const variantMatches = (pattern?: string) => exists(
-      db.select({ id: productVariants.id }).from(productVariants).where(and(
-        eq(productVariants.companyId, companyId),
-        eq(productVariants.productId, products.id),
-        warehouseId
-          ? variantHasStockInWarehouse(companyId, warehouseId)
-          : includeInactive ? undefined : eq(productVariants.isActive, true),
-        pattern ? ilike(productVariants.sku, pattern) : undefined
-      ))
+    const eligibleVariants = (pattern?: string) => and(
+      eq(productVariants.companyId, companyId),
+      eq(productVariants.productId, products.id),
+      warehouseId
+        ? variantHasStockInWarehouse(companyId, warehouseId)
+        : includeInactive ? undefined : eq(productVariants.isActive, true),
+      pattern ? ilike(productVariants.sku, pattern) : undefined
     );
+    const variantMatches = (pattern?: string) => exists(
+      db.select({ id: productVariants.id }).from(productVariants).where(eligibleVariants(pattern))
+    );
+    const exactVariants = matchVariantSku && search
+      ? db
+          .select({
+            variant: sql<MatchedVariant>`jsonb_build_object(
+              'id', ${productVariants.id}, 'name', ${productVariants.name},
+              'sku', ${productVariants.sku}, 'isActive', ${productVariants.isActive}
+            )`.as("variant"),
+          })
+          .from(productVariants)
+          .where(eligibleVariants(search))
+          .limit(2)
+          .as("exact_variants")
+      : undefined;
     const pattern = `%${search}%`;
     const exactSkuMatch = search
       ? or(ilike(products.sku, search), variantMatches(search))
@@ -81,6 +101,12 @@ export abstract class ProductsService {
       .select({
         id: products.id, name: products.name, sku: products.sku,
         hasLots: products.hasLots, isActive: products.isActive,
+        ...(exactVariants && {
+          matchedVariant: sql<MatchedVariant | null>`(
+            select case when count(*) = 1 then jsonb_agg(${exactVariants.variant})->0 end
+            from ${exactVariants}
+          )`,
+        }),
       })
       .from(products)
       .where(and(

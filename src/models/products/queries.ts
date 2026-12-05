@@ -5,6 +5,7 @@ import { getApiErrorMessage } from "@/lib/api-error";
 import { api } from "@/lib/eden";
 import {
   CreateProductSchema,
+  ProductOptionsQuery,
   UpdateProductSchema,
 } from "@/models/products/schemas";
 
@@ -23,7 +24,7 @@ export const useProducts = createQuery({
 
 export const useProductOptions = createQuery({
   queryKey: ["products", "options"],
-  fetcher: async (query: { id?: string; q?: string; warehouseId?: string; includeInactive?: "true" }, { signal }) => {
+  fetcher: async (query: ProductOptionsQuery, { signal }) => {
     const res = await api.v1.products.options.get({ query, fetch: { signal } });
     if (res.error) {
       throw new Error(getApiErrorMessage(res.error, "Error al buscar productos"));

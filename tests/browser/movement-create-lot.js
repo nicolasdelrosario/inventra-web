@@ -13,13 +13,17 @@ async (page) => {
   };
   const lotId = "5d8ae998-39d5-4f64-94ab-95638355a3a6";
   let createdLot;
+  let rejectedSearch = false;
   let movementRequests = 0;
   const requests = [];
   const fixtures = {
     "/api/v1/products/options": (query) => {
       const term = query.get("q");
       const product = { id: position.productId, name: "Producto de prueba", sku: "PROD-123", hasLots: true };
-      if (query.has("id") || term === "VAR-123") return [product];
+      if (query.has("id")) return [product];
+      if (term === "VAR-123" && query.get("matchVariantSku") === "true") {
+        return [{...product, matchedVariant: { id: position.variantId, name: "Estándar", sku: "VAR-123", isActive: true }}];
+      }
       return term ? [] : [product, ...Array.from({ length: 19 }, (_, index) => ({
         id: `item-${index}`, name: `Otro producto ${index}`, sku: `ALT-${index}`, hasLots: false,
       }))];
@@ -36,6 +40,10 @@ async (page) => {
   const movements = address.origin + "/api/v1/movements";
   await page.route(fixtureRoute, (route) => {
     const url = new URL(route.request().url());
+    if (url.pathname === "/api/v1/products/options" && url.searchParams.get("q") === "VAR-123" && !rejectedSearch) {
+      rejectedSearch = true;
+      return route.fulfill({ status: 503, json: { message: "Fallo temporal de prueba" } });
+    }
     return route.fulfill({ json: fixtures[url.pathname](url.searchParams) });
   });
   await page.route(lots, (route) => {
@@ -69,9 +77,15 @@ async (page) => {
     await productSearch.fill("sin coincidencias");
     await page.getByText("No se encontraron coincidencias.", { exact: true }).waitFor();
     await productSearch.fill("VAR-123");
-    await page.getByRole("option", { name: /Producto de prueba.*PROD-123/ }).waitFor();
+    await page.getByRole("button", { name: "Reintentar", exact: true }).press("Enter");
+    if (await productSearch.inputValue() !== "VAR-123" || !await productSearch.evaluate(input => input === document.activeElement)) {
+      throw new Error("El reintento debe devolver el foco y conservar el SKU");
+    }
+    await page.getByRole("option", { name: /Producto de prueba.*PROD-123.*Variante Estándar.*VAR-123/ }).waitFor();
     await productSearch.press("Enter");
-    await entry.getByRole("button", { name: "Variante", exact: true }).press("Enter");
+    const variant = entry.getByRole("button", { name: "Variante", exact: true });
+    await variant.filter({ hasText: /Estándar.*VAR-123/ }).waitFor();
+    await variant.press("Enter");
     const variantSearch = page.getByRole("combobox", { name: "Buscar variante", exact: true });
     await variantSearch.fill("VAR-123");
     await page.getByRole("option", { name: /Estándar.*VAR-123/ }).waitFor();
