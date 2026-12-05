@@ -460,20 +460,29 @@ Exportación:
 
 ## Despliegue en Vercel
 
-Inventra puede usar una sola base PostgreSQL para empresas reales y demos: cada
-demo tiene un tenant aislado y sus datos vencen a las 2 horas. Para habilitar
-la demo en producción, configura estas variables en el entorno Production de
-Vercel:
+Inventra puede usar una sola base PostgreSQL para empresas reales y demos. Cada
+demo tiene un tenant aislado y sus datos vencen a las 2 horas.
 
-* `TRUSTED_PROXY_IP_HEADER=x-forwarded-for` para que el límite de creación use
-  la IP pública que Vercel establece y sobrescribe.
-* `CRON_SECRET` con un secreto aleatorio de al menos 32 caracteres para
-  autenticar la limpieza programada.
+Configura `TRUSTED_PROXY_IP_HEADER=x-forwarded-for` si Vercel recibe el tráfico
+directamente y sobrescribe ese encabezado con una sola IP del cliente. Con un
+proxy delante de Vercel, el encabezado puede identificar al proxy intermedio.
+En ese caso, usa el encabezado que la infraestructura confiable establece para
+el cliente. [Encabezados de Vercel](https://vercel.com/docs/headers/request-headers).
 
-`vercel.json` programa la limpieza cada 15 minutos. Los schedules de Vercel se
-aplican a Production; verifica que el cron aparezca activo después del deploy.
-Las credenciales de PostgreSQL y `CRON_SECRET` deben guardarse en las variables
-de entorno de Vercel, no en el repositorio.
+Antes de dar por aplicadas las cuotas por IP, confirma en el despliegue que el
+encabezado configurado lo sobrescribe la infraestructura y que dos conexiones
+de prueba con IP públicas distintas llegan como clientes distintos. Deja la
+variable sin configurar mientras falte esa evidencia.
+
+Guarda las credenciales de PostgreSQL y un `CRON_SECRET` aleatorio de al menos
+32 caracteres en las variables del entorno Production. `vercel.json` declara
+`demo-cleanup` cada 15 minutos. Vercel envía un `POST` a `/api/cron/demo-cleanup`
+con el secreto del despliegue activo. Comprueba el estado y la última ejecución
+en Schedules después del despliegue. [Autenticación de Schedules](https://vercel.com/docs/schedules/handle-runs#path-targets).
+
+Los schedules estáticos nuevos empiezan activos en Production e inactivos en
+Preview. Usa una base de prueba aislada si activas la limpieza en Preview.
+[Entornos de Schedules](https://vercel.com/docs/schedules/concepts#environments).
 
 Las cookies de sesión llevan `Secure` en producción o sobre HTTPS. Para las
 pruebas locales por HTTP, `COOKIE_SECURE=false` conserva el acceso de desarrollo.
