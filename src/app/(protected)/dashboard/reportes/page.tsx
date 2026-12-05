@@ -135,6 +135,7 @@ export default async function ReportsPage({ searchParams }: Props) {
     : unavailableProduct ? "productId"
     : unavailableWarehouse ? "warehouseId"
     : undefined;
+  const movementType = reportFiltersSchema.shape.movementType.safeParse(input.movementType).data;
   const result = filters && !error ? await getReportPage(session.companyId, filters, page) : null;
   const columns = reportColumns[report].filter(
     (column) => column !== "productId" && column !== "variantSku" && column !== "lotNumber"
@@ -166,6 +167,7 @@ export default async function ReportsPage({ searchParams }: Props) {
           product={options.product}
           warehouseId={warehouseId}
           warehouses={options.warehouses}
+          movementType={movementType}
           error={error ? { message: error, field: invalidField } : undefined}
         />
 

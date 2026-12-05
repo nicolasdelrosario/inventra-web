@@ -1,6 +1,7 @@
-import { and, asc, desc, eq, gte, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
+import { MovementType } from "@/core/constants";
 import { EXPORT_ROW_LIMIT, limitExportRows } from "@/lib/export";
 import { selectLowStockProducts } from "@/models/inventory-alerts/queries";
 import { ProductsService } from "@/models/products/mvc/service";
@@ -112,6 +113,108 @@ export async function getReportPage(companyId: string, filters: ReportFilters, p
   return { rows: rows.slice(0, REPORT_PAGE_SIZE), hasNext: rows.length > REPORT_PAGE_SIZE, offset };
 }
 
+function selectMovementReportRows(
+  companyId: string,
+  { productId, warehouseId, movementType, from, toExclusive }:
+    Pick<ReportFilters, "productId" | "warehouseId" | "movementType"> & { from?: Date; toExclusive?: Date }
+) {
+  return db
+    .select({
+      movementId: movements.id,
+      date: movements.createdAt,
+      type: kardex.type,
+      reason: kardex.reason,
+      reference: movements.referenceNumber,
+      product: products.name,
+      sku: products.sku,
+      variant: productVariants.name,
+      variantSku: productVariants.sku,
+      warehouse: warehouses.name,
+      lotId: lots.id,
+      lotNumber: lots.lotNumber,
+      direction: sql<string>`CASE WHEN ${kardex.entryQuantity} > 0 THEN 'Entrada' ELSE 'Salida' END`,
+      quantity: sql<number>`CASE WHEN ${kardex.entryQuantity} > 0 THEN ${kardex.entryQuantity} ELSE ${kardex.exitQuantity} END`.as("quantity"),
+      origin: origin.name,
+      destination: destination.name,
+    })
+    .from(kardex)
+    .innerJoin(
+      movements,
+      and(
+        eq(kardex.movementId, movements.id),
+        eq(movements.companyId, companyId)
+      )
+    )
+    .innerJoin(
+      products,
+      and(
+        eq(kardex.productId, products.id),
+        eq(products.companyId, companyId)
+      )
+    )
+    .innerJoin(
+      productVariants,
+      and(
+        eq(kardex.variantId, productVariants.id),
+        eq(productVariants.companyId, companyId),
+        eq(productVariants.productId, kardex.productId)
+      )
+    )
+    .innerJoin(
+      warehouses,
+      and(
+        eq(kardex.warehouseId, warehouses.id),
+        eq(warehouses.companyId, companyId)
+      )
+    )
+    .leftJoin(
+      lots,
+      and(
+        eq(lots.id, kardex.lotId),
+        eq(lots.companyId, companyId),
+        eq(lots.productId, kardex.productId),
+        eq(lots.variantId, kardex.variantId),
+        eq(lots.warehouseId, kardex.warehouseId)
+      )
+    )
+    .leftJoin(
+      origin,
+      and(
+        eq(origin.id, movements.warehouseOriginId),
+        eq(origin.companyId, companyId)
+      )
+    )
+    .leftJoin(
+      destination,
+      and(
+        eq(destination.id, movements.warehouseDestinationId),
+        eq(destination.companyId, companyId)
+      )
+    )
+    .where(
+      and(
+        eq(kardex.companyId, companyId),
+        productId ? eq(products.id, productId) : undefined,
+        warehouseId ? eq(kardex.warehouseId, warehouseId) : undefined,
+        movementType ? eq(kardex.type, movementType) : undefined,
+        from ? gte(movements.createdAt, from) : undefined,
+        toExclusive ? lt(movements.createdAt, toExclusive) : undefined
+      )
+    );
+}
+
+export function getMovementReportActivity(companyId: string, from: Date, toExclusive: Date) {
+  const lines = selectMovementReportRows(companyId, { from, toExclusive }).as("activity_lines");
+  return db.select({
+    day: sql<string>`to_char(${lines.date} AT TIME ZONE 'UTC', 'YYYY-MM-DD')`,
+    type: lines.type,
+    quantity: sql`sum(${lines.quantity})::text`.mapWith(decodeIntegerTotal),
+  })
+    .from(lines)
+    .where(inArray(lines.type, [MovementType.ENTRY, MovementType.EXIT]))
+    .groupBy(sql`1`, lines.type);
+}
+
 async function selectReportRows(
   companyId: string,
   filters: ReportFilters,
@@ -120,103 +223,11 @@ async function selectReportRows(
 ): Promise<Record<string, unknown>[]> {
   if (!(await hasAvailableReportReferences(companyId, filters))) return [];
 
-  const productFilter = filters.productId
-    ? eq(products.id, filters.productId)
-    : undefined;
-
   if (filters.report === "movements") {
-    const from = filters.from
-      ? new Date(`${filters.from}T00:00:00.000Z`)
-      : undefined;
-    const toExclusive = filters.to
-      ? new Date(`${filters.to}T00:00:00.000Z`)
-      : undefined;
+    const from = filters.from ? new Date(`${filters.from}T00:00:00.000Z`) : undefined;
+    const toExclusive = filters.to ? new Date(`${filters.to}T00:00:00.000Z`) : undefined;
     toExclusive?.setUTCDate(toExclusive.getUTCDate() + 1);
-    const direction = sql<string>`CASE WHEN ${kardex.entryQuantity} > 0 THEN 'Entrada' ELSE 'Salida' END`;
-    return db
-      .select({
-        movementId: movements.id,
-        date: movements.createdAt,
-        type: kardex.type,
-        reason: kardex.reason,
-        reference: movements.referenceNumber,
-        product: products.name,
-        sku: products.sku,
-        variant: productVariants.name,
-        variantSku: productVariants.sku,
-        warehouse: warehouses.name,
-        lotId: lots.id,
-        lotNumber: lots.lotNumber,
-        direction,
-        quantity: sql<number>`CASE WHEN ${kardex.entryQuantity} > 0 THEN ${kardex.entryQuantity} ELSE ${kardex.exitQuantity} END`,
-        origin: origin.name,
-        destination: destination.name,
-      })
-      .from(kardex)
-      .innerJoin(
-        movements,
-        and(
-          eq(kardex.movementId, movements.id),
-          eq(movements.companyId, companyId)
-        )
-      )
-      .innerJoin(
-        products,
-        and(
-          eq(kardex.productId, products.id),
-          eq(products.companyId, companyId)
-        )
-      )
-      .innerJoin(
-        productVariants,
-        and(
-          eq(kardex.variantId, productVariants.id),
-          eq(productVariants.companyId, companyId),
-          eq(productVariants.productId, kardex.productId)
-        )
-      )
-      .innerJoin(
-        warehouses,
-        and(
-          eq(kardex.warehouseId, warehouses.id),
-          eq(warehouses.companyId, companyId)
-        )
-      )
-      .leftJoin(
-        lots,
-        and(
-          eq(lots.id, kardex.lotId),
-          eq(lots.companyId, companyId),
-          eq(lots.productId, kardex.productId),
-          eq(lots.variantId, kardex.variantId),
-          eq(lots.warehouseId, kardex.warehouseId)
-        )
-      )
-      .leftJoin(
-        origin,
-        and(
-          eq(origin.id, movements.warehouseOriginId),
-          eq(origin.companyId, companyId)
-        )
-      )
-      .leftJoin(
-        destination,
-        and(
-          eq(destination.id, movements.warehouseDestinationId),
-          eq(destination.companyId, companyId)
-        )
-      )
-      .where(
-        and(
-          eq(kardex.companyId, companyId),
-          productFilter,
-          filters.warehouseId
-            ? eq(kardex.warehouseId, filters.warehouseId)
-            : undefined,
-          from ? gte(movements.createdAt, from) : undefined,
-          toExclusive ? lt(movements.createdAt, toExclusive) : undefined
-        )
-      )
+    return selectMovementReportRows(companyId, { ...filters, from, toExclusive })
       .orderBy(
         desc(movements.createdAt),
         desc(kardex.sequence),
@@ -229,7 +240,7 @@ async function selectReportRows(
   const quantity = sql`coalesce(sum(${stock.quantity}), 0)::text`.mapWith(decodeIntegerTotal);
   const conditions = and(
     eq(stock.companyId, companyId),
-    productFilter,
+    filters.productId ? eq(products.id, filters.productId) : undefined,
     filters.warehouseId ? eq(stock.warehouseId, filters.warehouseId) : undefined
   );
   const variantColumns = {

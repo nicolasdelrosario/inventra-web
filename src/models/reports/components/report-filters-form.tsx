@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { MOVEMENT_TYPE_LABEL } from "@/core/constants";
 import { Routes } from "@/core/routes";
 import type { CatalogOption } from "@/models/products/components/catalog-picker";
 import { reportLabels } from "@/models/reports/columns";
@@ -18,6 +19,7 @@ type Props = {
   product?: CatalogOption;
   warehouseId?: string;
   warehouses: { id: string; name: string }[];
+  movementType?: ReportFilters["movementType"];
   error?: { message: string; field?: string };
 };
 
@@ -31,10 +33,11 @@ export function ReportFiltersForm({
   product,
   warehouseId,
   warehouses,
+  movementType,
   error,
 }: Props) {
   const [report, setReport] = useState(initialReport);
-  const usesDates = report === "movements";
+  const usesMovementFilters = report === "movements";
   const usesWarehouse = report !== "low-stock";
   const fieldError = (field: string) => error?.field === field ? "report-error" : undefined;
   const fieldErrorProps = (field: string) => ({
@@ -75,19 +78,34 @@ export function ReportFiltersForm({
             ))}
           </select>
         </label>
-        <label className={fieldClass} hidden={!usesDates}>
-          Desde (UTC)
-          <Input type="date" name="from" className="h-9" defaultValue={from} disabled={!usesDates} {...fieldErrorProps("from")} />
+        <label className={fieldClass} hidden={!usesMovementFilters}>
+          Tipo de movimiento
+          <select
+            className={selectClass}
+            name="movementType"
+            defaultValue={movementType ?? ""}
+            disabled={!usesMovementFilters}
+            {...fieldErrorProps("movementType")}
+          >
+            <option value="">Todos los movimientos</option>
+            {Object.entries(MOVEMENT_TYPE_LABEL).map(([value, label]) => (
+              <option key={value} value={value}>{label}</option>
+            ))}
+          </select>
         </label>
-        <label className={fieldClass} hidden={!usesDates}>
+        <label className={fieldClass} hidden={!usesMovementFilters}>
+          Desde (UTC)
+          <Input type="date" name="from" className="h-9" defaultValue={from} disabled={!usesMovementFilters} {...fieldErrorProps("from")} />
+        </label>
+        <label className={fieldClass} hidden={!usesMovementFilters}>
           Hasta (UTC)
-          <Input type="date" name="to" className="h-9" defaultValue={to} disabled={!usesDates} {...fieldErrorProps("to")} />
+          <Input type="date" name="to" className="h-9" defaultValue={to} disabled={!usesMovementFilters} {...fieldErrorProps("to")} />
         </label>
       </div>
       {error && <p id="report-error" role="alert" className="text-sm text-destructive">{error.message}</p>}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" size="sm">Ver reporte</Button>
-        {(error || from || to || product || warehouseId) && (
+        {(error || from || to || product || warehouseId || movementType) && (
           <Button asChild size="sm" variant="ghost">
             <Link href={Routes.reports.path + "?report=" + report}>Limpiar filtros</Link>
           </Button>

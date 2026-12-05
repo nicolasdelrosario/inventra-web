@@ -10,6 +10,7 @@ import { setTimeout as delay } from "node:timers/promises";
 
 import { and, eq } from "drizzle-orm";
 
+import { MovementType } from "../src/core/constants";
 import { reportColumns } from "../src/models/reports/columns";
 import {
   parseReportFilters,
@@ -69,6 +70,14 @@ test("report date range is inclusive by date and rejects reversed bounds", () =>
     }).success,
     false
   );
+});
+
+test("the optional movement type applies only to movement reports", () => {
+  const report = parseReportFilters(new URLSearchParams("report=movements&movementType=exit"));
+  assert.equal(report.success && report.data.movementType, MovementType.EXIT);
+  assert.equal(reportFiltersSchema.safeParse({ report: "stock", movementType: "exit" }).success, false);
+  assert.equal(reportFiltersSchema.safeParse({ report: "movements", movementType: "other" }).success, false);
+  assert.equal(reportFiltersSchema.safeParse({ report: "stock", movementType: "" }).success, true);
 });
 
 test("low-stock threshold is global, not warehouse-filtered", () => {
@@ -607,7 +616,7 @@ test(
         index,
         [reference, createdAt],
       ] of boundaryMovements.entries()) {
-        const isExit = reference === "before-start";
+        const isExit = reference === "before-start" || reference === "before-end";
         const type = isExit
           ? movementConstants.MovementType.EXIT
           : movementConstants.MovementType.ENTRY;
@@ -632,7 +641,7 @@ test(
             movementId: movement.id,
             productId: boundaryProduct.id,
             variantId: boundaryVariant.id,
-            quantity: 1,
+            quantity: reference === "at-start" ? 7 : 1,
           })
           .returning();
         assert.ok(item);
@@ -667,6 +676,10 @@ test(
           boundaryRows.rows.map((row) => row.reference).sort(),
           [`at-start-${marker}`, `before-end-${marker}`]
         );
+        const exits = await getReportRows(a.id, {
+          report: "movements", from: "2026-11-02", to: "2026-11-02", movementType: MovementType.EXIT,
+        });
+        assert.deepEqual(exits.rows.map(({ reference, quantity }) => [reference, quantity]), [[`before-end-${marker}`, 1]]);
 
         const visible = {
           products: false,
@@ -686,7 +699,7 @@ test(
           { day: "2026-10-30", entry: 0, exit: 0 },
           { day: "2026-10-31", entry: 0, exit: 0 },
           { day: "2026-11-01", entry: 0, exit: 1 },
-          { day: "2026-11-02", entry: 2, exit: 0 },
+          { day: "2026-11-02", entry: 1, exit: 1 },
         ]);
         assert.deepEqual(
           otherCompany.activity,
@@ -809,6 +822,7 @@ test(
       assert.equal(exactLimit.limit, 1000);
       const overLimitFilters = {
         report: "movements",
+        movementType: MovementType.ENTRY,
         from: "2026-11-04",
         to: "2026-11-04",
         warehouseId: warehouseA.id,
@@ -1146,7 +1160,7 @@ test(
         const firstReportPage = await fetchReportPage(1);
         assert.equal((tableBody(firstReportPage).match(/<tr[\s>]/g) ?? []).length, 25);
         assert.match(firstReportPage, /Filas 1–25/);
-        assert.match(firstReportPage, /page=2#report-result/);
+        assert.match(firstReportPage, /movementType=entry&amp;page=2#report-result/);
         assert.match(tableBody(firstReportPage), />1001<\/td>/);
         assert.doesNotMatch(tableBody(firstReportPage), />976<\/td>/);
         const secondReportPage = await fetchReportPage(2);
@@ -1170,6 +1184,20 @@ test(
         const laterCsvText = await laterCsv.text();
         assert.equal(laterCsvText.split("\n").length, 1001);
         assert.equal(laterCsvText, await initialCsv.text());
+
+        const exitParams = "report=movements&from=2026-11-02&to=2026-11-02&movementType=exit";
+        const [exitPage, exitExport] = await Promise.all([
+          fetch(`${origin}/dashboard/reportes?${exitParams}`, { headers: auth }),
+          fetch(`${origin}/dashboard/reportes/export?${exitParams}`, { headers: auth }),
+        ]);
+        assert.equal(exitPage.status, 200);
+        assert.equal(exitExport.status, 200);
+        const exitTable = tableBody(await exitPage.text());
+        const exitCsv = await exitExport.text();
+        for (const result of [exitTable, exitCsv]) {
+          assert.ok(result.includes(`before-end-${marker}`));
+          assert.ok(!result.includes(`at-start-${marker}`) && !result.includes(`before-start-${marker}`));
+        }
 
         const unauthenticatedPage = await fetch(reportUrl, {
           redirect: "manual",
@@ -1230,6 +1258,7 @@ test(
         const clerkDashboard = await fetch(`${origin}/dashboard`, { headers: clerkAuth });
         assert.equal(clerkDashboard.status, 200);
         const clerkHtml = await clerkDashboard.text();
+        assert.doesNotMatch(clerkHtml, /report=movements/);
         assert.doesNotMatch(clerkHtml, /Valoración interna|138,350,580,423,972,618\.27/);
         assert.ok(!clerkHtml.includes(`href="${lowStockReportPath}"`));
         assert.match(clerkHtml, /href="\/dashboard\/alertas\?tipo=stock_low"[^>]*>Productos con stock bajo<\/a>/);

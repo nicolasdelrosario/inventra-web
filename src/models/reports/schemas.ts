@@ -1,5 +1,7 @@
 import * as z from "zod";
 
+import { MovementType } from "@/core/constants";
+
 const optionalFilter = <T extends z.ZodType>(schema: T) =>
   z.preprocess(
     (value) =>
@@ -18,8 +20,9 @@ export const reportFiltersSchema = z
     to: optionalFilter(z.iso.date()),
     productId: optionalFilter(z.uuid()),
     warehouseId: optionalFilter(z.uuid()),
+    movementType: optionalFilter(z.enum(MovementType)),
   })
-  .superRefine(({ report, from, to, warehouseId }, ctx) => {
+  .superRefine(({ report, from, to, warehouseId, movementType }, ctx) => {
     if (from && to && from > to)
       ctx.addIssue({
         code: "custom",
@@ -31,6 +34,12 @@ export const reportFiltersSchema = z
         code: "custom",
         message: "Las fechas solo aplican al reporte de movimientos",
         path: ["from"],
+      });
+    if (report !== "movements" && movementType)
+      ctx.addIssue({
+        code: "custom",
+        message: "El tipo de movimiento solo aplica al reporte de movimientos",
+        path: ["movementType"],
       });
     if (report === "low-stock" && warehouseId)
       ctx.addIssue({
@@ -57,6 +66,7 @@ export function readReportFilterParams(
     to: first("to"),
     productId: first("productId"),
     warehouseId: first("warehouseId"),
+    movementType: first("movementType"),
   };
 }
 

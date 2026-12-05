@@ -1,17 +1,15 @@
-import { and, asc, count, eq, gt, gte, lt, sql } from "drizzle-orm";
+import { and, asc, count, eq, gt, sql } from "drizzle-orm";
 
 import { selectLowStockProducts } from "@/models/inventory-alerts/queries";
 import { selectValuationPositions } from "@/models/kardex/valuation-positions";
+import { getMovementReportActivity } from "@/models/reports/queries";
 import { db } from "@/server/db";
 import {
-  movementItems,
-  movements,
   products,
   productVariants,
   stock,
   warehouses,
 } from "@/server/db/schema";
-import { decodeIntegerTotal } from "@/server/db/utils";
 
 export async function getDashboardMetrics(
   companyId: string,
@@ -58,29 +56,7 @@ export async function getDashboardMetrics(
       ? db.select({ value: count() }).from(selectLowStockProducts(companyId).as("below_minimum"))
       : undefined,
     visible.movementActivity
-      ? db
-          .select({
-            day: sql<string>`to_char(${movements.createdAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD')`,
-            type: movements.type,
-            quantity: sql`sum(${movementItems.quantity})::text`.mapWith(decodeIntegerTotal),
-          })
-          .from(movements)
-          .innerJoin(
-            movementItems,
-            and(
-              eq(movementItems.movementId, movements.id),
-              eq(movementItems.companyId, companyId)
-            )
-          )
-          .where(
-            and(
-              eq(movements.companyId, companyId),
-              gte(movements.createdAt, start),
-              lt(movements.createdAt, end),
-              sql`${movements.type} in ('entry', 'exit')`
-            )
-          )
-          .groupBy(sql`1`, movements.type)
+      ? getMovementReportActivity(companyId, start, end)
       : undefined,
     visible.stockByWarehouse
       ? db
