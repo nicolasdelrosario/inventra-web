@@ -7,11 +7,11 @@ import { DataTable } from "@/components/data-table/data-table";
 import { DataTableAdvancedToolbar } from "@/components/data-table/data-table-advanced-toolbar";
 import { DataTableFilterList } from "@/components/data-table/data-table-filter-list";
 import { DataTableFilterMenu } from "@/components/data-table/data-table-filter-menu";
+import { DataTableSelectionActions } from "@/components/data-table/data-table-selection-actions";
 import { DataTableSortList } from "@/components/data-table/data-table-sort-list";
 import { DataTableToolbar } from "@/components/data-table/data-table-toolbar";
 import { useDataTable } from "@/hooks/use-data-table";
 import { MembershipsService } from "@/models/memberships/mvc/service";
-import { MovementsTableActionBar } from "@/models/movements/components/movements-table-action-bar";
 import { getMovementsTableColumns } from "@/models/movements/components/movements-table-columns";
 import { MovementsTableToolbarActions } from "@/models/movements/components/movements-table-toolbar-actions";
 import { MovementsService } from "@/models/movements/mvc/service";
@@ -66,7 +66,7 @@ export function MovementsTable({ promises, canCreate, movementStorageKey, queryK
     <DataTable
       label="Movimientos"
       table={table}
-      actionBar={<MovementsTableActionBar table={table} />}
+      actionBar={<DataTableSelectionActions table={table} filename="movimientos" />}
     >
       {enableAdvancedFilter ? (
         <DataTableAdvancedToolbar table={table}>

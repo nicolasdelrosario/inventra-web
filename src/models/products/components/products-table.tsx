@@ -80,7 +80,7 @@ export function ProductsTable({ promises, canCreate, canUpdate, canDelete, query
       >
         {enableAdvancedFilter ? (
           <DataTableAdvancedToolbar table={table}>
-            <ProductsTableToolbarActions table={table} canCreate={canCreate} canDelete={canDelete} />
+            <ProductsTableToolbarActions table={table} canCreate={canCreate} />
             <DataTableSortList table={table} align="start" />
 
             {filterFlag === "advancedFilters" ? (
@@ -102,7 +102,7 @@ export function ProductsTable({ promises, canCreate, canUpdate, canDelete, query
           </DataTableAdvancedToolbar>
         ) : (
           <DataTableToolbar table={table}>
-            <ProductsTableToolbarActions table={table} canCreate={canCreate} canDelete={canDelete} />
+            <ProductsTableToolbarActions table={table} canCreate={canCreate} />
             <DataTableSortList table={table} align="end" />
           </DataTableToolbar>
         )}

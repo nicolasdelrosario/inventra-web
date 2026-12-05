@@ -7,12 +7,12 @@ import { DataTable } from "@/components/data-table/data-table";
 import { DataTableAdvancedToolbar } from "@/components/data-table/data-table-advanced-toolbar";
 import { DataTableFilterList } from "@/components/data-table/data-table-filter-list";
 import { DataTableFilterMenu } from "@/components/data-table/data-table-filter-menu";
+import { DataTableSelectionActions } from "@/components/data-table/data-table-selection-actions";
 import { DataTableSortList } from "@/components/data-table/data-table-sort-list";
 import { DataTableToolbar } from "@/components/data-table/data-table-toolbar";
 import { useDataTable } from "@/hooks/use-data-table";
 import type { ProductsService } from "@/models/products/mvc/service";
 import { AdjustStockSheet } from "@/models/stocks/components/adjust-stock-sheet";
-import { StockTableActionBar } from "@/models/stocks/components/stock-table-action-bar";
 import {
   getStockTableColumns,
   type StockRowAction,
@@ -82,7 +82,7 @@ export function StockTable({
       <DataTable
         label="Control de stock"
         table={table}
-        actionBar={<StockTableActionBar table={table} />}
+        actionBar={<DataTableSelectionActions table={table} filename="stock" />}
       >
         {enableAdvancedFilter ? (
           <DataTableAdvancedToolbar table={table}>

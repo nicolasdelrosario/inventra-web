@@ -172,6 +172,10 @@ Un fallo inesperado usa el mismo margen de la página, un encabezado anunciado y
 
 El aviso se mantiene centrado dentro del ancho visible de la tabla. Los filtros y las acciones disponibles quedan a la vista. El pie se muestra cuando hay páginas y el contador aparece al seleccionar filas visibles.
 
+### Selección de filas
+
+Las acciones se agrupan encima de los resultados y pasan a otra línea si el ancho lo requiere. La barra acompaña el desplazamiento por la tabla. «Limpiar selección» y Escape desmarcan todas las filas, incluidas las de otras páginas. La descarga contiene solo las filas seleccionadas visibles y conserva sus marcas.
+
 La fila seleccionada usa un fondo atenuado continuo, incluso en las celdas fijadas. La cabecera de orden refleja la dirección recuperada desde la URL.
 
 ### Tablas anchas

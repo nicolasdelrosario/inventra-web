@@ -161,15 +161,15 @@ test("each listing gates toolbar, row and selection writes while retaining expor
     "utf8"
   );
   assert.match(productToolbar, /\{canCreate && <CreateProductSheet \/>\}/);
-  assert.match(productToolbar, /canDelete && selected\.length > 0/);
+  assert.doesNotMatch(productToolbar, /DeleteProductsDialog/);
   assert.match(productToolbar, /TableExportActions/);
 
   const productActionBar = readFileSync(
     "src/models/products/components/products-table-action-bar.tsx",
     "utf8"
   );
-  assert.match(productActionBar, /canDelete && rows\.length > 0/);
-  assert.match(productActionBar, /Exportar selección visible/);
+  assert.match(productActionBar, /<DataTableSelectionActions/);
+  assert.match(productActionBar, /canDelete && \(\s*<DeleteProductsDialog/);
 
   const expected = {
     categories: [
@@ -205,12 +205,19 @@ test("each listing gates toolbar, row and selection writes while retaining expor
       .map((file) => readFileSync(file, "utf8"))
       .join("\n");
 
-    assert.match(contents, /TableExportActions|Exportar selección visible/);
+    assert.match(contents, /TableExportActions/);
     for (const permission of permissions) {
       assert.ok(contents.includes(`Permission.${permission.toUpperCase()}`));
     }
 
     const [, updatePermission, deletePermission] = permissions;
+    const toolbar = readFileSync(`${base}-toolbar-actions.tsx`, "utf8");
+    assert.doesNotMatch(toolbar, /Delete\w+Dialog/);
+    const actionBar = readFileSync(`${base}-action-bar.tsx`, "utf8");
+    assert.match(
+      actionBar,
+      new RegExp(`<IfAllowed permission=\\{Permission\\.${deletePermission.toUpperCase()}\\}>\\s*<Delete\\w+Dialog`)
+    );
     const columns = readFileSync(`${base}-columns.tsx`, "utf8");
     assert.match(
       columns,

@@ -38,6 +38,10 @@ export function DataTable<TData>({
       {...props}
     >
       {children}
+      {!pageUnavailable &&
+        actionBar &&
+        table.getFilteredSelectedRowModel().rows.length > 0 &&
+        actionBar}
       <div className="relative min-w-0 overflow-hidden rounded-md border outline-offset-2 outline-ring has-[>[data-slot=table-container]:focus-visible]:outline-2">
         <Table aria-label={label} scrollLabel={rows.length ? label : undefined}>
           <TableHeader>
@@ -112,14 +116,7 @@ export function DataTable<TData>({
           </div>
         )}
       </div>
-      {!pageUnavailable && (
-        <>
-          <DataTablePagination table={table} />
-          {actionBar &&
-            table.getFilteredSelectedRowModel().rows.length > 0 &&
-            actionBar}
-        </>
-      )}
+      {!pageUnavailable && <DataTablePagination table={table} />}
     </div>
   );
 }

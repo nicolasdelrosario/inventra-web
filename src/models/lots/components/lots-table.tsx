@@ -90,7 +90,6 @@ export function LotsTable({
             <LotsTableToolbarActions
               table={table}
               canCreate={canCreate}
-              canDelete={canDelete}
             />
             <DataTableSortList table={table} align="start" />
             {filterFlag === "advancedFilters" ? (
@@ -115,7 +114,6 @@ export function LotsTable({
             <LotsTableToolbarActions
               table={table}
               canCreate={canCreate}
-              canDelete={canDelete}
             />
             <DataTableSortList table={table} align="end" />
           </DataTableToolbar>
