@@ -195,7 +195,8 @@ test(
             const [statement] = args;
             const execute = () => Reflect.apply(query, connection, args);
             if (deleted || !statement || typeof statement !== "object" || !("text" in statement) ||
-              typeof statement.text !== "string" || !statement.text.includes('from "products" left join "stock"')) {
+              typeof statement.text !== "string" || !statement.text.includes('from "products" left join') ||
+              !statement.text.includes(" having ")) {
               return execute();
             }
             return client.query("delete from products where id = $1 and company_id = $2", [product.id, a!.id])
@@ -478,6 +479,50 @@ test(
       assert.deepEqual(physicalBalances.rows.map(({ quantity, available }) => [quantity, available]), [[1, 0]]);
       await db.delete(schema.stock).where(inArray(schema.stock.id, stockFixtures.map(({ id }) => id)));
       await db.delete(schema.productVariants).where(eq(schema.productVariants.id, zeroVariant.id));
+
+      const [variantOfAnotherProduct] = await db.insert(schema.productVariants).values({
+        companyId: a.id, productId: inactiveProduct.id, name: "Inactive product variant", sku: `wrong-product-${marker}`,
+      }).returning();
+      assert.ok(variantOfAnotherProduct);
+      const legacyPositions = await db.insert(schema.stock).values([
+        { companyId: a.id, productId: productA!.id, variantId: variantB.id, warehouseId: warehouseA.id, quantity: 10 },
+        { companyId: a.id, productId: productA!.id, variantId: variantOfAnotherProduct.id, warehouseId: warehouseA.id, quantity: 20 },
+        { companyId: a.id, productId: productA!.id, variantId: variantA.id, warehouseId: warehouseB.id, quantity: 30 },
+      ]).returning({ id: schema.stock.id });
+      await db.update(schema.warehouses).set({ isActive: false }).where(eq(schema.warehouses.id, warehouseOther.id));
+      await db.update(schema.productVariants).set({ isActive: false }).where(eq(schema.productVariants.id, variantA.id));
+      try {
+        const [{ StocksService }, { stockSearchParamsCache }] = await Promise.all([
+          import("../src/models/stocks/mvc/service"),
+          import("../src/models/stocks/schemas"),
+        ]);
+        const filters = { report: "low-stock", productId: productA!.id } as const;
+        const [summary, page, exported, balance] = await Promise.all([
+          getDashboardMetrics(a.id, { products: false, warehouses: false, lowStock: true }),
+          getReportPage(a.id, filters, 1),
+          getReportRows(a.id, filters),
+          StocksService.getProductBalance(productA!.id, a.id),
+        ]);
+        assert.equal(balance.quantity, 3, "physical stock includes reserved and expired units");
+        assert.equal(summary.lowStock, 1, "unrelated positions must not cover the product minimum");
+        assert.deepEqual(page.result?.rows.map(({ quantity }) => quantity), [balance.quantity]);
+        assert.deepEqual(exported.rows, page.result?.rows);
+
+        for (const filterFlag of [undefined, "advancedFilters", "commandFilters"]) {
+          const selected = stockSearchParamsCache.parse({ stockProductId: productA!.id, filterFlag, perPage: "1" });
+          const pages: Awaited<ReturnType<typeof StocksService.getAll>>[] = await Promise.all([
+            StocksService.getAll(selected, a.id),
+            StocksService.getAll({ ...selected, page: 2 }, a.id),
+          ]);
+          assert.deepEqual(pages.map(({ pageCount }) => pageCount), [2, 2]);
+          assert.deepEqual(pages.flatMap(({ data }) => data.map(({ id }) => id)).sort(), [stockA.id, stockOther.id].sort());
+        }
+      } finally {
+        await db.delete(schema.stock).where(inArray(schema.stock.id, legacyPositions.map(({ id }) => id)));
+        await db.delete(schema.productVariants).where(eq(schema.productVariants.id, variantOfAnotherProduct.id));
+        await db.update(schema.warehouses).set({ isActive: true }).where(eq(schema.warehouses.id, warehouseOther.id));
+        await db.update(schema.productVariants).set({ isActive: true }).where(eq(schema.productVariants.id, variantA.id));
+      }
 
       const lowStockRows = (await getReportRows(a.id, { report: "low-stock" })).rows;
       assert.deepEqual(
@@ -1474,7 +1519,10 @@ test(
 
         const lowStockPage = await fetch(`${origin}/dashboard/reportes?report=low-stock`, { headers: auth });
         assert.equal(lowStockPage.status, 200);
-        assert.ok((await lowStockPage.text()).includes(`href="/dashboard/almacenes/stock?stockProductId=${productA!.id}"`));
+        const lowStockHtml = await lowStockPage.text();
+        assert.ok(lowStockHtml.includes(`href="/dashboard/almacenes/stock?stockProductId=${productA!.id}"`));
+        assert.match(lowStockHtml, />Cantidad física<\/th>/);
+        assert.match(lowStockHtml, />Mínimo global<\/th>/);
 
         const movementQuery = new URLSearchParams({
           ...transferDateFilter,

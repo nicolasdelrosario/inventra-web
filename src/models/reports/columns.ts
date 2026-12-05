@@ -20,7 +20,7 @@ export const reportColumnLabels = {
   available: "Transferible",
   category: "Categoría",
   productId: "Identificador del producto",
-  minStock: "Stock mínimo",
+  minStock: "Mínimo global",
   date: "Fecha y hora (UTC)",
   type: "Tipo de movimiento",
   reason: "Motivo",

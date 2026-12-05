@@ -17,6 +17,7 @@ import { parseAsTablePage } from "@/lib/parsers";
 import { Permission } from "@/lib/rbac/permissions";
 import { hasPermission } from "@/lib/rbac/roles";
 import { idParamsSchema } from "@/lib/schemas";
+import { cn } from "@/lib/utils";
 import { reportColumnLabels, reportColumns, reportLabels } from "@/models/reports/columns";
 import { ReportExportLink } from "@/models/reports/components/report-export-link";
 import { ReportFiltersForm } from "@/models/reports/components/report-filters-form";
@@ -159,6 +160,8 @@ export default async function ReportsPage({ searchParams }: Props) {
   const columns = reportColumns[report].filter(
     (column) => column !== "productId" && column !== "variantSku" && column !== "lotNumber"
   );
+  const isLowStock = report === "low-stock";
+  const showsPhysicalQuantity = report === "stock" || isLowStock;
   const exportQuery = new URLSearchParams(
     Object.entries(filters ?? {}).filter((entry): entry is [string, string] =>
       Boolean(entry[1])
@@ -225,9 +228,9 @@ export default async function ReportsPage({ searchParams }: Props) {
                 El saldo transferible está limitado por las unidades sin reservar y por los lotes vigentes.
               </p>
             )}
-            {report === "low-stock" && (
+            {isLowStock && (
               <p className="text-sm text-muted-foreground">
-                Existencias agregadas de todos los almacenes por producto con su mínimo global configurado.
+                Existencias físicas de cada producto frente a su mínimo global. Incluye las unidades reservadas y las de lotes vencidos.
               </p>
             )}
             {result.rows.length === 0 ? (
@@ -241,14 +244,22 @@ export default async function ReportsPage({ searchParams }: Props) {
               </div>
             ) : (
               <div className="min-w-0 overflow-hidden rounded-lg border outline-offset-2 outline-ring has-[>[data-slot=table-container]:focus-visible]:outline-2">
-                <Table aria-labelledby="report-result" scrollLabel="Tabla del reporte">
+                <Table
+                  aria-labelledby="report-result"
+                  scrollLabel="Tabla del reporte"
+                  className={isLowStock ? "max-sm:table-fixed" : undefined}
+                >
                   <TableHeader>
                     <TableRow>
                       {columns.map((column) => (
                         <TableHead scope="col" key={column}
-                          className={numericColumns.has(column) ? "text-right" : undefined}
+                          className={cn(
+                            numericColumns.has(column) && "text-right",
+                            isLowStock && numericColumns.has(column) && "max-sm:w-[30%] max-sm:whitespace-normal",
+                            isLowStock && column === "sku" && "hidden sm:table-cell"
+                          )}
                         >
-                          {report === "stock" && column === "quantity" ? "Cantidad física"
+                          {showsPhysicalQuantity && column === "quantity" ? "Cantidad física"
                             : report === "movements" && column === "warehouse" ? "Almacén y lote"
                             : reportColumnLabels[column]}
                         </TableHead>
@@ -260,9 +271,20 @@ export default async function ReportsPage({ searchParams }: Props) {
                       <TableRow key={index}>
                         {columns.map((column) => (
                           <TableCell key={column}
-                            className={numericColumns.has(column) ? "text-right tabular-nums" : undefined}
+                            className={cn(
+                              numericColumns.has(column) && "text-right tabular-nums",
+                              isLowStock && "max-sm:whitespace-normal max-sm:wrap-anywhere",
+                              isLowStock && numericColumns.has(column) && "max-sm:text-xs",
+                              isLowStock && column === "sku" && "hidden sm:table-cell"
+                            )}
                           >
                             {renderReportCell(column, row, canRead)}
+                            {isLowStock && column === "product" && typeof row.sku === "string" && (
+                              <span className="mt-0.5 block font-mono text-xs text-muted-foreground wrap-anywhere sm:hidden">
+                                <span className="sr-only">SKU de producto </span>
+                                {row.sku}
+                              </span>
+                            )}
                           </TableCell>
                         ))}
                       </TableRow>

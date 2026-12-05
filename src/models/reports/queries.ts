@@ -7,6 +7,7 @@ import { selectLowStockProducts } from "@/models/inventory-alerts/queries";
 import { ProductsService } from "@/models/products/mvc/service";
 import type { ReportFilters } from "@/models/reports/schemas";
 import { selectTransferableQuantity } from "@/models/stocks/availability";
+import { stockPositionReferences } from "@/models/stocks/position-references";
 import { db, readSnapshot } from "@/server/db";
 import type { Movement } from "@/server/db/schema";
 import {
@@ -232,23 +233,11 @@ function scopeStockReportPositions<T extends PgSelect>(
   companyId: string,
   filters: Pick<ReportFilters, "productId" | "warehouseId" | "positiveStock">
 ) {
+  const references = stockPositionReferences(companyId);
   return query
-    .innerJoin(
-      products,
-      and(eq(stock.productId, products.id), eq(products.companyId, companyId))
-    )
-    .innerJoin(
-      productVariants,
-      and(
-        eq(stock.variantId, productVariants.id),
-        eq(productVariants.companyId, companyId),
-        eq(productVariants.productId, stock.productId)
-      )
-    )
-    .innerJoin(
-      warehouses,
-      and(eq(stock.warehouseId, warehouses.id), eq(warehouses.companyId, companyId))
-    )
+    .innerJoin(products, references.product)
+    .innerJoin(productVariants, references.variant)
+    .innerJoin(warehouses, references.warehouse)
     .where(and(
       eq(stock.companyId, companyId),
       filters.productId ? eq(products.id, filters.productId) : undefined,

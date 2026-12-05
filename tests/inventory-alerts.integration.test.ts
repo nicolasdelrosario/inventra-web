@@ -305,6 +305,23 @@ test(
       assert.equal(lowStockAlert.quantity, 4);
       assert.equal(expiringAlert.lotId, expiringLot.id);
 
+      await t.test("a mislinked position cannot resolve an active low-stock alert", async () => {
+        const [mislinked] = await db.insert(schema.stock).values({
+          companyId: company.id, productId: product.id, variantId: otherVariant.id,
+          warehouseId: warehouseA.id, quantity: 10,
+        }).returning({ id: schema.stock.id });
+        assert.ok(mislinked);
+        try {
+          const summary = await InventoryAlertsService.getDashboardSummary(company.id, users[0]!.id);
+          const shortage = summary.alerts.find(({ type }) => type === "stock_low");
+          assert.equal(shortage?.id, lowStockAlert.id);
+          assert.equal(shortage?.quantity, 4);
+          assert.equal(summary.total, 2);
+        } finally {
+          await db.delete(schema.stock).where(eq(schema.stock.id, mislinked.id));
+        }
+      });
+
       const [{ stockSearchParamsCache }, { StocksService }] = await Promise.all([
         import("../src/models/stocks/schemas"),
         import("../src/models/stocks/mvc/service"),

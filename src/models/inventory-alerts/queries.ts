@@ -6,8 +6,9 @@ import {
   getLotAlertType,
 } from "@/models/inventory-alerts/alert-rules";
 import { lotCalendarDay } from "@/models/lots/calendar";
+import { stockPositionReferences } from "@/models/stocks/position-references";
 import { db } from "@/server/db";
-import { lots, products, stock } from "@/server/db/schema";
+import { lots, products, productVariants, stock, warehouses } from "@/server/db/schema";
 import { decodeIntegerTotal } from "@/server/db/utils";
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -17,7 +18,18 @@ export function selectLowStockProducts(
   companyId: string,
   { queryDb = db, productId }: { queryDb?: QueryExecutor; productId?: string } = {}
 ) {
-  const quantity = sql`coalesce(sum(${stock.quantity}), 0)`;
+  const references = stockPositionReferences(companyId);
+  const positions = queryDb
+    .select({ productId: stock.productId, quantity: stock.quantity })
+    .from(stock)
+    .innerJoin(productVariants, references.variant)
+    .innerJoin(warehouses, references.warehouse)
+    .where(and(
+      eq(stock.companyId, companyId),
+      productId ? eq(stock.productId, productId) : undefined
+    ))
+    .as("valid_stock_positions");
+  const quantity = sql`coalesce(sum(${positions.quantity}), 0)`;
   return queryDb
     .select({
       productId: products.id,
@@ -27,10 +39,7 @@ export function selectLowStockProducts(
       quantity: sql`${quantity}::text`.mapWith(decodeIntegerTotal),
     })
     .from(products)
-    .leftJoin(
-      stock,
-      and(eq(stock.productId, products.id), eq(stock.companyId, companyId))
-    )
+    .leftJoin(positions, eq(positions.productId, products.id))
     .where(
       and(
         eq(products.companyId, companyId),

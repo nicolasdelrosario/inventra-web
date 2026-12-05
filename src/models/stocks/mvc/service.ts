@@ -8,6 +8,7 @@ import {
   eq,
   getTableColumns,
   ilike,
+  isNotNull,
   sql,
   sum,
 } from "drizzle-orm";
@@ -23,6 +24,7 @@ import { MovementsService } from "@/models/movements/mvc/service";
 import type { CreateMovementSchema } from "@/models/movements/schemas";
 import { selectTransferableQuantity } from "@/models/stocks/availability";
 import { StockBalanceConflictError } from "@/models/stocks/balance-conflict";
+import { stockPositionReferences } from "@/models/stocks/position-references";
 import {
   AdjustStockSchema,
   GetStockSchema,
@@ -59,6 +61,7 @@ const stockResponseColumns = {
 
 export abstract class StocksService {
   static async getProductBalance(productId: string, companyId: string) {
+    const references = stockPositionReferences(companyId);
     const [balance] = await db
       .select({
         quantity: sql`coalesce(sum(${stock.quantity}), 0)::text`.mapWith(decodeIntegerTotal),
@@ -66,13 +69,9 @@ export abstract class StocksService {
         transferableQuantity: sql`coalesce(sum(${selectTransferableQuantity()}), 0)::text`.mapWith(decodeIntegerTotal),
       })
       .from(stock)
-      .innerJoin(products, and(eq(products.id, stock.productId), eq(products.companyId, companyId)))
-      .innerJoin(productVariants, and(
-        eq(productVariants.id, stock.variantId),
-        eq(productVariants.productId, products.id),
-        eq(productVariants.companyId, companyId)
-      ))
-      .innerJoin(warehouses, and(eq(warehouses.id, stock.warehouseId), eq(warehouses.companyId, companyId)))
+      .innerJoin(products, references.product)
+      .innerJoin(productVariants, references.variant)
+      .innerJoin(warehouses, references.warehouse)
       .where(and(eq(stock.companyId, companyId), eq(stock.productId, productId)));
     return balance ?? { quantity: 0, reservedQuantity: 0, transferableQuantity: 0 };
   }
@@ -167,10 +166,13 @@ export abstract class StocksService {
       warehouseName: warehouses.name,
     };
 
+    const references = stockPositionReferences(companyId);
     const scope = and(
       eq(stock.companyId, companyId),
       selectedStock ? eq(stock.id, selectedStock.data.id) : undefined,
-      selectedProduct ? eq(products.id, selectedProduct.data.id) : undefined
+      selectedProduct
+        ? and(eq(products.id, selectedProduct.data.id), isNotNull(productVariants.id), isNotNull(warehouses.id))
+        : undefined
     );
     const advancedTable =
       input.filterFlag === "advancedFilters" ||
@@ -225,28 +227,9 @@ export abstract class StocksService {
           available,
         })
         .from(stock)
-        .leftJoin(
-          products,
-          and(
-            eq(stock.productId, products.id),
-            eq(products.companyId, companyId)
-          )
-        )
-        .leftJoin(
-          productVariants,
-          and(
-            eq(stock.variantId, productVariants.id),
-            eq(productVariants.companyId, companyId),
-            eq(productVariants.productId, stock.productId)
-          )
-        )
-        .leftJoin(
-          warehouses,
-          and(
-            eq(stock.warehouseId, warehouses.id),
-            eq(warehouses.companyId, companyId)
-          )
-        )
+        .leftJoin(products, references.product)
+        .leftJoin(productVariants, references.variant)
+        .leftJoin(warehouses, references.warehouse)
         .limit(input.perPage)
         .offset(offset)
         .where(where)
@@ -255,28 +238,9 @@ export abstract class StocksService {
       const total = await tx
         .select({ count: count() })
         .from(stock)
-        .leftJoin(
-          products,
-          and(
-            eq(stock.productId, products.id),
-            eq(products.companyId, companyId)
-          )
-        )
-        .leftJoin(
-          productVariants,
-          and(
-            eq(stock.variantId, productVariants.id),
-            eq(productVariants.companyId, companyId),
-            eq(productVariants.productId, stock.productId)
-          )
-        )
-        .leftJoin(
-          warehouses,
-          and(
-            eq(stock.warehouseId, warehouses.id),
-            eq(warehouses.companyId, companyId)
-          )
-        )
+        .leftJoin(products, references.product)
+        .leftJoin(productVariants, references.variant)
+        .leftJoin(warehouses, references.warehouse)
         .where(where)
         .then((res) => res[0]?.count ?? 0);
 
