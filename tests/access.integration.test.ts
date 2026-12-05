@@ -556,6 +556,18 @@ test(
             cookie: roleCookie,
             "content-type": "application/json",
           };
+          const expectedUpdatedAt = new Date().toISOString();
+          const orderPath = `/purchase-orders/${randomUUID()}`;
+          const send = await request(orderPath + "/send", {
+            method: "POST", headers, body: JSON.stringify({ expectedUpdatedAt }),
+          });
+          const cancel = await request(orderPath + "?" + new URLSearchParams({ expectedUpdatedAt }), {
+            method: "DELETE", headers,
+          });
+          for (const denied of [send, cancel]) {
+            assert.equal(denied.status, 403);
+            assert.equal(denied.headers.get("x-inventra-purchase-order-transition"), null);
+          }
           const productId = randomUUID();
           const variantId = randomUUID();
           const warehouseId = randomUUID();

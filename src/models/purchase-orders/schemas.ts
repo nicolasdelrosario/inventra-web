@@ -57,6 +57,17 @@ export const createPurchaseOrderRequestSchema = createPurchaseOrderSchema.extend
 export const purchaseOrderRevisionSchema = z.object({
   expectedUpdatedAt: z.iso.datetime({ precision: 3 }),
 });
+export type PurchaseOrderTransition = "send" | "cancel";
+export const purchaseOrderTransitionHeader = "x-inventra-purchase-order-transition";
+
+export function purchaseOrderTransitionConfirmation(
+  id: string,
+  action: PurchaseOrderTransition,
+  revision: string
+) {
+  return `${id}:${action}:${revision}`;
+}
+
 export const updatePurchaseOrderSchema = createPurchaseOrderSchema.extend(
   purchaseOrderRevisionSchema.shape
 );

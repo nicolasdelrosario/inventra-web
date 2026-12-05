@@ -6,6 +6,8 @@ export class PurchaseOrderCreationUnconfirmedError extends Error {
   }
 }
 
+export class PurchaseOrderTransitionUnconfirmedError extends Error {}
+
 export class PurchaseOrderDraftConflictError extends ConflictError {
   static readonly code = "PURCHASE_ORDER_DRAFT_CHANGED";
   static readonly description = "La orden cambió desde que abriste esta versión.";

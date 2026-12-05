@@ -11,6 +11,8 @@ import {
   createPurchaseOrderRequestSchema,
   purchaseOrderCreateKeyHeader,
   purchaseOrderRevisionSchema,
+  purchaseOrderTransitionConfirmation,
+  purchaseOrderTransitionHeader,
   purchaseReceiptRequestHeader,
   purchaseVariantOptionsQuerySchema,
   receivePurchaseOrderSchema,
@@ -120,15 +122,16 @@ export const purchaseOrdersController = new Elysia({
   )
   .post(
     "/:id/send",
-    async ({ session, params, body, status }) => {
+    async ({ session, params, body, status, set }) => {
       if (!session?.companyId)
         return status(StatusCodes.UNAUTHORIZED, {
           message: ReasonPhrases.UNAUTHORIZED,
         });
-      return status(
-        StatusCodes.OK,
-        await PurchaseOrdersService.send(params.id, session.companyId, body.expectedUpdatedAt)
+      const order = await PurchaseOrdersService.send(params.id, session.companyId, body.expectedUpdatedAt);
+      set.headers[purchaseOrderTransitionHeader] = purchaseOrderTransitionConfirmation(
+        params.id, "send", body.expectedUpdatedAt
       );
+      return status(StatusCodes.OK, order);
     },
     {
       requirePermission: Permission.APPROVE_ORDER,
@@ -164,12 +167,15 @@ export const purchaseOrdersController = new Elysia({
   )
   .delete(
     "/:id",
-    async ({ session, params, query, status }) => {
+    async ({ session, params, query, status, set }) => {
       if (!session?.companyId)
         return status(StatusCodes.UNAUTHORIZED, {
           message: ReasonPhrases.UNAUTHORIZED,
         });
       await PurchaseOrdersService.cancel(params.id, session.companyId, query.expectedUpdatedAt);
+      set.headers[purchaseOrderTransitionHeader] = purchaseOrderTransitionConfirmation(
+        params.id, "cancel", query.expectedUpdatedAt
+      );
       return status(StatusCodes.NO_CONTENT);
     },
     {

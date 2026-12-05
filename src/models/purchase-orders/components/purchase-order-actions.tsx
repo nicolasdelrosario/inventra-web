@@ -37,12 +37,11 @@ import {
   type ReceiptAllocation,
   type ReceiptLotOption,
 } from "@/models/purchase-orders/components/purchase-order-receipt-fields";
-import { PurchaseOrderDraftConflictError } from "@/models/purchase-orders/errors";
+import { PurchaseOrderDraftConflictError, PurchaseOrderTransitionUnconfirmedError } from "@/models/purchase-orders/errors";
 import {
   PurchaseReceiptValidationError,
-  useCancelPurchaseOrder,
+  usePurchaseOrderTransition,
   useReceivePurchaseOrder,
-  useSendPurchaseOrder,
 } from "@/models/purchase-orders/queries";
 import { receivePurchaseOrderSchema } from "@/models/purchase-orders/schemas";
 import type { PurchaseOrderItem } from "@/server/db/schema";
@@ -111,8 +110,8 @@ export function PurchaseOrderActions({
   onDraftTransitionPending,
 }: Props) {
   const router = useRouter();
-  const send = useSendPurchaseOrder();
-  const cancel = useCancelPurchaseOrder();
+  const send = usePurchaseOrderTransition("send");
+  const cancel = usePurchaseOrderTransition("cancel");
   const receive = useReceivePurchaseOrder();
   const [receiptDraft, setReceiptDraft] = useState<
     Record<string, ReceiptAllocation[]>
@@ -125,6 +124,9 @@ export function PurchaseOrderActions({
   const receiptStatusRef = useRef<HTMLParagraphElement>(null);
   const [isPending, setIsPending] = useState(false);
   const [isRefreshing, startRefresh] = useTransition();
+  const [transitionError, setTransitionError] = useState<PurchaseOrderTransitionUnconfirmedError>();
+  const transitionErrorRef = useRef<HTMLDivElement>(null);
+  const submittedTransition = useRef(false);
   const [conflictedRevision, setConflictedRevision] = useState<string>();
   const revisionAtConfirmation = useRef(updatedAt);
   const draftConflict = conflictedRevision === updatedAt;
@@ -161,6 +163,9 @@ export function PurchaseOrderActions({
   useEffect(() => {
     if (confirmedMovementId) receiptStatusRef.current?.focus();
   }, [confirmedMovementId]);
+  useEffect(() => {
+    if (transitionError) transitionErrorRef.current?.focus();
+  }, [transitionError]);
   useLayoutEffect(() => {
     onDraftTransitionPending?.(isPending || isRefreshing);
   }, [onDraftTransitionPending, isPending, isRefreshing]);
@@ -214,13 +219,26 @@ export function PurchaseOrderActions({
   }
 
   function rememberDraftRevision(open: boolean) {
-    if (open) revisionAtConfirmation.current = updatedAt;
+    if (open) {
+      revisionAtConfirmation.current = updatedAt;
+      submittedTransition.current = false;
+    }
+  }
+
+  function restoreTransitionFocus(event: Event) {
+    const notice = transitionErrorRef.current;
+    if (submittedTransition.current && notice) {
+      event.preventDefault();
+      notice.focus();
+    }
   }
 
   async function run(action: (expectedUpdatedAt: string) => Promise<unknown>, message: string) {
     if (draftTransitionBlocked) return;
     const expectedUpdatedAt = revisionAtConfirmation.current;
+    submittedTransition.current = true;
     setIsPending(true);
+    setTransitionError(undefined);
     try {
       await action(expectedUpdatedAt);
       toast.success(message);
@@ -229,11 +247,11 @@ export function PurchaseOrderActions({
         setConflictedRevision(expectedUpdatedAt);
         return;
       }
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : "No se pudo completar la operación"
-      );
+      if (error instanceof PurchaseOrderTransitionUnconfirmedError) {
+        setTransitionError(error);
+      } else {
+        toast.error(error instanceof Error ? error.message : "No se pudo completar la operación");
+      }
     } finally {
       setIsPending(false);
     }
@@ -331,7 +349,7 @@ export function PurchaseOrderActions({
                   Registrar envío
                 </Button>
               </AlertDialogTrigger>
-              <AlertDialogContent className="w-[calc(100%-2rem)]">
+              <AlertDialogContent className="w-[calc(100%-2rem)]" onCloseAutoFocus={restoreTransitionFocus}>
                 <AlertDialogHeader>
                   <AlertDialogTitle>¿Registrar el envío?</AlertDialogTitle>
                   <AlertDialogDescription>
@@ -360,7 +378,7 @@ export function PurchaseOrderActions({
                   Cancelar borrador
                 </Button>
               </AlertDialogTrigger>
-              <AlertDialogContent className="w-[calc(100%-2rem)]">
+              <AlertDialogContent className="w-[calc(100%-2rem)]" onCloseAutoFocus={restoreTransitionFocus}>
                 <AlertDialogHeader>
                   <AlertDialogTitle>¿Cancelar el borrador?</AlertDialogTitle>
                   <AlertDialogDescription>
@@ -386,6 +404,15 @@ export function PurchaseOrderActions({
         </div>
       )}
       {isDraft && draftConflict && <PurchaseOrderDraftConflict href={orderHref} />}
+      {isDraft && transitionError && (
+        <FieldError
+          ref={transitionErrorRef}
+          tabIndex={-1}
+          className="max-w-prose scroll-my-20 justify-self-start rounded-sm text-sm focus:outline-2 focus:outline-offset-4 focus:outline-ring"
+        >
+          {transitionError.message} Revisa el estado de la orden antes de volver a intentarlo.
+        </FieldError>
+      )}
       {isDraft && canSend && !supplierActive && (
         <p className="text-sm text-muted-foreground">
           El proveedor debe estar activo para registrar el envío.

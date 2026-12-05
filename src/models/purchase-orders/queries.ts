@@ -7,10 +7,17 @@ import { api } from "@/lib/eden";
 import { idParamsSchema } from "@/lib/schemas";
 import { WORKSPACE_CHANGED, WORKSPACE_HEADER } from "@/lib/workspace-session";
 import { refreshUnreadAlertCount } from "@/models/inventory-alerts/unread-count";
-import { PurchaseOrderCreationUnconfirmedError, PurchaseOrderDraftConflictError } from "@/models/purchase-orders/errors";
+import {
+  PurchaseOrderCreationUnconfirmedError,
+  PurchaseOrderDraftConflictError,
+  PurchaseOrderTransitionUnconfirmedError,
+} from "@/models/purchase-orders/errors";
 import {
   purchaseOrderCreateKeyHeader,
   purchaseOrderCreateKeyReused,
+  type PurchaseOrderTransition,
+  purchaseOrderTransitionConfirmation,
+  purchaseOrderTransitionHeader,
   purchaseReceiptRequestHeader,
   type ReceivePurchaseOrderSchema,
   type RetryablePurchaseOrder,
@@ -99,23 +106,26 @@ function draftError(error: unknown, fallback: string) {
   return new Error(getApiErrorMessage(error, fallback));
 }
 
-export function useSendPurchaseOrder() {
+export function usePurchaseOrderTransition(action: PurchaseOrderTransition) {
   return usePurchaseOrderMutation(async ({ id, expectedUpdatedAt }: DraftTransition) => {
-    const response = await api.v1["purchase-orders"]({ id }).send.post({ expectedUpdatedAt });
-    if (response.error) {
-      throw draftError(response.error, "Error al enviar la orden");
+    const order = api.v1["purchase-orders"]({ id });
+    const sending = action === "send";
+    const response = await (sending
+      ? order.send.post({ expectedUpdatedAt })
+      : order.delete({}, { query: { expectedUpdatedAt } })
+    ).catch(() => null);
+    if (response?.error && response.status >= 400 && response.status < 500) {
+      throw draftError(response.error, sending ? "Error al enviar la orden" : "Error al cancelar la orden");
     }
-    return response.data;
-  });
-}
-
-export function useCancelPurchaseOrder() {
-  return usePurchaseOrderMutation(async ({ id, expectedUpdatedAt }: DraftTransition) => {
-    const response = await api.v1["purchase-orders"]({ id }).delete({}, { query: { expectedUpdatedAt } });
-    if (response.error) {
-      throw draftError(response.error, "Error al cancelar la orden");
+    if (
+      response?.status !== (sending ? 200 : 204) ||
+      response.response.headers.get(purchaseOrderTransitionHeader) !==
+        purchaseOrderTransitionConfirmation(id, action, expectedUpdatedAt)
+    ) {
+      throw new PurchaseOrderTransitionUnconfirmedError(
+        sending ? "No se pudo confirmar el envío." : "No se pudo confirmar la cancelación."
+      );
     }
-    return response.data;
   });
 }
 

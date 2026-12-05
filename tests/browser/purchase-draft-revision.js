@@ -96,6 +96,7 @@ async (page) => {
     await latest.getByRole("button", { name: "Confirmar cancelación", exact: true }).click();
     if ((await cancel).status() !== 204) throw new Error("La cancelación de la versión vigente falló");
     await latest.getByText("Cancelado", { exact: true }).waitFor();
+    await latest.getByText("Borrador cancelado", { exact: true }).waitFor();
     if (await quantity(page).inputValue() !== "3") throw new Error("Abrir la versión guardada alteró el borrador local");
     return "Dos guardados propios, conflicto entre pestañas, envío y cancelación de borrador verificados";
   } finally {

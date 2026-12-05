@@ -100,7 +100,7 @@ export default async function PurchaseOrderDetailPage({
             <h1 className="break-words text-3xl font-semibold tracking-tight tabular-nums sm:text-4xl">
               {order.number}
             </h1>
-            <p className="mt-2 text-muted-foreground">
+            <p role="status" className="mt-2 text-muted-foreground">
               {PURCHASE_ORDER_STATUSES_LABEL[order.status]}
             </p>
           </div>

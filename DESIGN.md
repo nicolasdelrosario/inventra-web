@@ -284,6 +284,8 @@ Cuando el alta de un borrador queda pendiente de confirmación, el formulario co
 
 En el detalle de un borrador, los cambios locales se resuelven junto a «Guardar borrador» y «Descartar cambios». El envío y la cancelación se habilitan cuando el formulario coincide con la versión guardada que se muestra. Descartar devuelve el foco a «Editar borrador».
 
+Si no se confirma el envío o la cancelación, el detalle actualiza el estado de la orden. Cuando sigue en borrador, el aviso junto a las acciones recibe el foco y permite revisar el estado antes de volver a intentarlo.
+
 ### Filtros de alertas
 
 Alertas y Notificaciones comparten el selector de tipo y su botón «Filtrar». En Notificaciones, el conteo de «Sin leer» corresponde al tipo seleccionado y la campana cuenta los avisos de todos los tipos. La acción de lectura colectiva explicita su alcance cuando hay un filtro.

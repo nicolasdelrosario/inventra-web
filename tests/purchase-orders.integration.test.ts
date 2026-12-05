@@ -300,6 +300,8 @@ test(
         await assert.rejects(PurchaseOrdersService.cancel(order.id, companyId, expectedUpdatedAt), PurchaseOrderDraftConflictError);
         await assert.rejects(PurchaseOrdersService.update(order.id, edits[0]!, otherCompany.id), /no encontrada/);
         const saved = await PurchaseOrdersService.get(order.id, companyId);
+        await assert.rejects(PurchaseOrdersService.send(order.id, otherCompany.id, saved.updatedAt.toISOString()), /no encontrada/);
+        await assert.rejects(PurchaseOrdersService.cancel(order.id, otherCompany.id, saved.updatedAt.toISOString()), /no encontrada/);
         assert.equal(saved.status, PurchaseOrderStatus.DRAFT);
         assert.ok(saved.updatedAt.getTime() > futureRevision.getTime());
         assert.equal(saved.updatedAt.getTime(), winners[0]?.value.updatedAt.getTime());
