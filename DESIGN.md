@@ -276,7 +276,7 @@ En el detalle de un borrador, los cambios locales se resuelven junto a «Guardar
 
 Alertas y Notificaciones comparten el selector de tipo y su botón «Filtrar». En Notificaciones, el conteo de «Sin leer» corresponde al tipo seleccionado y la campana cuenta los avisos de todos los tipos. La acción de lectura colectiva explicita su alcance cuando hay un filtro.
 
-La confirmación colectiva se refiere a las alertas activas al guardar. Si un aviso visible ya se resolvió, Notificaciones anuncia el cambio y actualiza la lista y el contador.
+La confirmación colectiva se refiere a las alertas activas al guardar. Si un aviso visible se resolvió o fue retirado, la interfaz anuncia el cambio y actualiza la lista y el contador. Si la acción aún tenía el foco, este vuelve al filtro activo o al listado.
 
 La campana actualiza el conteo tras confirmar cambios de inventario o vencimiento que afectan las alertas. La confirmación de la operación aparece de forma independiente.
 

@@ -1,7 +1,7 @@
 import { and, count, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import type { SelectedFields } from "drizzle-orm/pg-core";
 
-import { ConflictError, ServiceError } from "@/core/errors";
+import { ConflictError } from "@/core/errors";
 import { getInventoryAlertConditions } from "@/models/inventory-alerts/queries";
 import type { InventoryAlertType } from "@/models/inventory-alerts/schemas";
 import { db } from "@/server/db";
@@ -266,9 +266,9 @@ export abstract class InventoryAlertsService {
         .select({ isActive: inventoryAlerts.isActive, lastTriggeredAt: inventoryAlerts.lastTriggeredAt })
         .from(inventoryAlerts)
         .innerJoin(products, alertProduct(companyId))
-        .where(and(eq(inventoryAlerts.id, id), eq(inventoryAlerts.companyId, companyId)));
-      if (!alert) throw new ServiceError("Notificación no encontrada");
-      if (!alert.isActive || alert.lastTriggeredAt.toISOString() !== expectedLastTriggeredAt) {
+        .where(and(eq(inventoryAlerts.id, id), eq(inventoryAlerts.companyId, companyId)))
+        .for("key share", { of: inventoryAlerts });
+      if (!alert?.isActive || alert.lastTriggeredAt.toISOString() !== expectedLastTriggeredAt) {
         // Conservar lo reconciliado aunque la activación visible ya no se pueda confirmar.
         return true;
       }
@@ -296,7 +296,8 @@ export abstract class InventoryAlertsService {
         .from(inventoryAlerts)
         .innerJoin(products, alertProduct(companyId))
         .leftJoin(inventoryAlertReads, alertReadByUser(companyId, userId))
-        .where(and(activeInCompany(companyId), isNull(inventoryAlertReads.id)));
+        .where(and(activeInCompany(companyId), isNull(inventoryAlertReads.id)))
+        .for("key share", { of: inventoryAlerts });
 
       await tx.execute(sql`
         INSERT INTO ${inventoryAlertReads} (company_id, alert_id, user_id)

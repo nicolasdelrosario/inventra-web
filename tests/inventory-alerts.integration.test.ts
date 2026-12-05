@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
+import { setTimeout as wait } from "node:timers/promises";
 
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 
+import { ConflictError } from "../src/core/errors";
 import { prepareTestSchema } from "./helpers/postgres-schema";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
@@ -397,7 +399,7 @@ test(
           users[0]!.id,
           lowStockAlert.lastTriggeredAt.toISOString()
         ),
-        /Notificación no encontrada/
+        ConflictError
       );
       await assert.rejects(
         db.insert(schema.inventoryAlertReads).values({
@@ -644,6 +646,73 @@ test(
         assert.equal(await unreadCount(company.id), 2);
         assert.equal(await unreadCount(otherCompany.id), otherTenantAlerts.length);
         assert.deepEqual(await conditions(), [reactivated]);
+      });
+
+      const readerId = users[1]!.id;
+      async function addNotice(sku: string) {
+        const [source] = await db.insert(schema.products).values({
+          companyId: company!.id, name: sku, sku: `${sku}-${marker}`, minStock: 1,
+        }).returning({ id: schema.products.id });
+        assert.ok(source);
+        const notice = (await InventoryAlertsService.list(company!.id, readerId)).find(({ productId }) => productId === source.id);
+        assert.ok(notice && !notice.isRead);
+        return { source, notice };
+      }
+
+      async function deleteWhileSaving(productId: string, save: () => Promise<void>) {
+        let saving: Promise<unknown> | undefined;
+        await db.transaction(async (tx) => {
+          const { rows: [backend] } = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
+          assert.ok(backend);
+          const deleted = await tx.delete(schema.products).where(eq(schema.products.id, productId))
+            .returning({ id: schema.products.id });
+          assert.equal(deleted.length, 1);
+
+          saving = save().then(() => null, (error: unknown) => error);
+          const deadline = Date.now() + 5_000;
+          for (;;) {
+            const { rows: [waiting] } = await client.query<{ blocked: boolean }>(`
+              select exists (select 1 from pg_stat_activity
+                where datname = current_database() and $1::integer = any(pg_blocking_pids(pid))) as blocked
+            `, [backend.pid]);
+            if (waiting?.blocked) break;
+            assert.ok(Date.now() < deadline, "expected the read to wait for the competing deletion");
+            await wait(20);
+          }
+        });
+        assert.ok(saving);
+        return saving;
+      }
+
+      await t.test("an unavailable alert reports a conflict before or during an individual read", async () => {
+        const earlier = await addNotice("deleted-before-read");
+        const read = ({ notice }: typeof earlier) => InventoryAlertsService.markRead(
+          notice.id, company.id, readerId, notice.lastTriggeredAt.toISOString()
+        );
+        await db.delete(schema.products).where(eq(schema.products.id, earlier.source.id));
+        await assert.rejects(read(earlier), ConflictError);
+
+        const concurrent = await addNotice("deleted-during-read");
+        const outcome = await deleteWhileSaving(concurrent.source.id, () => read(concurrent));
+        assert.ok(outcome instanceof ConflictError, String(outcome));
+        const rows = await db.select({ id: schema.inventoryAlertReads.id }).from(schema.inventoryAlertReads)
+          .where(inArray(schema.inventoryAlertReads.alertId, [earlier.notice.id, concurrent.notice.id]));
+        assert.deepEqual(rows, []);
+      });
+
+      await t.test("a competing deletion leaves the other alerts readable in the collective action", async () => {
+        const concurrent = await addNotice("deleted-during-bulk-read");
+        const retained = await addNotice("retained-during-bulk-read");
+        const outcome = await deleteWhileSaving(concurrent.source.id, () => InventoryAlertsService.markAllRead(company.id, readerId));
+        assert.equal(outcome, null, String(outcome));
+        const reads = await db.select({ alertId: schema.inventoryAlertReads.alertId }).from(schema.inventoryAlertReads)
+          .where(and(
+            inArray(schema.inventoryAlertReads.alertId, [concurrent.notice.id, retained.notice.id]),
+            eq(schema.inventoryAlertReads.userId, readerId)
+          ));
+        assert.deepEqual(reads, [{ alertId: retained.notice.id }]);
+        assert.equal(await unreadCount(company.id, readerId), 0);
+        assert.equal(await unreadCount(otherCompany.id), otherTenantAlerts.length);
       });
     } finally {
       await integrationDb?.$client.end();
