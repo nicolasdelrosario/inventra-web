@@ -2,13 +2,21 @@
 
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Download, Paperclip } from "lucide-react";
-import { useId } from "react";
+import { type MouseEvent, useId, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { downloadBlob } from "@/lib/download";
-import { workspaceFetch } from "@/lib/workspace-session";
+import {
+  confirmWorkspaceSession,
+  readWorkspaceSessionKey,
+  SESSION_CHANGE_EVENT,
+  WORKSPACE_CHANGED,
+  WORKSPACE_CHANGED_MESSAGE,
+  WORKSPACE_HEADER,
+  workspaceFetch,
+} from "@/lib/workspace-session";
 import { useRBACContext } from "@/models/auth/components/rbac-context";
 
 export type AttachmentEntityType = "product" | "supplier" | "movement" | "purchaseOrder";
@@ -42,7 +50,9 @@ function AttachmentList({ entityType, entityId, companyId, userId }: EntityAttac
   userId: string;
 }) {
   const headingId = useId();
-  const { data: attachments = [], isError, isPending, refetch } = useQuery({
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const [isRetrying, setIsRetrying] = useState(false);
+  const { data: attachments = [], isError, isFetching, isPending, refetch } = useQuery({
     queryKey: ["attachments", companyId, userId, entityType, entityId],
     queryFn: async ({ signal }): Promise<AttachmentMetadata[]> => {
       const query = new URLSearchParams({ entityType, entityId });
@@ -56,22 +66,59 @@ function AttachmentList({ entityType, entityId, companyId, userId }: EntityAttac
   });
   const download = useMutation({
     mutationFn: async ({ id, fileName }: AttachmentMetadata) => {
+      const workspace = readWorkspaceSessionKey();
       const response = await workspaceFetch(`/api/v1/attachments/${encodeURIComponent(id)}/download`);
+      if (response.headers.get(WORKSPACE_HEADER) === WORKSPACE_CHANGED) {
+        throw new Error(WORKSPACE_CHANGED_MESSAGE);
+      }
       if (!response.ok) throw new Error("No se pudo descargar el adjunto.");
-      downloadBlob(await response.blob(), fileName);
+      const blob = await response.blob();
+      if (!(await confirmWorkspaceSession(workspace))) {
+        window.dispatchEvent(new Event(SESSION_CHANGE_EVENT));
+        throw new Error(WORKSPACE_CHANGED_MESSAGE);
+      }
+      downloadBlob(blob, fileName);
     },
   });
 
+  async function retryList(event: MouseEvent<HTMLButtonElement>) {
+    if (isRetrying || isFetching) return;
+    const trigger = event.currentTarget;
+    setIsRetrying(true);
+    try {
+      const result = await refetch({ cancelRefetch: false });
+      if (result.isSuccess && document.activeElement === trigger) headingRef.current?.focus();
+    } finally {
+      setIsRetrying(false);
+    }
+  }
+
   return (
     <section aria-labelledby={`${headingId}-heading`} className="space-y-3">
-      <h2 id={`${headingId}-heading`} className="flex items-center gap-2 text-base font-semibold">
+      <h2
+        ref={headingRef}
+        id={`${headingId}-heading`}
+        tabIndex={-1}
+        className="flex items-center gap-2 rounded-sm text-base font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
         <Paperclip aria-hidden="true" className="size-4" /> Adjuntos
       </h2>
-      {isError ? (
+      <p role="status" className="sr-only">
+        {isRetrying ? "Reintentando la consulta de adjuntos…" :
+          download.isPending ? `Descargando ${download.variables.fileName}…` : ""}
+      </p>
+      {isError || isRetrying ? (
         <div className="flex flex-wrap items-center gap-2">
           <FieldError>No se pudieron cargar los adjuntos.</FieldError>
-          <Button type="button" variant="outline" size="sm" onClick={() => void refetch()}>
-            Reintentar
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-disabled={isRetrying || isFetching || undefined}
+            className="aria-disabled:opacity-50"
+            onClick={retryList}
+          >
+            {isRetrying ? "Reintentando…" : "Reintentar"}
           </Button>
         </div>
       ) : isPending ? (
@@ -82,23 +129,34 @@ function AttachmentList({ entityType, entityId, companyId, userId }: EntityAttac
         <ul className="divide-y rounded-md border">
           {attachments.map((attachment) => {
             const downloading = download.isPending && download.variables.id === attachment.id;
+            const failed = download.isError && download.variables?.id === attachment.id;
+            const errorId = failed ? `${headingId}-${attachment.id}-error` : undefined;
             return (
-              <li key={attachment.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
-                <span className="min-w-0 wrap-anywhere text-sm">{attachment.fileName}</span>
-                <span className="text-sm text-muted-foreground">{formatBytes(attachment.sizeBytes)}</span>
+              <li key={attachment.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 p-3">
+                <div className="grid min-w-0 gap-0.5">
+                  <span className="wrap-anywhere text-sm">{attachment.fileName}</span>
+                  <span className="text-xs text-muted-foreground">{formatBytes(attachment.sizeBytes)}</span>
+                </div>
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  disabled={download.isPending}
+                  aria-disabled={download.isPending || undefined}
+                  aria-describedby={errorId}
+                  className="aria-disabled:opacity-50"
                   aria-label={`${downloading ? "Descargando" : "Descargar"} ${attachment.fileName}`}
-                  onClick={() => download.mutate(attachment)}
+                  onClick={() => {
+                    if (!download.isPending) download.mutate(attachment);
+                  }}
                 >
                   {downloading ? <Spinner aria-hidden="true" /> : <Download aria-hidden="true" />}
                   {downloading ? "Descargando…" : "Descargar"}
                 </Button>
-                {download.isError && download.variables?.id === attachment.id && (
-                  <FieldError className="w-full">No se pudo descargar el adjunto. Vuelve a intentarlo.</FieldError>
+                {failed && (
+                  <FieldError id={errorId} className="col-span-2">
+                    {download.error?.message === WORKSPACE_CHANGED_MESSAGE ? WORKSPACE_CHANGED_MESSAGE :
+                      "No se pudo descargar el adjunto. Vuelve a intentarlo."}
+                  </FieldError>
                 )}
               </li>
             );

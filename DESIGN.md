@@ -252,6 +252,10 @@ En el reporte de movimientos, el número de lote aparece debajo del almacén y e
 
 En las tablas, el botón «Exportar» muestra «Preparando CSV…» mientras se prepara la descarga completa. El control conserva el foco y vuelve a estar disponible al terminar.
 
+### Adjuntos históricos
+
+La ficha coloca el nombre y el tamaño a la izquierda y la acción de descarga a la derecha. El foco se conserva durante la descarga y el aviso de error aparece en la fila del archivo. Al recuperar el listado con el teclado, el foco pasa a «Adjuntos» y desde ahí se puede continuar hacia los archivos.
+
 ### FAQ
 
 - Acordeón de filas separadas por bordes; cada pregunta es un botón de ancho completo con `aria-expanded` y panel asociado.
