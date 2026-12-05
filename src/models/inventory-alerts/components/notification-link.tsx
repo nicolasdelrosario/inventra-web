@@ -3,7 +3,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell } from "lucide-react";
 import Link from "next/link";
-import { type ReactNode, useEffect } from "react";
+import { createContext, type ReactNode, type RefObject, useContext, useEffect, useRef } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,17 +14,46 @@ import { useRBACContext } from "@/models/auth/components/rbac-context";
 
 const unreadAlertsKey = ["inventory-alerts", "unread-count"];
 
+type AlertReadFocus = {
+  button: HTMLButtonElement;
+  contextId?: string;
+  fallback: HTMLElement | null;
+};
+
+const AlertReadFocusContext = createContext<RefObject<AlertReadFocus | null> | null>(null);
+
+export function useAlertReadFocus() {
+  return useContext(AlertReadFocusContext);
+}
+
 export function RefreshUnreadAlerts({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
+  const pendingFocus = useRef<AlertReadFocus | null>(null);
 
   useEffect(() => {
+    const request = pendingFocus.current;
+    pendingFocus.current = null;
+    if (request && (
+      document.activeElement === request.button ||
+      (!request.button.isConnected && document.activeElement === document.body)
+    )) {
+      const alertLink = request.contextId
+        ? document.getElementById(request.contextId)?.querySelector("a")
+        : undefined;
+      (alertLink ?? request.fallback)?.focus();
+    }
+
     const filters = { queryKey: unreadAlertsKey };
     void queryClient.cancelQueries(filters).then(() =>
       queryClient.invalidateQueries(filters)
     );
   }, [queryClient, children]);
 
-  return children;
+  return (
+    <AlertReadFocusContext.Provider value={pendingFocus}>
+      {children}
+    </AlertReadFocusContext.Provider>
+  );
 }
 
 export function NotificationLink() {

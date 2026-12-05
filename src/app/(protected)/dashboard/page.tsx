@@ -87,7 +87,12 @@ export default async function Page() {
       {metrics.activity && <MovementActivity activity={metrics.activity} />}
       {metrics.stockByWarehouse && <WarehouseStock warehouses={metrics.stockByWarehouse} />}
       {alertSummary && (
-        <section aria-labelledby="alerts-heading" className="grid gap-4 border-t pt-5">
+        <section
+          data-alert-feed=""
+          tabIndex={-1}
+          aria-labelledby="alerts-heading"
+          className="grid gap-4 border-t pt-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 id="alerts-heading" className="text-xl font-semibold tracking-tight">
               Alertas recientes

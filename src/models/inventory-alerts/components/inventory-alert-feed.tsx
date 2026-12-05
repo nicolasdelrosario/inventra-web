@@ -26,7 +26,12 @@ export function InventoryAlertFeed({ result, path, unreadOnly = false }: Props) 
   }
 
   return (
-    <section className="grid min-w-0 gap-3" aria-label="Listado de alertas">
+    <section
+      data-alert-feed=""
+      tabIndex={-1}
+      className="grid min-w-0 gap-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      aria-label="Listado de alertas"
+    >
       {path === Routes.notifications.path && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <nav aria-label="Filtrar notificaciones" className="flex flex-wrap gap-1">
