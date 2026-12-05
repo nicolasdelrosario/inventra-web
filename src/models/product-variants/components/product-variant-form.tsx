@@ -2,6 +2,7 @@
 
 import * as React from "react";
 
+import { Button } from "@/components/ui/button";
 import {
   Field,
   FieldDescription,
@@ -25,15 +26,17 @@ import { CatalogPriceField } from "@/models/products/components/catalog-price-fi
 type Props = {
   form: ProductVariantForm;
   productId: string;
-  children: React.ReactNode;
+  children: (optionsUnavailable: boolean) => React.ReactNode;
   submitError?: string;
 };
 
 export function ProductVariantForm({ form, productId, children, submitError }: Props) {
-  const { data } = useProductOptions({
+  const optionsQuery = useProductOptions({
     variables: { id: productId },
   });
-  const options = data ?? [];
+  const options = optionsQuery.data ?? [];
+  const optionsUnavailable = optionsQuery.data === undefined || optionsQuery.isError;
+  const optionsSection = React.useRef<HTMLDivElement>(null);
 
   const formId = React.useId();
 
@@ -43,6 +46,7 @@ export function ProductVariantForm({ form, productId, children, submitError }: P
       onSubmit={async (event) => {
         event.preventDefault();
         event.stopPropagation();
+        if (optionsUnavailable) return;
         const element = event.currentTarget;
         await form.handleSubmit();
         element.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
@@ -118,61 +122,90 @@ export function ProductVariantForm({ form, productId, children, submitError }: P
           )}
         </form.Field>
 
-        {options.length > 0 && (
-          <form.Field name="optionValueIds">
-            {(field) => {
-              const selectedIds = field.state.value;
+        <div
+          ref={optionsSection}
+          role="group"
+          aria-label="Opciones de la variante"
+          tabIndex={-1}
+          className="grid gap-4 empty:hidden"
+        >
+          {optionsUnavailable && (optionsQuery.isFetching || !optionsQuery.isError) && (
+            <p role="status" className="text-sm text-muted-foreground">
+              Cargando opciones…
+            </p>
+          )}
+          {optionsQuery.isError && !optionsQuery.isFetching && (
+            <div className="space-y-2">
+              <FieldError>No se pudieron cargar las opciones de la variante.</FieldError>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  optionsSection.current?.focus();
+                  void optionsQuery.refetch();
+                }}
+              >
+                Reintentar carga de opciones
+              </Button>
+            </div>
+          )}
+          {options.length > 0 && (
+            <form.Field name="optionValueIds">
+              {(field) => {
+                const selectedIds = field.state.value;
 
-              const handleOptionChange = (
-                optionValueIds: string[],
-                selectedValueId: string
-              ) => {
-                const otherSelected = selectedIds.filter(
-                  (id) => !optionValueIds.includes(id)
+                const handleOptionChange = (
+                  optionValueIds: string[],
+                  selectedValueId: string
+                ) => {
+                  const otherSelected = selectedIds.filter(
+                    (id) => !optionValueIds.includes(id)
+                  );
+                  field.handleChange([...otherSelected, selectedValueId]);
+                };
+
+                return (
+                  <>
+                    {options.map((option) => {
+                      const label = option.name || "Opción sin nombre";
+                      const triggerId = `${formId}-option-${option.id}`;
+                      const optionValueIds = option.values.map((v) => v.id);
+                      const currentSelected =
+                        selectedIds.find((id) => optionValueIds.includes(id)) ??
+                        "";
+
+                      return (
+                        <Field key={option.id}>
+                          <FieldLabel htmlFor={triggerId}>{label}</FieldLabel>
+                          <Select
+                            value={currentSelected}
+                            onValueChange={(v) =>
+                              handleOptionChange(optionValueIds, v)
+                            }
+                          >
+                            <SelectTrigger id={triggerId}>
+                              <SelectValue
+                                placeholder={`Selecciona ${label.toLowerCase()}`}
+                              />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {option.values.map((v) => (
+                                <SelectItem key={v.id} value={v.id}>
+                                  {v.value || "Valor vacío"}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </Field>
+                      );
+                    })}
+                  </>
                 );
-                field.handleChange([...otherSelected, selectedValueId]);
-              };
-
-              return (
-                <>
-                  {options.map((option) => {
-                    const label = option.name || "Opción sin nombre";
-                    const triggerId = `${formId}-option-${option.id}`;
-                    const optionValueIds = option.values.map((v) => v.id);
-                    const currentSelected =
-                      selectedIds.find((id) => optionValueIds.includes(id)) ??
-                      "";
-
-                    return (
-                      <Field key={option.id}>
-                        <FieldLabel htmlFor={triggerId}>{label}</FieldLabel>
-                        <Select
-                          value={currentSelected}
-                          onValueChange={(v) =>
-                            handleOptionChange(optionValueIds, v)
-                          }
-                        >
-                          <SelectTrigger id={triggerId}>
-                            <SelectValue
-                              placeholder={`Selecciona ${label.toLowerCase()}`}
-                            />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {option.values.map((v) => (
-                              <SelectItem key={v.id} value={v.id}>
-                                {v.value || "Valor vacío"}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </Field>
-                    );
-                  })}
-                </>
-              );
-            }}
-          </form.Field>
-        )}
+              }}
+            </form.Field>
+          )}
+        </div>
 
         <form.Field name="isActive">
           {(field) => (
@@ -196,7 +229,7 @@ export function ProductVariantForm({ form, productId, children, submitError }: P
       </FieldGroup>
 
       {submitError && <FieldError>{submitError}</FieldError>}
-      {children}
+      {children(optionsUnavailable)}
     </form>
   );
 }

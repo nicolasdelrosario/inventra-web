@@ -28,6 +28,7 @@ async (page) => {
     await table(tab).getByRole("button", { name: `Acciones para ${variantName}, ${sku}`, exact: true }).press("Enter");
     await tab.getByRole("menuitem", { name: "Editar", exact: true }).press("Enter");
     await name(editor(tab)).waitFor();
+    await save(editor(tab)).and(tab.locator('[type="submit"]:not([aria-disabled="true"])')).waitFor();
   };
   const waitForSave = (tab) => tab.waitForResponse((response) =>
     response.url() === variantUrl && response.request().method() === "PATCH");

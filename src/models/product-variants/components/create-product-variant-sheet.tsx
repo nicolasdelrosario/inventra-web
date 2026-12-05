@@ -65,25 +65,27 @@ export function CreateProductVariantSheet({ productId }: Props) {
           </SheetDescription>
         </SheetHeader>
         <ProductVariantForm form={form} productId={productId} submitError={error?.message}>
-          <SheetFooter className="mt-auto">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setOpen(false)}
-            >
-              Cancelar
-            </Button>
-            <Button type="submit" disabled={isPending}>
-              {isPending ? (
-                <span className="flex items-center gap-2">
-                  <Spinner />
-                  Creando...
-                </span>
-              ) : (
-                <span>Crear</span>
-              )}
-            </Button>
-          </SheetFooter>
+          {(optionsUnavailable) => (
+            <SheetFooter className="mt-auto">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setOpen(false)}
+              >
+                Cancelar
+              </Button>
+              <Button type="submit" disabled={isPending || optionsUnavailable}>
+                {isPending ? (
+                  <span className="flex items-center gap-2">
+                    <Spinner />
+                    Creando...
+                  </span>
+                ) : (
+                  <span>Crear</span>
+                )}
+              </Button>
+            </SheetFooter>
+          )}
         </ProductVariantForm>
       </SheetContent>
     </Sheet>

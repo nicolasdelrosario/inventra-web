@@ -89,36 +89,40 @@ export function UpdateProductVariantSheet({
           </SheetDescription>
         </SheetHeader>
         <ProductVariantForm form={form} productId={productId} submitError={revisionConflict ? undefined : error?.message}>
-          {revisionConflict && (
-            <CatalogRevisionNotice
-              message={error.message}
-              href={`${Routes.products.path}/${productId}#variantes`}
-              linkLabel="Abrir variantes guardadas en otra pestaña"
-              submitButton={submitButton}
-            />
-          )}
-          <SheetFooter className="gap-2 pt-2 sm:space-x-0">
-            <SheetClose asChild>
-              <Button type="button" variant="outline" disabled={isPending}>
-                Cancelar
-              </Button>
-            </SheetClose>
-            <Button
-              ref={submitButton}
-              type="submit"
-              aria-disabled={isPending || revisionConflict || undefined}
-              className="aria-disabled:opacity-50"
-            >
-              {isPending ? (
-                <span className="flex items-center gap-2">
-                  <Spinner />
-                  Guardando...
-                </span>
-              ) : (
-                <span>Guardar</span>
+          {(optionsUnavailable) => (
+            <>
+              {revisionConflict && (
+                <CatalogRevisionNotice
+                  message={error.message}
+                  href={`${Routes.products.path}/${productId}#variantes`}
+                  linkLabel="Abrir variantes guardadas en otra pestaña"
+                  submitButton={submitButton}
+                />
               )}
-            </Button>
-          </SheetFooter>
+              <SheetFooter className="gap-2 pt-2 sm:space-x-0">
+                <SheetClose asChild>
+                  <Button type="button" variant="outline" disabled={isPending}>
+                    Cancelar
+                  </Button>
+                </SheetClose>
+                <Button
+                  ref={submitButton}
+                  type="submit"
+                  aria-disabled={isPending || revisionConflict || optionsUnavailable || undefined}
+                  className="aria-disabled:opacity-50"
+                >
+                  {isPending ? (
+                    <span className="flex items-center gap-2">
+                      <Spinner />
+                      Guardando...
+                    </span>
+                  ) : (
+                    <span>Guardar</span>
+                  )}
+                </Button>
+              </SheetFooter>
+            </>
+          )}
         </ProductVariantForm>
       </SheetContent>
     </Sheet>

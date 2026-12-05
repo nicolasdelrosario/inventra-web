@@ -276,6 +276,8 @@ Las hojas de edición de producto y variante usan todo el ancho en móvil. Si ot
 
 ### Opciones de variantes
 
+Al crear o editar una variante, las hojas muestran el estado de carga de las opciones junto a sus selectores. Si falla la consulta, «Reintentar carga de opciones» conserva lo escrito y permite volver a la selección sin cerrar la hoja.
+
 Las hojas de opciones usan todo el ancho en móvil. «Nuevo valor» aparece encima de la lista y se incorpora al guardar. Los valores largos se ajustan al ancho. Si otro guardado cambia la opción, la hoja conserva el borrador y ofrece abrir la sección «Opciones» en otra pestaña. Si un valor sigue referido por una variante, la hoja indica cuál conservar para poder corregir el envío.
 
 El listado identifica «Opción sin nombre» y «Valor vacío» cuando quedaron guardados en versiones anteriores. La generación indica si omitió valores vacíos. Cuando una opción necesita un valor, el diálogo orienta a la sección «Opciones».
