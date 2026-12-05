@@ -19,6 +19,7 @@ import { writeAuditEvent } from "@/models/audit/mvc/service";
 import { lockDemoSpace } from "@/models/demo/quotas";
 import { MovementsService } from "@/models/movements/mvc/service";
 import { selectTransferableQuantity } from "@/models/stocks/availability";
+import { StockBalanceConflictError } from "@/models/stocks/balance-conflict";
 import {
   AdjustStockSchema,
   GetStockSchema,
@@ -408,7 +409,7 @@ export abstract class StocksService {
         data.expectedBalance.quantity !== current.quantity ||
         data.expectedBalance.reservedQuantity !== current.reservedQuantity
       )) {
-        throw new ServiceError("El saldo cambió. Carga las cantidades actuales antes de ajustar.");
+        throw new StockBalanceConflictError();
       }
       if (current.reservedQuantity > current.quantity) {
         throw new ServiceError("El stock reservado supera el stock disponible");

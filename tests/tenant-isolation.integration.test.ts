@@ -1054,16 +1054,18 @@ test(
       assert.equal(adjusted.quantity, 7);
       assert.equal(adjusted.reservedQuantity, 2);
       const beforeStaleAdjustment = await countCompanyMovements();
+      const beforeStaleKardex = await countCompanyKardex();
       await assert.rejects(
         StocksService.adjust(adjustStockSchema.parse({
           ...raceLocation, quantity: 9, reservedQuantity: 2,
           expectedBalance: { quantity: 7, reservedQuantity: 0 },
-        }), companyA.id, userA.id), /El saldo cambió/
+        }), companyA.id, userA.id), { code: "STOCK_BALANCE_CHANGED", message: /El saldo cambió/ }
       );
       assert.deepEqual(await StocksService.getBalance(raceLocation, companyA.id), {
         quantity: 7, reservedQuantity: 2, hasLots: false, transferableQuantity: 5,
       });
       assert.equal(await countCompanyMovements(), beforeStaleAdjustment);
+      assert.equal(await countCompanyKardex(), beforeStaleKardex);
 
       const [lotProduct] = await db.insert(schema.products).values({
         name: `Lot product ${marker}`, sku: `lot-${marker}`, companyId: companyA.id, hasLots: true,

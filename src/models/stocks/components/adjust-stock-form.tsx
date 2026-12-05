@@ -30,11 +30,18 @@ import { useWarehouses } from "@/models/warehouses/queries";
 type Props = {
   form: AdjustStockForm;
   isPending: boolean;
+  balanceConflict: boolean;
   onResetError: () => void;
   children: (canSubmit: boolean) => React.ReactNode;
 };
 
-export function AdjustStockForm({ form, isPending, onResetError, children }: Props) {
+export function AdjustStockForm({
+  form,
+  isPending,
+  balanceConflict,
+  onResetError,
+  children,
+}: Props) {
   const { data: warehouses } = useWarehouses();
 
   const values = useStore(form.store, (s) => s.values);
@@ -44,6 +51,8 @@ export function AdjustStockForm({ form, isPending, onResetError, children }: Pro
     variables: { id: productId }, enabled: !!productId, staleTime: 0,
   });
   const fieldId = React.useId();
+  const quantityInput = React.useRef<HTMLInputElement>(null);
+  const focusQuantityAfterReview = React.useRef(false);
   const quantityErrorId = `${fieldId}-quantity-error`;
   const reservedErrorId = `${fieldId}-reserved-error`;
   const hasLocation = Boolean(productId && variantId && warehouseId);
@@ -53,11 +62,11 @@ export function AdjustStockForm({ form, isPending, onResetError, children }: Pro
     isError,
     refetch,
   } = useStockBalance({ productId, variantId, warehouseId });
-  const changed = Boolean(
-    expectedBalance &&
-    balance &&
-    (expectedBalance.quantity !== balance.quantity ||
-      expectedBalance.reservedQuantity !== balance.reservedQuantity)
+  const changed = balanceConflict || Boolean(
+    expectedBalance && balance && (
+      expectedBalance.quantity !== balance.quantity ||
+      expectedBalance.reservedQuantity !== balance.reservedQuantity
+    )
   );
   const canEdit =
     hasLocation &&
@@ -80,10 +89,10 @@ export function AdjustStockForm({ form, isPending, onResetError, children }: Pro
   const canSubmit = canEdit && hasChanges && validation.success && !quantityError;
   const unreservedQuantity = quantity - reservedQuantity;
 
-  const loadBalance = React.useCallback(() => {
+  const loadBalance = React.useCallback((edits?: { quantity?: number; reservedQuantity?: number }) => {
     if (!balance || balance.hasLots) return;
-    form.setFieldValue("quantity", balance.quantity);
-    form.setFieldValue("reservedQuantity", balance.reservedQuantity);
+    form.setFieldValue("quantity", edits?.quantity ?? balance.quantity);
+    form.setFieldValue("reservedQuantity", edits?.reservedQuantity ?? balance.reservedQuantity);
     form.setFieldValue("expectedBalance", {
       quantity: balance.quantity,
       reservedQuantity: balance.reservedQuantity,
@@ -95,8 +104,29 @@ export function AdjustStockForm({ form, isPending, onResetError, children }: Pro
       loadBalance();
   }, [expectedBalance, hasLocation, isError, isFetching, loadBalance]);
 
+  React.useLayoutEffect(() => {
+    if (!canEdit || !focusQuantityAfterReview.current) return;
+    focusQuantityAfterReview.current = false;
+    quantityInput.current?.focus();
+  }, [canEdit]);
+
   function changeLocation() {
+    focusQuantityAfterReview.current = false;
     form.setFieldValue("expectedBalance", undefined);
+    onResetError();
+  }
+
+  function reviewCurrentBalance(keepChanges: boolean) {
+    const edits = keepChanges && expectedBalance
+      ? {
+          quantity: quantity !== expectedBalance.quantity ? quantity : undefined,
+          reservedQuantity: reservedQuantity !== expectedBalance.reservedQuantity
+            ? reservedQuantity
+            : undefined,
+        }
+      : undefined;
+    focusQuantityAfterReview.current = true;
+    loadBalance(edits);
     onResetError();
   }
 
@@ -205,10 +235,15 @@ export function AdjustStockForm({ form, isPending, onResetError, children }: Pro
 
         {hasLocation && (
           <div className="grid gap-2 border-t pt-3">
+            {changed && !balance?.hasLots && (
+              <p role="alert" className="text-sm font-medium">
+                El saldo cambió mientras preparabas el ajuste.
+              </p>
+            )}
             <FieldDescription role="status">
               {isError
                 ? "No se pudo consultar el saldo."
-                : !balance
+                : !balance || isFetching
                   ? "Consultando el saldo actual…"
                   : balance.hasLots
                     ? "Ajusta este producto desde Movimientos para indicar el lote."
@@ -225,19 +260,37 @@ export function AdjustStockForm({ form, isPending, onResetError, children }: Pro
                 Reintentar consulta
               </Button>
             ) : (
-              changed && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="w-fit"
-                  onClick={() => {
-                    loadBalance();
-                    onResetError();
-                  }}
-                >
-                  Cargar saldo actual
-                </Button>
+              changed && balance && !balance.hasLots && (
+                <>
+                  {hasChanges && (
+                    <FieldDescription>
+                      Puedes mantener los valores que editaste y usar el saldo actual para los demás.
+                    </FieldDescription>
+                  )}
+                  <div className="flex flex-wrap gap-2">
+                    {hasChanges && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="min-h-9"
+                        disabled={isFetching}
+                        onClick={() => reviewCurrentBalance(true)}
+                      >
+                        Conservar mis cambios
+                      </Button>
+                    )}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="min-h-9"
+                      disabled={isFetching}
+                      onClick={() => reviewCurrentBalance(false)}
+                    >
+                      Cargar saldo actual
+                    </Button>
+                  </div>
+                </>
               )
             )}
           </div>
@@ -253,6 +306,7 @@ export function AdjustStockForm({ form, isPending, onResetError, children }: Pro
                 </FieldLabel>
                 <Input
                   id={`${fieldId}-quantity`}
+                  ref={quantityInput}
                   aria-invalid={hasError}
                   aria-describedby={hasError ? quantityErrorId : undefined}
                   type="number"

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { getApiErrorMessage } from "@/lib/api-error";
 import { api } from "@/lib/eden";
+import { getStockBalanceConflictError } from "@/models/stocks/balance-conflict";
 import {
   AdjustStockSchema,
   StockLocation,
@@ -50,7 +51,8 @@ export function useAdjustStock() {
       const res = await api.v1.stocks.adjust.post(data);
 
       if (res.error) {
-        throw new Error(getApiErrorMessage(res.error, "Error al ajustar stock"));
+        throw getStockBalanceConflictError(res.error) ??
+          new Error(getApiErrorMessage(res.error, "Error al ajustar stock"));
       }
 
       return res.data;

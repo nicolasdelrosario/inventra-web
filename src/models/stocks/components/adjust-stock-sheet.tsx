@@ -16,6 +16,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
+import { StockBalanceConflictError } from "@/models/stocks/balance-conflict";
 import { AdjustStockForm } from "@/models/stocks/components/adjust-stock-form";
 import { useAdjustStockForm } from "@/models/stocks/forms";
 import type { StocksService } from "@/models/stocks/mvc/service";
@@ -32,6 +33,7 @@ type Props = React.ComponentPropsWithRef<typeof Sheet> & {
 export function AdjustStockSheet({ stock, ...props }: Props) {
   const { mutateAsync, isPending, error, reset } = useAdjustStock();
   const router = useRouter();
+  const balanceConflict = error instanceof StockBalanceConflictError;
 
   const form = useAdjustStockForm({
     defaultValues: {
@@ -75,10 +77,15 @@ export function AdjustStockSheet({ stock, ...props }: Props) {
             almacén.
           </SheetDescription>
         </SheetHeader>
-        <AdjustStockForm form={form} isPending={isPending} onResetError={reset}>
+        <AdjustStockForm
+          form={form}
+          isPending={isPending}
+          balanceConflict={balanceConflict}
+          onResetError={reset}
+        >
           {(canSubmit) => (
             <>
-              <FieldError>{error?.message}</FieldError>
+              <FieldError>{balanceConflict ? undefined : error?.message}</FieldError>
               <SheetFooter className="gap-2 pt-2 sm:space-x-0">
                 <SheetClose asChild>
                   <Button type="button" variant="outline" disabled={isPending}>
