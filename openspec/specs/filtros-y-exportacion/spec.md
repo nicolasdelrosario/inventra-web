@@ -396,6 +396,7 @@ Un criterio de listado por referencia SHALL validar el formato de sus identifica
 
 - **WHEN** una selección activa deja de figurar entre las opciones del filtro
 - **THEN** el control SHALL indicar que hay una selección no disponible sin mostrar el identificador como etiqueta
+- **AND** el selector SHALL ofrecer quitar las opciones no disponibles conservando las disponibles, el operador y los demás criterios. Al activar la acción con el teclado, el foco SHALL volver al selector.
 
 #### Scenario: Filtrar referencias vacías
 

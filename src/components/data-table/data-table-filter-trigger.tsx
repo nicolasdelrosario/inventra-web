@@ -45,3 +45,19 @@ export function DataTableFilterTrigger({ title, children, onClear }: Props) {
     </div>
   );
 }
+
+export function DataTableRemoveUnavailableOptions({ onRemove }: { onRemove: () => void }) {
+  return (
+    <div className="border-t p-1">
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="h-auto min-h-8 w-full whitespace-normal"
+        onClick={onRemove}
+      >
+        Quitar opciones no disponibles
+      </Button>
+    </div>
+  );
+}

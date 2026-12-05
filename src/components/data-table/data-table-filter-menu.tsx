@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import * as React from "react";
 
+import { DataTableRemoveUnavailableOptions } from "@/components/data-table/data-table-filter-trigger";
 import { DataTableRangeFilter } from "@/components/data-table/data-table-range-filter";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
@@ -36,7 +37,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useAdvancedTableFilters } from "@/hooks/use-advanced-table-filters";
-import { getDefaultFilterOperator, getFilterOperators } from "@/lib/data-table";
+import { getAvailableFilterValues, getDefaultFilterOperator, getFilterOperators } from "@/lib/data-table";
 import { valueForOperator } from "@/lib/filter-values";
 import { generateId } from "@/lib/id";
 import { formatTableFilterDate, parseTableFilterDate, serializeTableFilterDate } from "@/lib/table-filter-date";
@@ -677,11 +678,12 @@ function onFilterInputRender<TData>({
 
       const options = column.columnDef.meta?.options ?? [];
       const selectedValues = (Array.isArray(filter.value) ? filter.value : [filter.value]).filter(Boolean);
+      const availableValues = getAvailableFilterValues(selectedValues, options);
 
       const selectedOptions = options.filter((option) =>
         selectedValues.includes(option.value)
       );
-      const hasUnavailable = selectedOptions.length < new Set(selectedValues).size;
+      const hasUnavailable = availableValues.length < selectedValues.length;
 
       return (
         <Popover open={showValueSelector} onOpenChange={setShowValueSelector}>
@@ -727,7 +729,7 @@ function onFilterInputRender<TData>({
           <PopoverContent
             id={inputListboxId}
             align="start"
-            className="w-48 p-0"
+            className="w-48 gap-0 p-0"
           >
             <Command>
               <CommandInput placeholder="Buscar opciones..." />
@@ -766,6 +768,14 @@ function onFilterInputRender<TData>({
                 </CommandGroup>
               </CommandList>
             </Command>
+            {hasUnavailable && (
+              <DataTableRemoveUnavailableOptions onRemove={() => {
+                onFilterUpdate(filter.filterId, {
+                  value: filter.variant === "multiSelect" ? availableValues : (availableValues[0] ?? ""),
+                });
+                setShowValueSelector(false);
+              }} />
+            )}
           </PopoverContent>
         </Popover>
       );

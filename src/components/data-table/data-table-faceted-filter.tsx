@@ -4,7 +4,7 @@ import type { Column } from "@tanstack/react-table";
 import { Check, PlusCircle } from "lucide-react";
 import * as React from "react";
 
-import { DataTableFilterTrigger } from "@/components/data-table/data-table-filter-trigger";
+import { DataTableFilterTrigger, DataTableRemoveUnavailableOptions } from "@/components/data-table/data-table-filter-trigger";
 import { Badge } from "@/components/ui/badge";
 import {
   Command,
@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/command";
 import { Popover, PopoverContent } from "@/components/ui/popover";
 import { Separator } from "@/components/ui/separator";
+import { getAvailableFilterValues } from "@/lib/data-table";
 import { cn } from "@/lib/utils";
 import type { Option } from "@/types/data-table";
 
@@ -37,11 +38,12 @@ export function DataTableFacetedFilter<TData, TValue>({
 
   const columnFilterValue = column?.getFilterValue();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const selectedValues = new Set(
+  const selectedValues = new Set<string>(
     Array.isArray(columnFilterValue) ? columnFilterValue : []
   );
   const selectedOptions = options.filter((option) => selectedValues.has(option.value));
-  const hasUnavailable = selectedOptions.length < selectedValues.size;
+  const availableValues = getAvailableFilterValues([...selectedValues], options);
+  const hasUnavailable = availableValues.length < selectedValues.size;
 
   const onItemSelect = React.useCallback(
     (option: Option, isSelected: boolean) => {
@@ -108,7 +110,7 @@ export function DataTableFacetedFilter<TData, TValue>({
           </>
         )}
       </DataTableFilterTrigger>
-      <PopoverContent className="w-50 p-0" align="start">
+      <PopoverContent className="w-50 gap-0 p-0" align="start">
         <Command>
           <CommandInput placeholder={title} />
           <CommandList className="max-h-full">
@@ -158,6 +160,12 @@ export function DataTableFacetedFilter<TData, TValue>({
             )}
           </CommandList>
         </Command>
+        {hasUnavailable && (
+          <DataTableRemoveUnavailableOptions onRemove={() => {
+            column?.setFilterValue(availableValues.length ? availableValues : undefined);
+            setOpen(false);
+          }} />
+        )}
       </PopoverContent>
     </Popover>
   );

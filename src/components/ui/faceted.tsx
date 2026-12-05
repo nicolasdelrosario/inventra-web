@@ -194,19 +194,20 @@ function FacetedBadgeList(props: FacetedBadgeListProps) {
   );
 }
 
-function FacetedContent(props: React.ComponentProps<typeof PopoverContent>) {
-  const { className, children, ...contentProps } = props;
+function FacetedContent(props: React.ComponentProps<typeof PopoverContent> & { footer?: React.ReactNode }) {
+  const { className, children, footer, ...contentProps } = props;
 
   return (
     <PopoverContent
       {...contentProps}
       align="start"
       className={cn(
-        "w-50 origin-(--radix-popover-content-transform-origin) p-0",
+        "w-50 origin-(--radix-popover-content-transform-origin) gap-0 p-0",
         className
       )}
     >
       <Command>{children}</Command>
+      {footer}
     </PopoverContent>
   );
 }

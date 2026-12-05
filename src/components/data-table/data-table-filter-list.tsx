@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import * as React from "react";
 
+import { DataTableRemoveUnavailableOptions } from "@/components/data-table/data-table-filter-trigger";
 import { DataTableRangeFilter } from "@/components/data-table/data-table-range-filter";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -56,7 +57,7 @@ import {
 } from "@/components/ui/sortable";
 import { dataTableConfig } from "@/config/data-table";
 import { useAdvancedTableFilters } from "@/hooks/use-advanced-table-filters";
-import { getDefaultFilterOperator, getFilterOperators } from "@/lib/data-table";
+import { getAvailableFilterValues, getDefaultFilterOperator, getFilterOperators } from "@/lib/data-table";
 import { valueForOperator } from "@/lib/filter-values";
 import { generateId } from "@/lib/id";
 import { formatTableFilterDate, parseTableFilterDate, serializeTableFilterDate } from "@/lib/table-filter-date";
@@ -637,19 +638,15 @@ function onFilterInputRender<TData>({
       const inputListboxId = `${inputId}-listbox`;
 
       const multiple = filter.variant === "multiSelect";
-      const selectedValues = multiple
-        ? Array.isArray(filter.value)
-          ? filter.value
-          : []
-        : typeof filter.value === "string"
-          ? filter.value
-          : undefined;
+      const selectedValues = (Array.isArray(filter.value) ? filter.value : [filter.value]).filter(Boolean);
+      const availableValues = getAvailableFilterValues(selectedValues, columnMeta?.options ?? []);
+      const hasUnavailable = availableValues.length < selectedValues.length;
 
       return (
         <Faceted
           open={showValueSelector}
           onOpenChange={setShowValueSelector}
-          value={selectedValues}
+          value={multiple ? selectedValues : selectedValues[0]}
           onValueChange={(value) => {
             onFilterUpdate(filter.filterId, {
               value,
@@ -675,7 +672,16 @@ function onFilterInputRender<TData>({
               />
             </Button>
           </FacetedTrigger>
-          <FacetedContent id={inputListboxId} className="w-50">
+          <FacetedContent
+            id={inputListboxId}
+            className="w-50"
+            footer={hasUnavailable && (
+              <DataTableRemoveUnavailableOptions onRemove={() => {
+                onFilterUpdate(filter.filterId, { value: multiple ? availableValues : (availableValues[0] ?? "") });
+                setShowValueSelector(false);
+              }} />
+            )}
+          >
             <FacetedInput
               aria-label={`Buscar opciones para ${columnMeta?.label}`}
               placeholder={columnMeta?.placeholder ?? "Buscar opciones..."}

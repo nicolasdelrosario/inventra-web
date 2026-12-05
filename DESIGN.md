@@ -198,7 +198,7 @@ Un enlace a un registro no disponible conserva la cabecera y la navegación del 
 
 El aviso se mantiene centrado dentro del ancho visible de la tabla. Los filtros y las acciones disponibles quedan a la vista. El pie se muestra cuando hay páginas y el contador aparece al seleccionar filas visibles.
 
-Los selectores de filtros muestran «No disponible» si una selección guardada ya no figura entre sus opciones. El control sigue activo y expone su acción de limpieza.
+Los selectores de filtros muestran «No disponible» si una selección guardada ya no figura entre sus opciones. «Quitar opciones no disponibles» conserva las selecciones válidas y devuelve el foco al selector.
 
 En filtros avanzados, una condición ocupa una fila cuando hay espacio. En un panel estrecho, el campo y el operador se apilan sobre el valor y las acciones. La lista se desplaza verticalmente y mantiene visibles «Añadir filtro» y «Quitar filtros».
 

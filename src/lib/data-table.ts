@@ -81,6 +81,14 @@ export function getDefaultFilterOperator(filterVariant: FilterVariant) {
   return operators[0]?.value ?? (filterVariant === "text" ? "iLike" : "eq");
 }
 
+export function getAvailableFilterValues(
+  values: readonly string[],
+  options: readonly { value: string }[],
+) {
+  const available = new Set(options.map(({ value }) => value));
+  return values.filter((value) => available.has(value));
+}
+
 export function getValidFilters<TData>(
   filters: ExtendedColumnFilter<TData>[]
 ): ExtendedColumnFilter<TData>[] {
