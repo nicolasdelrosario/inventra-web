@@ -162,6 +162,47 @@ function AuditSnapshot({
   );
 }
 
+function sameAuditValue(before: unknown, after: unknown) {
+  if (!Array.isArray(before) || !Array.isArray(after)) return Object.is(before, after);
+  const afterIds = new Set(after);
+  return new Set(before).size === afterIds.size && before.every((id) => afterIds.has(id));
+}
+
+function AuditComparison({ before, after }: { before: Record<string, unknown>; after: Record<string, unknown> }) {
+  const fields = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((field) =>
+    Object.hasOwn(fieldLabels, field) &&
+    field !== "changedFields" && field !== "customFieldValuesTouched" &&
+    !sameAuditValue(before[field], after[field])
+  );
+
+  return (
+    <section className="min-w-0 space-y-2 border-t pt-3">
+      <h3 className="text-sm font-medium">Valores modificados</h3>
+      {fields.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No hay diferencias en los valores conservados.</p>
+      ) : (
+        <dl className="divide-y text-sm">
+          {fields.map((field) => (
+            <div key={field} className="grid min-w-0 gap-2 py-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,5fr)]">
+              <dt className="font-medium">{fieldLabels[field]}</dt>
+              <dd className="grid min-w-0 grid-cols-2 gap-3 wrap-anywhere">
+                <div>
+                  <p className="text-xs text-muted-foreground">Antes</p>
+                  <p>{formatAuditValue(field, before[field]) || "Sin dato registrado"}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Después</p>
+                  <p>{formatAuditValue(field, after[field]) || "Sin dato registrado"}</p>
+                </div>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </section>
+  );
+}
+
 function getRecordLink(event: AuditEvent, role: UserRole) {
   if (!event.recordAvailable) return null;
   switch (event.entityType) {
@@ -198,28 +239,38 @@ function getRecordLink(event: AuditEvent, role: UserRole) {
 export function AuditEventItem({
   event,
   role,
+  showRecordHistory = true,
 }: {
   event: AuditEvent;
   role: UserRole;
+  showRecordHistory?: boolean;
 }) {
+  const { beforeData, afterData } = event;
   const record = getRecordLink(event, role);
   const recordLabelId = `audit-record-${event.id}`;
   const hasBefore =
-    event.beforeData &&
-    Object.keys(event.beforeData).some(
+    beforeData &&
+    Object.keys(beforeData).some(
       (field) => Object.hasOwn(fieldLabels, field) || field === "items"
     );
   const hasAfter =
-    event.afterData &&
-    Object.keys(event.afterData).some(
+    afterData &&
+    Object.keys(afterData).some(
       (field) => Object.hasOwn(fieldLabels, field) || field === "items"
     );
   const changed = formatAuditValue(
     "changedFields",
-    event.afterData?.changedFields
+    afterData?.changedFields
   );
-  const reservedBefore = event.beforeData?.reservedQuantity;
-  const reservedAfter = event.afterData?.reservedQuantity;
+  const reservedBefore = beforeData?.reservedQuantity;
+  const reservedAfter = afterData?.reservedQuantity;
+  const comparable = event.action === "update" && beforeData !== null && afterData !== null;
+  const snapshots = (hasBefore || hasAfter) && (
+    <div className={hasBefore && hasAfter ? "grid gap-4 lg:grid-cols-2" : "grid gap-4"}>
+      {hasBefore && beforeData && <AuditSnapshot title="Antes" values={beforeData} />}
+      {hasAfter && afterData && <AuditSnapshot title="Después" values={afterData} />}
+    </div>
+  );
 
   return (
     <li className="grid min-w-0 gap-3 py-4">
@@ -257,16 +308,27 @@ export function AuditEventItem({
             </span>
           </div>
         </div>
-        {record && (
-          <Button asChild variant="outline" size="sm">
-            <Link
-              href={record.href}
-              prefetch={false}
-              aria-describedby={recordLabelId}
-            >
-              {record.label}
-            </Link>
-          </Button>
+        {(record || showRecordHistory) && (
+          <div className="flex flex-wrap gap-2">
+            {record && (
+              <Button asChild variant="outline" size="sm">
+                <Link href={record.href} prefetch={false} aria-describedby={recordLabelId}>
+                  {record.label}
+                </Link>
+              </Button>
+            )}
+            {showRecordHistory && (
+              <Button asChild variant="ghost" size="sm">
+                <Link
+                  href={{ pathname: Routes.audit.path, query: { entity: event.entityType, record: event.entityId } }}
+                  prefetch={false}
+                  aria-describedby={recordLabelId}
+                >
+                  Historial del registro
+                </Link>
+              </Button>
+            )}
+          </div>
         )}
       </div>
       {changed && (
@@ -290,28 +352,25 @@ export function AuditEventItem({
           </span>
         </summary>
         <div className="mt-3 grid min-w-0 gap-4">
+          {comparable ? (
+            <>
+              <AuditComparison before={beforeData} after={afterData} />
+              {snapshots && (
+                <details className="min-w-0">
+                  <summary className="w-fit cursor-pointer rounded-sm text-sm font-medium text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                    Ver valores registrados
+                  </summary>
+                  <div className="mt-3">{snapshots}</div>
+                </details>
+              )}
+            </>
+          ) : snapshots}
           <AuditValues
             values={{
               entityId: event.entityId,
               ...(event.actorId ? { actorId: event.actorId } : {}),
             }}
           />
-          {(hasBefore || hasAfter) && (
-            <div
-              className={
-                hasBefore && hasAfter
-                  ? "grid gap-4 lg:grid-cols-2"
-                  : "grid gap-4"
-              }
-            >
-              {hasBefore && event.beforeData && (
-                <AuditSnapshot title="Antes" values={event.beforeData} />
-              )}
-              {hasAfter && event.afterData && (
-                <AuditSnapshot title="Después" values={event.afterData} />
-              )}
-            </div>
-          )}
         </div>
       </details>
     </li>

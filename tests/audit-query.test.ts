@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
+import { UserRole } from "../src/core/constants";
+import { AuditEventItem } from "../src/models/audit/components/audit-event";
 import {
   formatAuditCursor,
   mapAuditEvent,
@@ -64,4 +69,41 @@ test("audit filters validate exact record IDs and reject repeated or unknown val
   for (const params of [{ record: "123" }, { record: [record, record] }, { entity: "warehouses" }, { action: "change" }]) {
     assert.equal(parseAuditFilters(params).success, false);
   }
+});
+
+test("audit updates compare redacted differences before the full snapshots", () => {
+  const entityId = "123e4567-e89b-42d3-a456-426614174000";
+  const secondTag = "123e4567-e89b-42d3-a456-426614174001";
+  const event = mapAuditEvent({
+    id: "update-event", actor_type: "system", action: "update", entity_type: "products", entity_id: entityId,
+    before_data: { minStock: 3, hasLots: true, categoryId: null, tagIds: [entityId, secondTag] },
+    after_data: { minStock: 7, maxStock: 12, hasLots: true, categoryId: entityId, tagIds: [secondTag, entityId], name: "Valor privado" },
+    created_at: "2026-12-04T12:00:00Z", record_available: true,
+  });
+  const html = renderToStaticMarkup(createElement(AuditEventItem, { event, role: UserRole.ADMIN }));
+  assert.match(html, />Valores modificados</);
+  const comparison = html.split("Ver valores registrados")[0]!;
+  assert.doesNotMatch(comparison, /ID del registro/);
+  assert.match(comparison, />Stock mínimo<.*?>3<.*?>7</);
+  assert.match(comparison, />Stock máximo<.*?>Sin dato registrado<.*?>12</);
+  assert.match(comparison, />Sin asignar</);
+  assert.doesNotMatch(comparison, /Usa lotes|IDs de etiquetas/);
+  assert.match(html, /Ver valores registrados.*Usa lotes/);
+  assert.doesNotMatch(html, /Valor privado/);
+});
+
+test("a deleted record keeps its history link and redacted snapshot", () => {
+  const entityId = "123e4567-e89b-42d3-a456-426614174000";
+  const event = mapAuditEvent({
+    id: "deleted-event", actor_type: "system", action: "delete", entity_type: "products", entity_id: entityId,
+    before_data: { minStock: 3 }, after_data: null, created_at: "2026-12-04T12:00:00Z", record_available: false,
+  });
+  const render = (showRecordHistory: boolean) => renderToStaticMarkup(
+    createElement(AuditEventItem, { event, role: UserRole.ADMIN, showRecordHistory })
+  );
+  const html = render(true);
+  assert.ok(html.includes(`href="/dashboard/auditoria?entity=products&amp;record=${entityId}"`));
+  assert.match(html, />Antes<.*?>Stock mínimo<.*?>3</);
+  assert.doesNotMatch(html, /Abrir producto|Valores modificados/);
+  assert.doesNotMatch(render(false), /Historial del registro/);
 });

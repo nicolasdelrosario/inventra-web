@@ -41,13 +41,19 @@ function auditHref(
 }
 
 const selectClass =
-  "h-8 rounded-lg border border-input bg-background px-2.5 text-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none";
+  "h-8 rounded-lg border border-input bg-background px-2.5 text-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none aria-invalid:border-destructive";
 
 export default async function AuditPage({ searchParams }: Props) {
   const session = await verifySession(Permission.READ_AUDIT);
   const params = await searchParams;
   const parsedFilters = parseAuditFilters(params);
   const filters = parsedFilters.data ?? {};
+  const input = {
+    entity: AUDIT_ENTITIES.find((value) => value === params.entity) ?? "",
+    action: AUDIT_ACTIONS.find((value) => value === params.action) ?? "",
+    record: filters.record ?? (typeof params.record === "string" ? params.record.slice(0, 64) : ""),
+  };
+  const invalidFields = new Set(parsedFilters.error?.issues.map(({ path }) => path[0]));
   const hasFilters = Boolean(
     filters.entity || filters.action || filters.record
   );
@@ -56,13 +62,16 @@ export default async function AuditPage({ searchParams }: Props) {
     cursor && params.direction === "previous" ? "previous" : "next";
   const invalidCursor =
     params.cursor !== undefined && !parseAuditCursor(params.cursor);
-  const error = !parsedFilters.success
-    ? parsedFilters.error.issues.some((issue) => issue.path[0] === "record")
-      ? "El identificador del registro debe ser un UUID válido."
-      : "La entidad o la acción del filtro no es válida."
-    : invalidCursor
-      ? "El enlace a esta página de auditoría ya no es válido."
-      : null;
+  let error: string | null = null;
+  if (invalidFields.size > 1) {
+    error = "Revisa la entidad, la acción y el identificador del registro.";
+  } else if (invalidFields.has("record")) {
+    error = "El identificador del registro debe ser un UUID válido.";
+  } else if (!parsedFilters.success) {
+    error = "La entidad o la acción del filtro no es válida.";
+  } else if (invalidCursor) {
+    error = "El enlace a esta página de auditoría ya no es válido.";
+  }
   const page = error
     ? null
     : await getAuditEvents(
@@ -91,7 +100,7 @@ export default async function AuditPage({ searchParams }: Props) {
         </header>
 
         <form
-          key={auditHref(filters)}
+          key={JSON.stringify({ input, cursor })}
           action={Routes.audit.path}
           method="get"
           aria-label="Filtrar eventos"
@@ -102,7 +111,9 @@ export default async function AuditPage({ searchParams }: Props) {
             <select
               id="audit-entity"
               name="entity"
-              defaultValue={filters.entity ?? ""}
+              defaultValue={input.entity}
+              aria-invalid={invalidFields.has("entity") || undefined}
+              aria-describedby={invalidFields.has("entity") ? "audit-filter-error" : undefined}
               className={selectClass}
             >
               <option value="">Todas las entidades</option>
@@ -118,7 +129,9 @@ export default async function AuditPage({ searchParams }: Props) {
             <select
               id="audit-action"
               name="action"
-              defaultValue={filters.action ?? ""}
+              defaultValue={input.action}
+              aria-invalid={invalidFields.has("action") || undefined}
+              aria-describedby={invalidFields.has("action") ? "audit-filter-error" : undefined}
               className={selectClass}
             >
               <option value="">Todas las acciones</option>
@@ -134,14 +147,16 @@ export default async function AuditPage({ searchParams }: Props) {
             <Input
               id="audit-record"
               name="record"
-              defaultValue={filters.record ?? ""}
+              defaultValue={input.record}
+              aria-invalid={invalidFields.has("record") || undefined}
+              aria-describedby={invalidFields.has("record") ? "audit-filter-error" : undefined}
               maxLength={64}
               autoComplete="off"
             />
           </Field>
           <div className="flex flex-wrap gap-2">
             <Button type="submit">Filtrar</Button>
-            {hasFilters && (
+            {(hasFilters || error) && (
               <Button asChild variant="ghost">
                 <Link href={Routes.audit.path}>Limpiar</Link>
               </Button>
@@ -151,12 +166,14 @@ export default async function AuditPage({ searchParams }: Props) {
 
         {error ? (
           <div className="grid justify-items-start gap-3">
-            <p role="alert" className="text-sm text-destructive">
+            <p id="audit-filter-error" role="alert" className="text-sm text-destructive">
               {error}
             </p>
-            <Button asChild variant="outline">
-              <Link href={auditHref(filters)}>Volver al inicio</Link>
-            </Button>
+            {parsedFilters.success && invalidCursor && (
+              <Button asChild variant="outline">
+                <Link href={auditHref(filters)}>Volver al inicio</Link>
+              </Button>
+            )}
           </div>
         ) : page?.rows.length ? (
           <ul aria-label="Eventos de auditoría" className="divide-y border-y">
@@ -165,6 +182,7 @@ export default async function AuditPage({ searchParams }: Props) {
                 key={event.id}
                 event={event}
                 role={session.role}
+                showRecordHistory={Boolean(filters.action) || filters.entity !== event.entityType || filters.record?.toLowerCase() !== event.entityId}
               />
             ))}
           </ul>
