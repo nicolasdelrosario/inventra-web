@@ -147,7 +147,7 @@ La portada MUST mostrar la marca y ofrecer acceso a la navegación principal y a
 - **THEN** puede identificar Inventra y acceder a la navegación y al inicio de sesión sin desplazarse
 
 ### Requirement: Presentación honesta del producto
-La portada MUST explicar el funcionamiento de Inventra mediante contenido fiel a sus capacidades reales y distinguir los datos de ejemplo de datos reales.
+La portada MUST explicar el funcionamiento de Inventra mediante contenido fiel a sus capacidades reales y distinguir los datos de ejemplo de datos reales. Los roles, estados y reglas que mencione SHALL coincidir con los de la aplicación.
 
 #### Scenario: Demostración ilustrativa
 - **WHEN** la portada presenta datos ilustrativos de inventario
@@ -156,6 +156,10 @@ La portada MUST explicar el funcionamiento de Inventra mediante contenido fiel a
 #### Scenario: Demo no disponible
 - **WHEN** no existe un acceso de demostración habilitado
 - **THEN** la portada no ofrece una acción que prometa acceder a una demo disponible
+
+#### Scenario: Demo disponible
+- **WHEN** el acceso de demostración está habilitado
+- **THEN** la portada lo presenta como acción principal junto al inicio de sesión
 
 ### Requirement: Contenido sin movimiento obligatorio
 La portada MUST presentar el contenido esencial sin depender de animaciones y respetar la preferencia de movimiento reducido.
@@ -435,3 +439,22 @@ El sitio SHALL servir `robots.txt`, `sitemap.xml` y `manifest.webmanifest` sin e
 
 - **WHEN** otro origen intenta mostrar una página de Inventra dentro de un marco
 - **THEN** la respuesta indica al navegador que lo impida
+
+### Requirement: Muestra interactiva de inventario
+La portada SHALL ofrecer una muestra ilustrativa en la que registrar una entrada o una salida actualiza a la vez las existencias, el saldo y el kardex de ejemplo. La muestra MUST NOT consultar ni guardar datos.
+
+#### Scenario: Registrar un movimiento de ejemplo
+- **WHEN** una persona registra una entrada o una salida con puntero o teclado
+- **THEN** el saldo, las cajas y la primera fila del kardex reflejan el mismo resultado y el cambio se anuncia a tecnologías de asistencia
+
+#### Scenario: Saldo por debajo del mínimo
+- **WHEN** el saldo de ejemplo es menor que el mínimo
+- **THEN** la muestra presenta el aviso de stock bajo con el saldo y el mínimo
+
+#### Scenario: Salida sin existencias suficientes
+- **WHEN** la salida de ejemplo supera el saldo
+- **THEN** la acción no está disponible y el saldo no llega a ser negativo
+
+#### Scenario: Movimiento reducido
+- **WHEN** la persona prefiere movimiento reducido
+- **THEN** los cambios de la muestra se aplican sin animación

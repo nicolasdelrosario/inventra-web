@@ -7,8 +7,8 @@ import { Routes } from "@/core/routes";
 
 export function Footer() {
   return (
-    <footer className="border-t border-border px-6 py-10 md:px-10">
-      <div className="mx-auto flex max-w-7xl flex-col gap-8 sm:flex-row sm:items-end sm:justify-between">
+    <footer className="border-t border-rule py-12">
+      <div className="mx-auto flex max-w-7xl flex-col gap-8 px-6 sm:flex-row sm:items-start sm:justify-between md:px-10">
         <div className="max-w-sm">
           <Link
             href={Routes.home.path}
@@ -28,7 +28,7 @@ export function Footer() {
             de trabajo.
           </TypographyMuted>
         </div>
-        <div className="flex flex-wrap gap-x-8 gap-y-4">
+        <div className="flex flex-wrap gap-x-12 gap-y-6">
           {footerSections.map(({ title, links }) => (
             <div key={title}>
               <h2 className="mb-3 text-sm font-semibold">{title}</h2>
@@ -62,8 +62,8 @@ export function Footer() {
           ))}
         </div>
       </div>
-      <div className="mx-auto mt-8 max-w-7xl border-t border-border pt-5">
-        <TypographyMuted className="text-xs">
+      <div className="mx-auto mt-10 max-w-7xl px-6 md:px-10">
+        <TypographyMuted className="border-t border-rule pt-5 text-xs">
           © {new Date().getFullYear()} Inventra. Todos los derechos reservados.
         </TypographyMuted>
       </div>

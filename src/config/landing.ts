@@ -1,14 +1,4 @@
-import {
-  ArrowLeftRight,
-  BarChart3,
-  Github,
-  Linkedin,
-  type LucideIcon,
-  PackageSearch,
-  ShoppingCart,
-  Tag,
-  Warehouse,
-} from "lucide-react";
+import { Github, Linkedin, type LucideIcon } from "lucide-react";
 
 import { Routes } from "@/core/routes";
 
@@ -19,10 +9,16 @@ export type NavLink = {
   href: string;
 };
 
-export type HighlightPill = string;
+export type FeatureId =
+  | "products"
+  | "warehouses"
+  | "purchases"
+  | "lots"
+  | "kardex"
+  | "reports";
 
 export type Feature = {
-  icon: LucideIcon;
+  id: FeatureId;
   title: string;
   description: string;
 };
@@ -43,49 +39,43 @@ export type SocialLink = {
   href: string;
 };
 
-export const highlightPills: HighlightPill[] = [
-  "Control de stock",
-  "Historial de movimientos",
-  "Multi-almacén",
-  "Lotes y vencimientos",
-];
-
+// En el orden en que se usan: catálogo, compra, recepción, movimiento y reporte.
 export const features: Feature[] = [
   {
-    icon: PackageSearch,
+    id: "products",
     title: "Productos y variantes",
     description:
-      "Registra productos con SKU, código de barras, variantes por talla o color, unidades de medida y precios de costo y venta.",
+      "Cada combinación, como molienda y presentación, tiene su propio SKU, precio y existencias.",
   },
   {
-    icon: Warehouse,
-    title: "Multi-almacén",
+    id: "warehouses",
+    title: "Varios almacenes",
     description:
-      "Gestiona el stock por ubicación. Cada almacén tiene su propio responsable, dirección y saldo de inventario independiente.",
+      "Cada ubicación lleva su responsable, su dirección y un saldo independiente.",
   },
   {
-    icon: ArrowLeftRight,
-    title: "Movimientos y kardex",
-    description:
-      "Registra entradas, salidas y transferencias. El kardex se actualiza automáticamente con saldo, costo unitario y valor total.",
-  },
-  {
-    icon: Tag,
-    title: "Lotes y vencimientos",
-    description:
-      "Controla lotes por producto y almacén con fecha de fabricación, vencimiento y cantidad actual en tiempo real.",
-  },
-  {
-    icon: ShoppingCart,
+    id: "purchases",
     title: "Órdenes de compra",
     description:
-      "Crea y aprueba órdenes de compra por proveedor, realiza seguimiento de recepciones parciales y consulta el historial completo.",
+      "Prepara la orden, envíala al proveedor y recibe las partidas completas o por partes.",
   },
   {
-    icon: BarChart3,
-    title: "Reportes y trazabilidad",
+    id: "lots",
+    title: "Lotes y vencimientos",
     description:
-      "Consulta el stock mínimo, máximo y reservado. Filtra por categoría, etiqueta o proveedor y exporta para auditoría.",
+      "Registra fechas de fabricación y vencimiento por lote y recibe una alerta cuando se acerca la fecha.",
+  },
+  {
+    id: "kardex",
+    title: "Movimientos y kardex",
+    description:
+      "Entradas, salidas y transferencias dejan un asiento con cantidad, costo y saldo.",
+  },
+  {
+    id: "reports",
+    title: "Reportes en CSV",
+    description:
+      "Consulta stock, movimientos, categorías y stock bajo, y descarga el resultado.",
   },
 ];
 
@@ -113,12 +103,12 @@ export const faqs: Faq[] = [
   {
     question: "¿Cómo se gestionan los accesos de un equipo?",
     answer:
-      "Inventra permite trabajar con roles diferenciados (Viewer, Editor o Admin), que controlan qué puede ver o modificar cada usuario dentro de la plataforma. El acceso se realiza mediante el inicio de sesión habilitado para tu empresa.",
+      "Un administrador invita a cada persona por correo y le asigna un rol: Administrador, Encargado, Empleado o Solo lectura. El rol define qué puede ver y modificar dentro de la empresa.",
   },
   {
     question: "¿Cómo se manejan las órdenes de compra?",
     answer:
-      "Puedes crear órdenes de compra por proveedor, asignarles un almacén de destino y registrar recepciones parciales o totales. El estado de la orden avanza automáticamente y los items recibidos generan movimientos de entrada en el inventario.",
+      "Puedes crear órdenes de compra por proveedor, asignarles un almacén de destino y registrar recepciones parciales o totales. Cada recepción actualiza el estado de la orden y genera un movimiento de entrada en el inventario.",
   },
 ];
 
@@ -131,9 +121,8 @@ export const footerSections: FooterSection[] = [
   {
     title: "Plataforma",
     links: [
-      { label: "Funcionalidades", href: "#features" },
-      // { label: "Precios", href: "#" },
-      // { label: "Documentación", href: "#" },
+      { label: "Funcionalidades", href: "/#features" },
+      { label: "Preguntas frecuentes", href: "/#faq" },
     ],
   },
   {

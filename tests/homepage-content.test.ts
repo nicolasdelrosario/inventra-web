@@ -18,7 +18,7 @@ test("homepage keeps its primary navigation and hero actions usable", async () =
       readFile("src/models/inventory-alerts/components/notification-link.tsx", "utf8"),
     ]);
 
-  assert.match(page, /<Header\s*\/>[\s\S]*<Hero\s*\/>/);
+  assert.match(page, /<Header\s*\/>[\s\S]*<main[\s\S]*<Hero\s*\/>[\s\S]*<\/main>\s*<Footer\s*\/>/);
   assert.match(landing, /href:\s*["']#features["']/);
   assert.match(landing, /href:\s*["']#faq["']/);
   assert.match(hero, /href=\{Routes\.login\.path\}/);
@@ -49,4 +49,19 @@ test("homepage keeps its primary navigation and hero actions usable", async () =
   assert.match(themeToggle, /className="block dark:hidden"/);
   assert.match(themeToggle, /className="hidden dark:block"/);
   assert.match(themeToggle, /setTheme\(isDark \? "light" : "dark"\)/);
+});
+
+test("la portada nombra los roles de la aplicación y cada capacidad tiene su miniatura", async () => {
+  const [{ faqs, features }, { USER_ROLE_LABEL, UserRole }, visuals] =
+    await Promise.all([
+      import("../src/config/landing"),
+      import("../src/core/constants"),
+      readFile("src/components/layout/feature-visuals.tsx", "utf8"),
+    ]);
+  const access = faqs.find(({ question }) => question.includes("accesos"));
+
+  for (const role of [UserRole.ADMIN, UserRole.MANAGER, UserRole.CLERK, UserRole.VIEWER])
+    assert.ok(access?.answer.includes(USER_ROLE_LABEL[role]), role);
+  for (const { id } of features)
+    assert.match(visuals, new RegExp(`\\b${id}: \\w+,`));
 });

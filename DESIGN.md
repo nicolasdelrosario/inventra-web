@@ -10,7 +10,8 @@ colors:
   muted: "oklch(0.97 0 0)"
   muted-foreground: "oklch(0.556 0 0)"
   secondary: "oklch(0.967 0.001 286.375)"
-  border: "oklch(0.922 0 0)"
+  border: "oklch(0.6 0 0)"
+  rule: "oklch(0.9 0.006 277)"
   destructive: "oklch(0.577 0.245 27.325)"
   dark-background: "oklch(0.145 0 0)"
   dark-foreground: "oklch(0.985 0 0)"
@@ -18,20 +19,21 @@ colors:
   dark-primary: "oklch(0.398 0.195 277.366)"
   dark-secondary: "oklch(0.274 0.006 286.033)"
   dark-muted: "oklch(0.269 0 0)"
-  dark-border: "oklch(1 0 0 / 10%)"
+  dark-border: "oklch(0.6 0 0)"
+  dark-rule: "oklch(0.29 0.008 277)"
   portada-dark-violet-300: "#c4b5fd"
 typography:
   display:
     fontFamily: "Inter, sans-serif"
-    fontSize: "4.5rem"
+    fontSize: "5.25rem"
     fontWeight: 600
-    lineHeight: 1.04
+    lineHeight: 1.02
     letterSpacing: "-0.045em"
   headline:
     fontFamily: "Inter, sans-serif"
-    fontSize: "3rem"
+    fontSize: "3.75rem"
     fontWeight: 600
-    letterSpacing: "-0.025em"
+    letterSpacing: "-0.035em"
   body:
     fontFamily: "Inter, sans-serif"
     fontSize: "1rem"
@@ -66,7 +68,7 @@ components:
 
 La portada y las pantallas de acceso usan una jerarquía editorial sobria para hacer comprensible una herramienta operativa: titulares de alto contraste, contenido alineado a la izquierda y formularios como tarea principal. En acceso, la marca va arriba; el mensaje editorial acompaña al formulario en escritorio y se omite en móvil para priorizar la acción. El morado existente identifica acciones y acentos; la identidad conserva el logo de Inventra.
 
-La interfaz se apoya en superficies planas, bordes discretos y módulos de información legibles, no en efectos decorativos continuos. El mismo shell contiene inicio de sesión, recuperación, restablecimiento y onboarding; cada recorrido conserva su contenido, controles y estados. La muestra de inventario de la portada es explícitamente ilustrativa.
+La interfaz se apoya en superficies planas, bordes discretos y módulos de información legibles, no en efectos decorativos continuos. El mismo shell contiene inicio de sesión, recuperación, restablecimiento y onboarding; cada recorrido conserva su contenido, controles y estados. La muestra de inventario de la portada es explícitamente ilustrativa y usa el cubo del logotipo como unidad: cada caja representa existencias.
 
 **Key Characteristics:**
 
@@ -90,7 +92,8 @@ El tema combina el acento morado existente con neutrales de alto contraste; el m
 - **Fondo y texto**: superficies principales claras y texto oscuro; su inversión está definida por las variables `.dark`.
 - **Superficie de tarjeta**: fondo de tarjetas y paneles.
 - **Muted**: fondos secundarios y texto auxiliar para jerarquía sin competir con el contenido.
-- **Borde**: divisores finos entre secciones, filas y controles.
+- **Borde** (`border`): contorno de controles, con contraste de al menos 3:1 sobre su superficie.
+- **Regla** (`rule`): divisores entre secciones y filas de la portada y el pie. Es más clara que el borde porque no delimita controles.
 - **Destructivo**: estado semántico de error, no color decorativo.
 
 ## Typography
@@ -102,14 +105,14 @@ El tema combina el acento morado existente con neutrales de alto contraste; el m
 
 ### Hierarchy
 
-- **Display** (600, 4.5rem, 1.04): titular principal, reducido en pantallas pequeñas mediante tamaños responsive.
-- **Headline** (600, hasta 3rem): encabezados de sección y bloques de contenido.
+- **Display** (600, hasta 5.25rem, 1.02): titular principal, reducido en pantallas pequeñas mediante tamaños responsive.
+- **Headline** (600, hasta 3.75rem): encabezados de sección y bloques de contenido.
 - **Body** (normal, 1rem): lectura general; párrafos de portada pueden usar 1.125rem y mayor interlineado.
 - **Label** (500, 0.875rem): navegación y etiquetas de controles; los metadatos usan tamaños menores definidos localmente.
 
 ## Layout
 
-La portada usa un contenedor centrado de hasta `80rem`, con padding horizontal de `1.5rem` y `2.5rem` desde `md`. El hero se apila en móvil y adopta dos columnas desde `lg`, manteniendo el texto primero y la representación del inventario después. Las secciones amplían su espacio vertical desde `md`; las capacidades pasan de una columna a dos y luego tres. No convertir cada contenido en una tarjeta: secciones y listas también se separan con bordes y espacio.
+La portada usa un contenedor centrado de hasta `80rem`, con padding horizontal de `1.5rem` y `2.5rem` desde `md`. El hero se apila en móvil y adopta dos columnas desde `lg`, manteniendo el texto primero y la representación del inventario después. La cabecera, las secciones y el pie comparten ese contenedor para que sus márgenes coincidan. Las secciones amplían su espacio vertical desde `md`; las capacidades pasan de una columna a dos y, desde `lg`, cada fila alterna un artículo ancho y uno estrecho. No convertir cada contenido en una tarjeta: secciones y listas también se separan con bordes y espacio.
 
 El acceso, onboarding y la demo reutilizan `src/app/(auth)/auth-layout.tsx`: logo arriba, una columna en móvil y composición editorial de dos columnas desde `lg`. El mensaje de marca queda oculto en móvil para que los formularios y acciones sean prioritarios. La creación de empresa conserva un formulario de dos columnas cuando el ancho lo permite.
 
@@ -183,7 +186,7 @@ Los controles usan esquinas suavemente redondeadas derivadas del radio base de `
 
 ### Navigation
 
-- **Escritorio:** marca con logo y nombre, enlaces discretos muted que subrayan al hover, y acceso destacado como botón.
+- **Escritorio:** marca con logo y nombre, enlaces discretos muted que subrayan al hover, cambio de tema y acceso destacado como botón.
 - **Móvil:** botón de menú con nombre accesible y estado expandido; navegación desplegada en lista vertical, con acceso de ancho completo.
 - **Accesibilidad:** conservar etiquetas de navegación, foco visible y controles operables por teclado.
 - **Cambio de tema:** control sol/luna con nombre accesible que alterna claro/oscuro; no renderizar un estado de tema falso antes de que `next-themes` se monte.
@@ -200,9 +203,10 @@ Un enlace a un registro no disponible conserva la cabecera y la navegación del 
 
 ### Cards / Containers
 
-- **Portada:** secciones amplias delimitadas por bordes; capacidades se presentan como artículos con regla superior y numeración, no como cuadrícula uniforme de tarjetas.
-- **Muestra de inventario:** tarjeta con borde, radio amplio, filas separadas y la única sombra prominente del hero; identificar siempre el contenido como ejemplo.
-- **CTA:** bloque morado de esquinas amplias con texto claro y botón secundario.
+- **Portada:** secciones amplias delimitadas por reglas. Las capacidades son artículos con regla superior, numeradas en el orden en que se usan y acompañadas de una miniatura fiel a la aplicación.
+- **Muestra de inventario:** almacén isométrico y ficha con saldo, kardex y dos movimientos de ejemplo. Cada caja equivale a seis unidades y aparece o se retira con el saldo. La ficha lleva la única sombra prominente del hero. Identificar siempre el contenido como ejemplo.
+- **Cubo de inventario:** tres caras planas con los tonos `chart` del tema (`src/components/layout/iso-box.tsx`). Usarlo solo cuando represente existencias o en el cierre de la portada.
+- **CTA:** bloque morado de esquinas amplias después de las preguntas, con texto claro y botón claro de 48 px de alto.
 
 ### Tablas sin resultados
 
@@ -408,6 +412,6 @@ La ficha del enlace de invitación usa el marco de acceso. Un fallo temporal ofr
 ### Don't:
 
 - **Don't** inventes testimonios, métricas ni claims comerciales.
-- **Don't** abras el registro público. La portada ofrece la demo temporal cuando está configurada, junto al inicio de sesión y al contacto existente.
+- **Don't** abras el registro público. La portada ofrece la demo temporal como acción principal cuando está configurada, junto al inicio de sesión y al contacto existente.
 - **Don't** introduzcas ondas animadas, gradientes decorativos, vidrio ni cuadrículas uniformes de tarjetas en esta dirección de portada.
 - **Don't** generalices la sombra del hero ni sustituyas los colores del tema por la paleta de otra marca.

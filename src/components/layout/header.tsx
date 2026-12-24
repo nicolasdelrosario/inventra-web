@@ -66,7 +66,7 @@ export function Header() {
       ref={headerRef}
       aria-hidden={!visible}
       inert={!visible}
-      className={`sticky top-0 z-50 border-b border-border bg-background transition-transform duration-200 motion-reduce:transition-none ${visible ? "translate-y-0" : "-translate-y-[calc(100%+2px)]"}`}
+      className={`sticky top-0 z-50 border-b border-rule bg-background transition-transform duration-200 motion-reduce:transition-none ${visible ? "translate-y-0" : "-translate-y-[calc(100%+2px)]"}`}
     >
       <div className="mx-auto flex min-h-20 max-w-7xl items-center justify-between px-6 md:px-10">
         <Link
@@ -84,25 +84,29 @@ export function Header() {
           />
           <span className="text-lg font-semibold tracking-tight">Inventra</span>
         </Link>
-        <div className="flex items-center gap-2">
-          <ThemeToggle />
+        <div className="flex items-center gap-2 md:gap-4">
           <nav
-            className="hidden items-center gap-8 md:flex"
+            className="hidden items-center gap-8 md:mr-2 md:flex"
             aria-label="Navegación principal"
           >
             {navLinks.map(({ label, href }) => (
               <Link
                 key={label}
                 href={href}
-                className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                className="rounded-sm text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               >
                 {label}
               </Link>
             ))}
-            <Button asChild size="sm" className="rounded-md px-5">
-              <Link href={Routes.login.path}>Iniciar sesión</Link>
-            </Button>
           </nav>
+          <ThemeToggle />
+          <Button
+            asChild
+            size="lg"
+            className="hidden rounded-md px-4 md:inline-flex"
+          >
+            <Link href={Routes.login.path}>Iniciar sesión</Link>
+          </Button>
           <Button
             type="button"
             variant="outline"
@@ -127,7 +131,7 @@ export function Header() {
       {menuOpen && (
         <nav
           id="mobile-navigation"
-          className="border-t border-border px-6 py-4 md:hidden"
+          className="border-t border-rule px-6 py-4 md:hidden"
           aria-label="Navegación móvil"
         >
           <ul className="mx-auto flex max-w-7xl flex-col gap-1">
@@ -143,7 +147,7 @@ export function Header() {
               </li>
             ))}
             <li className="pt-2">
-              <Button asChild className="w-full">
+              <Button asChild className="h-11 w-full">
                 <Link href={Routes.login.path}>Iniciar sesión</Link>
               </Button>
             </li>

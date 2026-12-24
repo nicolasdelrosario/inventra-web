@@ -11,10 +11,10 @@ export function Faq() {
   return (
     <section
       id="faq"
-      className="scroll-mt-8 border-t border-border px-6 py-20 md:px-10 md:py-28"
+      className="scroll-mt-8 py-20 md:py-28"
     >
-      <div className="mx-auto grid max-w-7xl gap-10 md:grid-cols-[0.7fr_1fr] md:gap-16">
-        <div>
+      <div className="mx-auto grid max-w-7xl gap-10 px-6 md:grid-cols-[0.7fr_1fr] md:gap-16 md:px-10">
+        <div className="self-start md:sticky md:top-28">
           <TypographyH2 className="mb-4 border-none text-4xl font-semibold tracking-tight md:text-5xl">
             Preguntas frecuentes
           </TypographyH2>
@@ -22,7 +22,7 @@ export function Faq() {
             Respuestas sobre el uso y el acceso a Inventra.
           </TypographyLead>
         </div>
-        <div className="divide-y divide-border border-y border-border">
+        <div className="divide-y divide-rule border-y border-rule">
           {faqs.map(({ question, answer }, index) => {
             const open = openIndex === index;
             return (
@@ -34,12 +34,12 @@ export function Faq() {
                     onClick={() => setOpenIndex(open ? null : index)}
                     aria-expanded={open}
                     aria-controls={`faq-panel-${index}`}
-                    className="flex w-full items-center justify-between gap-5 py-5 text-left font-medium hover:text-action-text focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    className="flex w-full items-center justify-between gap-5 py-5 text-left text-lg font-medium tracking-tight hover:text-action-text focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                   >
                     <span>{question}</span>
                     <ChevronDown
                       aria-hidden
-                      className={`h-5 w-5 shrink-0 transition-transform ${open ? "rotate-180" : ""}`}
+                      className={`h-5 w-5 shrink-0 transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""}`}
                     />
                   </button>
                 </h3>
@@ -48,7 +48,7 @@ export function Faq() {
                   role="region"
                   aria-labelledby={`faq-trigger-${index}`}
                   hidden={!open}
-                  className="pr-10 pb-5 text-sm leading-6 text-muted-foreground"
+                  className="max-w-prose pr-10 pb-6 leading-7 text-muted-foreground"
                 >
                   {answer}
                 </div>
