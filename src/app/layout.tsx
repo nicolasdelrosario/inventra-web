@@ -33,12 +33,13 @@ export const metadata: Metadata = {
   applicationName: siteConfig.name,
   category: "technology",
   alternates: {
-    canonical: siteConfig.url,
+    // Cada página se declara a sí misma como canónica.
+    canonical: "./",
   },
   openGraph: {
     type: "website",
     locale: "es_PE",
-    url: siteConfig.url,
+    url: "./",
     title: siteConfig.name,
     description: siteConfig.description,
     siteName: siteConfig.name,
@@ -47,7 +48,7 @@ export const metadata: Metadata = {
         url: "/og-image.png",
         width: 1200,
         height: 630,
-        alt: siteConfig.name,
+        alt: "Inventra: tu inventario, en orden.",
       },
     ],
   },
@@ -58,7 +59,6 @@ export const metadata: Metadata = {
     images: ["/og-image.png"],
     creator: "@nicodelrosar1o",
   },
-  manifest: "/manifest.json",
   robots: {
     index: true,
     follow: true,
@@ -72,7 +72,7 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: "/favicon.svg",
-    apple: "/favicon.svg",
+    apple: "/icon-192.png",
   },
 };
 

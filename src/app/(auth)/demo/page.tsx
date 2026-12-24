@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -10,6 +11,12 @@ import { Routes } from "@/core/routes";
 import { getSession } from "@/lib/dal";
 import { getWhatsAppUrl } from "@/lib/whatsapp";
 import { trustedClientIp } from "@/models/auth/trusted-client-ip";
+
+export const metadata: Metadata = {
+  title: "Prueba la demo",
+  description:
+    "Explora Inventra con productos, almacenes, movimientos y compras ficticios. No necesitas registrarte.",
+};
 
 export default async function Page() {
   const [session, requestHeaders] = await Promise.all([

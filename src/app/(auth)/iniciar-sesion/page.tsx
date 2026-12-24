@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 
@@ -7,6 +8,11 @@ import { Routes } from "@/core/routes";
 import { getSession } from "@/lib/dal";
 import { LoginForm } from "@/models/auth/components/login-form";
 import { trustedClientIp } from "@/models/auth/trusted-client-ip";
+
+export const metadata: Metadata = {
+  title: "Iniciar sesión",
+  description: "Accede al espacio de trabajo de tu empresa en Inventra.",
+};
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ returnTo?: string }> }) {
   const [{ returnTo }, requestHeaders] = await Promise.all([searchParams, headers()]);

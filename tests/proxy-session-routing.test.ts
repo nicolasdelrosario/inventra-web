@@ -133,3 +133,14 @@ test("invitation acceptance remains reachable for authenticated sessions", async
   assert.equal(response.headers.get("referrer-policy"), "no-referrer");
   assert.equal(response.headers.get("x-robots-tag"), "noindex, nofollow");
 });
+
+test("los metadatos públicos quedan fuera del proxy y el panel sigue protegido", async () => {
+  const { config } = await import("../src/proxy");
+  const matches = (pathname: string) =>
+    new RegExp(`^${config.matcher[0]}$`).test(pathname);
+
+  for (const path of ["/robots.txt", "/sitemap.xml", "/manifest.webmanifest"])
+    assert.equal(matches(path), false, `${path} debe servirse sin sesión`);
+  for (const path of ["/", "/dashboard", "/dashboard/reportes", "/robots.txt/otra"])
+    assert.equal(matches(path), true, `${path} debe pasar por el proxy`);
+});

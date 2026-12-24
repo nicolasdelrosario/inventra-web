@@ -4,7 +4,7 @@ export const siteConfig = {
   name: "Inventra",
   description:
     "Plataforma integral de gestión de inventarios y almacenes diseñada para optimizar las operaciones de tu empresa. Controla stock, lotes, movimientos y proveedores de forma eficiente.",
-  url: "https://www.inventra.nicolasdelrosario.com",
+  url: "https://inventra.nicolasdelrosario.com",
   keywords: [
     "gestión de inventario",
     "control de stock",
