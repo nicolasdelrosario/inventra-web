@@ -35,3 +35,10 @@ pnpm-debug.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# herramientas locales de agentes y capturas de navegador
+.agents/
+.opencode/
+.playwright-mcp/
+.impeccable/*
+!.impeccable/design.json

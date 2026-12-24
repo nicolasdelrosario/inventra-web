@@ -1,0 +1,23 @@
+schema: spec-driven
+
+context: |
+  Inventra es un SaaS de inventario multiempresa.
+  Stack: Next.js 16, React 19, TypeScript, Elysia, Drizzle, PostgreSQL, Zod y pnpm.
+  Los módulos de dominio suelen organizarse en src/models/<modulo>/ con schemas.ts, queries.ts, forms.ts, mvc/controller.ts, mvc/service.ts y components/ cuando corresponda.
+  El esquema de base de datos está en src/server/db/schema.ts.
+  Los importes se representan en céntimos.
+  Las especificaciones de dominio deben tratar el aislamiento por tenant, la autorización en servidor y la coherencia de existencias, lotes y kardex como requisitos cuando correspondan; su mención no implica que ya estén resueltos en el código.
+  Language: Spanish
+  All artifacts must be written in Spanish.
+  Keep OpenSpec structural headings and SHALL/MUST keywords in English.
+
+rules:
+  proposal:
+    - Explicita el alcance y lo que queda fuera de alcance.
+    - Incluye criterios de aceptación verificables.
+  specs:
+    - Incluye escenarios WHEN/THEN para separación por tenant, roles e integridad de inventario cuando sean pertinentes al cambio.
+    - No presentes requisitos propuestos como comportamiento ya implementado.
+  tasks:
+    - Incluye verificaciones pertinentes con los scripts existentes, como pnpm lint, pnpm typecheck y pruebas focalizadas si existen.
+    - No afirmes que una suite de pruebas existe sin comprobarlo.

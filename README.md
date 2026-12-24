@@ -9,11 +9,25 @@
 </p>
 
 <p align="center">
+  <a href="https://inventra.nicolasdelrosario.com"><strong>Ver el sitio</strong></a> ·
+  <a href="https://inventra.nicolasdelrosario.com/demo"><strong>Probar la demo</strong></a>
+</p>
+
+<p align="center">
   <a href="#funcionalidades">Funcionalidades</a> ·
   <a href="#inicio-rápido">Inicio rápido</a> ·
+  <a href="#configuración">Configuración</a> ·
+  <a href="#arquitectura">Arquitectura</a> ·
   <a href="#verificación">Verificación</a> ·
   <a href="#despliegue">Despliegue</a>
 </p>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/portada-oscuro.png">
+  <img src="docs/images/portada-claro.png" alt="Portada de Inventra con un almacén ilustrativo, su saldo y su kardex">
+</picture>
+
+La demo abre un espacio propio con datos ficticios, sin registro, y se elimina a las dos horas.
 
 ## Funcionalidades
 
@@ -24,6 +38,10 @@
 | **Compras**            | Preparar órdenes, registrar su envío al proveedor y recibir partidas de forma parcial o completa. Cada recepción actualiza las existencias y deja un movimiento asociado. |
 | **Alertas y reportes** | Revisar stock bajo y vencimientos, consultar indicadores y exportar reportes en CSV.                                                                                      |
 | **Empresas y acceso**  | Cambiar de empresa según las membresías activas, gestionar invitaciones y consultar la auditoría según los permisos del rol.                                              |
+
+| Resumen | Control de stock |
+| --- | --- |
+| ![Resumen con métricas, valoración y actividad de los últimos siete días](docs/images/panel-resumen.png) | ![Control de stock con saldo, reservado y transferible por almacén](docs/images/panel-stock.png) |
 
 Los adjuntos históricos de productos, proveedores, movimientos y órdenes se pueden consultar y descargar con permiso de lectura. Los formatos y las restricciones están en la [guía de adjuntos](src/models/attachments/README.md).
 
@@ -38,14 +56,10 @@ pnpm install --frozen-lockfile
 docker compose up -d postgres
 ```
 
-Crea un archivo `.env` en la raíz. Sustituye el valor de `JWT_SECRET` por uno generado con `openssl rand -hex 32`.
+Crea tu configuración local y sustituye `JWT_SECRET` por un valor generado con `openssl rand -hex 32`.
 
-```dotenv
-DATABASE_URL=postgresql://inventra:inventra@127.0.0.1:5432/inventra_db
-JWT_SECRET=reemplazar-por-un-secreto-local
-NEXT_PUBLIC_API_URL=http://localhost:3000
-APP_URL=http://localhost:3000
-COOKIE_SECURE=false
+```bash
+cp .env.example .env
 ```
 
 Cuando PostgreSQL acepte conexiones, prepara el esquema en **una base local vacía** y arranca la app.
@@ -56,9 +70,23 @@ pnpm db:push
 pnpm dev
 ```
 
-Abre [http://localhost:3000](http://localhost:3000). Para entrar al panel, usa una cuenta aprovisionada o una invitación válida. Una base nueva empieza sin usuarios y el registro público está cerrado.
+Abre [http://localhost:3000/demo](http://localhost:3000/demo) y elige «Iniciar demo» para entrar al panel con datos ficticios. Una base nueva empieza sin usuarios y el registro público está cerrado, así que fuera de la demo necesitas una cuenta aprovisionada o una invitación válida.
 
-La referencia de la API está en [`/api/v1/openapi`](http://localhost:3000/api/v1/openapi) con la aplicación en ejecución. El esquema de configuración está en [`src/env.mjs`](src/env.mjs).
+La referencia de la API está en [`/api/v1/openapi`](http://localhost:3000/api/v1/openapi) con la aplicación en ejecución.
+
+## Configuración
+
+[`.env.example`](.env.example) contiene todas las variables y [`src/env.mjs`](src/env.mjs) las valida al arrancar.
+
+| Variable | Cuándo hace falta |
+| --- | --- |
+| `DATABASE_URL`, `JWT_SECRET`, `NEXT_PUBLIC_API_URL` | Siempre. |
+| `APP_URL` | Para los enlaces de invitación y recuperación, y para verificar el origen de las solicitudes. |
+| `COOKIE_SECURE` | `false` en local con HTTP. |
+| `TRUSTED_PROXY_IP_HEADER` | Para habilitar la demo y las cuotas por IP. |
+| `CRON_SECRET` | Para la limpieza programada de la demo. |
+| `SMTP_*` | Para enviar invitaciones y enlaces de recuperación. |
+| `S3_*` | Para descargar adjuntos históricos. |
 
 ## Arquitectura
 
