@@ -23,6 +23,12 @@ const eslintConfig = defineConfig([
       "import/first": "error",
       "import/newline-after-import": "error",
       "import/no-duplicates": "error",
+
+      // Son guías del React Compiler, que este proyecto no tiene activado.
+      "react-hooks/immutability": "warn",
+      "react-hooks/preserve-manual-memoization": "warn",
+      "react-hooks/set-state-in-effect": "warn",
+      "react-hooks/use-memo": "warn",
     },
   },
 

@@ -2,6 +2,6 @@ allowBuilds:
   esbuild@0.18.20: true
   esbuild@0.25.12: true
   esbuild@0.27.4: true
-  msw@2.12.11: false
-  sharp@0.34.5: true
+  msw@2.15.0: false
+  sharp@0.35.6: true
   unrs-resolver@1.11.1: true
